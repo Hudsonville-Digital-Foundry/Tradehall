@@ -4,7 +4,7 @@ use tradehall_core::models::{Client, User};
 use tradehall_core::{access, billing as intake};
 
 use crate::billing;
-use crate::handlers::invoices;
+use crate::handlers::{invoices, recurring_invoices};
 use crate::models::Invoice;
 
 /// The Invoices tab on a client's page.
@@ -17,6 +17,7 @@ pub async fn index(Authenticated(user): Authenticated<User>, client: Client) -> 
         .get()
         .await?;
     let unbilled = intake::unbilled(client.id).await?;
+    let recurring = recurring_invoices::summaries(client.id).await?;
 
     Ok(inertia::render(
         "Invoicing/ClientTab",
@@ -24,6 +25,7 @@ pub async fn index(Authenticated(user): Authenticated<User>, client: Client) -> 
             client,
             invoices,
             unbilled,
+            recurring,
             can_manage => user.can("invoicing.invoices.manage").await?,
         },
     ))
