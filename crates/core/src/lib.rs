@@ -2,6 +2,7 @@
 //! the module contract.
 
 pub mod access;
+pub mod activity;
 pub mod billing;
 pub mod models;
 pub mod modules;

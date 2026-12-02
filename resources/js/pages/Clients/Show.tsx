@@ -1,8 +1,17 @@
+import ActivityFeed from '@/components/ActivityFeed';
 import { Cell, Panel, Table } from '@/components/ui';
 import ClientLayout from '@/layouts/ClientLayout';
-import type { Client, UserSummary } from '@/types';
+import type { Activity, Client, UserSummary } from '@/types';
 
-export default function ClientsShow({ client, contacts }: { client: Client; contacts: UserSummary[] }) {
+export default function ClientsShow({
+    client,
+    contacts,
+    activities,
+}: {
+    client: Client;
+    contacts: UserSummary[];
+    activities: Activity[];
+}) {
     return (
         <ClientLayout client={client}>
             <div className="grid gap-6 md:grid-cols-2">
@@ -32,6 +41,11 @@ export default function ClientsShow({ client, contacts }: { client: Client; cont
                         ))}
                     </Table>
                 </Panel>
+                <div className="md:col-span-2">
+                    <Panel title="Activity">
+                        <ActivityFeed activities={activities} />
+                    </Panel>
+                </div>
             </div>
         </ClientLayout>
     );

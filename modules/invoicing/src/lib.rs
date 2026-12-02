@@ -2,7 +2,10 @@
 //! invoices.
 
 pub mod billing;
+pub mod events;
 pub mod handlers;
+pub mod listeners;
+pub mod mail;
 pub mod models;
 
 use laravel::auth::Authenticate;
@@ -65,6 +68,8 @@ impl Module for Invoicing {
 impl ServiceProvider for Invoicing {
     fn register(&self, app: &mut Registrar) {
         app.migrations().add(laravel::db::migrations!("database/migrations"));
+        app.views().namespace("invoicing", laravel::embed!("resources/views"));
+        app.events().discover(env!("CARGO_CRATE_NAME"));
 
         app.routing().web(|route| {
             route.middleware(Authenticate).group(|route| {

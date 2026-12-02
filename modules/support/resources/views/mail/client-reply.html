@@ -1,0 +1,13 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>{{ author }} replied to your ticket</h1>
+    <p>Ticket #{{ ticket_id }}, "{{ subject }}"</p>
+
+    {% call mail.panel() %}
+        {{ body }}
+    {% endcall %}
+
+    {{ mail.button("View and reply", url) }}
+{% endblock %}

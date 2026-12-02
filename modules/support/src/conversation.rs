@@ -4,6 +4,7 @@ use laravel::db;
 use laravel::model::{create, update};
 use tradehall_core::models::User;
 
+use crate::events::{TicketOpened, TicketReplied};
 use crate::models::{Priority, Status, Ticket, TicketReply};
 
 pub async fn open(
@@ -22,7 +23,15 @@ pub async fn open(
         })
         .await?;
 
-        reply(&mut ticket, author, body.clone(), false).await?;
+        add_reply(&mut ticket, author, body.clone(), false).await?;
+
+        TicketOpened {
+            ticket: ticket.clone(),
+            author: author.clone(),
+            body: body.clone(),
+        }
+        .dispatch()
+        .await?;
 
         Ok(ticket)
     })
@@ -33,6 +42,22 @@ pub async fn open(
 ///
 /// Internal notes stay with staff and leave the status alone.
 pub async fn reply(ticket: &mut Ticket, author: &User, body: String, internal: bool) -> laravel::Result<TicketReply> {
+    let reply = add_reply(ticket, author, body, internal).await?;
+
+    if !reply.internal {
+        TicketReplied {
+            ticket: ticket.clone(),
+            reply: reply.clone(),
+            author: author.clone(),
+        }
+        .dispatch()
+        .await?;
+    }
+
+    Ok(reply)
+}
+
+async fn add_reply(ticket: &mut Ticket, author: &User, body: String, internal: bool) -> laravel::Result<TicketReply> {
     let internal = internal && author.is_staff();
 
     let reply = create!(TicketReply {
