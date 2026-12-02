@@ -4362,6 +4362,7 @@ dependencies = [
  "tracing",
  "tradehall-core",
  "tradehall-invoicing",
+ "tradehall-mcp",
  "tradehall-projects",
  "tradehall-stripe",
  "tradehall-support",
@@ -4384,6 +4385,20 @@ dependencies = [
  "laravel-rust",
  "serde",
  "serde_json",
+ "tradehall-core",
+]
+
+[[package]]
+name = "tradehall-mcp"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "form_urlencoded",
+ "hex",
+ "laravel-rust",
+ "serde",
+ "serde_json",
+ "sha2",
  "tradehall-core",
 ]
 

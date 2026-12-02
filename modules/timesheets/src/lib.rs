@@ -16,6 +16,7 @@ use laravel::time::Timestamp;
 use laravel::time::civil::Date;
 use tradehall_core::billing::{self, NewItem};
 use tradehall_core::models::{Client, User};
+use tradehall_core::tools::{self, Effect, Invocation, Tool, ToolError};
 use tradehall_core::{ClientTab, Manifest, Module, Permission, access};
 
 pub struct Timesheets;
@@ -57,6 +58,31 @@ impl Module for Timesheets {
             label: "Time",
             path: "/clients/{client}/time",
             permission: Some("timesheets.time.log"),
+        }]
+    }
+
+    fn tools(&self) -> Vec<Tool> {
+        vec![Tool {
+            name: "timesheets_log_time",
+            module: "timesheets",
+            title: "Log time",
+            description: "Log hours worked for a client. The hours become unbilled work at the hourly rate and go \
+                          on the client's next invoice.",
+            input_schema: || {
+                serde_json::json!({
+                    "type": "object",
+                    "properties": {
+                        "client_id": { "type": "integer" },
+                        "hours": { "type": ["number", "string"], "description": "Between 0.25 and 24." },
+                        "description": { "type": "string" },
+                        "worked_on": { "type": "string", "description": "YYYY-MM-DD. Defaults to today." }
+                    },
+                    "required": ["client_id", "hours", "description"]
+                })
+            },
+            permission: Some("timesheets.time.log"),
+            effect: Effect::Write,
+            run: |call| Box::pin(log_tool(call)),
         }]
     }
 }
@@ -138,23 +164,38 @@ pub async fn store(
 ) -> laravel::Result<Redirect> {
     access::authorize(&user, "timesheets.time.log").await?;
 
+    log(&user, client.id, input.worked_on, input.hours, input.description).await?;
+
+    inertia::flash("toast", "Time logged.")?;
+
+    Ok(redirect!(index, &client))
+}
+
+/// Logs hours and hands them to billing at the configured hourly rate.
+pub async fn log(
+    user: &User,
+    client_id: i64,
+    worked_on: Date,
+    hours: Decimal,
+    description: String,
+) -> laravel::Result<TimeEntry> {
     let rate = laravel::config().section::<TimesheetsConfig>().rate()?;
 
     laravel::db::transaction(async |_| {
         let mut entry = create!(TimeEntry {
-            client_id: client.id,
+            client_id,
             user_id: user.id,
-            worked_on: input.worked_on,
-            hours: input.hours.clone(),
-            description: input.description.clone(),
+            worked_on,
+            hours: hours.clone(),
+            description: description.clone(),
         })
         .await?;
 
         let item = billing::record(NewItem {
-            client_id: client.id,
+            client_id,
             source: "timesheets",
-            description: format!("{} ({})", input.description, input.worked_on),
-            quantity: input.hours.clone(),
+            description: format!("{description} ({worked_on})"),
+            quantity: hours.clone(),
             unit_price: rate.clone(),
         })
         .await?;
@@ -162,11 +203,40 @@ pub async fn store(
         update!(entry {
             billable_item_id: item.id
         })
-        .await
+        .await?;
+
+        Ok(entry)
     })
-    .await?;
+    .await
+}
 
-    inertia::flash("toast", "Time logged.")?;
+#[derive(serde::Deserialize)]
+struct ToolEntry {
+    client_id: i64,
+    hours: serde_json::Value,
+    description: String,
+    worked_on: Option<String>,
+}
 
-    Ok(redirect!(index, &client))
+async fn log_tool(call: Invocation) -> Result<serde_json::Value, ToolError> {
+    let input: ToolEntry = call.input()?;
+    let hours = tools::decimal(&input.hours, "hours")?;
+    let today = laravel::now().date();
+    let worked_on = tools::date(input.worked_on.as_deref(), "worked_on")?.unwrap_or(today);
+
+    if hours < "0.25".parse().expect("a decimal") || hours > "24".parse().expect("a decimal") {
+        return Err(ToolError::InvalidInput("hours must be between 0.25 and 24.".to_owned()));
+    }
+
+    if worked_on > today {
+        return Err(ToolError::InvalidInput("worked_on can't be in the future.".to_owned()));
+    }
+
+    Client::find(input.client_id)
+        .await?
+        .ok_or_else(|| tools::not_found("client"))?;
+
+    let entry = log(&call.user, input.client_id, worked_on, hours, input.description).await?;
+
+    tools::output(serde_json::json!({ "entry": entry }))
 }
