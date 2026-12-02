@@ -7,6 +7,7 @@ use laravel::prelude::*;
 use laravel::time::civil::Date;
 use tradehall_core::billing;
 
+use crate::events::{InvoiceIssued, InvoicePaid};
 use crate::models::{Invoice, InvoiceLine, Status};
 
 pub struct Line {
@@ -54,6 +55,12 @@ pub async fn issue(draft: Draft) -> laravel::Result<Invoice> {
 
         update!(invoice { total }).await?;
 
+        InvoiceIssued {
+            invoice: invoice.clone(),
+        }
+        .dispatch()
+        .await?;
+
         Ok(invoice)
     })
     .await
@@ -97,6 +104,12 @@ pub async fn mark_paid(invoice: &mut Invoice) -> laravel::Result<()> {
         status: Status::Paid,
         paid_at: laravel::now(),
     })
+    .await?;
+
+    InvoicePaid {
+        invoice: invoice.clone(),
+    }
+    .dispatch()
     .await
 }
 

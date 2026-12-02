@@ -22,6 +22,7 @@ tradehall-core = { path = "crates/core" }
 laravel-rust = { version = "0.1", features = ["database-postgres", "redis", "sqs"] }
 tradehall-core.workspace = true
 tradehall-invoicing = { path = "modules/invoicing" }
+tradehall-projects = { path = "modules/projects" }
 tradehall-support = { path = "modules/support" }
 tradehall-timesheets = { path = "modules/timesheets" }
 mimalloc = "0.1"

@@ -1,7 +1,7 @@
 use laravel::inertia::{self, Page, props};
 use laravel::model::create;
 use laravel::prelude::*;
-use tradehall_core::access;
+use tradehall_core::{access, activity};
 
 use crate::models::{Client, User};
 
@@ -57,5 +57,7 @@ pub async fn show(Authenticated(user): Authenticated<User>, client: Client) -> l
         .get()
         .await?;
 
-    Ok(inertia::render("Clients/Show", props! { client, contacts }))
+    let activities = activity::recent(client.id, 25).await?;
+
+    Ok(inertia::render("Clients/Show", props! { client, contacts, activities }))
 }

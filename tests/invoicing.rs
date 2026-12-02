@@ -175,3 +175,31 @@ async fn invoice_for(client: &Client) -> laravel::Result<Invoice> {
 fn decimal(value: &str) -> Decimal {
     value.parse().expect("a valid decimal")
 }
+
+#[laravel::test]
+async fn invoices_print_for_staff_and_their_own_client(app: Application) -> laravel::Result<()> {
+    let staff = staff_with(&["invoicing.invoices.view"]).await?;
+    let client = laravel::model::create!(Client {
+        name: "Main Street Bakery"
+    })
+    .await?;
+    let contact = contact_of(&client).await?;
+    let invoice = invoice_for(&client).await?;
+    let path = format!("/invoices/{}/print", invoice.id);
+
+    app.get(&path)
+        .acting_as(&staff)
+        .await
+        .assert_ok()
+        .assert_see(&invoice.number)
+        .assert_see("Main Street Bakery")
+        .assert_see("Support block");
+    app.get(&path).acting_as(&contact).await.assert_ok();
+
+    let stranger = contact_of(&Client::factory().create().await?).await?;
+    app.get(&path).acting_as(&stranger).await.assert_not_found();
+    let outsider = staff_with(&["clients.view"]).await?;
+    app.get(&path).acting_as(&outsider).await.assert_forbidden();
+
+    Ok(())
+}

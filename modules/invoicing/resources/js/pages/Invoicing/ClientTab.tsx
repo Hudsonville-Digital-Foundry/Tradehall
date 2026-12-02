@@ -16,14 +16,26 @@ interface BillableItem {
     unit_price: string;
 }
 
+interface RecurringPlan {
+    id: number;
+    interval: 'monthly' | 'quarterly' | 'yearly';
+    next_on: string;
+    ends_on: string | null;
+    description: string;
+    amount: string;
+}
+
 interface Props {
     client: Client;
     invoices: Invoice[];
     unbilled: BillableItem[];
+    recurring: RecurringPlan[];
     can_manage: boolean;
 }
 
-export default function ClientInvoices({ client, invoices, unbilled, can_manage }: Props) {
+const every = { monthly: 'Monthly', quarterly: 'Quarterly', yearly: 'Yearly' };
+
+export default function ClientInvoices({ client, invoices, unbilled, recurring, can_manage }: Props) {
     const unbilledTotal = unbilled.reduce((sum, item) => sum + Number(item.quantity) * Number(item.unit_price), 0);
 
     return (
@@ -47,6 +59,45 @@ export default function ClientInvoices({ client, invoices, unbilled, can_manage 
                                 <Cell>{item.description}</Cell>
                                 <Cell>{Number(item.quantity)}</Cell>
                                 <Cell>{formatMoney(item.unit_price)}</Cell>
+                            </tr>
+                        ))}
+                    </Table>
+                </Panel>
+                <Panel
+                    title="Recurring"
+                    actions={
+                        can_manage && (
+                            <ButtonLink href={`/clients/${client.id}/recurring/create`} variant="secondary">
+                                New recurring invoice
+                            </ButtonLink>
+                        )
+                    }
+                >
+                    <Table headers={['Billed', 'For', 'Next invoice', 'Amount', '']} empty="No recurring invoices.">
+                        {recurring.map((plan) => (
+                            <tr key={plan.id}>
+                                <Cell>{every[plan.interval]}</Cell>
+                                <Cell>
+                                    {plan.description}
+                                    {plan.ends_on && (
+                                        <span className="block text-xs text-stone-500">
+                                            Ends {formatDate(plan.ends_on)}
+                                        </span>
+                                    )}
+                                </Cell>
+                                <Cell>{formatDate(plan.next_on)}</Cell>
+                                <Cell className="text-right">{formatMoney(plan.amount)}</Cell>
+                                <Cell className="text-right">
+                                    {can_manage && (
+                                        <button
+                                            type="button"
+                                            className="text-sm text-stone-500 hover:text-red-700"
+                                            onClick={() => router.delete(`/recurring/${plan.id}`)}
+                                        >
+                                            Stop
+                                        </button>
+                                    )}
+                                </Cell>
                             </tr>
                         ))}
                     </Table>

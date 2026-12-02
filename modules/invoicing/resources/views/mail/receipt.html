@@ -1,0 +1,9 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>Thank you</h1>
+    <p>We received your payment of ${{ total }} for invoice {{ number }}.</p>
+
+    {{ mail.button("View receipt", url) }}
+{% endblock %}

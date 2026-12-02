@@ -6,14 +6,14 @@ import AppLayout from '@/layouts/AppLayout';
 import { formatMoney } from '@/lib/format';
 import type { Client } from '@/types';
 
+import LineEditor, { blankLine, linesTotal } from './LineEditor';
+
 interface Props {
     clients: Client[];
     client_id: number | null;
     issued_on: string;
     due_on: string;
 }
-
-const blankLine = { description: '', quantity: '1', unit_price: '' };
 
 export default function InvoicesCreate({ clients, client_id, issued_on, due_on }: Props) {
     const form = useForm({
@@ -24,14 +24,7 @@ export default function InvoicesCreate({ clients, client_id, issued_on, due_on }
         lines: [{ ...blankLine }],
     });
     const errors = form.errors as Record<string, string | undefined>;
-    const total = form.data.lines.reduce((sum, line) => sum + Number(line.quantity) * Number(line.unit_price || 0), 0);
-
-    function setLine(index: number, field: keyof typeof blankLine, value: string) {
-        form.setData(
-            'lines',
-            form.data.lines.map((line, i) => (i === index ? { ...line, [field]: value } : line)),
-        );
-    }
+    const total = linesTotal(form.data.lines);
 
     function submit(event: FormEvent) {
         event.preventDefault();
@@ -76,63 +69,11 @@ export default function InvoicesCreate({ clients, client_id, issued_on, due_on }
                         </Field>
                     </div>
 
-                    <div className="space-y-2">
-                        <div className="grid grid-cols-[1fr_6rem_8rem_2rem] gap-2 text-xs font-medium tracking-wide text-stone-500 uppercase">
-                            <span>Description</span>
-                            <span>Qty</span>
-                            <span>Price</span>
-                        </div>
-                        {form.data.lines.map((line, index) => (
-                            <div key={index} className="grid grid-cols-[1fr_6rem_8rem_2rem] items-start gap-2">
-                                <Field label="" error={errors[`lines.${index}.description`]}>
-                                    <input
-                                        value={line.description}
-                                        onChange={(e) => setLine(index, 'description', e.target.value)}
-                                        className={inputClass}
-                                    />
-                                </Field>
-                                <Field label="" error={errors[`lines.${index}.quantity`]}>
-                                    <input
-                                        value={line.quantity}
-                                        inputMode="decimal"
-                                        onChange={(e) => setLine(index, 'quantity', e.target.value)}
-                                        className={inputClass}
-                                    />
-                                </Field>
-                                <Field label="" error={errors[`lines.${index}.unit_price`]}>
-                                    <input
-                                        value={line.unit_price}
-                                        inputMode="decimal"
-                                        placeholder="0.00"
-                                        onChange={(e) => setLine(index, 'unit_price', e.target.value)}
-                                        className={inputClass}
-                                    />
-                                </Field>
-                                <button
-                                    type="button"
-                                    aria-label="Remove line"
-                                    className="mt-7 text-stone-400 hover:text-red-700 disabled:invisible"
-                                    disabled={form.data.lines.length === 1}
-                                    onClick={() =>
-                                        form.setData(
-                                            'lines',
-                                            form.data.lines.filter((_, i) => i !== index),
-                                        )
-                                    }
-                                >
-                                    ×
-                                </button>
-                            </div>
-                        ))}
-                        {errors.lines && <p className="text-sm text-red-700">{errors.lines}</p>}
-                        <Button
-                            type="button"
-                            variant="secondary"
-                            onClick={() => form.setData('lines', [...form.data.lines, { ...blankLine }])}
-                        >
-                            Add line
-                        </Button>
-                    </div>
+                    <LineEditor
+                        lines={form.data.lines}
+                        errors={errors}
+                        onChange={(lines) => form.setData('lines', lines)}
+                    />
 
                     <Field label="Notes" error={errors.notes}>
                         <textarea

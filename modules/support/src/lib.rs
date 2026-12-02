@@ -1,10 +1,14 @@
 //! Support: tickets with threaded replies and internal notes, for staff and the client portal.
 
 pub mod conversation;
+pub mod events;
 pub mod handlers;
+pub mod listeners;
+pub mod mail;
 pub mod models;
 
 use laravel::auth::Authenticate;
+use laravel::config::{Config, Env, Section};
 use laravel::container::Registrar;
 use laravel::foundation::ServiceProvider;
 use tradehall_core::{ClientTab, Manifest, Module, NavItem, Permission};
@@ -12,6 +16,13 @@ use tradehall_core::{ClientTab, Manifest, Module, NavItem, Permission};
 use crate::handlers::{client_tickets, portal, replies, tickets};
 
 pub struct Support;
+
+#[derive(Debug, Clone, Section)]
+pub struct SupportConfig {
+    /// Where client activity on unassigned tickets is emailed. Empty sends nothing.
+    #[env("SUPPORT_NOTIFY_ADDRESS", default = "")]
+    pub notify_address: String,
+}
 
 impl Module for Support {
     fn manifest(&self) -> Manifest {
@@ -62,8 +73,14 @@ impl Module for Support {
 }
 
 impl ServiceProvider for Support {
+    fn config(&self, config: &mut Config, env: &Env) {
+        config.discover(env!("CARGO_CRATE_NAME"), env);
+    }
+
     fn register(&self, app: &mut Registrar) {
         app.migrations().add(laravel::db::migrations!("database/migrations"));
+        app.views().namespace("support", laravel::embed!("resources/views"));
+        app.events().discover(env!("CARGO_CRATE_NAME"));
 
         app.routing().web(|route| {
             route.middleware(Authenticate).group(|route| {

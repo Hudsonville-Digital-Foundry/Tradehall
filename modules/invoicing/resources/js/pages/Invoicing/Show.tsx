@@ -30,10 +30,19 @@ export default function InvoicesShow({ invoice, client, lines, can_manage }: Pro
                     </>
                 }
                 actions={
-                    can_manage &&
-                    invoice.status === 'open' && (
-                        <Button onClick={() => router.post(`/invoices/${invoice.id}/payment`)}>Mark paid</Button>
-                    )
+                    <>
+                        <a
+                            href={`/invoices/${invoice.id}/print`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="rounded-md border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50"
+                        >
+                            Print
+                        </a>
+                        {can_manage && invoice.status === 'open' && (
+                            <Button onClick={() => router.post(`/invoices/${invoice.id}/payment`)}>Mark paid</Button>
+                        )}
+                    </>
                 }
             />
             <Panel title="Line items" actions={<StatusBadge invoice={invoice} />}>

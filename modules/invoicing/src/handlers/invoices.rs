@@ -50,6 +50,7 @@ pub async fn index(Authenticated(user): Authenticated<User>) -> laravel::Result<
         "Invoicing/Index",
         props! {
             invoices,
+            monthly_revenue => crate::recurring::monthly_revenue().await?,
             can_create => user.can("invoicing.invoices.manage").await?,
         },
     ))

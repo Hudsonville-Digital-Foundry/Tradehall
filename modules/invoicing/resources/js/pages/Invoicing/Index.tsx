@@ -5,15 +5,39 @@ import AppLayout from '@/layouts/AppLayout';
 import { formatDate, formatMoney } from '@/lib/format';
 
 import StatusBadge from './StatusBadge';
-import type { Invoice } from './types';
+import { type Invoice, isOverdue } from './types';
 
-export default function InvoicesIndex({ invoices, can_create }: { invoices: Invoice[]; can_create: boolean }) {
+interface Props {
+    invoices: Invoice[];
+    monthly_revenue: string;
+    can_create: boolean;
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+    return (
+        <div className="rounded-lg border border-stone-200 bg-white px-4 py-3">
+            <div className="text-xs font-medium tracking-wide text-stone-500 uppercase">{label}</div>
+            <div className="mt-1 text-xl font-semibold text-stone-900">{value}</div>
+        </div>
+    );
+}
+
+export default function InvoicesIndex({ invoices, monthly_revenue, can_create }: Props) {
+    const open = invoices.filter((invoice) => invoice.status === 'open');
+    const outstanding = open.reduce((sum, invoice) => sum + Number(invoice.total), 0);
+    const overdue = open.filter(isOverdue);
+
     return (
         <AppLayout title="Invoices">
             <PageHeader
                 title="Invoices"
                 actions={can_create && <ButtonLink href="/invoices/create">New invoice</ButtonLink>}
             />
+            <div className="mb-6 grid gap-4 sm:grid-cols-3">
+                <Stat label="Recurring per month" value={formatMoney(monthly_revenue)} />
+                <Stat label="Outstanding" value={formatMoney(outstanding)} />
+                <Stat label="Overdue" value={`${overdue.length} invoice${overdue.length === 1 ? '' : 's'}`} />
+            </div>
             <Panel>
                 <Table headers={['Number', 'Client', 'Issued', 'Due', 'Status', 'Total']} empty="No invoices yet.">
                     {invoices.map((invoice) => (

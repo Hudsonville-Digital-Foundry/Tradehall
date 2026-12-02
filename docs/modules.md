@@ -1,6 +1,6 @@
 # Writing a Tradehall module
 
-A module is a Rust crate that plugs into Tradehall. It can add pages, database tables, permissions, sidebar entries, client tabs, and client portal pages, and it can reuse core's clients, users, permissions, and billing. `modules/timesheets` is the smallest complete example. Read it first.
+A module is a Rust crate that plugs into Tradehall. It can add pages, database tables, permissions, sidebar entries, client tabs, and client portal pages, and it can reuse core's clients, users, permissions, and billing. `modules/timesheets` is the smallest complete example. Read it first. `modules/projects` is a fuller one that also listens for another module's events.
 
 ## How modules load
 
@@ -47,8 +47,38 @@ impl Module for Timesheets {
 - **Routes.** Wrap them in `route.middleware(Authenticate).group(...)`. Put portal routes under `/portal/` and client tabs under `/clients/{client}/`.
 - **Tables.** Ship migrations in `database/migrations/` with a `build.rs` that reruns on changes (copy timesheets'). Name migration files with a timestamp after core's `2026_12_02_000000` so they run after the tables they reference.
 - **Billing.** Never write to invoicing's tables. Hand billable work to `tradehall_core::billing::record`, and invoicing will pick it up. The `source` you pass shows on the client's Invoices tab.
+- **Activity.** Record what happened to a client with `tradehall_core::activity::record`. Staff see every entry on the client page; set `visible_to_client` for entries the client should see on their portal home.
 - **Config.** Derive `laravel::config::Section` and call `config.discover(env!("CARGO_CRATE_NAME"), env)` in your provider's `config` hook. Fail fast on bad values in `boot`.
 - **Dependencies.** Depend on `laravel-rust` with `default-features = false` and only the features you use (`database`, `inertia`), plus `tradehall-core`.
+
+## Events
+
+Modules talk to each other through events, never through each other's tables. A module publishes its events in a public `events` module, and dispatches them from its domain functions, not its handlers, so every path that changes the data fires them:
+
+| Module | Events |
+| --- | --- |
+| Invoicing | `InvoiceIssued`, `InvoicePaid` |
+| Support | `TicketOpened`, `TicketReplied` (not fired for internal notes) |
+
+To react to another module's event, depend on its crate and write a `#[listener]`. Projects does this to mark milestones paid when their invoice is paid:
+
+```rust
+#[listener]
+pub async fn mark_milestones_paid(event: Event<InvoicePaid>) -> laravel::Result<()> {
+    delivery::mark_paid(&event.invoice.number).await
+}
+```
+
+Turn on listener discovery in your provider's `register` with `app.events().discover(env!("CARGO_CRATE_NAME"))`, or `app.discover(..)` if the crate also has console commands. A dependency on another module makes that module required, so only add one when your module has no reason to exist without it.
+
+Events dispatched inside a database transaction run their listeners after it commits. A listener's error is returned to whoever dispatched the event, so queue slow or fallible work such as email (`mail::to(..).queue(..)`) rather than sending it inline.
+
+## Email, printable pages, and schedules
+
+- **Email.** Write a `#[derive(Mailable)]` struct whose view lives in your crate's `resources/views/mail/`, register the views with `app.views().namespace("<id>", laravel::embed!("resources/views"))`, and name the view `<id>::mail.<name>`. `tradehall_core::models::Client::recipients` gives the addresses for a client: its portal contacts, or the client's own email when it has none.
+- **Standalone pages.** For something that isn't an Inertia page, such as invoicing's print view, return `view("<id>::<name>", data! { .. })`.
+- **Schedules.** Write a `#[command]` and schedule it in `register` with `app.schedule().command("<id>:<name>").daily_at("06:00")`. Keep the work in a plain `pub async fn` so tests call it directly, as `invoicing::recurring::issue_due` does.
+- Add `cargo::rerun-if-changed=resources/views` to `build.rs`, because the views are embedded at compile time.
 
 ## Pages
 

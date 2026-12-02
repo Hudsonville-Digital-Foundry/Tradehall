@@ -37,3 +37,12 @@ export interface UserSummary {
     name: string;
     email: string;
 }
+
+export interface Activity {
+    id: number;
+    module: string;
+    description: string;
+    url: string | null;
+    created_at: string;
+    user?: UserSummary | null;
+}
