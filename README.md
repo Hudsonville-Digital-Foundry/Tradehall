@@ -6,11 +6,12 @@ This is a proof of concept built on [Laravel for Rust](https://laravel.com/rust)
 
 ## What's in it
 
-- **Core** (`crates/core`): users, clients, roles and permissions, billing intake, and the module contract.
-- **Invoicing** (`modules/invoicing`): invoices with line items, recorded payments, and invoicing other modules' unbilled work.
-- **Support** (`modules/support`): tickets with threaded replies, internal notes, status, priority, and assignee.
+- **Core** (`crates/core`): users, clients, roles and permissions, billing intake, the client activity timeline, and the module contract.
+- **Invoicing** (`modules/invoicing`): invoices with line items, recorded payments, recurring invoices, a printable invoice page, email to clients when an invoice is issued or paid, and invoicing other modules' unbilled work.
+- **Support** (`modules/support`): tickets with threaded replies, internal notes, status, priority, and assignee. Replies email the other side.
+- **Projects** (`modules/projects`): client projects with a task board and fixed-fee milestones. Completing a milestone bills it, and paying that invoice marks it paid.
 - **Timesheets** (`modules/timesheets`): a small sample module that logs hours on a client and sends them to billing. It exists to prove a module can plug in without touching core or invoicing.
-- **Client portal**: client contacts log in to see their invoices and open or reply to tickets.
+- **Client portal**: client contacts log in to see recent activity, their invoices and projects, and to open or reply to tickets.
 
 Read [docs/modules.md](docs/modules.md) before writing a module.
 
@@ -30,12 +31,14 @@ cargo run                   # http://127.0.0.1:8000
 
 If you have the `laravel` CLI installed, `laravel dev` runs the server, a queue worker, and Vite together.
 
+Email goes through a queue, so run a worker (`cargo run -- queue:work`) to send it. The default `log` mailer writes each email to the log instead of sending it. Recurring invoices are issued by `invoicing:recur`, which the scheduler runs daily at 06:00 UTC; in production, add a cron entry that runs `schedule:run` every minute.
+
 Demo logins (password `password` for all of them):
 
 | Email | Who |
 | --- | --- |
 | `owner@tradehall.test` | Owner, every permission |
-| `tech@tradehall.test` | Technician: tickets, time, read-only invoices |
+| `tech@tradehall.test` | Technician: tickets, time, projects, read-only invoices |
 | `client@tradehall.test` | Portal contact at Lakeshore Insurance Agency |
 
 ## Checks
