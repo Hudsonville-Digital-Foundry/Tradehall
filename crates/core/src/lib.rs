@@ -10,7 +10,7 @@ pub mod modules;
 use laravel::container::Registrar;
 use laravel::foundation::ServiceProvider;
 
-pub use modules::{ClientTab, Manifest, Module, NavItem, Permission, Registry};
+pub use modules::{ClientTab, InvoiceAction, Manifest, Module, NavItem, Permission, Registry};
 
 pub struct CoreServiceProvider {
     registry: Registry,

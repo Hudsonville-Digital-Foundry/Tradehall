@@ -23,6 +23,7 @@ laravel-rust = { version = "0.1", features = ["database-postgres", "redis", "sqs
 tradehall-core.workspace = true
 tradehall-invoicing = { path = "modules/invoicing" }
 tradehall-projects = { path = "modules/projects" }
+tradehall-stripe = { path = "modules/stripe" }
 tradehall-support = { path = "modules/support" }
 tradehall-timesheets = { path = "modules/timesheets" }
 mimalloc = "0.1"

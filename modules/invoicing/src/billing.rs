@@ -99,7 +99,13 @@ pub async fn invoice_unbilled(client_id: i64, issued_on: Date) -> laravel::Resul
     .await
 }
 
+/// Records that the invoice is paid. Paying an invoice twice changes nothing, so payment providers
+/// may call this from both their return page and their webhook.
 pub async fn mark_paid(invoice: &mut Invoice) -> laravel::Result<()> {
+    if invoice.is_paid() {
+        return Ok(());
+    }
+
     update!(invoice {
         status: Status::Paid,
         paid_at: laravel::now(),

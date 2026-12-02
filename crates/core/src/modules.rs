@@ -33,6 +33,18 @@ pub trait Module: Send + Sync + 'static {
     fn client_tabs(&self) -> Vec<ClientTab> {
         Vec::new()
     }
+
+    /// Buttons on an unpaid invoice in the client portal, such as a payment provider's "Pay now".
+    /// `{invoice}` in a path becomes the invoice's ID. The button posts to that path.
+    fn invoice_actions(&self) -> Vec<InvoiceAction> {
+        Vec::new()
+    }
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct InvoiceAction {
+    pub label: &'static str,
+    pub path: &'static str,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -101,6 +113,17 @@ impl Registry {
         };
 
         permitted(user, items, |item| item.permission).await
+    }
+
+    pub fn invoice_actions_for(&self, invoice_id: i64) -> Vec<ResolvedTab> {
+        self.modules
+            .iter()
+            .flat_map(|module| module.invoice_actions())
+            .map(|action| ResolvedTab {
+                label: action.label,
+                href: action.path.replace("{invoice}", &invoice_id.to_string()),
+            })
+            .collect()
     }
 
     pub async fn client_tabs_for(&self, user: &User, client_id: i64) -> laravel::Result<Vec<ResolvedTab>> {
