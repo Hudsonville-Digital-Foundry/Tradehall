@@ -52,7 +52,9 @@ export default function ProjectsShow({ project, client, tasks, milestones, staff
                 }
             />
 
-            {project.description && <p className="mb-6 max-w-3xl text-sm whitespace-pre-line text-stone-600">{project.description}</p>}
+            {project.description && (
+                <p className="mb-6 max-w-3xl text-sm whitespace-pre-line text-stone-600">{project.description}</p>
+            )}
 
             <div className="grid gap-4 md:grid-cols-3">
                 {columns.map((column) => {
@@ -151,7 +153,11 @@ export default function ProjectsShow({ project, client, tasks, milestones, staff
                                         <Button
                                             variant="secondary"
                                             onClick={() =>
-                                                router.post(`/milestones/${milestone.id}/completion`, {}, { preserveScroll: true })
+                                                router.post(
+                                                    `/milestones/${milestone.id}/completion`,
+                                                    {},
+                                                    { preserveScroll: true },
+                                                )
                                             }
                                         >
                                             {Number(milestone.amount) > 0 ? 'Complete and bill' : 'Complete'}
@@ -175,7 +181,12 @@ export default function ProjectsShow({ project, client, tasks, milestones, staff
                                         <input name="name" className={inputClass} />
                                     </Field>
                                     <Field label="Fee" error={errors.amount}>
-                                        <input name="amount" inputMode="decimal" placeholder="0.00" className={inputClass} />
+                                        <input
+                                            name="amount"
+                                            inputMode="decimal"
+                                            placeholder="0.00"
+                                            className={inputClass}
+                                        />
                                     </Field>
                                     <Field label="Due" error={errors.due_on}>
                                         <input type="date" name="due_on" className={inputClass} />

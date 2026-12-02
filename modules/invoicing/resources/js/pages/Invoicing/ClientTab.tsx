@@ -80,7 +80,9 @@ export default function ClientInvoices({ client, invoices, unbilled, recurring, 
                                 <Cell>
                                     {plan.description}
                                     {plan.ends_on && (
-                                        <span className="block text-xs text-stone-500">Ends {formatDate(plan.ends_on)}</span>
+                                        <span className="block text-xs text-stone-500">
+                                            Ends {formatDate(plan.ends_on)}
+                                        </span>
                                     )}
                                 </Cell>
                                 <Cell>{formatDate(plan.next_on)}</Cell>

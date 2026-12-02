@@ -34,5 +34,7 @@ export const columns: { status: Task['status']; label: string }[] = [
 ];
 
 export function progress(tasks: Task[]): number {
-    return tasks.length === 0 ? 0 : Math.round((tasks.filter((task) => task.status === 'done').length / tasks.length) * 100);
+    return tasks.length === 0
+        ? 0
+        : Math.round((tasks.filter((task) => task.status === 'done').length / tasks.length) * 100);
 }

@@ -69,7 +69,11 @@ export default function RecurringCreate({ client, starts_on }: { client: Client;
                         </Field>
                     </div>
 
-                    <LineEditor lines={form.data.lines} errors={errors} onChange={(lines) => form.setData('lines', lines)} />
+                    <LineEditor
+                        lines={form.data.lines}
+                        errors={errors}
+                        onChange={(lines) => form.setData('lines', lines)}
+                    />
 
                     <Field label="Notes on each invoice" error={errors.notes}>
                         <textarea

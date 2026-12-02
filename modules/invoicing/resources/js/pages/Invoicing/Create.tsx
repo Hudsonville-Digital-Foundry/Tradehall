@@ -69,7 +69,11 @@ export default function InvoicesCreate({ clients, client_id, issued_on, due_on }
                         </Field>
                     </div>
 
-                    <LineEditor lines={form.data.lines} errors={errors} onChange={(lines) => form.setData('lines', lines)} />
+                    <LineEditor
+                        lines={form.data.lines}
+                        errors={errors}
+                        onChange={(lines) => form.setData('lines', lines)}
+                    />
 
                     <Field label="Notes" error={errors.notes}>
                         <textarea

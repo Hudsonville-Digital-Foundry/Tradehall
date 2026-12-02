@@ -14,7 +14,7 @@ use laravel::container::Registrar;
 use laravel::foundation::ServiceProvider;
 use tradehall_core::{ClientTab, Manifest, Module, NavItem, Permission};
 
-use crate::handlers::{client_invoices, invoices, payments, portal, recurring_invoices};
+use crate::handlers::{client_invoices, invoices, payments, portal, printable, recurring_invoices};
 
 pub struct Invoicing;
 
@@ -82,6 +82,7 @@ impl ServiceProvider for Invoicing {
                 route.get("/invoices/create", invoices::create);
                 route.post("/invoices", invoices::store);
                 route.get("/invoices/{invoice}", invoices::show);
+                route.get("/invoices/{invoice}/print", printable::show);
                 route.post("/invoices/{invoice}/payment", payments::store);
 
                 route.get("/clients/{client}/invoices", client_invoices::index);

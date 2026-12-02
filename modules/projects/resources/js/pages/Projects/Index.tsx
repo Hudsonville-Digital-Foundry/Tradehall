@@ -19,7 +19,10 @@ export default function ProjectsIndex({ projects, can_manage }: { projects: Proj
                     {projects.map((project) => (
                         <tr key={project.id}>
                             <Cell>
-                                <Link href={`/projects/${project.id}`} className="font-medium text-amber-800 hover:underline">
+                                <Link
+                                    href={`/projects/${project.id}`}
+                                    className="font-medium text-amber-800 hover:underline"
+                                >
                                     {project.name}
                                 </Link>
                             </Cell>

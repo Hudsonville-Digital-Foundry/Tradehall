@@ -12,6 +12,16 @@ export default function PortalInvoice({ invoice, lines }: { invoice: Invoice; li
             <PageHeader
                 title={invoice.number}
                 description={`Issued ${formatDate(invoice.issued_on)} · Due ${formatDate(invoice.due_on)}`}
+                actions={
+                    <a
+                        href={`/invoices/${invoice.id}/print`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="rounded-md border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50"
+                    >
+                        Print or download
+                    </a>
+                }
             />
             <Panel title="Line items" actions={<StatusBadge invoice={invoice} />}>
                 <LinesTable invoice={invoice} lines={lines} />
