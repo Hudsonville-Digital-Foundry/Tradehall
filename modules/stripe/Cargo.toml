@@ -1,0 +1,16 @@
+[package]
+name = "tradehall-stripe"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+publish = false
+
+[dependencies]
+hex = "0.4"
+hmac = "0.13"
+laravel-rust = { workspace = true, features = ["database", "inertia"] }
+serde.workspace = true
+serde_json.workspace = true
+sha2 = "0.11"
+tradehall-core.workspace = true
+tradehall-invoicing = { path = "../invoicing" }

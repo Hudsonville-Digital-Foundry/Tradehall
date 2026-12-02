@@ -23,6 +23,8 @@ pub fn configure() -> ApplicationBuilder {
             ("SEARCH_ENGINE", "database"),
             ("SESSION_DRIVER", "memory"),
             ("SMS_SENDER", "log"),
+            ("STRIPE_SECRET", "sk_test_tradehall"),
+            ("STRIPE_WEBHOOK_SECRET", "whsec_tradehall"),
             ("WORKFLOW_STORE", "memory"),
         ])
         .refresh_database()

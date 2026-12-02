@@ -51,6 +51,10 @@ impl Module for Timesheets {
 - **Config.** Derive `laravel::config::Section` and call `config.discover(env!("CARGO_CRATE_NAME"), env)` in your provider's `config` hook. Fail fast on bad values in `boot`.
 - **Dependencies.** Depend on `laravel-rust` with `default-features = false` and only the features you use (`database`, `inertia`), plus `tradehall-core`.
 
+## Payment providers
+
+A payment provider is a module that adds `invoice_actions`, buttons on an unpaid invoice in the client portal. Each button posts to the provider's own route, with `{invoice}` replaced by the invoice's ID. When the money arrives, the provider calls `tradehall_invoicing::billing::mark_paid`, which fires `InvoicePaid` and does nothing if the invoice is already paid, so call it from both a return page and a webhook. `modules/stripe` is the example.
+
 ## Events
 
 Modules talk to each other through events, never through each other's tables. A module publishes its events in a public `events` module, and dispatches them from its domain functions, not its handlers, so every path that changes the data fires them:

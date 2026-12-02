@@ -1,5 +1,6 @@
 use laravel::inertia::{self, Page, props};
 use laravel::prelude::*;
+use tradehall_core::Registry;
 use tradehall_core::models::User;
 
 use crate::models::Invoice;
@@ -24,6 +25,14 @@ pub async fn show(Authenticated(user): Authenticated<User>, invoice: Invoice) ->
     }
 
     let lines = invoice.lines().get().await?;
+    let actions = if invoice.is_paid() {
+        Vec::new()
+    } else {
+        laravel::resolve::<Registry>().await?.invoice_actions_for(invoice.id)
+    };
 
-    Ok(inertia::render("Invoicing/Portal/Show", props! { invoice, lines }))
+    Ok(inertia::render(
+        "Invoicing/Portal/Show",
+        props! { invoice, lines, actions },
+    ))
 }
