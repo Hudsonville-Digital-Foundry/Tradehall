@@ -4,13 +4,17 @@ use laravel::numeric::Decimal;
 use laravel::prelude::*;
 use tradehall_core::billing::{self, NewItem};
 use tradehall_invoicing::billing::{self as invoicing, Draft, Line};
+use tradehall_invoicing::models::Interval;
+use tradehall_invoicing::recurring::{self, Plan, PlanLine};
+use tradehall_projects::delivery;
+use tradehall_projects::models::{Milestone, Project, Task, TaskStatus};
 use tradehall_support::conversation;
 use tradehall_support::models::Priority;
 
 use crate::models::{Client, Role, RolePermission, User};
 
 /// Demo data: an owner, a technician, three clients with portal contacts, and some work.
-#[seeder(default, without_events)]
+#[seeder(default)]
 pub async fn database() -> laravel::Result<()> {
     let owner_role = role("Owner", &["*"]).await?;
     let technician_role = role(
@@ -21,6 +25,8 @@ pub async fn database() -> laravel::Result<()> {
             "support.tickets.manage",
             "timesheets.time.log",
             "invoicing.invoices.view",
+            "projects.projects.view",
+            "projects.projects.manage",
         ],
     )
     .await?;
@@ -32,7 +38,7 @@ pub async fn database() -> laravel::Result<()> {
     })
     .await?;
 
-    create!(User::factory() {
+    let technician = create!(User::factory() {
         name: "Theo Technician",
         email: "tech@tradehall.test",
         role_id: technician_role.id,
@@ -121,6 +127,62 @@ pub async fn database() -> laravel::Result<()> {
         "Opened on the bakery's behalf after their call.".to_owned(),
         Priority::Normal,
     )
+    .await?;
+
+    recurring::start(Plan {
+        client_id: agency.id,
+        interval: Interval::Monthly,
+        starts_on: today.first_of_month().checked_add(1.month())?,
+        ends_on: None,
+        due_days: 15,
+        notes: Some("Monthly managed IT plan.".to_owned()),
+        lines: vec![PlanLine {
+            description: "Managed IT, 8 workstations".to_owned(),
+            quantity: decimal("8"),
+            unit_price: decimal("45.00"),
+        }],
+    })
+    .await?;
+
+    let project = create!(Project {
+        client_id: bakery.id,
+        name: "Point-of-sale and Wi-Fi refresh",
+        description: "Replace the old register with a tablet POS and split guest Wi-Fi from the shop network.",
+        due_on: today.checked_add(21.days())?,
+    })
+    .await?;
+
+    for (title, status, visible_to_client) in [
+        ("Site survey", TaskStatus::Done, true),
+        ("Order access points", TaskStatus::Done, true),
+        ("Install access points", TaskStatus::Doing, true),
+        ("Configure guest network", TaskStatus::Todo, true),
+        ("Confirm margin on hardware quote", TaskStatus::Todo, false),
+    ] {
+        create!(Task {
+            project_id: project.id,
+            title,
+            status,
+            assignee_id: technician.id,
+            visible_to_client,
+        })
+        .await?;
+    }
+
+    let mut survey = create!(Milestone {
+        project_id: project.id,
+        name: "Site survey and design",
+        amount: decimal("350.00"),
+    })
+    .await?;
+    delivery::complete_milestone(&mut survey, &owner).await?;
+
+    create!(Milestone {
+        project_id: project.id,
+        name: "Network installed",
+        amount: decimal("1200.00"),
+        due_on: today.checked_add(14.days())?,
+    })
     .await?;
 
     Ok(())

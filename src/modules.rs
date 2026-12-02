@@ -10,6 +10,7 @@ pub fn install(providers: &mut Providers) {
         providers,
         [
             tradehall_invoicing::Invoicing,
+            tradehall_projects::Projects,
             tradehall_support::Support,
             tradehall_timesheets::Timesheets,
         ]

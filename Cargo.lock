@@ -4362,6 +4362,7 @@ dependencies = [
  "tracing",
  "tradehall-core",
  "tradehall-invoicing",
+ "tradehall-projects",
  "tradehall-support",
  "tradehall-timesheets",
 ]
@@ -4383,6 +4384,17 @@ dependencies = [
  "serde",
  "serde_json",
  "tradehall-core",
+]
+
+[[package]]
+name = "tradehall-projects"
+version = "0.1.0"
+dependencies = [
+ "laravel-rust",
+ "serde",
+ "serde_json",
+ "tradehall-core",
+ "tradehall-invoicing",
 ]
 
 [[package]]

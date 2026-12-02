@@ -1,0 +1,194 @@
+import { Form, Link, router } from '@inertiajs/react';
+
+import { Badge, Button, Cell, Field, PageHeader, Panel, Table, inputClass } from '@/components/ui';
+import AppLayout from '@/layouts/AppLayout';
+import { formatDate, formatMoney } from '@/lib/format';
+import type { Client, UserSummary } from '@/types';
+
+import { MilestoneBadge, ProjectBadge } from './Badges';
+import { type Milestone, type Project, type Task, columns, progress } from './types';
+
+interface Props {
+    project: Project;
+    client: Client;
+    tasks: Task[];
+    milestones: Milestone[];
+    staff: UserSummary[];
+    can_manage: boolean;
+}
+
+export default function ProjectsShow({ project, client, tasks, milestones, staff, can_manage }: Props) {
+    const moveTask = (task: Task, status: Task['status']) =>
+        router.patch(`/tasks/${task.id}`, { status }, { preserveScroll: true });
+
+    return (
+        <AppLayout title={project.name}>
+            <PageHeader
+                title={project.name}
+                description={
+                    <>
+                        <Link href={`/clients/${client.id}/projects`} className="hover:underline">
+                            {client.name}
+                        </Link>
+                        {project.due_on && <> · due {formatDate(project.due_on)}</>} · {progress(tasks)}% done
+                    </>
+                }
+                actions={
+                    <div className="flex items-center gap-3">
+                        <ProjectBadge project={project} />
+                        {can_manage && (
+                            <Button
+                                variant="secondary"
+                                onClick={() =>
+                                    router.patch(`/projects/${project.id}`, {
+                                        status: project.status === 'active' ? 'completed' : 'active',
+                                    })
+                                }
+                            >
+                                {project.status === 'active' ? 'Mark completed' : 'Reopen'}
+                            </Button>
+                        )}
+                    </div>
+                }
+            />
+
+            {project.description && <p className="mb-6 max-w-3xl text-sm whitespace-pre-line text-stone-600">{project.description}</p>}
+
+            <div className="grid gap-4 md:grid-cols-3">
+                {columns.map((column) => {
+                    const columnTasks = tasks.filter((task) => task.status === column.status);
+
+                    return (
+                        <Panel key={column.status} title={`${column.label} (${columnTasks.length})`}>
+                            <ul className="space-y-2">
+                                {columnTasks.map((task) => (
+                                    <li key={task.id} className="rounded-md border border-stone-200 p-3 text-sm">
+                                        <div className="font-medium">{task.title}</div>
+                                        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-stone-500">
+                                            {task.assignee && <span>{task.assignee.name}</span>}
+                                            {task.due_on && <span>Due {formatDate(task.due_on)}</span>}
+                                            {!task.visible_to_client && <Badge>Internal</Badge>}
+                                        </div>
+                                        {can_manage && (
+                                            <div className="mt-2 flex gap-2">
+                                                {columns
+                                                    .filter((other) => other.status !== task.status)
+                                                    .map((other) => (
+                                                        <button
+                                                            key={other.status}
+                                                            type="button"
+                                                            className="text-xs text-amber-800 hover:underline"
+                                                            onClick={() => moveTask(task, other.status)}
+                                                        >
+                                                            {other.label}
+                                                        </button>
+                                                    ))}
+                                            </div>
+                                        )}
+                                    </li>
+                                ))}
+                                {columnTasks.length === 0 && <li className="text-sm text-stone-400">Nothing here.</li>}
+                            </ul>
+                        </Panel>
+                    );
+                })}
+            </div>
+
+            {can_manage && (
+                <div className="mt-6">
+                    <Panel title="Add a task">
+                        <Form
+                            action={`/projects/${project.id}/tasks`}
+                            method="post"
+                            resetOnSuccess
+                            options={{ preserveScroll: true }}
+                            className="grid gap-3 md:grid-cols-[1fr_12rem_10rem_auto_auto] md:items-end"
+                        >
+                            {({ errors, processing }) => (
+                                <>
+                                    <Field label="Task" error={errors.title}>
+                                        <input name="title" className={inputClass} />
+                                    </Field>
+                                    <Field label="Assignee" error={errors.assignee_id}>
+                                        <select name="assignee_id" defaultValue="" className={inputClass}>
+                                            <option value="">Nobody</option>
+                                            {staff.map((user) => (
+                                                <option key={user.id} value={user.id}>
+                                                    {user.name}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </Field>
+                                    <Field label="Due" error={errors.due_on}>
+                                        <input type="date" name="due_on" className={inputClass} />
+                                    </Field>
+                                    <label className="flex items-center gap-2 pb-2 text-sm text-stone-700">
+                                        <input type="checkbox" name="internal" value="true" /> Staff only
+                                    </label>
+                                    <Button type="submit" disabled={processing}>
+                                        Add
+                                    </Button>
+                                </>
+                            )}
+                        </Form>
+                    </Panel>
+                </div>
+            )}
+
+            <div className="mt-6">
+                <Panel title="Milestones">
+                    <Table headers={['Milestone', 'Due', 'Fee', 'Status', '']} empty="No milestones yet.">
+                        {milestones.map((milestone) => (
+                            <tr key={milestone.id}>
+                                <Cell>{milestone.name}</Cell>
+                                <Cell>{milestone.due_on ? formatDate(milestone.due_on) : 'None'}</Cell>
+                                <Cell>{Number(milestone.amount) > 0 ? formatMoney(milestone.amount) : 'None'}</Cell>
+                                <Cell>
+                                    <MilestoneBadge milestone={milestone} />
+                                </Cell>
+                                <Cell className="text-right">
+                                    {can_manage && !milestone.completed_at && (
+                                        <Button
+                                            variant="secondary"
+                                            onClick={() =>
+                                                router.post(`/milestones/${milestone.id}/completion`, {}, { preserveScroll: true })
+                                            }
+                                        >
+                                            {Number(milestone.amount) > 0 ? 'Complete and bill' : 'Complete'}
+                                        </Button>
+                                    )}
+                                </Cell>
+                            </tr>
+                        ))}
+                    </Table>
+                    {can_manage && (
+                        <Form
+                            action={`/projects/${project.id}/milestones`}
+                            method="post"
+                            resetOnSuccess
+                            options={{ preserveScroll: true }}
+                            className="mt-4 grid gap-3 border-t border-stone-100 pt-4 md:grid-cols-[1fr_9rem_10rem_auto] md:items-end"
+                        >
+                            {({ errors, processing }) => (
+                                <>
+                                    <Field label="New milestone" error={errors.name}>
+                                        <input name="name" className={inputClass} />
+                                    </Field>
+                                    <Field label="Fee" error={errors.amount}>
+                                        <input name="amount" inputMode="decimal" placeholder="0.00" className={inputClass} />
+                                    </Field>
+                                    <Field label="Due" error={errors.due_on}>
+                                        <input type="date" name="due_on" className={inputClass} />
+                                    </Field>
+                                    <Button type="submit" disabled={processing}>
+                                        Add
+                                    </Button>
+                                </>
+                            )}
+                        </Form>
+                    )}
+                </Panel>
+            </div>
+        </AppLayout>
+    );
+}
