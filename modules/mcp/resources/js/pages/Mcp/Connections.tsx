@@ -46,7 +46,9 @@ export default function Connections({ endpoint, connections }: { endpoint: strin
                                     <Badge>{connection.client_id ? 'App (OAuth)' : 'Personal token'}</Badge>
                                 </Cell>
                                 <Cell>
-                                    {connection.last_used_at ? new Date(connection.last_used_at).toLocaleString() : 'Never'}
+                                    {connection.last_used_at
+                                        ? new Date(connection.last_used_at).toLocaleString()
+                                        : 'Never'}
                                 </Cell>
                                 <Cell className="text-right">
                                     <Button
@@ -67,7 +69,11 @@ export default function Connections({ endpoint, connections }: { endpoint: strin
                             <>
                                 <div className="flex-1">
                                     <Field label="Name" error={errors.name}>
-                                        <input name="name" placeholder="Claude Code on my laptop" className={inputClass} />
+                                        <input
+                                            name="name"
+                                            placeholder="Claude Code on my laptop"
+                                            className={inputClass}
+                                        />
                                     </Field>
                                 </div>
                                 <Button type="submit" disabled={processing}>

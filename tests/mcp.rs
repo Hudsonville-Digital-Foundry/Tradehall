@@ -292,7 +292,7 @@ async fn unknown_redirects_and_client_contacts_are_refused(app: Application) -> 
     let client_id = registered["client_id"].as_str().expect("a client id").to_owned();
     let challenge = oauth::pkce_challenge("verifier-verifier-verifier-verifier-verifier");
 
-    app.get(&format!(
+    app.get(format!(
         "/oauth/authorize?response_type=code&client_id={client_id}&redirect_uri=https%3A%2F%2Fevil.example%2Fcb&code_challenge={challenge}&code_challenge_method=S256"
     ))
     .acting_as(&user)
@@ -301,7 +301,7 @@ async fn unknown_redirects_and_client_contacts_are_refused(app: Application) -> 
     .assert_inertia()
     .has("problem");
 
-    app.get(&format!(
+    app.get(format!(
         "/oauth/authorize?response_type=code&client_id={client_id}&redirect_uri=https%3A%2F%2Fclaude.ai%2Fapi%2Fmcp%2Fauth_callback&code_challenge={challenge}&code_challenge_method=S256"
     ))
     .acting_as(&contact)

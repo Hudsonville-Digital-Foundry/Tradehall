@@ -9,6 +9,7 @@ pub fn install(providers: &mut Providers) {
     tradehall_core::install!(
         providers,
         [
+            tradehall_agents::Agents,
             tradehall_invoicing::Invoicing,
             tradehall_mcp::Mcp,
             tradehall_projects::Projects,

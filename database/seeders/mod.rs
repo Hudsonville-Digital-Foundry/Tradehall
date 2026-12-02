@@ -2,6 +2,8 @@ use laravel::db::seeder;
 use laravel::model::create;
 use laravel::numeric::Decimal;
 use laravel::prelude::*;
+use tradehall_agents::models::{Agent, AgentTool};
+use tradehall_agents::presets;
 use tradehall_core::billing::{self, NewItem};
 use tradehall_invoicing::billing::{self as invoicing, Draft, Line};
 use tradehall_invoicing::models::Interval;
@@ -185,7 +187,58 @@ pub async fn database() -> laravel::Result<()> {
     })
     .await?;
 
+    let agent_role = role(
+        "Support agent",
+        &[
+            "clients.view",
+            "clients.manage",
+            "support.tickets.view",
+            "support.tickets.manage",
+            "invoicing.invoices.view",
+            "projects.projects.view",
+        ],
+    )
+    .await?;
+
+    for key in ["support", "intake"] {
+        agent_from_preset(key, &agent_role).await?;
+    }
+
     Ok(())
+}
+
+/// Agents stay idle until ANTHROPIC_API_KEY is set.
+async fn agent_from_preset(key: &str, role: &Role) -> laravel::Result<Agent> {
+    let preset = presets::all()
+        .into_iter()
+        .find(|preset| preset.key == key)
+        .expect("a preset");
+
+    let account = create!(User::factory() {
+        name: preset.name,
+        email: format!("{key}-agent@agents.tradehall.invalid"),
+        password: laravel::str::random(48),
+        role_id: role.id,
+    })
+    .await?;
+
+    let tools: Vec<AgentTool> = preset.tools;
+    let tools = laravel::db::Json(tools);
+    let signals = laravel::db::Json(preset.signals.iter().map(|key| (*key).to_owned()).collect::<Vec<_>>());
+
+    create!(Agent {
+        name: preset.name,
+        description: preset.description,
+        user_id: account.id,
+        model: tradehall_agents::claude::DEFAULT_MODEL,
+        effort: "medium",
+        instructions: preset.instructions,
+        tools,
+        signals,
+        intake_key: preset.intake.then(|| format!("demo-{key}")),
+        active: true,
+    })
+    .await
 }
 
 async fn role(name: &str, permissions: &[&str]) -> laravel::Result<Role> {
