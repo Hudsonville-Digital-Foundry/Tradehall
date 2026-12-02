@@ -1,0 +1,35 @@
+import '../css/app.css';
+import { createInertiaApp, router } from '@inertiajs/react';
+import type { ComponentType } from 'react';
+
+type PageModule = { default: ComponentType };
+
+// Core pages live in resources/js/pages; each module ships its own under modules/<id>/resources/js/pages...
+const pages = import.meta.glob<PageModule>(['./pages/**/*.tsx', '../../modules/*/resources/js/pages/**/*.tsx']);
+
+function resolve(name: string) {
+    const page =
+        pages[`./pages/${name}.tsx`] ??
+        Object.entries(pages).find(([path]) => path.endsWith(`/resources/js/pages/${name}.tsx`))?.[1];
+
+    if (!page) {
+        throw new Error(`Page not found: ${name}`);
+    }
+
+    return page().then((module) => module.default);
+}
+
+void createInertiaApp({
+    serverHead: true,
+    resolve,
+    progress: {
+        color: '#b45309',
+    },
+});
+
+if (import.meta.env.DEV && typeof document !== 'undefined') {
+    document.addEventListener('laravel:restarted', (event) => {
+        event.preventDefault();
+        router.reload();
+    });
+}

@@ -1,0 +1,24 @@
+export interface Invoice {
+    id: number;
+    client_id: number;
+    number: string;
+    status: 'open' | 'paid';
+    issued_on: string;
+    due_on: string;
+    notes: string | null;
+    total: string;
+    paid_at: string | null;
+    client?: { id: number; name: string };
+}
+
+export interface InvoiceLine {
+    id: number;
+    description: string;
+    quantity: string;
+    unit_price: string;
+    amount: string;
+}
+
+export function isOverdue(invoice: Invoice): boolean {
+    return invoice.status === 'open' && new Date(`${invoice.due_on}T23:59:59`) < new Date();
+}

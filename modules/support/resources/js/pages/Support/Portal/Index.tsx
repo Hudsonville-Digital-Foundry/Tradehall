@@ -1,0 +1,42 @@
+import { Link } from '@inertiajs/react';
+
+import { ButtonLink, Cell, PageHeader, Panel, Table } from '@/components/ui';
+import AppLayout from '@/layouts/AppLayout';
+import { formatDateTime } from '@/lib/format';
+
+import { StatusBadge } from '../Badges';
+import type { Status, Ticket } from '../types';
+
+const portalLabels: Record<Status, string> = {
+    open: 'Waiting on us',
+    waiting: 'Waiting on you',
+    closed: 'Closed',
+};
+
+export default function PortalTickets({ tickets }: { tickets: Ticket[] }) {
+    return (
+        <AppLayout title="Support">
+            <PageHeader title="Support" actions={<ButtonLink href="/portal/tickets/create">New request</ButtonLink>} />
+            <Panel>
+                <Table headers={['Subject', 'Status', 'Opened']} empty="No requests yet.">
+                    {tickets.map((ticket) => (
+                        <tr key={ticket.id}>
+                            <Cell>
+                                <Link
+                                    href={`/portal/tickets/${ticket.id}`}
+                                    className="font-medium text-amber-800 hover:underline"
+                                >
+                                    {ticket.subject}
+                                </Link>
+                            </Cell>
+                            <Cell>
+                                <StatusBadge status={ticket.status} label={portalLabels[ticket.status]} />
+                            </Cell>
+                            <Cell className="text-stone-500">{formatDateTime(ticket.created_at)}</Cell>
+                        </tr>
+                    ))}
+                </Table>
+            </Panel>
+        </AppLayout>
+    );
+}
