@@ -1,0 +1,156 @@
+//! The module contract.
+//!
+//! A module is a crate that exposes one unit struct implementing both Laravel's
+//! [`ServiceProvider`](laravel::foundation::ServiceProvider), for its routes, migrations, and
+//! services, and [`Module`], which tells Tradehall how to present it. Applications install modules
+//! with [`install!`](crate::install).
+
+use std::sync::Arc;
+
+use serde::Serialize;
+
+use crate::models::User;
+
+pub trait Module: Send + Sync + 'static {
+    fn manifest(&self) -> Manifest;
+
+    /// Permission keys the module checks, so accounts can grant them to roles.
+    fn permissions(&self) -> Vec<Permission> {
+        Vec::new()
+    }
+
+    /// Entries for the staff sidebar.
+    fn navigation(&self) -> Vec<NavItem> {
+        Vec::new()
+    }
+
+    /// Entries for the client portal's sidebar.
+    fn portal_navigation(&self) -> Vec<NavItem> {
+        Vec::new()
+    }
+
+    /// Tabs on a client's page. `{client}` in a tab's path becomes the client's ID.
+    fn client_tabs(&self) -> Vec<ClientTab> {
+        Vec::new()
+    }
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct Manifest {
+    pub id: &'static str,
+    pub name: &'static str,
+    pub version: &'static str,
+    pub description: &'static str,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct Permission {
+    pub key: &'static str,
+    pub label: &'static str,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct NavItem {
+    pub label: &'static str,
+    pub href: &'static str,
+    #[serde(skip)]
+    pub permission: Option<&'static str>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct ClientTab {
+    pub label: &'static str,
+    pub path: &'static str,
+    #[serde(skip)]
+    pub permission: Option<&'static str>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct ResolvedTab {
+    pub label: &'static str,
+    pub href: String,
+}
+
+/// Every module the application installed, in install order.
+#[derive(Clone, Default)]
+pub struct Registry {
+    modules: Vec<Arc<dyn Module>>,
+}
+
+impl Registry {
+    pub fn push(&mut self, module: impl Module) {
+        self.modules.push(Arc::new(module));
+    }
+
+    pub fn manifests(&self) -> Vec<Manifest> {
+        self.modules.iter().map(|module| module.manifest()).collect()
+    }
+
+    pub fn permissions(&self) -> Vec<Permission> {
+        self.modules.iter().flat_map(|module| module.permissions()).collect()
+    }
+
+    pub async fn navigation_for(&self, user: &User) -> laravel::Result<Vec<NavItem>> {
+        let items = if user.is_staff() {
+            self.modules.iter().flat_map(|module| module.navigation()).collect()
+        } else {
+            self.modules
+                .iter()
+                .flat_map(|module| module.portal_navigation())
+                .collect()
+        };
+
+        permitted(user, items, |item| item.permission).await
+    }
+
+    pub async fn client_tabs_for(&self, user: &User, client_id: i64) -> laravel::Result<Vec<ResolvedTab>> {
+        let tabs = self.modules.iter().flat_map(|module| module.client_tabs()).collect();
+
+        Ok(permitted(user, tabs, |tab| tab.permission)
+            .await?
+            .into_iter()
+            .map(|tab| ResolvedTab {
+                label: tab.label,
+                href: tab.path.replace("{client}", &client_id.to_string()),
+            })
+            .collect())
+    }
+}
+
+async fn permitted<T>(
+    user: &User,
+    items: Vec<T>,
+    permission: impl Fn(&T) -> Option<&'static str>,
+) -> laravel::Result<Vec<T>> {
+    let mut allowed = Vec::with_capacity(items.len());
+
+    for item in items {
+        let visible = match permission(&item) {
+            Some(key) => user.can(key).await?,
+            None => true,
+        };
+
+        if visible {
+            allowed.push(item);
+        }
+    }
+
+    Ok(allowed)
+}
+
+/// Installs Tradehall's core and the given modules into an application.
+///
+/// ```ignore
+/// .with_providers(|providers| {
+///     tradehall_core::install!(providers, [tradehall_invoicing::Invoicing, tradehall_support::Support]);
+/// })
+/// ```
+#[macro_export]
+macro_rules! install {
+    ($providers:expr, [$($module:path),* $(,)?]) => {{
+        let mut registry = $crate::modules::Registry::default();
+        $( registry.push($module); )*
+        $providers.add($crate::CoreServiceProvider::new(registry));
+        $( $providers.add($module); )*
+    }};
+}

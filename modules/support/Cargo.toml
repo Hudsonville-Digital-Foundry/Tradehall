@@ -1,0 +1,12 @@
+[package]
+name = "tradehall-support"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+publish = false
+
+[dependencies]
+laravel-rust = { workspace = true, features = ["database", "inertia"] }
+serde.workspace = true
+serde_json.workspace = true
+tradehall-core.workspace = true

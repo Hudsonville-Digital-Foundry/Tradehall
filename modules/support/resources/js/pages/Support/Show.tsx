@@ -1,0 +1,116 @@
+import { Form, Link } from '@inertiajs/react';
+
+import { Button, Field, PageHeader, Panel, inputClass } from '@/components/ui';
+import AppLayout from '@/layouts/AppLayout';
+import { titleCase } from '@/lib/format';
+import type { Client, UserSummary } from '@/types';
+
+import { PriorityBadge, StatusBadge } from './Badges';
+import Thread from './Thread';
+import { type Reply, type Ticket, priorities, statusLabels } from './types';
+
+interface Props {
+    ticket: Ticket;
+    client: Client;
+    replies: Reply[];
+    staff: UserSummary[];
+    can_manage: boolean;
+}
+
+export default function TicketsShow({ ticket, client, replies, staff, can_manage }: Props) {
+    return (
+        <AppLayout title={ticket.subject}>
+            <PageHeader
+                title={ticket.subject}
+                description={
+                    <Link href={`/clients/${client.id}/tickets`} className="text-amber-800 hover:underline">
+                        {client.name}
+                    </Link>
+                }
+                actions={
+                    <>
+                        <PriorityBadge priority={ticket.priority} />
+                        <StatusBadge status={ticket.status} label={statusLabels[ticket.status]} />
+                    </>
+                }
+            />
+            <div className="grid gap-6 lg:grid-cols-[1fr_18rem]">
+                <div className="space-y-6">
+                    <Thread replies={replies} />
+                    {can_manage && (
+                        <Panel title="Reply">
+                            <Form
+                                action={`/tickets/${ticket.id}/replies`}
+                                method="post"
+                                resetOnSuccess
+                                className="space-y-3"
+                            >
+                                {({ errors, processing }) => (
+                                    <>
+                                        <Field label="Message" error={errors.body}>
+                                            <textarea name="body" rows={5} className={inputClass} />
+                                        </Field>
+                                        <div className="flex items-center justify-between">
+                                            <label className="flex items-center gap-2 text-sm text-stone-600">
+                                                <input type="checkbox" name="internal" value="true" /> Internal note
+                                                (staff only)
+                                            </label>
+                                            <Button type="submit" disabled={processing}>
+                                                Send
+                                            </Button>
+                                        </div>
+                                    </>
+                                )}
+                            </Form>
+                        </Panel>
+                    )}
+                </div>
+                {can_manage && (
+                    <Panel title="Details">
+                        <Form action={`/tickets/${ticket.id}`} method="patch" className="space-y-3">
+                            {({ errors, processing }) => (
+                                <>
+                                    <Field label="Status" error={errors.status}>
+                                        <select name="status" defaultValue={ticket.status} className={inputClass}>
+                                            {Object.entries(statusLabels).map(([value, label]) => (
+                                                <option key={value} value={value}>
+                                                    {label}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </Field>
+                                    <Field label="Priority" error={errors.priority}>
+                                        <select name="priority" defaultValue={ticket.priority} className={inputClass}>
+                                            {priorities.map((priority) => (
+                                                <option key={priority} value={priority}>
+                                                    {titleCase(priority)}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </Field>
+                                    <Field label="Assignee" error={errors.assignee_id}>
+                                        <select
+                                            name="assignee_id"
+                                            defaultValue={ticket.assignee_id ?? ''}
+                                            className={inputClass}
+                                        >
+                                            <option value="">Unassigned</option>
+                                            {staff.map((member) => (
+                                                <option key={member.id} value={member.id}>
+                                                    {member.name}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </Field>
+                                    <Button type="submit" variant="secondary" disabled={processing} className="w-full">
+                                        Save
+                                    </Button>
+                                </>
+                            )}
+                        </Form>
+                    </Panel>
+                )}
+            </div>
+        </AppLayout>
+    );
+}

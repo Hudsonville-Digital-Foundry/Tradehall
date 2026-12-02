@@ -1,0 +1,29 @@
+//! Tradehall's kernel: the entities every module shares, permission checks, billing intake, and
+//! the module contract.
+
+pub mod access;
+pub mod billing;
+pub mod models;
+pub mod modules;
+
+use laravel::container::Registrar;
+use laravel::foundation::ServiceProvider;
+
+pub use modules::{ClientTab, Manifest, Module, NavItem, Permission, Registry};
+
+pub struct CoreServiceProvider {
+    registry: Registry,
+}
+
+impl CoreServiceProvider {
+    pub fn new(registry: Registry) -> Self {
+        Self { registry }
+    }
+}
+
+impl ServiceProvider for CoreServiceProvider {
+    fn register(&self, app: &mut Registrar) {
+        app.instance(self.registry.clone());
+        app.migrations().add(laravel::db::migrations!("database/migrations"));
+    }
+}

@@ -1,0 +1,38 @@
+import { Cell, Panel, Table } from '@/components/ui';
+import ClientLayout from '@/layouts/ClientLayout';
+import type { Client, UserSummary } from '@/types';
+
+export default function ClientsShow({ client, contacts }: { client: Client; contacts: UserSummary[] }) {
+    return (
+        <ClientLayout client={client}>
+            <div className="grid gap-6 md:grid-cols-2">
+                <Panel title="Details">
+                    <dl className="space-y-2 text-sm">
+                        <div>
+                            <dt className="text-stone-500">Email</dt>
+                            <dd>{client.email ?? 'None'}</dd>
+                        </div>
+                        <div>
+                            <dt className="text-stone-500">Phone</dt>
+                            <dd>{client.phone ?? 'None'}</dd>
+                        </div>
+                        <div>
+                            <dt className="text-stone-500">Notes</dt>
+                            <dd className="whitespace-pre-line">{client.notes ?? 'None'}</dd>
+                        </div>
+                    </dl>
+                </Panel>
+                <Panel title="Portal contacts">
+                    <Table headers={['Name', 'Email']} empty="No portal contacts yet.">
+                        {contacts.map((contact) => (
+                            <tr key={contact.id}>
+                                <Cell>{contact.name}</Cell>
+                                <Cell>{contact.email}</Cell>
+                            </tr>
+                        ))}
+                    </Table>
+                </Panel>
+            </div>
+        </ClientLayout>
+    );
+}
