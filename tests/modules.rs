@@ -18,10 +18,7 @@ async fn owners_see_every_modules_navigation(app: Application) -> laravel::Resul
         .contains("navigation", json!({ "label": "Tickets", "href": "/tickets" }))
         .contains("navigation", json!({ "label": "Projects", "href": "/projects" }))
         .contains("navigation", json!({ "label": "Agents", "href": "/agents" }))
-        .contains(
-            "navigation",
-            json!({ "label": "AI connections", "href": "/settings/connections" }),
-        );
+        .contains("navigation", json!({ "label": "Settings", "href": "/settings" }));
 
     Ok(())
 }
@@ -35,6 +32,7 @@ async fn navigation_follows_permissions(app: Application) -> laravel::Result<()>
         json!([
             { "label": "Dashboard", "href": "/" },
             { "label": "Tickets", "href": "/tickets" },
+            { "label": "Settings", "href": "/settings" },
         ]),
     );
 
@@ -54,6 +52,7 @@ async fn client_contacts_get_portal_navigation(app: Application) -> laravel::Res
             { "label": "Projects", "href": "/portal/projects" },
             { "label": "Billing", "href": "/portal/billing" },
             { "label": "Support", "href": "/portal/tickets" },
+            { "label": "Settings", "href": "/settings" },
         ]),
     );
 

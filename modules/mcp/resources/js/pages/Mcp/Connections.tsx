@@ -1,7 +1,7 @@
 import { Form, router, usePage } from '@inertiajs/react';
 
-import { Badge, Button, Cell, Field, PageHeader, Panel, Table, inputClass } from '@/components/ui';
-import AppLayout from '@/layouts/AppLayout';
+import { Badge, Button, Cell, Field, Panel, Table, inputClass } from '@/components/ui';
+import SettingsLayout from '@/layouts/SettingsLayout';
 
 interface Connection {
     id: number;
@@ -15,11 +15,10 @@ export default function Connections({ endpoint, connections }: { endpoint: strin
     const token = usePage().flash?.token;
 
     return (
-        <AppLayout title="AI connections">
-            <PageHeader
-                title="AI connections"
-                description="Connect Claude or another MCP client to work in Tradehall with your permissions."
-            />
+        <SettingsLayout
+            title="AI connections"
+            description="Connect Claude or another MCP client to work in Tradehall with your permissions."
+        >
             <div className="space-y-6">
                 <Panel title="MCP server address">
                     <code className="block rounded bg-stone-100 px-3 py-2 text-sm">{endpoint}</code>
@@ -84,6 +83,6 @@ export default function Connections({ endpoint, connections }: { endpoint: strin
                     </Form>
                 </Panel>
             </div>
-        </AppLayout>
+        </SettingsLayout>
     );
 }

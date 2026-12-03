@@ -14,6 +14,7 @@ This is a proof of concept built on [Laravel for Rust](https://laravel.com/rust)
 - **Timesheets** (`modules/timesheets`): a small sample module that logs hours on a client and sends them to billing. It exists to prove a module can plug in without touching core or invoicing.
 - **MCP** (`modules/mcp`): an MCP server at `/mcp`, so Claude or any other MCP client can work in Tradehall as a staff member, with that person's permissions. Clients that support OAuth (such as a Claude custom connector) connect with just the address; others use a personal token from AI connections.
 - **Agents** (`modules/agents`): AI agents that run on the Claude API with the same tools. Each has instructions, a set of tools, and triggers: by hand, a signal such as a client opening a ticket, or a public intake address for a website form. An agent works as its own staff account, so its role caps what it can do, and tools that change things can wait for a person to approve them. Presets cover support triage, website intake, and a back-office assistant.
+- **Settings**: everyone manages their own profile and password (with forgot-password emails). Admins invite staff and client contacts by email, deactivate accounts, edit roles and their permissions, and set the business name, logo, accent colour, and support contacts the portal shows. Modules add their own settings pages.
 - **Client portal**: client contacts log in to see recent activity, their invoices and projects, and to open or reply to tickets.
 
 Read [docs/modules.md](docs/modules.md) before writing a module.
@@ -44,7 +45,7 @@ If you have the `laravel` CLI installed, `laravel dev` runs the server, a queue 
 
 To try Stripe, put test-mode keys in `STRIPE_SECRET` and `STRIPE_WEBHOOK_SECRET`, run `stripe listen --forward-to 127.0.0.1:8000/stripe/webhook`, and turn on the customer portal in the Stripe dashboard (Settings, Billing, Customer portal) so clients can manage cards.
 
-To connect Claude, open AI connections in the sidebar, copy the MCP address, and add it in Claude as a custom connector. Claude registers itself and shows Tradehall's consent screen. MCP clients need to reach the server, so for claude.ai the app has to be on a public HTTPS address. For Claude Code, make a personal token and run `claude mcp add --transport http tradehall https://your-host/mcp --header "Authorization: Bearer <token>"`.
+To connect Claude, open Settings, then AI connections, copy the MCP address, and add it in Claude as a custom connector. Claude registers itself and shows Tradehall's consent screen. MCP clients need to reach the server, so for claude.ai the app has to be on a public HTTPS address. For Claude Code, make a personal token and run `claude mcp add --transport http tradehall https://your-host/mcp --header "Authorization: Bearer <token>"`.
 
 To run agents, set `ANTHROPIC_API_KEY`. The demo seed adds a support triage agent and a website intake agent (intake address `/intake/demo-intake`) under a "Support agent" role. Agent runs go through the queue, so keep a worker running.
 

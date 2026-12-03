@@ -4,16 +4,21 @@
 pub mod access;
 pub mod activity;
 pub mod billing;
+pub mod branding;
 pub mod core_tools;
 pub mod models;
 pub mod modules;
+pub mod settings;
 pub mod signals;
 pub mod tools;
 
 use laravel::container::Registrar;
 use laravel::foundation::ServiceProvider;
 
-pub use modules::{ClientTab, InvoiceAction, Manifest, Module, NavItem, Permission, Registry};
+pub use modules::{
+    ClientTab, InvoiceAction, Manifest, Module, NavItem, Permission, PermissionGroup, Registry, SettingsGroup,
+    SettingsSection,
+};
 pub use signals::SignalKind;
 pub use tools::{Effect, Invocation, Tool, ToolError};
 

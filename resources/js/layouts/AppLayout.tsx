@@ -1,11 +1,12 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 
+import { brandStyle } from '@/lib/brand';
 import type { SharedProps } from '@/types';
 
 export default function AppLayout({ title, children }: { title: string; children: ReactNode }) {
     const page = usePage<SharedProps>();
-    const { auth, navigation, name } = page.props;
+    const { auth, navigation, name, brand } = page.props;
     const toast = page.flash?.toast;
     const activeHref = mostSpecificMatch(
         navigation.map((item) => item.href),
@@ -15,8 +16,18 @@ export default function AppLayout({ title, children }: { title: string; children
     return (
         <div className="flex min-h-screen bg-stone-50 text-stone-900">
             <Head title={title} />
+            <style>{brandStyle(brand?.color)}</style>
             <aside className="flex w-56 shrink-0 flex-col bg-stone-900 text-stone-200">
-                <div className="px-5 py-5 text-lg font-semibold text-white">{name}</div>
+                <div className="flex items-center gap-3 px-5 py-5 text-lg font-semibold text-white">
+                    {brand?.logo_url && (
+                        <img
+                            src={brand.logo_url}
+                            alt=""
+                            className="h-8 w-auto max-w-16 rounded bg-white object-contain p-0.5"
+                        />
+                    )}
+                    <span className="min-w-0 truncate">{name}</span>
+                </div>
                 <nav className="flex-1 space-y-1 px-3">
                     {navigation.map((item) => {
                         const active = item.href === activeHref;

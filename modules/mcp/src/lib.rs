@@ -15,7 +15,7 @@ use laravel::auth::Authenticate;
 use laravel::container::Registrar;
 use laravel::foundation::ServiceProvider;
 use laravel::http::middleware::PreventRequestForgery;
-use tradehall_core::{Manifest, Module, NavItem, Permission};
+use tradehall_core::{Manifest, Module, Permission, SettingsGroup, SettingsSection};
 
 use crate::handlers::{authorization, connections, endpoint, metadata, registration};
 
@@ -41,11 +41,14 @@ impl Module for Mcp {
         }]
     }
 
-    fn navigation(&self) -> Vec<NavItem> {
-        vec![NavItem {
+    fn settings(&self) -> Vec<SettingsSection> {
+        vec![SettingsSection {
             label: "AI connections",
             href: "/settings/connections",
+            description: "Connect Claude or another MCP client to work with your permissions.",
+            group: SettingsGroup::Account,
             permission: Some(PERMISSION),
+            staff_only: true,
         }]
     }
 }

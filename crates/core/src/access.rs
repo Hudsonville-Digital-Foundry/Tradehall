@@ -4,13 +4,93 @@
 //! roles, and a role holding `*` may do everything.
 
 use crate::models::{RolePermission, User};
+use crate::modules::{Permission, SettingsGroup, SettingsSection};
 
 pub const EVERYTHING: &str = "*";
+
+pub const USERS: &str = "users.manage";
+pub const ROLES: &str = "roles.manage";
+pub const BRANDING: &str = "branding.manage";
+
+/// The permissions core itself checks. Modules declare theirs through `Module::permissions`.
+pub fn core_permissions() -> Vec<Permission> {
+    vec![
+        Permission {
+            key: "clients.view",
+            label: "View clients",
+        },
+        Permission {
+            key: "clients.manage",
+            label: "Add and edit clients",
+        },
+        Permission {
+            key: USERS,
+            label: "Add, edit, and deactivate staff and client logins",
+        },
+        Permission {
+            key: ROLES,
+            label: "Create and edit roles (whoever holds this can grant any permission)",
+        },
+        Permission {
+            key: BRANDING,
+            label: "Change the business name, logo, and colours",
+        },
+    ]
+}
+
+pub(crate) fn core_settings() -> Vec<SettingsSection> {
+    vec![
+        SettingsSection {
+            label: "Profile",
+            href: "/settings/profile",
+            description: "Your name and email address.",
+            group: SettingsGroup::Account,
+            permission: None,
+            staff_only: false,
+        },
+        SettingsSection {
+            label: "Password",
+            href: "/settings/password",
+            description: "Change your password and sign out other devices.",
+            group: SettingsGroup::Account,
+            permission: None,
+            staff_only: false,
+        },
+        SettingsSection {
+            label: "Users",
+            href: "/settings/users",
+            description: "Staff accounts and client portal logins.",
+            group: SettingsGroup::Business,
+            permission: Some(USERS),
+            staff_only: true,
+        },
+        SettingsSection {
+            label: "Roles and permissions",
+            href: "/settings/roles",
+            description: "What each role is allowed to do.",
+            group: SettingsGroup::Business,
+            permission: Some(ROLES),
+            staff_only: true,
+        },
+        SettingsSection {
+            label: "Branding",
+            href: "/settings/branding",
+            description: "Business name, logo, colour, and contact details clients see.",
+            group: SettingsGroup::Business,
+            permission: Some(BRANDING),
+            staff_only: true,
+        },
+    ]
+}
 
 pub async fn allows(user: &User, permission: &str) -> laravel::Result<bool> {
     let Some(role_id) = user.role_id else {
         return Ok(false);
     };
+
+    if !user.is_active() {
+        return Ok(false);
+    }
 
     RolePermission::query()
         .filter(RolePermission::role_id.eq(role_id) & RolePermission::permission.is_in([permission, EVERYTHING]))

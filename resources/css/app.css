@@ -13,3 +13,8 @@
         'Segoe UI Symbol', 'Noto Color Emoji';
     --font-serif: 'Instrument Serif', ui-serif, Georgia, serif;
 }
+
+@theme inline {
+    --color-brand: var(--brand, #b45309);
+    --color-brand-contrast: var(--brand-contrast, #ffffff);
+}

@@ -10,8 +10,32 @@ export interface NavItem {
     href: string;
 }
 
+export interface Brand {
+    name: string;
+    color: string;
+    logo_url: string | null;
+    support_email: string | null;
+    support_phone: string | null;
+    portal_welcome: string | null;
+    powered_by: boolean;
+}
+
+export interface SettingsSection {
+    label: string;
+    href: string;
+    description: string;
+    group: 'account' | 'business';
+}
+
+export interface Role {
+    id: number;
+    name: string;
+}
+
 export interface SharedProps {
     name: string;
+    brand: Brand;
+    settings_sections: SettingsSection[];
     auth: { user: AuthUser | null };
     navigation: NavItem[];
     status: string | null;

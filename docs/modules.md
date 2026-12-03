@@ -51,6 +51,29 @@ impl Module for Timesheets {
 - **Config.** Derive `laravel::config::Section` and call `config.discover(env!("CARGO_CRATE_NAME"), env)` in your provider's `config` hook. Fail fast on bad values in `boot`.
 - **Dependencies.** Depend on `laravel-rust` with `default-features = false` and only the features you use (`database`, `inertia`), plus `tradehall-core`.
 
+## Settings
+
+A module adds pages under Settings with `Module::settings`. Put the user's own preferences in `SettingsGroup::Account` and business-wide controls in `SettingsGroup::Business`, guarded by a permission. Account sections without a permission show to client contacts too, unless you set `staff_only`. MCP's AI connections page is the example.
+
+```rust
+fn settings(&self) -> Vec<SettingsSection> {
+    vec![SettingsSection {
+        label: "Ticket rules",
+        href: "/settings/support",
+        description: "Auto-close and assignment rules.",
+        group: SettingsGroup::Business,
+        permission: Some("support.settings.manage"),
+        staff_only: true,
+    }]
+}
+```
+
+Register the routes yourself under `/settings/<module>`, and render the page with `@/layouts/SettingsLayout`, which draws the settings menu beside the page on wide screens and a link back to it on phones. To store values an admin changes at runtime, use `tradehall_core::settings::{get, put, forget}` with keys named `<module>.<thing>`, rather than a table of your own. Keep secrets such as API keys in a config section read from the environment.
+
+## Branding
+
+Anything a client sees should read the business's name, logo, colour, and support contacts from `tradehall_core::branding::current()`, not from `APP_NAME`, so installations can white-label Tradehall. Pages get it as the shared `brand` prop, and primary buttons and `bg-brand`/`text-brand` classes follow the accent colour.
+
 ## Payment providers
 
 A payment provider is a module that adds `invoice_actions`, buttons on an unpaid invoice in the client portal. Each button posts to the provider's own route, with `{invoice}` replaced by the invoice's ID. When the money arrives, the provider calls `tradehall_invoicing::billing::mark_paid`, which fires `InvoicePaid` and does nothing if the invoice is already paid, so call it from both a return page and a webhook. `modules/stripe` is the example.
