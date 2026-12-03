@@ -5,72 +5,72 @@
 # one or in your shell; compose passes the ones listed below through to the app.
 
 x-app: &app
-  build: .
-  image: tradehall:local
-  restart: unless-stopped
-  environment: &app-env
-    APP_URL: ${APP_URL:-http://localhost:8000}
-    APP_KEY: ${APP_KEY:-}
-    DATABASE_URL: postgres://tradehall:tradehall@postgres:5432/tradehall
-    MAIL_MAILER: ${MAIL_MAILER:-log}
-    MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-hello@example.com}
-    RESEND_API_KEY: ${RESEND_API_KEY:-}
-    SUPPORT_NOTIFY_ADDRESS: ${SUPPORT_NOTIFY_ADDRESS:-}
-    STRIPE_SECRET: ${STRIPE_SECRET:-}
-    STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
-    STRIPE_CURRENCY: ${STRIPE_CURRENCY:-usd}
-    ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
-    AGENTS_MAX_TURNS: ${AGENTS_MAX_TURNS:-15}
-    TIMESHEETS_HOURLY_RATE: ${TIMESHEETS_HOURLY_RATE:-125.00}
-  volumes:
-    - storage:/app/storage
+    build: .
+    image: tradehall:local
+    restart: unless-stopped
+    environment: &app-env
+        APP_URL: ${APP_URL:-http://localhost:8000}
+        APP_KEY: ${APP_KEY:-}
+        DATABASE_URL: postgres://tradehall:tradehall@postgres:5432/tradehall
+        MAIL_MAILER: ${MAIL_MAILER:-log}
+        MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-hello@example.com}
+        RESEND_API_KEY: ${RESEND_API_KEY:-}
+        SUPPORT_NOTIFY_ADDRESS: ${SUPPORT_NOTIFY_ADDRESS:-}
+        STRIPE_SECRET: ${STRIPE_SECRET:-}
+        STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+        STRIPE_CURRENCY: ${STRIPE_CURRENCY:-usd}
+        ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+        AGENTS_MAX_TURNS: ${AGENTS_MAX_TURNS:-15}
+        TIMESHEETS_HOURLY_RATE: ${TIMESHEETS_HOURLY_RATE:-125.00}
+    volumes:
+        - storage:/app/storage
 
 services:
-  postgres:
-    image: postgres:17-alpine
-    restart: unless-stopped
-    environment:
-      POSTGRES_USER: tradehall
-      POSTGRES_PASSWORD: tradehall
-      POSTGRES_DB: tradehall
-    volumes:
-      - postgres:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD", "pg_isready", "-U", "tradehall"]
-      interval: 2s
-      timeout: 3s
-      retries: 30
+    postgres:
+        image: postgres:17-alpine
+        restart: unless-stopped
+        environment:
+            POSTGRES_USER: tradehall
+            POSTGRES_PASSWORD: tradehall
+            POSTGRES_DB: tradehall
+        volumes:
+            - postgres:/var/lib/postgresql/data
+        healthcheck:
+            test: ['CMD', 'pg_isready', '-U', 'tradehall']
+            interval: 2s
+            timeout: 3s
+            retries: 30
 
-  app:
-    <<: *app
-    command: serve
-    ports:
-      - "${APP_PORT:-8000}:8000"
-    environment:
-      <<: *app-env
-      SEED_DEMO_DATA: ${SEED_DEMO_DATA:-true}
-    depends_on:
-      postgres:
-        condition: service_healthy
+    app:
+        <<: *app
+        command: serve
+        ports:
+            - '${APP_PORT:-8000}:8000'
+        environment:
+            <<: *app-env
+            SEED_DEMO_DATA: ${SEED_DEMO_DATA:-true}
+        depends_on:
+            postgres:
+                condition: service_healthy
 
-  worker:
-    <<: *app
-    command: queue:work
-    healthcheck:
-      disable: true
-    depends_on:
-      app:
-        condition: service_healthy
+    worker:
+        <<: *app
+        command: queue:work
+        healthcheck:
+            disable: true
+        depends_on:
+            app:
+                condition: service_healthy
 
-  scheduler:
-    <<: *app
-    command: schedule:work
-    healthcheck:
-      disable: true
-    depends_on:
-      app:
-        condition: service_healthy
+    scheduler:
+        <<: *app
+        command: schedule:work
+        healthcheck:
+            disable: true
+        depends_on:
+            app:
+                condition: service_healthy
 
 volumes:
-  postgres:
-  storage:
+    postgres:
+    storage:
