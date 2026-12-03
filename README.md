@@ -20,7 +20,15 @@ Read [docs/modules.md](docs/modules.md) before writing a module.
 
 ## Running it locally
 
-You need Rust 1.99 or later, Node.js 22 or later, and PostgreSQL.
+The quickest way needs only Docker:
+
+```shell
+git clone https://github.com/Hudsonville-Digital-Foundry/Tradehall.git && cd Tradehall && docker compose up
+```
+
+The first build takes several minutes. Then open http://localhost:8000 and sign in with a demo login below. Compose runs PostgreSQL, the app, a queue worker, and the scheduler. The first start generates an app key, runs migrations, and seeds demo data; the key and database live in Docker volumes, so later starts keep them. Put optional settings such as `ANTHROPIC_API_KEY` or `STRIPE_SECRET` in a `.env` file or your shell before `docker compose up`, and set `APP_PORT` to use another port. `docker compose down -v` deletes everything for a fresh start.
+
+Without Docker, you need Rust 1.99 or later, Node.js 22 or later, and PostgreSQL. `bin/setup` checks those, creates `.env`, installs, generates a key, migrates, seeds an empty database, builds assets, and starts the server with a queue worker (`bin/setup --no-run` stops before starting). It's safe to run again. The steps it runs, if you'd rather do them by hand:
 
 ```shell
 cp .env.example .env
