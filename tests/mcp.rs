@@ -348,3 +348,30 @@ async fn approve(
 fn form_encode(value: &str) -> String {
     value.replace(':', "%3A").replace('/', "%2F")
 }
+
+fn app_behind_a_proxy() -> Application {
+    app::testing::configure()
+        .with_env("TRUSTED_PROXIES", "10.0.0.0/8")
+        .create()
+}
+
+#[laravel::test(app = app_behind_a_proxy)]
+async fn oauth_metadata_uses_the_scheme_and_host_a_trusted_proxy_forwards(app: Application) -> laravel::Result<()> {
+    app.get("/.well-known/oauth-protected-resource")
+        .with_ip([10, 42, 0, 7])
+        .header("x-forwarded-proto", "https")
+        .header("x-forwarded-host", "tradehall.example.com")
+        .await
+        .assert_ok()
+        .assert_json_path("resource", "https://tradehall.example.com/mcp");
+
+    app.get("/.well-known/oauth-protected-resource")
+        .with_ip([203, 0, 113, 7])
+        .header("x-forwarded-proto", "https")
+        .header("x-forwarded-host", "tradehall.example.com")
+        .await
+        .assert_ok()
+        .assert_json_path("resource", oauth::resource().as_str());
+
+    Ok(())
+}
