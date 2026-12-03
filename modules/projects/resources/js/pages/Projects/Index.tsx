@@ -15,7 +15,7 @@ export default function ProjectsIndex({ projects, can_manage }: { projects: Proj
                 actions={can_manage && <ButtonLink href="/projects/create">New project</ButtonLink>}
             />
             <Panel>
-                <Table headers={['Project', 'Client', 'Due', 'Status']} empty="No projects yet.">
+                <Table headers={['Project', 'Client', 'Due', 'Status']} hideOnPhones={[3]} empty="No projects yet.">
                     {projects.map((project) => (
                         <tr key={project.id}>
                             <Cell>

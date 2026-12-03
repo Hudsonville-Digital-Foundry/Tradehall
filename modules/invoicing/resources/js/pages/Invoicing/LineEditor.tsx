@@ -25,24 +25,31 @@ export default function LineEditor({ lines, errors, onChange }: Props) {
 
     return (
         <div className="space-y-2">
-            <div className="grid grid-cols-[1fr_6rem_8rem_2rem] gap-2 text-xs font-medium tracking-wide text-stone-500 uppercase">
+            <div className="hidden grid-cols-[1fr_6rem_8rem_2rem] gap-2 text-xs font-medium tracking-wide text-stone-500 uppercase sm:grid">
                 <span>Description</span>
                 <span>Qty</span>
                 <span>Price</span>
             </div>
             {lines.map((line, index) => (
-                <div key={index} className="grid grid-cols-[1fr_6rem_8rem_2rem] items-start gap-2">
-                    <Field label="" error={errors[`lines.${index}.description`]}>
-                        <input
-                            aria-label="Description"
-                            value={line.description}
-                            onChange={(e) => setLine(index, 'description', e.target.value)}
-                            className={inputClass}
-                        />
-                    </Field>
+                <div
+                    key={index}
+                    className="grid grid-cols-[5rem_1fr_2.5rem] items-start gap-2 border-b border-stone-100 pb-3 sm:grid-cols-[1fr_6rem_8rem_2rem] sm:border-0 sm:pb-0"
+                >
+                    <div className="col-span-3 sm:col-span-1">
+                        <Field label="" error={errors[`lines.${index}.description`]}>
+                            <input
+                                aria-label="Description"
+                                placeholder="Description"
+                                value={line.description}
+                                onChange={(e) => setLine(index, 'description', e.target.value)}
+                                className={inputClass}
+                            />
+                        </Field>
+                    </div>
                     <Field label="" error={errors[`lines.${index}.quantity`]}>
                         <input
                             aria-label="Quantity"
+                            placeholder="Qty"
                             value={line.quantity}
                             inputMode="decimal"
                             onChange={(e) => setLine(index, 'quantity', e.target.value)}
@@ -54,7 +61,7 @@ export default function LineEditor({ lines, errors, onChange }: Props) {
                             aria-label="Price"
                             value={line.unit_price}
                             inputMode="decimal"
-                            placeholder="0.00"
+                            placeholder="Price"
                             onChange={(e) => setLine(index, 'unit_price', e.target.value)}
                             className={inputClass}
                         />
@@ -62,7 +69,7 @@ export default function LineEditor({ lines, errors, onChange }: Props) {
                     <button
                         type="button"
                         aria-label="Remove line"
-                        className="mt-7 text-stone-400 hover:text-red-700 disabled:invisible"
+                        className="h-10 text-xl text-stone-400 hover:text-red-700 disabled:invisible sm:mt-1 sm:h-auto"
                         disabled={lines.length === 1}
                         onClick={() => onChange(lines.filter((_, i) => i !== index))}
                     >

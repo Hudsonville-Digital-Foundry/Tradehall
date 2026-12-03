@@ -51,7 +51,11 @@ export default function ClientTime({ client, entries, today, hourly_rate }: Prop
                     </Form>
                 </Panel>
                 <Panel title="Time entries">
-                    <Table headers={['Date', 'Who', 'Hours', 'Description', '']} empty="No time logged yet.">
+                    <Table
+                        headers={['Date', 'Who', 'Hours', 'Description', '']}
+                        hideOnPhones={[2]}
+                        empty="No time logged yet."
+                    >
                         {entries.map((entry) => (
                             <tr key={entry.id}>
                                 <Cell>{formatDate(entry.worked_on)}</Cell>

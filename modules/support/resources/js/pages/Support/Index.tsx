@@ -23,7 +23,11 @@ export default function TicketsIndex({ tickets, status }: { tickets: Ticket[]; s
                 ))}
             </nav>
             <Panel>
-                <Table headers={['Subject', 'Client', 'Priority', 'Updated']} empty="No tickets here.">
+                <Table
+                    headers={['Subject', 'Client', 'Priority', 'Updated']}
+                    hideOnPhones={[4]}
+                    empty="No tickets here."
+                >
                     {tickets.map((ticket) => (
                         <tr key={ticket.id}>
                             <Cell>

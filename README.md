@@ -6,7 +6,7 @@ This is a proof of concept built on [Laravel for Rust](https://laravel.com/rust)
 
 ## What's in it
 
-- **Core** (`crates/core`): users, clients, roles and permissions, billing intake, the client activity timeline, and the module contract.
+- **Core** (`crates/core`): users, clients, roles and permissions, billing intake, the client activity timeline, the staff dashboard that modules add stats and lists to, and the module contract.
 - **Invoicing** (`modules/invoicing`): invoices with line items, recorded payments, recurring invoices, a printable invoice page, email to clients when an invoice is issued or paid, and invoicing other modules' unbilled work.
 - **Support** (`modules/support`): tickets with threaded replies, internal notes, status, priority, and assignee. Replies email the other side.
 - **Projects** (`modules/projects`): client projects with a task board and fixed-fee milestones. Completing a milestone bills it, and paying that invoice marks it paid.

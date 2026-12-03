@@ -4,7 +4,6 @@ use laravel::numeric::Decimal;
 use laravel::prelude::*;
 use tradehall_agents::models::{Agent, AgentTool};
 use tradehall_agents::presets;
-use tradehall_core::billing::{self, NewItem};
 use tradehall_invoicing::billing::{self as invoicing, Draft, Line};
 use tradehall_invoicing::models::Interval;
 use tradehall_invoicing::recurring::{self, Plan, PlanLine};
@@ -12,10 +11,11 @@ use tradehall_projects::delivery;
 use tradehall_projects::models::{Milestone, Project, Task, TaskStatus};
 use tradehall_support::conversation;
 use tradehall_support::models::Priority;
+use tradehall_timesheets as timesheets;
 
 use crate::models::{Client, Role, RolePermission, User};
 
-/// Demo data: an owner, a technician, three clients with portal contacts, and some work.
+/// Demo data: an owner, a technician, three clients with portal contacts, and some work in each module.
 #[seeder(default)]
 pub async fn database() -> laravel::Result<()> {
     let owner_role = role("Owner", &["*"]).await?;
@@ -59,7 +59,7 @@ pub async fn database() -> laravel::Result<()> {
         email: "hello@mainstreetbakery.test"
     })
     .await?;
-    create!(Client {
+    let cpa = create!(Client {
         name: "Riverbend CPA",
         email: "front@riverbend.test"
     })
@@ -69,6 +69,13 @@ pub async fn database() -> laravel::Result<()> {
         name: "Carla Contact",
         email: "client@tradehall.test",
         client_id: agency.id,
+    })
+    .await?;
+
+    let partner = create!(User::factory() {
+        name: "Rita Partner",
+        email: "rita@riverbend.test",
+        client_id: cpa.id,
     })
     .await?;
 
@@ -96,13 +103,60 @@ pub async fn database() -> laravel::Result<()> {
     })
     .await?;
 
-    billing::record(NewItem {
-        client_id: agency.id,
-        source: "timesheets",
-        description: "Printer driver rollout".to_owned(),
-        quantity: decimal("1.50"),
-        unit_price: decimal("125.00"),
+    // A bakery invoice that has gone overdue, and a CPA invoice paid this month.
+    invoicing::issue(Draft {
+        client_id: bakery.id,
+        issued_on: today.checked_sub(45.days())?,
+        due_on: today.checked_sub(15.days())?,
+        notes: None,
+        lines: vec![Line {
+            description: "Wi-Fi troubleshooting".to_owned(),
+            quantity: decimal("2"),
+            unit_price: decimal("125.00"),
+            billable_item_id: None,
+        }],
     })
+    .await?;
+
+    let mut paid = invoicing::issue(Draft {
+        client_id: cpa.id,
+        issued_on: today.checked_sub(12.days())?,
+        due_on: today.checked_add(18.days())?,
+        notes: None,
+        lines: vec![Line {
+            description: "Tax season workstation tune-up".to_owned(),
+            quantity: decimal("4"),
+            unit_price: decimal("95.00"),
+            billable_item_id: None,
+        }],
+    })
+    .await?;
+    invoicing::mark_paid(&mut paid).await?;
+
+    timesheets::log(
+        &owner,
+        agency.id,
+        today,
+        decimal("1.50"),
+        "Printer driver rollout".to_owned(),
+    )
+    .await?;
+    timesheets::log(
+        &technician,
+        bakery.id,
+        today,
+        decimal("3.00"),
+        "Ran cable for the new access points".to_owned(),
+    )
+    .await?;
+
+    conversation::open(
+        cpa.id,
+        &partner,
+        "Nobody can get email this morning".to_owned(),
+        "Outlook keeps asking everyone for a password and then failing. We have clients coming in at 10.".to_owned(),
+        Priority::Urgent,
+    )
     .await?;
 
     let mut ticket = conversation::open(
@@ -154,18 +208,37 @@ pub async fn database() -> laravel::Result<()> {
     })
     .await?;
 
-    for (title, status, visible_to_client) in [
-        ("Site survey", TaskStatus::Done, true),
-        ("Order access points", TaskStatus::Done, true),
-        ("Install access points", TaskStatus::Doing, true),
-        ("Configure guest network", TaskStatus::Todo, true),
-        ("Confirm margin on hardware quote", TaskStatus::Todo, false),
+    for (title, status, assignee, due_in, visible_to_client) in [
+        ("Site survey", TaskStatus::Done, &technician, None, true),
+        ("Order access points", TaskStatus::Done, &owner, None, true),
+        ("Install access points", TaskStatus::Doing, &technician, Some(-1), true),
+        ("Configure guest network", TaskStatus::Todo, &technician, Some(4), true),
+        (
+            "Confirm margin on hardware quote",
+            TaskStatus::Todo,
+            &owner,
+            Some(1),
+            false,
+        ),
+        (
+            "Schedule the cutover with the bakery",
+            TaskStatus::Todo,
+            &owner,
+            Some(9),
+            true,
+        ),
     ] {
+        let due_on = match due_in {
+            Some(days) => Some(today.checked_add(i64::from(days).days())?),
+            None => None,
+        };
+
         create!(Task {
             project_id: project.id,
             title,
             status,
-            assignee_id: technician.id,
+            assignee_id: assignee.id,
+            due_on,
             visible_to_client,
         })
         .await?;

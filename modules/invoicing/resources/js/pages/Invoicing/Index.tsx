@@ -33,19 +33,23 @@ export default function InvoicesIndex({ invoices, monthly_revenue, can_create }:
                 title="Invoices"
                 actions={can_create && <ButtonLink href="/invoices/create">New invoice</ButtonLink>}
             />
-            <div className="mb-6 grid gap-4 sm:grid-cols-3">
+            <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
                 <Stat label="Recurring per month" value={formatMoney(monthly_revenue)} />
                 <Stat label="Outstanding" value={formatMoney(outstanding)} />
                 <Stat label="Overdue" value={`${overdue.length} invoice${overdue.length === 1 ? '' : 's'}`} />
             </div>
             <Panel>
-                <Table headers={['Number', 'Client', 'Issued', 'Due', 'Status', 'Total']} empty="No invoices yet.">
+                <Table
+                    headers={['Number', 'Client', 'Issued', 'Due', 'Status', 'Total']}
+                    hideOnPhones={[3, 4]}
+                    empty="No invoices yet."
+                >
                     {invoices.map((invoice) => (
                         <tr key={invoice.id}>
                             <Cell>
                                 <Link
                                     href={`/invoices/${invoice.id}`}
-                                    className="font-medium text-amber-800 hover:underline"
+                                    className="font-medium whitespace-nowrap text-amber-800 hover:underline"
                                 >
                                     {invoice.number}
                                 </Link>

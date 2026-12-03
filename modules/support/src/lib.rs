@@ -1,6 +1,7 @@
 //! Support: tickets with threaded replies and internal notes, for staff and the client portal.
 
 pub mod conversation;
+pub mod dashboard;
 pub mod events;
 pub mod handlers;
 pub mod listeners;
@@ -74,6 +75,10 @@ impl Module for Support {
 
     fn tools(&self) -> Vec<Tool> {
         tools::all()
+    }
+
+    fn dashboard(&self) -> Vec<tradehall_core::dashboard::Source> {
+        dashboard::sources()
     }
 
     fn signals(&self) -> Vec<SignalKind> {

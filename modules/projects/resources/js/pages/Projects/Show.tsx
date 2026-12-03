@@ -72,17 +72,17 @@ export default function ProjectsShow({ project, client, tasks, milestones, staff
                                             {!task.visible_to_client && <Badge>Internal</Badge>}
                                         </div>
                                         {can_manage && (
-                                            <div className="mt-2 flex gap-2">
+                                            <div className="mt-2 flex flex-wrap gap-2">
                                                 {columns
                                                     .filter((other) => other.status !== task.status)
                                                     .map((other) => (
                                                         <button
                                                             key={other.status}
                                                             type="button"
-                                                            className="text-xs text-amber-800 hover:underline"
+                                                            className="rounded-md border border-stone-200 px-2.5 py-1.5 text-xs font-medium text-amber-800 hover:bg-amber-50 sm:border-0 sm:p-0 sm:hover:bg-transparent sm:hover:underline"
                                                             onClick={() => moveTask(task, other.status)}
                                                         >
-                                                            {other.label}
+                                                            → {other.label}
                                                         </button>
                                                     ))}
                                             </div>
@@ -139,7 +139,11 @@ export default function ProjectsShow({ project, client, tasks, milestones, staff
 
             <div className="mt-6">
                 <Panel title="Milestones">
-                    <Table headers={['Milestone', 'Due', 'Fee', 'Status', '']} empty="No milestones yet.">
+                    <Table
+                        headers={['Milestone', 'Due', 'Fee', 'Status', '']}
+                        hideOnPhones={[2]}
+                        empty="No milestones yet."
+                    >
                         {milestones.map((milestone) => (
                             <tr key={milestone.id}>
                                 <Cell>{milestone.name}</Cell>
@@ -160,7 +164,14 @@ export default function ProjectsShow({ project, client, tasks, milestones, staff
                                                 )
                                             }
                                         >
-                                            {Number(milestone.amount) > 0 ? 'Complete and bill' : 'Complete'}
+                                            {Number(milestone.amount) > 0 ? (
+                                                <>
+                                                    <span className="sm:hidden">Bill</span>
+                                                    <span className="max-sm:hidden">Complete and bill</span>
+                                                </>
+                                            ) : (
+                                                'Complete'
+                                            )}
                                         </Button>
                                     )}
                                 </Cell>

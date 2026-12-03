@@ -5,6 +5,7 @@
 //! for a module that reacts to another: depend on its crate for the event types, and never write
 //! its tables.
 
+pub mod dashboard;
 pub mod delivery;
 pub mod handlers;
 pub mod listeners;
@@ -65,6 +66,10 @@ impl Module for Projects {
             path: "/clients/{client}/projects",
             permission: Some("projects.projects.view"),
         }]
+    }
+
+    fn dashboard(&self) -> Vec<tradehall_core::dashboard::Source> {
+        dashboard::sources()
     }
 
     fn tools(&self) -> Vec<Tool> {
