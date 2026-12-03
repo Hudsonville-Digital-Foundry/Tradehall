@@ -20,8 +20,10 @@ tradehall-core = { path = "crates/core" }
 
 [dependencies]
 laravel-rust = { version = "0.1", features = ["database-postgres", "redis", "sqs"] }
+tradehall-agents = { path = "modules/agents" }
 tradehall-core.workspace = true
 tradehall-invoicing = { path = "modules/invoicing" }
+tradehall-mcp = { path = "modules/mcp" }
 tradehall-projects = { path = "modules/projects" }
 tradehall-stripe = { path = "modules/stripe" }
 tradehall-support = { path = "modules/support" }

@@ -9,7 +9,11 @@ use std::sync::Arc;
 
 use serde::Serialize;
 
+use serde_json::Value;
+
 use crate::models::User;
+use crate::signals::SignalKind;
+use crate::tools::{Tool, ToolError};
 
 pub trait Module: Send + Sync + 'static {
     fn manifest(&self) -> Manifest;
@@ -37,6 +41,16 @@ pub trait Module: Send + Sync + 'static {
     /// Buttons on an unpaid invoice in the client portal, such as a payment provider's "Pay now".
     /// `{invoice}` in a path becomes the invoice's ID. The button posts to that path.
     fn invoice_actions(&self) -> Vec<InvoiceAction> {
+        Vec::new()
+    }
+
+    /// Actions agents and MCP clients can take. See [`crate::tools`].
+    fn tools(&self) -> Vec<Tool> {
+        Vec::new()
+    }
+
+    /// Signals the module sends, which agents can be set to act on. See [`crate::signals`].
+    fn signals(&self) -> Vec<SignalKind> {
         Vec::new()
     }
 }
@@ -113,6 +127,55 @@ impl Registry {
         };
 
         permitted(user, items, |item| item.permission).await
+    }
+
+    /// Every tool from core and the installed modules.
+    pub fn tools(&self) -> Vec<Tool> {
+        crate::core_tools::all()
+            .into_iter()
+            .chain(self.modules.iter().flat_map(|module| module.tools()))
+            .collect()
+    }
+
+    pub fn tool(&self, name: &str) -> Option<Tool> {
+        self.tools().into_iter().find(|tool| tool.name == name)
+    }
+
+    /// The tools this user may run. Only staff get tools.
+    pub async fn tools_for(&self, user: &User) -> laravel::Result<Vec<Tool>> {
+        if !user.is_staff() {
+            return Ok(Vec::new());
+        }
+
+        permitted(user, self.tools(), |tool| tool.permission).await
+    }
+
+    /// Runs a tool as `user`, checking that they may.
+    pub async fn call(&self, user: &User, name: &str, arguments: Value) -> Result<Value, ToolError> {
+        let tool = self.tool(name).ok_or_else(|| ToolError::UnknownTool(name.to_owned()))?;
+
+        let allowed = user.is_staff()
+            && match tool.permission {
+                Some(permission) => user.can(permission).await?,
+                None => true,
+            };
+
+        if !allowed {
+            return Err(ToolError::Denied(format!(
+                "{} doesn't have permission to use {}.",
+                user.name, tool.name
+            )));
+        }
+
+        (tool.run)(crate::tools::Invocation {
+            user: user.clone(),
+            arguments,
+        })
+        .await
+    }
+
+    pub fn signals(&self) -> Vec<SignalKind> {
+        self.modules.iter().flat_map(|module| module.signals()).collect()
     }
 
     pub fn invoice_actions_for(&self, invoice_id: i64) -> Vec<ResolvedTab> {

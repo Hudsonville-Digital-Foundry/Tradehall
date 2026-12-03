@@ -54,6 +54,6 @@ This repository is Tradehall, a service business portal. It is a Cargo workspace
 - `crates/core/` (`tradehall-core`): models every module shares (`User`, `Client`, `Role`, `BillableItem`), permission checks in `access`, billing intake in `billing`, and the `Module` trait and `install!` macro in `modules`.
 - `modules/<id>/`: one crate per module, with its own migrations and React pages under `resources/js/pages/`.
 
-Before adding or changing a module, read `docs/modules.md`. Don't put module logic in core or the shell, and don't let one module write another module's tables; cross-module work goes through core (for example `tradehall_core::billing`).
+Before adding or changing a module, read `docs/modules.md`. Modules offer AI tools and agent signals through the `Module` trait (`tradehall_core::tools`, `tradehall_core::signals`); MCP clients and agents both use them. Don't put module logic in core or the shell, and don't let one module write another module's tables; cross-module work goes through core (for example `tradehall_core::billing`).
 
 Running tests needs PostgreSQL at the `DATABASE_URL` in `.env`. Lint the whole workspace with `cargo clippy --workspace --all-targets -- -D warnings`.

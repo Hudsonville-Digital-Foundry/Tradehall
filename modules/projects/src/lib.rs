@@ -9,11 +9,12 @@ pub mod delivery;
 pub mod handlers;
 pub mod listeners;
 pub mod models;
+pub mod tools;
 
 use laravel::auth::Authenticate;
 use laravel::container::Registrar;
 use laravel::foundation::ServiceProvider;
-use tradehall_core::{ClientTab, Manifest, Module, NavItem, Permission};
+use tradehall_core::{ClientTab, Manifest, Module, NavItem, Permission, Tool};
 
 use crate::handlers::{client_projects, milestone_completions, milestones, portal, projects, tasks};
 
@@ -64,6 +65,10 @@ impl Module for Projects {
             path: "/clients/{client}/projects",
             permission: Some("projects.projects.view"),
         }]
+    }
+
+    fn tools(&self) -> Vec<Tool> {
+        tools::all()
     }
 }
 

@@ -4360,12 +4360,25 @@ dependencies = [
  "thiserror",
  "tokio",
  "tracing",
+ "tradehall-agents",
  "tradehall-core",
  "tradehall-invoicing",
+ "tradehall-mcp",
  "tradehall-projects",
  "tradehall-stripe",
  "tradehall-support",
  "tradehall-timesheets",
+]
+
+[[package]]
+name = "tradehall-agents"
+version = "0.1.0"
+dependencies = [
+ "form_urlencoded",
+ "laravel-rust",
+ "serde",
+ "serde_json",
+ "tradehall-core",
 ]
 
 [[package]]
@@ -4384,6 +4397,20 @@ dependencies = [
  "laravel-rust",
  "serde",
  "serde_json",
+ "tradehall-core",
+]
+
+[[package]]
+name = "tradehall-mcp"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "form_urlencoded",
+ "hex",
+ "laravel-rust",
+ "serde",
+ "serde_json",
+ "sha2",
  "tradehall-core",
 ]
 

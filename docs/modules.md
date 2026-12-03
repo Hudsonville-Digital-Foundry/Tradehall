@@ -23,7 +23,7 @@ Out-of-process apps (a REST API, webhooks, embedded panels) are planned for thir
 
 Expose one unit struct that implements two traits:
 
-- `tradehall_core::Module` tells Tradehall how to present the module: its manifest, the permission keys it checks, staff sidebar entries, client portal entries, and client tabs. Every method except `manifest` has a default.
+- `tradehall_core::Module` tells Tradehall how to present the module: its manifest, the permission keys it checks, staff sidebar entries, client portal entries, client tabs, invoice actions, AI tools, and signals. Every method except `manifest` has a default.
 - `laravel::foundation::ServiceProvider` registers what the module runs: routes, migrations, config sections, commands, listeners, and services. See the Laravel for Rust [package guide](https://laravel.com/rust/docs/packages).
 
 ```rust
@@ -54,6 +54,35 @@ impl Module for Timesheets {
 ## Payment providers
 
 A payment provider is a module that adds `invoice_actions`, buttons on an unpaid invoice in the client portal. Each button posts to the provider's own route, with `{invoice}` replaced by the invoice's ID. When the money arrives, the provider calls `tradehall_invoicing::billing::mark_paid`, which fires `InvoicePaid` and does nothing if the invoice is already paid, so call it from both a return page and a webhook. `modules/stripe` is the example.
+
+## Tools for AI agents and MCP clients
+
+A module offers actions to AI through `Module::tools`. The same list backs the MCP server (`modules/mcp`), where Claude or another MCP client works as a signed-in staff member, and the agents module (`modules/agents`), where each agent works as its own staff account. Write each tool once and both get it.
+
+```rust
+fn tools(&self) -> Vec<Tool> {
+    vec![Tool {
+        name: "timesheets_log_time",          // prefixed with the module ID, snake_case, 64 characters at most
+        module: "timesheets",
+        title: "Log time",
+        description: "Log hours worked for a client...", // written for the model that calls it
+        input_schema: || json!({ "type": "object", "properties": { ... }, "required": [...] }),
+        permission: Some("timesheets.time.log"),
+        effect: Effect::Write,                // Read, or Write for anything that changes data
+        run: |call| Box::pin(log_tool(call)),
+    }]
+}
+```
+
+- `run` gets an `Invocation` with the calling `user` and the JSON `arguments`. Read them with `call.input::<T>()`, and use `tools::decimal` and `tools::date` for amounts and dates, which models send as numbers or strings.
+- Return `Ok(json)` or a `ToolError`. An error reaches the model as a tool error it can read and correct, so write messages for it: "due_on can't be in the past."
+- The registry checks `permission` before `run`, and only staff ever get tools. Check record-level rules inside `run`, as a handler would.
+- Call the module's own domain functions so events, activity, and email happen as they do from the UI.
+- Mark a tool `Effect::Write` if it changes anything. Agents can be set to hold write tools for a person's approval.
+
+## Signals for agents
+
+A signal is a moment agents can act on, such as `support.ticket_opened`. List the ones a module sends in `Module::signals` so the agent form offers them, and send them with `tradehall_core::signals::send(key, client_id, summary, data)`, usually from a listener of the module's own event. The summary becomes the agent's task, so write it in plain language with the client's own words, and put record IDs in `data`. Don't signal for actions staff or agents took, or an agent can trigger itself.
 
 ## Events
 

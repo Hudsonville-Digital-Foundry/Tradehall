@@ -108,3 +108,45 @@ async fn email_staff(ticket: &Ticket, author: &User, body: &str, opened: bool) -
 
     Ok(())
 }
+
+/// Tells agents a client opened a ticket. Tickets staff or agents open don't signal, so an agent
+/// never triggers itself.
+#[listener]
+pub async fn signal_opened(event: Event<TicketOpened>) -> laravel::Result<()> {
+    let ticket = &event.ticket;
+
+    if event.author.is_staff() {
+        return Ok(());
+    }
+
+    tradehall_core::signals::send(
+        "support.ticket_opened",
+        Some(ticket.client_id),
+        format!(
+            "{} opened support ticket #{} (\"{}\", {:?} priority):\n\n{}",
+            event.author.name, ticket.id, ticket.subject, ticket.priority, event.body
+        ),
+        serde_json::json!({ "ticket_id": ticket.id, "client_id": ticket.client_id }),
+    )
+    .await
+}
+
+#[listener]
+pub async fn signal_client_reply(event: Event<TicketReplied>) -> laravel::Result<()> {
+    let ticket = &event.ticket;
+
+    if event.author.is_staff() {
+        return Ok(());
+    }
+
+    tradehall_core::signals::send(
+        "support.client_replied",
+        Some(ticket.client_id),
+        format!(
+            "{} replied to support ticket #{} (\"{}\"):\n\n{}",
+            event.author.name, ticket.id, ticket.subject, event.reply.body
+        ),
+        serde_json::json!({ "ticket_id": ticket.id, "client_id": ticket.client_id }),
+    )
+    .await
+}

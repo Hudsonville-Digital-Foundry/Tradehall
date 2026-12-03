@@ -8,11 +8,12 @@ pub mod listeners;
 pub mod mail;
 pub mod models;
 pub mod recurring;
+pub mod tools;
 
 use laravel::auth::Authenticate;
 use laravel::container::Registrar;
 use laravel::foundation::ServiceProvider;
-use tradehall_core::{ClientTab, Manifest, Module, NavItem, Permission};
+use tradehall_core::{ClientTab, Manifest, Module, NavItem, Permission, Tool};
 
 use crate::handlers::{client_invoices, invoices, payments, portal, printable, recurring_invoices};
 
@@ -63,6 +64,10 @@ impl Module for Invoicing {
             path: "/clients/{client}/invoices",
             permission: Some("invoicing.invoices.view"),
         }]
+    }
+
+    fn tools(&self) -> Vec<Tool> {
+        tools::all()
     }
 }
 

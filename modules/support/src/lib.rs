@@ -6,12 +6,13 @@ pub mod handlers;
 pub mod listeners;
 pub mod mail;
 pub mod models;
+pub mod tools;
 
 use laravel::auth::Authenticate;
 use laravel::config::{Config, Env, Section};
 use laravel::container::Registrar;
 use laravel::foundation::ServiceProvider;
-use tradehall_core::{ClientTab, Manifest, Module, NavItem, Permission};
+use tradehall_core::{ClientTab, Manifest, Module, NavItem, Permission, SignalKind, Tool};
 
 use crate::handlers::{client_tickets, portal, replies, tickets};
 
@@ -69,6 +70,23 @@ impl Module for Support {
             path: "/clients/{client}/tickets",
             permission: Some("support.tickets.view"),
         }]
+    }
+
+    fn tools(&self) -> Vec<Tool> {
+        tools::all()
+    }
+
+    fn signals(&self) -> Vec<SignalKind> {
+        vec![
+            SignalKind {
+                key: "support.ticket_opened",
+                label: "A client opens a ticket",
+            },
+            SignalKind {
+                key: "support.client_replied",
+                label: "A client replies to a ticket",
+            },
+        ]
     }
 }
 
