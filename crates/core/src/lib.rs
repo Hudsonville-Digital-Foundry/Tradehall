@@ -6,6 +6,7 @@ pub mod activity;
 pub mod billing;
 pub mod branding;
 pub mod core_tools;
+pub mod dashboard;
 pub mod models;
 pub mod modules;
 pub mod settings;

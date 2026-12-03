@@ -57,7 +57,11 @@ export default function AgentShow({ agent, role, tools, runs, intake_url, config
                         </Form>
                     </Panel>
                     <Panel title="Runs">
-                        <Table headers={['Run', 'Started by', 'Tokens', 'Status']} empty="No runs yet.">
+                        <Table
+                            headers={['Run', 'Started by', 'Tokens', 'Status']}
+                            hideOnPhones={[2, 3]}
+                            empty="No runs yet."
+                        >
                             {runs.map((run) => (
                                 <tr key={run.id}>
                                     <Cell>

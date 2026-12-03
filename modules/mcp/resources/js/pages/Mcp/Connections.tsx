@@ -37,7 +37,11 @@ export default function Connections({ endpoint, connections }: { endpoint: strin
                 )}
 
                 <Panel title="Connected apps and tokens">
-                    <Table headers={['Name', 'Kind', 'Last used', '']} empty="Nothing is connected yet.">
+                    <Table
+                        headers={['Name', 'Kind', 'Last used', '']}
+                        hideOnPhones={[2]}
+                        empty="Nothing is connected yet."
+                    >
                         {connections.map((connection) => (
                             <tr key={connection.id}>
                                 <Cell>{connection.name}</Cell>

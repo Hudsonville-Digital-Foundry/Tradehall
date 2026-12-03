@@ -12,7 +12,7 @@ export default function ClientTickets({ client, tickets }: { client: Client; tic
     return (
         <ClientLayout client={client}>
             <Panel title="Tickets">
-                <Table headers={['Subject', 'Status', 'Priority', 'Opened']} empty="No tickets yet.">
+                <Table headers={['Subject', 'Status', 'Priority', 'Opened']} hideOnPhones={[4]} empty="No tickets yet.">
                     {tickets.map((ticket) => (
                         <tr key={ticket.id}>
                             <Cell>

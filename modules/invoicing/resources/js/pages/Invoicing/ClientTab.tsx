@@ -52,7 +52,11 @@ export default function ClientInvoices({ client, invoices, unbilled, recurring, 
                         )
                     }
                 >
-                    <Table headers={['From', 'Description', 'Qty', 'Price']} empty="Nothing waiting to be billed.">
+                    <Table
+                        headers={['From', 'Description', 'Qty', 'Price']}
+                        hideOnPhones={[1]}
+                        empty="Nothing waiting to be billed."
+                    >
                         {unbilled.map((item) => (
                             <tr key={item.id}>
                                 <Cell className="text-stone-500">{item.source}</Cell>
@@ -73,7 +77,11 @@ export default function ClientInvoices({ client, invoices, unbilled, recurring, 
                         )
                     }
                 >
-                    <Table headers={['Billed', 'For', 'Next invoice', 'Amount', '']} empty="No recurring invoices.">
+                    <Table
+                        headers={['Billed', 'For', 'Next invoice', 'Amount', '']}
+                        hideOnPhones={[3]}
+                        empty="No recurring invoices."
+                    >
                         {recurring.map((plan) => (
                             <tr key={plan.id}>
                                 <Cell>{every[plan.interval]}</Cell>
@@ -112,13 +120,17 @@ export default function ClientInvoices({ client, invoices, unbilled, recurring, 
                         )
                     }
                 >
-                    <Table headers={['Number', 'Issued', 'Due', 'Status', 'Total']} empty="No invoices yet.">
+                    <Table
+                        headers={['Number', 'Issued', 'Due', 'Status', 'Total']}
+                        hideOnPhones={[2]}
+                        empty="No invoices yet."
+                    >
                         {invoices.map((invoice) => (
                             <tr key={invoice.id}>
                                 <Cell>
                                     <Link
                                         href={`/invoices/${invoice.id}`}
-                                        className="font-medium text-amber-800 hover:underline"
+                                        className="font-medium whitespace-nowrap text-amber-800 hover:underline"
                                     >
                                         {invoice.number}
                                     </Link>

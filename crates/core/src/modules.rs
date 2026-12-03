@@ -11,6 +11,7 @@ use serde::Serialize;
 
 use serde_json::Value;
 
+use crate::dashboard::{self, Source, Widget};
 use crate::models::User;
 use crate::signals::SignalKind;
 use crate::tools::{Tool, ToolError};
@@ -51,6 +52,11 @@ pub trait Module: Send + Sync + 'static {
 
     /// Signals the module sends, which agents can be set to act on. See [`crate::signals`].
     fn signals(&self) -> Vec<SignalKind> {
+        Vec::new()
+    }
+
+    /// Stats and lists for the staff dashboard. See [`crate::dashboard`].
+    fn dashboard(&self) -> Vec<Source> {
         Vec::new()
     }
 
@@ -244,6 +250,27 @@ impl Registry {
 
     pub fn signals(&self) -> Vec<SignalKind> {
         self.modules.iter().flat_map(|module| module.signals()).collect()
+    }
+
+    /// The dashboard widgets this user may see, from core and every module, in order. A source
+    /// that fails is left out and logged, so one broken module can't take the dashboard down.
+    pub async fn dashboard_for(&self, user: &User) -> laravel::Result<Vec<Widget>> {
+        let mut sources: Vec<Source> = dashboard::core_sources()
+            .into_iter()
+            .chain(self.modules.iter().flat_map(|module| module.dashboard()))
+            .collect();
+        sources.sort_by_key(|source| source.order);
+
+        let mut widgets = Vec::new();
+
+        for source in permitted(user, sources, |source| source.permission).await? {
+            match (source.load)(user.clone()).await {
+                Ok(loaded) => widgets.extend(loaded),
+                Err(error) => tracing::error!(%error, "A dashboard source failed to load"),
+            }
+        }
+
+        Ok(widgets)
     }
 
     pub fn invoice_actions_for(&self, invoice_id: i64) -> Vec<ResolvedTab> {

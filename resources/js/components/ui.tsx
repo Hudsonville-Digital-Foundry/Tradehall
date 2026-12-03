@@ -12,11 +12,11 @@ export function PageHeader({
 }) {
     return (
         <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-            <div>
-                <h1 className="text-2xl font-semibold text-stone-900">{title}</h1>
+            <div className="min-w-0">
+                <h1 className="text-xl font-semibold break-words text-stone-900 md:text-2xl">{title}</h1>
                 {description && <p className="mt-1 text-sm text-stone-500">{description}</p>}
             </div>
-            {actions && <div className="flex gap-2">{actions}</div>}
+            {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
         </div>
     );
 }
@@ -74,7 +74,7 @@ export function Field({ label, error, children }: { label: string; error?: strin
 }
 
 export const inputClass =
-    'block w-full rounded-md border border-stone-300 px-3 py-2 text-sm shadow-xs focus:border-brand focus:ring-1 focus:ring-brand focus:outline-none';
+    'block w-full rounded-md border border-stone-300 px-3 py-2 text-base shadow-xs sm:text-sm focus:border-brand focus:ring-1 focus:ring-brand focus:outline-none';
 
 export function Badge({
     tone = 'neutral',
@@ -95,26 +95,52 @@ export function Badge({
     );
 }
 
-export function Table({ headers, children, empty }: { headers: string[]; children: ReactNode; empty?: string }) {
+// Static class names, so Tailwind sees each one. Column numbers count from 1.
+const hiddenOnPhones: Record<number, string> = {
+    1: '[&_tr>*:nth-child(1)]:max-sm:hidden',
+    2: '[&_tr>*:nth-child(2)]:max-sm:hidden',
+    3: '[&_tr>*:nth-child(3)]:max-sm:hidden',
+    4: '[&_tr>*:nth-child(4)]:max-sm:hidden',
+    5: '[&_tr>*:nth-child(5)]:max-sm:hidden',
+    6: '[&_tr>*:nth-child(6)]:max-sm:hidden',
+};
+
+/// A table that scrolls sideways inside its panel when it's wider than the screen. `hideOnPhones`
+/// lists secondary columns, counted from 1, to leave out below the `sm` breakpoint.
+export function Table({
+    headers,
+    children,
+    empty,
+    hideOnPhones = [],
+}: {
+    headers: string[];
+    children: ReactNode;
+    empty?: string;
+    hideOnPhones?: number[];
+}) {
     const rows = Array.isArray(children) ? children.length : children ? 1 : 0;
 
     if (rows === 0 && empty) {
         return <p className="py-6 text-center text-sm text-stone-500">{empty}</p>;
     }
 
+    const hidden = hideOnPhones.map((column) => hiddenOnPhones[column]).join(' ');
+
     return (
-        <table className="w-full text-left text-sm">
-            <thead>
-                <tr className="border-b border-stone-200 text-xs tracking-wide text-stone-500 uppercase">
-                    {headers.map((header) => (
-                        <th key={header} className="px-2 py-2 font-medium">
-                            {header}
-                        </th>
-                    ))}
-                </tr>
-            </thead>
-            <tbody className="divide-y divide-stone-100">{children}</tbody>
-        </table>
+        <div className="-mx-4 overflow-x-auto px-4">
+            <table className={`w-full text-left text-sm ${hidden}`}>
+                <thead>
+                    <tr className="border-b border-stone-200 text-xs tracking-wide text-stone-500 uppercase">
+                        {headers.map((header) => (
+                            <th key={header} className="px-2 py-2 font-medium">
+                                {header}
+                            </th>
+                        ))}
+                    </tr>
+                </thead>
+                <tbody className="divide-y divide-stone-100">{children}</tbody>
+            </table>
+        </div>
     );
 }
 

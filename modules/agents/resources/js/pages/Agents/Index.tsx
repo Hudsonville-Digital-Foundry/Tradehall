@@ -33,7 +33,7 @@ export default function AgentsIndex({ agents, pending, runs, configured }: Props
                     <ActionList actions={pending} showAgent />
                 </Panel>
                 <Panel title="Agents">
-                    <Table headers={['Name', 'Starts on', 'Tools', '']} empty="No agents yet.">
+                    <Table headers={['Name', 'Starts on', 'Tools', '']} hideOnPhones={[3]} empty="No agents yet.">
                         {agents.map((agent) => (
                             <tr key={agent.id}>
                                 <Cell>
@@ -55,7 +55,7 @@ export default function AgentsIndex({ agents, pending, runs, configured }: Props
                     </Table>
                 </Panel>
                 <Panel title="Recent runs">
-                    <Table headers={['Run', 'Agent', 'Started by', 'Status']} empty="No runs yet.">
+                    <Table headers={['Run', 'Agent', 'Started by', 'Status']} hideOnPhones={[3]} empty="No runs yet.">
                         {runs.map((run) => (
                             <tr key={run.id}>
                                 <Cell>
