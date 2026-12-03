@@ -1,5 +1,6 @@
 use laravel::auth::{Authenticatable, RememberToken};
 use laravel::hash::PasswordHash;
+use laravel::mail::Address;
 use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 
@@ -18,6 +19,7 @@ pub struct User {
     pub remember_token: Option<RememberToken>,
     pub client_id: Option<i64>,
     pub role_id: Option<i64>,
+    pub deactivated_at: Option<Timestamp>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
@@ -33,12 +35,29 @@ impl User {
         self.client_id.is_none()
     }
 
+    /// Deactivated users can't log in, and hold no permissions.
+    pub fn is_active(&self) -> bool {
+        self.deactivated_at.is_none()
+    }
+
+    /// Accounts with an address under the reserved `.invalid` domain, such as an AI agent's,
+    /// never receive email or log in with a password.
+    pub fn is_service_account(&self) -> bool {
+        self.email.ends_with(".invalid")
+    }
+
     pub fn belongs_to_client(&self, client_id: i64) -> bool {
         self.client_id == Some(client_id)
     }
 
     pub async fn can(&self, permission: &str) -> laravel::Result<bool> {
         crate::access::allows(self, permission).await
+    }
+}
+
+impl From<&User> for Address {
+    fn from(user: &User) -> Self {
+        Address::new(&user.email).with_name(&user.name)
     }
 }
 

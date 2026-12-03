@@ -10,4 +10,5 @@ publish = false
 laravel-rust = { workspace = true, features = ["database"] }
 serde.workspace = true
 serde_json.workspace = true
+base64 = "0.22"
 tracing = "0.1"

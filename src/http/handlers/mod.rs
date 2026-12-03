@@ -1,5 +1,17 @@
+pub mod branding;
+pub mod branding_logo;
 pub mod clients;
 pub mod dashboard;
+pub mod forgot_password;
+pub mod invitations;
+pub mod password;
 pub mod portal;
+pub mod profile;
+pub mod reset_password;
+pub mod roles;
 pub mod session;
+pub mod settings;
 pub mod setup;
+pub mod user_deactivations;
+pub mod user_invitations;
+pub mod users;

@@ -36,7 +36,7 @@ export function Panel({ title, actions, children }: { title?: string; actions?: 
 }
 
 const buttonStyles = {
-    primary: 'bg-amber-700 text-white hover:bg-amber-800',
+    primary: 'bg-brand text-brand-contrast hover:brightness-90',
     secondary: 'border border-stone-300 bg-white text-stone-700 hover:bg-stone-50',
 };
 
@@ -74,7 +74,7 @@ export function Field({ label, error, children }: { label: string; error?: strin
 }
 
 export const inputClass =
-    'block w-full rounded-md border border-stone-300 px-3 py-2 text-base shadow-xs sm:text-sm focus:border-amber-600 focus:ring-1 focus:ring-amber-600 focus:outline-none';
+    'block w-full rounded-md border border-stone-300 px-3 py-2 text-base shadow-xs sm:text-sm focus:border-brand focus:ring-1 focus:ring-brand focus:outline-none';
 
 export function Badge({
     tone = 'neutral',

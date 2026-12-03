@@ -3,7 +3,7 @@ use laravel::hash::Password;
 use laravel::inertia::{self, Inertia};
 use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
-use laravel::validation::ValidRequest;
+use laravel::validation::{ValidRequest, invalid};
 
 use crate::http::handlers::{dashboard, setup};
 use crate::models::User;
@@ -35,16 +35,16 @@ pub async fn store(auth: Auth<User>, login: ValidRequest<Login>) -> laravel::Res
 
     rate_limit::check(&key, limit).await??;
 
-    if let Err(error) = auth
-        .attempt(&login.email, &login.password)
-        .remember(login.remember)
-        .await
-    {
-        rate_limit::hit(&key, limit).await?;
-        return Err(error);
-    }
+    let user = match auth.validate(&login.email, &login.password).await? {
+        Some(user) if user.is_active() => user,
+        _ => {
+            rate_limit::hit(&key, limit).await?;
+            invalid!(email => "These credentials do not match our records.");
+        }
+    };
 
     rate_limit::clear(&key).await?;
+    auth.login(&user).remember(login.remember).await?;
 
     Ok(Redirect::intended(dashboard::show, ()))
 }

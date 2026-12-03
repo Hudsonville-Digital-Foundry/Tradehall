@@ -2,7 +2,7 @@ use laravel::inertia::{self, Props, props};
 use laravel::prelude::*;
 use serde_json::json;
 use tradehall_core::modules::ResolvedTab;
-use tradehall_core::{NavItem, Registry};
+use tradehall_core::{NavItem, Registry, branding};
 
 use crate::models::User;
 
@@ -22,8 +22,19 @@ impl inertia::Middleware for HandleInertiaRequests {
             _ => Vec::new(),
         };
 
+        let settings_sections = match &user {
+            Some(user) if request.path().starts_with("/settings") => {
+                laravel::resolve::<Registry>().await?.settings_for(user).await?
+            }
+            _ => Vec::new(),
+        };
+
+        let brand = branding::current().await?;
+
         Ok(props! {
-            name => laravel::config().app.name.clone(),
+            name => brand.name.clone(),
+            brand,
+            settings_sections,
             auth => json!({
                 "user": user.as_ref().map(|user| json!({
                     "id": user.id,
@@ -52,6 +63,11 @@ async fn navigation_for(user: &User) -> laravel::Result<Vec<NavItem>> {
     let registry = laravel::resolve::<Registry>().await?;
 
     items.extend(registry.navigation_for(user).await?);
+    items.push(NavItem {
+        label: "Settings",
+        href: "/settings",
+        permission: None,
+    });
 
     Ok(items)
 }

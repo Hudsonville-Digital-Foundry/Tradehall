@@ -6,15 +6,47 @@ import AppLayout from '@/layouts/AppLayout';
 import type { Activity, Client, SharedProps } from '@/types';
 
 export default function PortalHome({ client, activities }: { client: Client; activities: Activity[] }) {
-    const { auth, navigation } = usePage<SharedProps>().props;
+    const { auth, navigation, brand } = usePage<SharedProps>().props;
 
     return (
         <AppLayout title="Home">
             <PageHeader title={`Welcome, ${auth.user?.name ?? ''}`} description={client.name} />
+            {(brand.portal_welcome || brand.support_email || brand.support_phone) && (
+                <div className="mb-6">
+                    <Panel>
+                        {brand.portal_welcome && (
+                            <p className="text-sm whitespace-pre-line text-stone-700">{brand.portal_welcome}</p>
+                        )}
+                        {(brand.support_email || brand.support_phone) && (
+                            <p className={`text-sm text-stone-600 ${brand.portal_welcome ? 'mt-3' : ''}`}>
+                                Need help? Reach {brand.name}
+                                {brand.support_email && (
+                                    <>
+                                        {' '}
+                                        at{' '}
+                                        <a className="text-brand underline" href={`mailto:${brand.support_email}`}>
+                                            {brand.support_email}
+                                        </a>
+                                    </>
+                                )}
+                                {brand.support_phone && (
+                                    <>
+                                        {brand.support_email ? ' or ' : ' at '}
+                                        <a className="text-brand underline" href={`tel:${brand.support_phone}`}>
+                                            {brand.support_phone}
+                                        </a>
+                                    </>
+                                )}
+                                .
+                            </p>
+                        )}
+                    </Panel>
+                </div>
+            )}
             <Panel>
                 <div className="flex flex-wrap gap-2">
                     {navigation
-                        .filter((item) => item.href !== '/portal')
+                        .filter((item) => item.href !== '/portal' && item.href !== '/settings')
                         .map((item) => (
                             <ButtonLink key={item.href} href={item.href} variant="secondary">
                                 {item.label}

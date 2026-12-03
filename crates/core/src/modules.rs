@@ -59,6 +59,36 @@ pub trait Module: Send + Sync + 'static {
     fn dashboard(&self) -> Vec<Source> {
         Vec::new()
     }
+
+    /// Pages under Settings: the user's own preferences under [`SettingsGroup::Account`], and
+    /// controls for the whole business under [`SettingsGroup::Business`]. Each page should render
+    /// with `@/layouts/SettingsLayout` so it keeps the settings menu.
+    fn settings(&self) -> Vec<SettingsSection> {
+        Vec::new()
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SettingsGroup {
+    Account,
+    Business,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct SettingsSection {
+    pub label: &'static str,
+    pub href: &'static str,
+    pub description: &'static str,
+    pub group: SettingsGroup,
+    /// Who may open the page. Business sections need one; account sections without one show to
+    /// everyone, client contacts included.
+    #[serde(skip)]
+    pub permission: Option<&'static str>,
+    /// Account sections only staff use, such as AI connections, set this so client contacts
+    /// don't see them.
+    #[serde(skip)]
+    pub staff_only: bool,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -79,6 +109,12 @@ pub struct Manifest {
 pub struct Permission {
     pub key: &'static str,
     pub label: &'static str,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct PermissionGroup {
+    pub name: &'static str,
+    pub permissions: Vec<Permission>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -118,8 +154,40 @@ impl Registry {
         self.modules.iter().map(|module| module.manifest()).collect()
     }
 
+    /// Every permission a role can hold: core's, then each module's.
     pub fn permissions(&self) -> Vec<Permission> {
-        self.modules.iter().flat_map(|module| module.permissions()).collect()
+        crate::access::core_permissions()
+            .into_iter()
+            .chain(self.modules.iter().flat_map(|module| module.permissions()))
+            .collect()
+    }
+
+    /// The permissions grouped by who declared them, for the role form.
+    pub fn permission_groups(&self) -> Vec<PermissionGroup> {
+        std::iter::once(PermissionGroup {
+            name: "Core",
+            permissions: crate::access::core_permissions(),
+        })
+        .chain(self.modules.iter().filter_map(|module| {
+            let permissions = module.permissions();
+
+            (!permissions.is_empty()).then(|| PermissionGroup {
+                name: module.manifest().name,
+                permissions,
+            })
+        }))
+        .collect()
+    }
+
+    /// The settings pages this user may open, core's first.
+    pub async fn settings_for(&self, user: &User) -> laravel::Result<Vec<SettingsSection>> {
+        let sections = crate::access::core_settings()
+            .into_iter()
+            .chain(self.modules.iter().flat_map(|module| module.settings()))
+            .filter(|section| user.is_staff() || (section.group == SettingsGroup::Account && !section.staff_only))
+            .collect();
+
+        permitted(user, sections, |section| section.permission).await
     }
 
     pub async fn navigation_for(&self, user: &User) -> laravel::Result<Vec<NavItem>> {

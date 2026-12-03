@@ -361,7 +361,7 @@ async fn without_a_secret_key_online_payment_is_hidden(app: Application) -> lara
         .await
         .assert_inertia()
         .has_count("actions", 0)
-        .has_count("navigation", 4);
+        .has_count("navigation", 5);
     app.get("/portal/billing")
         .acting_as(&contact)
         .await

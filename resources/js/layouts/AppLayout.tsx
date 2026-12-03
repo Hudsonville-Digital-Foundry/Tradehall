@@ -1,11 +1,12 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useEffect, useState, type ReactNode } from 'react';
 
+import { brandStyle } from '@/lib/brand';
 import type { SharedProps } from '@/types';
 
 export default function AppLayout({ title, children }: { title: string; children: ReactNode }) {
     const page = usePage<SharedProps>();
-    const { auth, navigation, name } = page.props;
+    const { auth, navigation, name, brand } = page.props;
     const toast = page.flash?.toast;
     const activeHref = mostSpecificMatch(
         navigation.map((item) => item.href),
@@ -61,6 +62,7 @@ export default function AppLayout({ title, children }: { title: string; children
     return (
         <div className="min-h-screen bg-stone-50 text-stone-900 md:flex">
             <Head title={title} />
+            <style>{brandStyle(brand?.color)}</style>
 
             <header className="sticky top-0 z-30 flex items-center justify-between bg-stone-900 px-4 py-3 text-white md:hidden">
                 <Link href={navigation[0]?.href ?? '/'} className="text-base font-semibold">
@@ -107,7 +109,16 @@ export default function AppLayout({ title, children }: { title: string; children
             )}
 
             <aside className="sticky top-0 hidden h-screen w-56 shrink-0 flex-col bg-stone-900 text-stone-200 md:flex">
-                <div className="px-5 py-5 text-lg font-semibold text-white">{name}</div>
+                <div className="flex items-center gap-3 px-5 py-5 text-lg font-semibold text-white">
+                    {brand?.logo_url && (
+                        <img
+                            src={brand.logo_url}
+                            alt=""
+                            className="h-8 w-auto max-w-16 rounded bg-white object-contain p-0.5"
+                        />
+                    )}
+                    <span className="min-w-0 truncate">{name}</span>
+                </div>
                 {sidebar}
             </aside>
 
