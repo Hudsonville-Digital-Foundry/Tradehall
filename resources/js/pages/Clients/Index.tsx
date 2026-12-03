@@ -12,7 +12,7 @@ export default function ClientsIndex({ clients, can_create }: { clients: Client[
                 actions={can_create && <ButtonLink href="/clients/create">New client</ButtonLink>}
             />
             <Panel>
-                <Table headers={['Name', 'Email', 'Phone']} empty="No clients yet.">
+                <Table headers={['Name', 'Email', 'Phone']} hideOnPhones={[3]} empty="No clients yet.">
                     {clients.map((client) => (
                         <tr key={client.id}>
                             <Cell>

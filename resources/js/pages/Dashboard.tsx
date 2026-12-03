@@ -66,15 +66,15 @@ export default function Dashboard({ widgets, clients, activity, modules }: Props
             />
 
             {stats.length > 0 && (
-                <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
                     {stats.map((stat) => (
                         <StatCard key={stat.label} stat={stat} />
                     ))}
                 </div>
             )}
 
-            <div className="grid items-start gap-6 xl:grid-cols-3">
-                <div className="grid gap-6 lg:grid-cols-2 xl:col-span-2">
+            <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-3 [&>*]:min-w-0">
+                <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 xl:col-span-2 [&>*]:min-w-0">
                     {lists.map((list) => (
                         <ListPanel key={list.title} list={list} />
                     ))}
@@ -105,7 +105,7 @@ function StatCard({ stat }: { stat: Stat }) {
                 {attention && <span className="size-2 rounded-full bg-amber-500" aria-label="Needs attention" />}
                 {stat.label}
             </div>
-            <div className="mt-2 text-2xl font-semibold text-stone-900 tabular-nums">{formatStat(stat)}</div>
+            <div className="mt-2 text-xl font-semibold text-stone-900 tabular-nums sm:text-2xl">{formatStat(stat)}</div>
             {stat.detail && (
                 <div className={`mt-1 text-xs ${attention ? 'font-medium text-amber-800' : 'text-stone-500'}`}>
                     {stat.detail}
@@ -113,7 +113,7 @@ function StatCard({ stat }: { stat: Stat }) {
             )}
         </>
     );
-    const className = `block rounded-lg border bg-white p-4 ${attention ? 'border-amber-300' : 'border-stone-200'}`;
+    const className = `block min-w-0 rounded-lg border bg-white p-3 sm:p-4 ${attention ? 'border-amber-300' : 'border-stone-200'}`;
 
     return stat.href ? (
         <Link href={stat.href} className={`${className} transition-colors hover:border-stone-400`}>

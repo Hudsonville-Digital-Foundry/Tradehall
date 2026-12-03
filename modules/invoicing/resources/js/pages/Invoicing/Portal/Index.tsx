@@ -12,13 +12,17 @@ export default function PortalInvoices({ invoices }: { invoices: Invoice[] }) {
         <AppLayout title="Invoices">
             <PageHeader title="Invoices" />
             <Panel>
-                <Table headers={['Number', 'Issued', 'Due', 'Status', 'Total']} empty="No invoices yet.">
+                <Table
+                    headers={['Number', 'Issued', 'Due', 'Status', 'Total']}
+                    hideOnPhones={[2]}
+                    empty="No invoices yet."
+                >
                     {invoices.map((invoice) => (
                         <tr key={invoice.id}>
                             <Cell>
                                 <Link
                                     href={`/portal/invoices/${invoice.id}`}
-                                    className="font-medium text-amber-800 hover:underline"
+                                    className="font-medium whitespace-nowrap text-amber-800 hover:underline"
                                 >
                                     {invoice.number}
                                 </Link>

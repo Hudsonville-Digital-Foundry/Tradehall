@@ -42,7 +42,7 @@ export default function PortalProject({
                     </Table>
                 </Panel>
                 <Panel title="Milestones">
-                    <Table headers={['Milestone', 'Due', 'Fee', 'Status']} empty="No milestones.">
+                    <Table headers={['Milestone', 'Due', 'Fee', 'Status']} hideOnPhones={[2]} empty="No milestones.">
                         {milestones.map((milestone) => (
                             <tr key={milestone.id}>
                                 <Cell>{milestone.name}</Cell>
