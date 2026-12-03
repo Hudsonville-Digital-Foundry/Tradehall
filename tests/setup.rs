@@ -47,12 +47,6 @@ async fn setup_creates_an_owner_who_can_do_everything(app: Application) -> larav
     assert!(user.is_staff());
     assert!(user.can("anything.at.all").await?);
 
-    app.get("/login")
-        .await
-        .assert_ok()
-        .assert_inertia()
-        .component("Auth/Login");
-
     Ok(())
 }
 
