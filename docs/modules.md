@@ -23,7 +23,7 @@ Out-of-process apps (a REST API, webhooks, embedded panels) are planned for thir
 
 Expose one unit struct that implements two traits:
 
-- `tradehall_core::Module` tells Tradehall how to present the module: its manifest, the permission keys it checks, staff sidebar entries, client portal entries, client tabs, invoice actions, AI tools, and signals. Every method except `manifest` has a default.
+- `tradehall_core::Module` tells Tradehall how to present the module: its manifest, the permission keys it checks, staff sidebar entries, client portal entries, client tabs, invoice actions, dashboard widgets, AI tools, and signals. Every method except `manifest` has a default.
 - `laravel::foundation::ServiceProvider` registers what the module runs: routes, migrations, config sections, commands, listeners, and services. See the Laravel for Rust [package guide](https://laravel.com/rust/docs/packages).
 
 ```rust
@@ -79,6 +79,15 @@ fn tools(&self) -> Vec<Tool> {
 - The registry checks `permission` before `run`, and only staff ever get tools. Check record-level rules inside `run`, as a handler would.
 - Call the module's own domain functions so events, activity, and email happen as they do from the UI.
 - Mark a tool `Effect::Write` if it changes anything. Agents can be set to hold write tools for a person's approval.
+
+## Dashboard widgets
+
+The staff dashboard is built from `Module::dashboard`. Return one or more `tradehall_core::dashboard::Source`s, each with an `order` (core's unbilled-work stat is 25; support 10, invoicing 20, projects 30, timesheets 40, agents 50), the `permission` a user needs to see it, and a `load` function that gets the signed-in user and returns widgets:
+
+- `Stat::count`, `Stat::money` or `Stat::hours` for a headline number, with `.detail(..)` for one line under it, `.href(..)` to link the card, and `.attention_if(..)` when someone should act on it.
+- `List::new(title, empty_text, items)` for up to five records to act on, each an `Item` with a title, a detail line, a link, and an optional badge. Add `.href(..)` for "View all".
+
+Keep loads quick: they run on every dashboard visit. Show only what a person can act on from the dashboard or one click away. A source that fails is logged and left out, so it can't take the dashboard down. `modules/support/src/dashboard.rs` is a short example.
 
 ## Signals for agents
 

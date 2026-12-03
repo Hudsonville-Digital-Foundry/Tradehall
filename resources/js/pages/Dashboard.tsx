@@ -1,30 +1,214 @@
-import { Panel, PageHeader } from '@/components/ui';
+import { Link, usePage } from '@inertiajs/react';
+
+import { Badge, Panel, PageHeader } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
+import { formatDateTime, formatMoney, titleCase } from '@/lib/format';
+import type { Activity, SharedProps } from '@/types';
+
+type Tone = 'neutral' | 'attention' | 'good';
+
+interface Stat {
+    kind: 'stat';
+    label: string;
+    value: number | string;
+    format: 'number' | 'money' | 'hours';
+    detail: string | null;
+    href: string | null;
+    tone: Tone;
+}
+
+interface ListItem {
+    title: string;
+    detail: string;
+    href: string;
+    badge: { label: string; tone: Tone } | null;
+}
+
+interface List {
+    kind: 'list';
+    title: string;
+    href: string | null;
+    empty: string;
+    items: ListItem[];
+}
+
+type Widget = Stat | List;
+
+interface RecentActivity extends Activity {
+    client: { id: number; name: string } | null;
+}
 
 interface Manifest {
     id: string;
     name: string;
     version: string;
-    description: string;
 }
 
-export default function Dashboard({ clients, modules }: { clients: number; modules: Manifest[] }) {
+interface Props {
+    widgets: Widget[];
+    clients: number;
+    activity: RecentActivity[];
+    modules: Manifest[];
+}
+
+export default function Dashboard({ widgets, clients, activity, modules }: Props) {
+    const { auth } = usePage<SharedProps>().props;
+    const stats = widgets.filter((widget): widget is Stat => widget.kind === 'stat');
+    const lists = widgets.filter((widget): widget is List => widget.kind === 'list');
+    const firstName = auth.user?.name.split(' ')[0] ?? '';
+    const today = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+
     return (
         <AppLayout title="Dashboard">
-            <PageHeader title="Dashboard" description={`${clients} clients`} />
-            <Panel title="Installed modules">
-                <ul className="divide-y divide-stone-100">
-                    {modules.map((module) => (
-                        <li key={module.id} className="flex items-baseline justify-between py-2 text-sm">
-                            <span>
-                                <span className="font-medium">{module.name}</span>
-                                <span className="ml-2 text-stone-500">{module.description}</span>
-                            </span>
-                            <span className="text-xs text-stone-400">v{module.version}</span>
+            <PageHeader
+                title={`${greeting()}, ${firstName}`}
+                description={clients > 0 ? `${today} · ${clients} clients` : today}
+            />
+
+            {stats.length > 0 && (
+                <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                    {stats.map((stat) => (
+                        <StatCard key={stat.label} stat={stat} />
+                    ))}
+                </div>
+            )}
+
+            <div className="grid items-start gap-6 xl:grid-cols-3">
+                <div className="grid gap-6 lg:grid-cols-2 xl:col-span-2">
+                    {lists.map((list) => (
+                        <ListPanel key={list.title} list={list} />
+                    ))}
+                </div>
+                {activity.length > 0 && (
+                    <Panel title="Recent activity">
+                        <ol className="space-y-3">
+                            {activity.map((entry) => (
+                                <ActivityRow key={entry.id} entry={entry} />
+                            ))}
+                        </ol>
+                    </Panel>
+                )}
+            </div>
+
+            <p className="mt-8 text-xs text-stone-400">
+                Modules: {modules.map((module) => `${module.name} ${module.version}`).join(' · ')}
+            </p>
+        </AppLayout>
+    );
+}
+
+function StatCard({ stat }: { stat: Stat }) {
+    const attention = stat.tone === 'attention';
+    const body = (
+        <>
+            <div className="flex items-center gap-2 text-sm text-stone-500">
+                {attention && <span className="size-2 rounded-full bg-amber-500" aria-label="Needs attention" />}
+                {stat.label}
+            </div>
+            <div className="mt-2 text-2xl font-semibold text-stone-900 tabular-nums">{formatStat(stat)}</div>
+            {stat.detail && (
+                <div className={`mt-1 text-xs ${attention ? 'font-medium text-amber-800' : 'text-stone-500'}`}>
+                    {stat.detail}
+                </div>
+            )}
+        </>
+    );
+    const className = `block rounded-lg border bg-white p-4 ${attention ? 'border-amber-300' : 'border-stone-200'}`;
+
+    return stat.href ? (
+        <Link href={stat.href} className={`${className} transition-colors hover:border-stone-400`}>
+            {body}
+        </Link>
+    ) : (
+        <div className={className}>{body}</div>
+    );
+}
+
+function ListPanel({ list }: { list: List }) {
+    return (
+        <Panel
+            title={list.title}
+            actions={
+                list.href && (
+                    <Link href={list.href} className="text-xs font-medium text-amber-800 hover:underline">
+                        View all
+                    </Link>
+                )
+            }
+        >
+            {list.items.length === 0 ? (
+                <p className="py-4 text-center text-sm text-stone-500">{list.empty}</p>
+            ) : (
+                <ul className="-my-2 divide-y divide-stone-100">
+                    {list.items.map((item) => (
+                        <li key={item.href + item.title}>
+                            <Link href={item.href} className="group flex items-center justify-between gap-3 py-2">
+                                <span className="min-w-0">
+                                    <span className="block truncate text-sm font-medium group-hover:underline">
+                                        {item.title}
+                                    </span>
+                                    <span className="block truncate text-xs text-stone-500">{item.detail}</span>
+                                </span>
+                                {item.badge && (
+                                    <span className="shrink-0 whitespace-nowrap">
+                                        <Badge tone={item.badge.tone === 'attention' ? 'warn' : item.badge.tone}>
+                                            {item.badge.label}
+                                        </Badge>
+                                    </span>
+                                )}
+                            </Link>
                         </li>
                     ))}
                 </ul>
-            </Panel>
-        </AppLayout>
+            )}
+        </Panel>
     );
+}
+
+function ActivityRow({ entry }: { entry: RecentActivity }) {
+    return (
+        <li className="flex gap-3 text-sm">
+            <span className="mt-1.5 size-2 shrink-0 rounded-full bg-amber-500" aria-hidden />
+            <div className="min-w-0">
+                {entry.url ? (
+                    <Link href={entry.url} className="font-medium hover:underline">
+                        {entry.description}
+                    </Link>
+                ) : (
+                    <span className="font-medium">{entry.description}</span>
+                )}
+                <div className="text-xs text-stone-500">
+                    {entry.client && (
+                        <>
+                            <Link href={`/clients/${entry.client.id}`} className="hover:underline">
+                                {entry.client.name}
+                            </Link>
+                            {' · '}
+                        </>
+                    )}
+                    {titleCase(entry.module)} · {formatDateTime(entry.created_at)}
+                </div>
+            </div>
+        </li>
+    );
+}
+
+function formatStat(stat: Stat): string {
+    switch (stat.format) {
+        case 'money':
+            return formatMoney(stat.value);
+        case 'hours':
+            return `${Number(stat.value).toLocaleString('en-US', { maximumFractionDigits: 2 })} h`;
+        default:
+            return Number(stat.value).toLocaleString('en-US');
+    }
+}
+
+function greeting(): string {
+    const hour = new Date().getHours();
+
+    if (hour < 12) return 'Good morning';
+    if (hour < 17) return 'Good afternoon';
+
+    return 'Good evening';
 }

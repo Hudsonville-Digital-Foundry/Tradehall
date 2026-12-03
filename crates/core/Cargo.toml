@@ -10,3 +10,4 @@ publish = false
 laravel-rust = { workspace = true, features = ["database"] }
 serde.workspace = true
 serde_json.workspace = true
+tracing = "0.1"

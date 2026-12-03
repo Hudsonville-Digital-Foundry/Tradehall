@@ -15,6 +15,7 @@ use laravel::prelude::*;
 use laravel::time::Timestamp;
 use laravel::time::civil::Date;
 use tradehall_core::billing::{self, NewItem};
+use tradehall_core::dashboard::{self, DashboardFuture, Source, Stat, Widget};
 use tradehall_core::models::{Client, User};
 use tradehall_core::tools::{self, Effect, Invocation, Tool, ToolError};
 use tradehall_core::{ClientTab, Manifest, Module, Permission, access};
@@ -85,6 +86,43 @@ impl Module for Timesheets {
             run: |call| Box::pin(log_tool(call)),
         }]
     }
+
+    fn dashboard(&self) -> Vec<Source> {
+        vec![Source {
+            order: 40,
+            permission: Some("timesheets.time.log"),
+            load: |user| -> DashboardFuture { Box::pin(week(user)) },
+        }]
+    }
+}
+
+/// 4.50 as "4.5", 3.00 as "3".
+fn trim(hours: &Decimal) -> String {
+    let text = hours.round(2).to_string();
+
+    if text.contains('.') {
+        text.trim_end_matches('0').trim_end_matches('.').to_owned()
+    } else {
+        text
+    }
+}
+
+/// Hours the signed-in person logged since Monday, next to the whole team's.
+async fn week(user: User) -> laravel::Result<Vec<Widget>> {
+    let monday = dashboard::start_of_week(laravel::now().date());
+    let entries = TimeEntry::query().filter(TimeEntry::worked_on.ge(monday)).get().await?;
+    let zero = || Decimal::from(0_isize);
+    let mine = entries
+        .iter()
+        .filter(|entry| entry.user_id == user.id)
+        .fold(zero(), |sum, entry| sum + entry.hours.clone());
+    let team = entries.iter().fold(zero(), |sum, entry| sum + entry.hours.clone());
+
+    Ok(vec![
+        Stat::hours("Your hours this week", &mine)
+            .detail(format!("{} h by the whole team", trim(&team)))
+            .widget(),
+    ])
 }
 
 impl ServiceProvider for Timesheets {

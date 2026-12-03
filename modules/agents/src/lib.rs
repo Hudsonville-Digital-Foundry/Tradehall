@@ -6,6 +6,7 @@
 //! do, and tools that change things can wait for a person to approve them.
 
 pub mod claude;
+pub mod dashboard;
 pub mod handlers;
 pub mod listeners;
 pub mod models;
@@ -50,6 +51,10 @@ impl Module for Agents {
             key: PERMISSION,
             label: "Set up agents and approve their actions",
         }]
+    }
+
+    fn dashboard(&self) -> Vec<tradehall_core::dashboard::Source> {
+        dashboard::sources()
     }
 
     fn navigation(&self) -> Vec<NavItem> {

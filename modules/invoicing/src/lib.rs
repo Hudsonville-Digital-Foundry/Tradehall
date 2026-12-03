@@ -2,6 +2,7 @@
 //! invoices.
 
 pub mod billing;
+pub mod dashboard;
 pub mod events;
 pub mod handlers;
 pub mod listeners;
@@ -64,6 +65,10 @@ impl Module for Invoicing {
             path: "/clients/{client}/invoices",
             permission: Some("invoicing.invoices.view"),
         }]
+    }
+
+    fn dashboard(&self) -> Vec<tradehall_core::dashboard::Source> {
+        dashboard::sources()
     }
 
     fn tools(&self) -> Vec<Tool> {
