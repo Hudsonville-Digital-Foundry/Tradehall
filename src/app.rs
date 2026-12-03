@@ -1,6 +1,7 @@
 use laravel::foundation::ApplicationBuilder;
 use laravel::{Application, inertia, model};
 
+use crate::config::proxies::Proxies;
 use crate::http::middleware::HandleInertiaRequests;
 use crate::models::User;
 use crate::routes;
@@ -22,7 +23,14 @@ pub fn configure() -> ApplicationBuilder {
                 .channels(routes::channels::routes)
                 .health("/up");
         })
-        .with_middleware(|middleware, _| {
+        .with_middleware(|middleware, config| {
+            let proxies = &config.section::<Proxies>().trusted;
+            if !proxies.trim().is_empty()
+                && let Err(error) = middleware.try_trust_proxies(proxies.split(',').map(str::trim))
+            {
+                tracing::warn!("trusting no proxies: {error}");
+            }
+
             middleware.web(|web| {
                 web.append(inertia::middleware(HandleInertiaRequests));
             });

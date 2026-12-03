@@ -1,11 +1,11 @@
 use laravel::auth::Auth;
 use laravel::hash::Password;
-use laravel::inertia::{self, Inertia, Page};
+use laravel::inertia::{self, Inertia};
 use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
 use laravel::validation::ValidRequest;
 
-use crate::http::handlers::dashboard;
+use crate::http::handlers::{dashboard, setup};
 use crate::models::User;
 
 #[laravel::input]
@@ -21,8 +21,12 @@ pub struct Login {
 }
 
 #[laravel::auth::page(login)]
-pub async fn create() -> Page {
-    inertia::render("Auth/Login", ())
+pub async fn create() -> laravel::Result<Response> {
+    if setup::needed().await? {
+        return Ok(redirect!(setup::create).into_response());
+    }
+
+    Ok(inertia::render("Auth/Login", ()).into_response())
 }
 
 pub async fn store(auth: Auth<User>, login: ValidRequest<Login>) -> laravel::Result<Redirect> {

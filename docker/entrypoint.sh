@@ -1,6 +1,6 @@
 #!/bin/sh
 # Starts Tradehall in a container. The first `serve` generates an app key, runs migrations, and
-# seeds demo data; the key and a seeded marker live in the storage volume, so they survive restarts
+# seeds demo data unless SEED_DEMO_DATA is false (then /setup creates the owner); the key and a seeded marker live in the storage volume, so they survive restarts
 # and the worker and scheduler containers share them.
 set -e
 

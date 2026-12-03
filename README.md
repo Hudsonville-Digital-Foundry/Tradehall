@@ -50,6 +50,8 @@ To run agents, set `ANTHROPIC_API_KEY`. The demo seed adds a support triage agen
 
 Email goes through a queue, so run a worker (`cargo run -- queue:work`) to send it. The default `log` mailer writes each email to the log instead of sending it. Recurring invoices are issued by `invoicing:recur`, which the scheduler runs daily at 06:00 UTC; in production, add a cron entry that runs `schedule:run` every minute.
 
+With `SEED_DEMO_DATA=false` (Docker) or an unseeded database, the first visit opens `/setup` to create the owner account. It asks for a one-time setup token that the server writes to its log.
+
 Demo logins (password `password` for all of them):
 
 | Email | Who |

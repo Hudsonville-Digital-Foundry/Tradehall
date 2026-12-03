@@ -3,19 +3,27 @@ use app::testing::{contact_of, owner};
 use laravel::testing::prelude::*;
 
 #[laravel::test]
-async fn guests_are_sent_to_the_login_page(app: Application) {
+async fn guests_are_sent_to_the_login_page(app: Application) -> laravel::Result<()> {
+    owner().await?;
+
     app.get("/").await.assert_redirect_to("/login");
     app.get("/clients").await.assert_redirect_to("/login");
     app.get("/invoices").await.assert_redirect_to("/login");
+
+    Ok(())
 }
 
 #[laravel::test]
-async fn the_login_page_renders(app: Application) {
+async fn the_login_page_renders(app: Application) -> laravel::Result<()> {
+    owner().await?;
+
     app.get("/login")
         .await
         .assert_ok()
         .assert_inertia()
         .component("Auth/Login");
+
+    Ok(())
 }
 
 #[laravel::test]
