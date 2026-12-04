@@ -59,7 +59,7 @@ export default function AgentsIndex({ agents, pending, runs, configured }: Props
                         {runs.map((run) => (
                             <tr key={run.id}>
                                 <Cell>
-                                    <Link className="text-amber-800 hover:underline" href={`/agents/runs/${run.id}`}>
+                                    <Link className="text-amber-800 hover:underline" href={`/agent-runs/${run.id}`}>
                                         #{run.id}
                                     </Link>
                                 </Cell>

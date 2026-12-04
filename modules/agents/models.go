@@ -1,0 +1,119 @@
+package agents
+
+import (
+	"encoding/json/jsontext"
+	"slices"
+	"time"
+
+	"go.laravel.com/db"
+
+	"tradehall/core/models"
+)
+
+// AgentTool is a tool an agent may use, and whether a person approves each use first. Only tools
+// that change something can need approval.
+type AgentTool struct {
+	Name     string `json:"name"`
+	Approval bool   `json:"approval"`
+}
+
+// Agent is an AI agent: instructions, the tools it may use, and what starts it. It works as its
+// own staff account, so its role caps what any of its tools can do, and everything it does is
+// recorded under its name.
+type Agent struct {
+	ID           int64                `json:"id"`
+	Name         string               `json:"name"`
+	Description  *string              `json:"description"`
+	UserID       int64                `json:"user_id"`
+	Model        string               `json:"model"`
+	Effort       string               `json:"effort"`
+	Instructions string               `json:"instructions"`
+	Tools        db.JSON[[]AgentTool] `json:"tools"`
+	Signals      db.JSON[[]string]    `json:"signals"`
+	IntakeKey    *string              `json:"intake_key"`
+	Active       bool                 `json:"active"`
+	CreatedAt    time.Time            `json:"created_at"`
+	UpdatedAt    time.Time            `json:"updated_at"`
+
+	User *models.User `json:"user,omitzero" model:"belongs_to"`
+}
+
+func (a Agent) tool(name string) (AgentTool, bool) {
+	i := slices.IndexFunc(a.Tools.V, func(tool AgentTool) bool { return tool.Name == name })
+	if i < 0 {
+		return AgentTool{}, false
+	}
+
+	return a.Tools.V[i], true
+}
+
+func (a Agent) listensFor(key string) bool {
+	return slices.Contains(a.Signals.V, key)
+}
+
+type Trigger string
+
+const (
+	Manual Trigger = "manual"
+	Signal Trigger = "signal"
+	Intake Trigger = "intake"
+)
+
+type RunStatus string
+
+const (
+	Queued    RunStatus = "queued"
+	Running   RunStatus = "running"
+	Completed RunStatus = "completed"
+	RunFailed RunStatus = "failed"
+)
+
+type AgentRun struct {
+	ID        int64     `json:"id"`
+	AgentID   int64     `json:"agent_id"`
+	Trigger   Trigger   `json:"trigger"`
+	SignalKey *string   `json:"signal_key"`
+	ClientID  *int64    `json:"client_id"`
+	StartedBy *int64    `json:"started_by"`
+	Input     string    `json:"input"`
+	Status    RunStatus `json:"status" db:",default"`
+	// Transcript is the conversation with Claude, as the Messages API takes it.
+	Transcript   db.JSON[[]jsontext.Value] `json:"transcript"`
+	Output       *string                   `json:"output"`
+	Error        *string                   `json:"error"`
+	InputTokens  int                       `json:"input_tokens" db:",default"`
+	OutputTokens int                       `json:"output_tokens" db:",default"`
+	StartedAt    *time.Time                `json:"started_at"`
+	FinishedAt   *time.Time                `json:"finished_at"`
+	CreatedAt    time.Time                 `json:"created_at"`
+	UpdatedAt    time.Time                 `json:"updated_at"`
+
+	Agent  *Agent         `json:"agent,omitzero" model:"belongs_to"`
+	Client *models.Client `json:"client,omitzero" model:"belongs_to"`
+}
+
+type ActionStatus string
+
+const (
+	Pending      ActionStatus = "pending"
+	Done         ActionStatus = "done"
+	Rejected     ActionStatus = "rejected"
+	ActionFailed ActionStatus = "failed"
+)
+
+// AgentAction is a tool call an agent wanted to make that waits for a person.
+type AgentAction struct {
+	ID         int64                    `json:"id"`
+	AgentRunID int64                    `json:"agent_run_id"`
+	AgentID    int64                    `json:"agent_id"`
+	Tool       string                   `json:"tool"`
+	Arguments  db.JSON[jsontext.Value]  `json:"arguments"`
+	Status     ActionStatus             `json:"status" db:",default"`
+	Result     *db.JSON[jsontext.Value] `json:"result"`
+	DecidedBy  *int64                   `json:"decided_by"`
+	DecidedAt  *time.Time               `json:"decided_at"`
+	CreatedAt  time.Time                `json:"created_at"`
+	UpdatedAt  time.Time                `json:"updated_at"`
+
+	Agent *Agent `json:"agent,omitzero" model:"belongs_to"`
+}

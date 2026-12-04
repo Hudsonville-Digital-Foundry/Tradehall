@@ -4,8 +4,11 @@ import (
 	laravel "go.laravel.com"
 
 	"tradehall/core"
+	"tradehall/modules/agents"
 	"tradehall/modules/invoicing"
+	"tradehall/modules/mcp"
 	"tradehall/modules/projects"
+	"tradehall/modules/stripe"
 	"tradehall/modules/support"
 	"tradehall/modules/timesheets"
 )
@@ -14,8 +17,11 @@ import (
 // and list it here. Each brings its own routes, migrations, permissions, and pages.
 func modules() []laravel.Package {
 	return core.Install(
+		agents.New(),
 		invoicing.New(),
+		mcp.New(),
 		projects.New(),
+		stripe.New(),
 		support.New(),
 		timesheets.New(),
 	)

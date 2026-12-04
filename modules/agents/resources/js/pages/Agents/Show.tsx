@@ -67,7 +67,7 @@ export default function AgentShow({ agent, role, tools, runs, intake_url, config
                                     <Cell>
                                         <Link
                                             className="text-amber-800 hover:underline"
-                                            href={`/agents/runs/${run.id}`}
+                                            href={`/agent-runs/${run.id}`}
                                         >
                                             #{run.id}
                                         </Link>
