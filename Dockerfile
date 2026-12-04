@@ -9,6 +9,11 @@ COPY . .
 RUN npm run build
 
 FROM rust:1-slim-bookworm AS server
+# The image workflows set these; build.rs bakes them in for the About and updates page.
+ARG TRADEHALL_COMMIT=""
+ARG TRADEHALL_BUILD=""
+ENV TRADEHALL_COMMIT=$TRADEHALL_COMMIT \
+    TRADEHALL_BUILD=$TRADEHALL_BUILD
 WORKDIR /app
 COPY . .
 RUN --mount=type=cache,target=/usr/local/cargo/registry \

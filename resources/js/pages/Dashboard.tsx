@@ -49,9 +49,10 @@ interface Props {
     clients: number;
     activity: RecentActivity[];
     modules: Manifest[];
+    update: { version: string; name: string } | null;
 }
 
-export default function Dashboard({ widgets, clients, activity, modules }: Props) {
+export default function Dashboard({ widgets, clients, activity, modules, update }: Props) {
     const { auth } = usePage<SharedProps>().props;
     const stats = widgets.filter((widget): widget is Stat => widget.kind === 'stat');
     const lists = widgets.filter((widget): widget is List => widget.kind === 'list');
@@ -64,6 +65,15 @@ export default function Dashboard({ widgets, clients, activity, modules }: Props
                 title={`${greeting()}, ${firstName}`}
                 description={clients > 0 ? `${today} · ${clients} clients` : today}
             />
+
+            {update && (
+                <div className="mb-6 flex flex-wrap items-center justify-between gap-2 rounded-md border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900">
+                    <span>Tradehall {update.version} is available.</span>
+                    <Link href="/settings/updates" className="font-medium underline">
+                        See what's new and how to update
+                    </Link>
+                </div>
+            )}
 
             {stats.length > 0 && (
                 <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">

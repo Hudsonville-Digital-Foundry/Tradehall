@@ -12,6 +12,8 @@ pub mod roles;
 pub mod session;
 pub mod settings;
 pub mod setup;
+pub mod update_checks;
+pub mod updates;
 pub mod user_deactivations;
 pub mod user_invitations;
 pub mod users;

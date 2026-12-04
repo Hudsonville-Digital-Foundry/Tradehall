@@ -11,6 +11,7 @@ pub const EVERYTHING: &str = "*";
 pub const USERS: &str = "users.manage";
 pub const ROLES: &str = "roles.manage";
 pub const BRANDING: &str = "branding.manage";
+pub const UPDATES: &str = "system.updates";
 
 /// The permissions core itself checks. Modules declare theirs through `Module::permissions`.
 pub fn core_permissions() -> Vec<Permission> {
@@ -34,6 +35,10 @@ pub fn core_permissions() -> Vec<Permission> {
         Permission {
             key: BRANDING,
             label: "Change the business name, logo, and colours",
+        },
+        Permission {
+            key: UPDATES,
+            label: "See which version is running and when a new one is out",
         },
     ]
 }
@@ -78,6 +83,14 @@ pub(crate) fn core_settings() -> Vec<SettingsSection> {
             description: "Business name, logo, colour, and contact details clients see.",
             group: SettingsGroup::Business,
             permission: Some(BRANDING),
+            staff_only: true,
+        },
+        SettingsSection {
+            label: "About and updates",
+            href: "/settings/updates",
+            description: "The running version, new releases, and how to update.",
+            group: SettingsGroup::Business,
+            permission: Some(UPDATES),
             staff_only: true,
         },
     ]

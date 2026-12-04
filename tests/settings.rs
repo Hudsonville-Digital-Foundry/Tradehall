@@ -66,7 +66,7 @@ async fn owners_see_every_business_section(app: Application) -> laravel::Result<
         .acting_as(&user)
         .await
         .assert_inertia()
-        .has_count("settings_sections", 6);
+        .has_count("settings_sections", 7);
 
     Ok(())
 }

@@ -27,7 +27,8 @@ if [ -z "$APP_KEY" ]; then
 fi
 
 if [ "$1" = "serve" ]; then
-    tradehall migrate --force
+    # Holds a database lock while migrating, so app replicas that start together take turns.
+    tradehall migrate:safely
 
     if [ "${SEED_DEMO_DATA:-true}" = "true" ] && [ ! -f "$seeded_file" ]; then
         tradehall db:seed --force
@@ -37,5 +38,11 @@ if [ "$1" = "serve" ]; then
 
     exec tradehall
 fi
+
+# The worker and scheduler must not run new code against an old schema, so they wait for the app
+# container to finish migrating. In Kubernetes all three can start in the same pod at once.
+case "$1" in
+    queue:work | schedule:work) tradehall migrate:wait ;;
+esac
 
 exec tradehall "$@"
