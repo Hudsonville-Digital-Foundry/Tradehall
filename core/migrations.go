@@ -1,0 +1,102 @@
+package core
+
+import (
+	"context"
+
+	"go.laravel.com/db"
+	"go.laravel.com/schema"
+)
+
+var migrations = []db.Migration{
+	{Name: "2026_12_02_000000_create_tradehall_core_tables", Run: createCoreTables},
+	{Name: "2026_12_03_000000_create_activities_table", Run: createActivitiesTable},
+	{Name: "2026_12_03_100000_create_settings_table", Run: createSettingsTable},
+}
+
+func createCoreTables(ctx context.Context) error {
+	err := schema.Create(ctx, "clients", func(table *schema.Blueprint) {
+		table.ID()
+		table.String("name")
+		table.String("email").Nullable()
+		table.String("phone").Nullable()
+		table.Text("notes").Nullable()
+		table.Timestamps()
+	})
+	if err != nil {
+		return err
+	}
+
+	err = schema.Create(ctx, "roles", func(table *schema.Blueprint) {
+		table.ID()
+		table.String("name").Unique()
+		table.Timestamps()
+	})
+	if err != nil {
+		return err
+	}
+
+	err = schema.Create(ctx, "role_permissions", func(table *schema.Blueprint) {
+		table.ID()
+		table.ForeignID("role_id").Constrained().CascadeOnDelete()
+		table.String("permission")
+		table.Timestamps()
+
+		table.Unique("role_id", "permission")
+	})
+	if err != nil {
+		return err
+	}
+
+	err = schema.Alter(ctx, "users", func(table *schema.Blueprint) {
+		table.ForeignID("client_id").Nullable().Constrained().NullOnDelete()
+		table.ForeignID("role_id").Nullable().Constrained().NullOnDelete()
+	})
+	if err != nil {
+		return err
+	}
+
+	return schema.Create(ctx, "billable_items", func(table *schema.Blueprint) {
+		table.ID()
+		table.ForeignID("client_id").Constrained().CascadeOnDelete()
+		table.String("source")
+		table.String("description")
+		table.Decimal("quantity", 10, 2)
+		table.Decimal("unit_price", 12, 2)
+		table.Timestamp("billed_at").Nullable()
+		table.String("billed_reference").Nullable()
+		table.Timestamps()
+
+		table.Index("client_id", "billed_at")
+	})
+}
+
+func createActivitiesTable(ctx context.Context) error {
+	return schema.Create(ctx, "activities", func(table *schema.Blueprint) {
+		table.ID()
+		table.ForeignID("client_id").Constrained().CascadeOnDelete()
+		table.ForeignID("user_id").Nullable().Constrained().NullOnDelete()
+		table.String("module")
+		table.String("description")
+		table.String("url").Nullable()
+		table.Boolean("visible_to_client").Default(false)
+		table.Timestamps()
+
+		table.Index("client_id", "created_at")
+	})
+}
+
+func createSettingsTable(ctx context.Context) error {
+	err := schema.Create(ctx, "settings", func(table *schema.Blueprint) {
+		table.ID()
+		table.String("key").Unique()
+		table.JSONB("value")
+		table.Timestamps()
+	})
+	if err != nil {
+		return err
+	}
+
+	return schema.Alter(ctx, "users", func(table *schema.Blueprint) {
+		table.Timestamp("deactivated_at").Nullable()
+	})
+}

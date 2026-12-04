@@ -1,0 +1,97 @@
+package dashboard
+
+import (
+	"go.laravel.com/inertia"
+	"go.laravel.com/model"
+	"go.laravel.com/web"
+
+	"tradehall/core"
+	"tradehall/core/access"
+	"tradehall/core/models"
+	"tradehall/updates"
+)
+
+type recentActivity struct {
+	models.Activity
+	Client *clientName `json:"client"`
+}
+
+type clientName struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+func Show(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+	if !user.IsStaff() {
+		return web.Redirect("/portal")
+	}
+
+	registry := core.RegistryFrom(r)
+	widgets, err := registry.DashboardFor(r, user)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	var update *updates.Release
+	if canSeeUpdates, err := user.Can(r, access.Updates); err != nil {
+		return web.Fail(err)
+	} else if canSeeUpdates {
+		if update, err = updates.Available(r); err != nil {
+			return web.Fail(err)
+		}
+	}
+
+	clients := 0
+	activity := []recentActivity{}
+	if canViewClients, err := user.Can(r, "clients.view"); err != nil {
+		return web.Fail(err)
+	} else if canViewClients {
+		if clients, err = model.Query[models.Client]().Count(r); err != nil {
+			return web.Fail(err)
+		}
+		if activity, err = latestActivity(r); err != nil {
+			return web.Fail(err)
+		}
+	}
+
+	return inertia.Render("Dashboard", inertia.Props{
+		"widgets":  widgets,
+		"clients":  clients,
+		"activity": activity,
+		"modules":  registry.Manifests(),
+		"update":   update,
+	})
+}
+
+// latestActivity is the latest work across every client, newest first.
+func latestActivity(r *web.Request) ([]recentActivity, error) {
+	activities, err := model.Query[models.Activity]().With("user").OrderByDesc("id").Limit(12).Get(r)
+	if err != nil {
+		return nil, err
+	}
+
+	ids := make([]int64, 0, len(activities))
+	for _, activity := range activities {
+		ids = append(ids, activity.ClientID)
+	}
+	clients, err := model.Query[models.Client]().WhereIn("id", ids).Get(r)
+	if err != nil {
+		return nil, err
+	}
+	names := map[int64]string{}
+	for _, client := range clients {
+		names[client.ID] = client.Name
+	}
+
+	recent := []recentActivity{}
+	for _, activity := range activities {
+		entry := recentActivity{Activity: activity}
+		if name, ok := names[activity.ClientID]; ok {
+			entry.Client = &clientName{ID: activity.ClientID, Name: name}
+		}
+		recent = append(recent, entry)
+	}
+
+	return recent, nil
+}

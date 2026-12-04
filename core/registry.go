@@ -1,0 +1,246 @@
+package core
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"slices"
+	"strconv"
+	"strings"
+
+	laravel "go.laravel.com"
+
+	"tradehall/core/dashboard"
+	"tradehall/core/models"
+	"tradehall/core/signals"
+	"tradehall/core/tools"
+)
+
+// Registry is every module the application installed, in install order. It is core's own
+// Laravel package: it adds core's migrations and is the service handlers find modules through.
+type Registry struct {
+	modules []Module
+}
+
+// Install returns the packages for Tradehall's core and the given modules, for
+// laravel.Options.Packages.
+func Install(modules ...Module) []laravel.Package {
+	registry := &Registry{modules: modules}
+	packages := []laravel.Package{registry}
+	for _, module := range modules {
+		packages = append(packages, module)
+	}
+
+	return packages
+}
+
+func (r *Registry) Register(app *laravel.Registrar) error {
+	app.Services(r)
+	app.Migrations(migrations...)
+
+	return nil
+}
+
+// RegistryFrom returns the registry of the application ctx carries.
+func RegistryFrom(ctx context.Context) *Registry {
+	return laravel.ServicesOf[*Registry](ctx)
+}
+
+func (r *Registry) Manifests() []Manifest {
+	manifests := []Manifest{}
+	for _, module := range r.modules {
+		manifests = append(manifests, module.Manifest())
+	}
+
+	return manifests
+}
+
+// Permissions are every permission a role can hold: core's, then each module's.
+func (r *Registry) Permissions() []Permission {
+	permissions := corePermissions()
+	for _, module := range r.modules {
+		permissions = append(permissions, module.Permissions()...)
+	}
+
+	return permissions
+}
+
+// PermissionGroups are the permissions grouped by who declared them, for the role form.
+func (r *Registry) PermissionGroups() []PermissionGroup {
+	groups := []PermissionGroup{{Name: "Core", Permissions: corePermissions()}}
+	for _, module := range r.modules {
+		if permissions := module.Permissions(); len(permissions) > 0 {
+			groups = append(groups, PermissionGroup{Name: module.Manifest().Name, Permissions: permissions})
+		}
+	}
+
+	return groups
+}
+
+// SettingsFor returns the settings pages the user may open, core's first.
+func (r *Registry) SettingsFor(ctx context.Context, user *models.User) ([]SettingsSection, error) {
+	sections := coreSettings()
+	for _, module := range r.modules {
+		sections = append(sections, module.Settings()...)
+	}
+	sections = slices.DeleteFunc(sections, func(section SettingsSection) bool {
+		return !user.IsStaff() && (section.Group != Account || section.StaffOnly)
+	})
+
+	return permitted(ctx, user, sections, func(section SettingsSection) string { return section.Permission })
+}
+
+func (r *Registry) NavigationFor(ctx context.Context, user *models.User) ([]NavItem, error) {
+	items := []NavItem{}
+	for _, module := range r.modules {
+		if user.IsStaff() {
+			items = append(items, module.Navigation()...)
+		} else {
+			items = append(items, module.PortalNavigation()...)
+		}
+	}
+
+	return permitted(ctx, user, items, func(item NavItem) string { return item.Permission })
+}
+
+// Tools are every tool from core and the installed modules.
+func (r *Registry) Tools() []tools.Tool {
+	all := coreTools()
+	for _, module := range r.modules {
+		all = append(all, module.Tools()...)
+	}
+
+	return all
+}
+
+func (r *Registry) Tool(name string) (tools.Tool, bool) {
+	all := r.Tools()
+	i := slices.IndexFunc(all, func(tool tools.Tool) bool { return tool.Name == name })
+	if i < 0 {
+		return tools.Tool{}, false
+	}
+
+	return all[i], true
+}
+
+// ToolsFor returns the tools this user may run. Only staff get tools.
+func (r *Registry) ToolsFor(ctx context.Context, user *models.User) ([]tools.Tool, error) {
+	if !user.IsStaff() {
+		return []tools.Tool{}, nil
+	}
+
+	return permitted(ctx, user, r.Tools(), func(tool tools.Tool) string { return tool.Permission })
+}
+
+// Call runs a tool as user, checking that they may.
+func (r *Registry) Call(ctx context.Context, user *models.User, name string, call tools.Invocation) (any, error) {
+	tool, ok := r.Tool(name)
+	if !ok {
+		return nil, tools.UnknownTool(name)
+	}
+
+	allowed := user.IsStaff()
+	if allowed && tool.Permission != "" {
+		var err error
+		if allowed, err = user.Can(ctx, tool.Permission); err != nil {
+			return nil, err
+		}
+	}
+	if !allowed {
+		return nil, tools.Denied(fmt.Sprintf("%s doesn't have permission to use %s.", user.Name, tool.Name))
+	}
+
+	call.User = user
+
+	return tool.Run(ctx, call)
+}
+
+func (r *Registry) Signals() []signals.Kind {
+	kinds := []signals.Kind{}
+	for _, module := range r.modules {
+		kinds = append(kinds, module.Signals()...)
+	}
+
+	return kinds
+}
+
+// DashboardFor returns the widgets this user may see, from core and every module, in order. A
+// source that fails is left out and logged, so one broken module can't take the dashboard down.
+func (r *Registry) DashboardFor(ctx context.Context, user *models.User) ([]dashboard.Widget, error) {
+	sources := coreDashboard()
+	for _, module := range r.modules {
+		sources = append(sources, module.Dashboard()...)
+	}
+	slices.SortStableFunc(sources, func(a, b dashboard.Source) int { return a.Order - b.Order })
+
+	sources, err := permitted(ctx, user, sources, func(source dashboard.Source) string { return source.Permission })
+	if err != nil {
+		return nil, err
+	}
+
+	widgets := []dashboard.Widget{}
+	for _, source := range sources {
+		loaded, err := source.Load(ctx, user)
+		if err != nil {
+			slog.ErrorContext(ctx, "A dashboard source failed to load", "error", err)
+			continue
+		}
+		widgets = append(widgets, loaded...)
+	}
+
+	return widgets, nil
+}
+
+func (r *Registry) InvoiceActionsFor(invoiceID int64) []Link {
+	links := []Link{}
+	for _, module := range r.modules {
+		for _, action := range module.InvoiceActions() {
+			links = append(links, Link{
+				Label: action.Label,
+				Href:  strings.ReplaceAll(action.Path, "{invoice}", strconv.FormatInt(invoiceID, 10)),
+			})
+		}
+	}
+
+	return links
+}
+
+func (r *Registry) ClientTabsFor(ctx context.Context, user *models.User, clientID int64) ([]Link, error) {
+	tabs := []ClientTab{}
+	for _, module := range r.modules {
+		tabs = append(tabs, module.ClientTabs()...)
+	}
+
+	tabs, err := permitted(ctx, user, tabs, func(tab ClientTab) string { return tab.Permission })
+	if err != nil {
+		return nil, err
+	}
+
+	links := []Link{}
+	for _, tab := range tabs {
+		links = append(links, Link{
+			Label: tab.Label,
+			Href:  strings.ReplaceAll(tab.Path, "{client}", strconv.FormatInt(clientID, 10)),
+		})
+	}
+
+	return links, nil
+}
+
+func permitted[T any](ctx context.Context, user *models.User, items []T, permission func(T) string) ([]T, error) {
+	allowed := []T{}
+	for _, item := range items {
+		visible := true
+		if key := permission(item); key != "" {
+			var err error
+			if visible, err = user.Can(ctx, key); err != nil {
+				return nil, err
+			}
+		}
+		if visible {
+			allowed = append(allowed, item)
+		}
+	}
+
+	return allowed, nil
+}

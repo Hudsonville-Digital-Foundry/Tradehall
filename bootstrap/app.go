@@ -1,0 +1,78 @@
+package bootstrap
+
+import (
+	"strings"
+
+	laravel "go.laravel.com"
+	"go.laravel.com/auth"
+	"go.laravel.com/config"
+	"go.laravel.com/db"
+	"go.laravel.com/db/postgres"
+	"go.laravel.com/inertia"
+
+	"tradehall/commands"
+	"tradehall/core/models"
+	"tradehall/database/migrations"
+	"tradehall/database/schema"
+	"tradehall/database/seeders"
+	"tradehall/resources"
+	"tradehall/routes"
+	"tradehall/updates"
+)
+
+func Options() laravel.Options {
+	return laravel.Options{
+		Routes: laravel.Routes{
+			Web:      routes.Web,
+			API:      routes.API,
+			Channels: routes.Channels,
+			Health:   "/up",
+		},
+		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
+			m.Web.Append(auth.Session[models.User]{})
+
+			m.Web.Append(inertia.Middleware{
+				Share:          share,
+				ErrorPage:      "Error",
+				EncryptHistory: true,
+			})
+		},
+		Views: resources.Views,
+
+		Drivers:    []db.Driver{postgres.Driver},
+		Migrations: migrations.All,
+		Schema:     schema.Dumps,
+		Seeders:    seeders.All,
+
+		Commands: commands.All,
+		Schedule: commands.Schedule,
+		Packages: append([]laravel.Package{trustedProxies{}, updates.New(allMigrations)}, modules()...),
+	}
+}
+
+// trustedProxies trusts the X-Forwarded-* headers of the proxies TRUSTED_PROXIES lists, as
+// comma-separated addresses or networks such as 10.0.0.0/8. Behind a TLS-terminating proxy,
+// generated URLs (OAuth metadata, Stripe redirects) need the forwarded scheme and host.
+type trustedProxies struct{}
+
+func (trustedProxies) Register(app *laravel.Registrar) error {
+	var proxies []string
+	for _, proxy := range strings.Split(app.Env().String("TRUSTED_PROXIES", ""), ",") {
+		if proxy = strings.TrimSpace(proxy); proxy != "" {
+			proxies = append(proxies, proxy)
+		}
+	}
+
+	if len(proxies) > 0 {
+		app.Middleware(func(m *laravel.Middleware) {
+			m.Proxies = proxies
+		})
+	}
+
+	return nil
+}
+
+// allMigrations is every migration the build ships, the app's and its packages', for migrate:wait.
+func allMigrations() ([]db.Migration, error) {
+	return laravel.Migrations(Options())
+}
