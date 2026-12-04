@@ -65,10 +65,7 @@ export default function AgentShow({ agent, role, tools, runs, intake_url, config
                             {runs.map((run) => (
                                 <tr key={run.id}>
                                     <Cell>
-                                        <Link
-                                            className="text-amber-800 hover:underline"
-                                            href={`/agent-runs/${run.id}`}
-                                        >
+                                        <Link className="text-amber-800 hover:underline" href={`/agent-runs/${run.id}`}>
                                             #{run.id}
                                         </Link>
                                     </Cell>

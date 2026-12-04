@@ -1,7 +1,7 @@
 name: Release
 
-# Publishes a release when a `vX.Y.Z` tag is pushed: checks the tag matches the version in
-# Cargo.toml, pushes the image to GHCR as `X.Y.Z`, `X.Y`, `X`, and `latest`, and creates the GitHub
+# Publishes a release when a `vX.Y.Z` tag is pushed: checks the tag matches Version in
+# updates/updates.go, pushes the image to GHCR as `X.Y.Z`, `X.Y`, `X`, and `latest`, and creates the GitHub
 # release with generated notes. Running installs read that release list to tell owners about it.
 # A tag with a suffix, such as `v1.2.0-rc.1`, becomes a prerelease and doesn't move `latest`.
 # See docs/releasing.md.
@@ -25,12 +25,12 @@ jobs:
         steps:
             - uses: actions/checkout@v7
 
-            - name: Check the tag matches Cargo.toml
+            - name: Check the tag matches updates.Version
               run: |
                   tag="${GITHUB_REF_NAME#v}"
-                  version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
+                  version=$(sed -n 's/^const Version = "\(.*\)"$/\1/p' updates/updates.go | head -1)
                   if [ "$tag" != "$version" ]; then
-                      echo "::error::Tag $GITHUB_REF_NAME doesn't match version $version in Cargo.toml."
+                      echo "::error::Tag $GITHUB_REF_NAME doesn't match Version $version in updates/updates.go."
                       exit 1
                   fi
 
