@@ -5,7 +5,8 @@ use laravel::routing::resource;
 
 use crate::http::handlers::{
     branding, branding_logo, clients, dashboard, forgot_password, invitations, password, portal, profile,
-    reset_password, roles, session, settings, setup, user_deactivations, user_invitations, users,
+    reset_password, roles, session, settings, setup, update_checks, updates, user_deactivations, user_invitations,
+    users,
 };
 
 pub fn routes(route: &mut Router) {
@@ -57,6 +58,9 @@ pub fn routes(route: &mut Router) {
         route.put("/settings/branding", branding::update);
         route.post("/settings/branding/logo", branding_logo::store);
         route.delete("/settings/branding/logo", branding_logo::destroy);
+
+        route.get("/settings/updates", updates::show);
+        route.post("/settings/updates/check", update_checks::store);
     });
 
     route

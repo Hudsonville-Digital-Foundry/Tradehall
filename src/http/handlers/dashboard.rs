@@ -4,10 +4,12 @@ use laravel::inertia::{self, props};
 use laravel::prelude::*;
 use serde::Serialize;
 use tradehall_core::Registry;
+use tradehall_core::access::UPDATES;
 use tradehall_core::models::Activity;
 
 use crate::http::handlers::portal;
 use crate::models::{Client, User};
+use crate::updates;
 
 #[derive(Serialize)]
 struct RecentActivity {
@@ -29,6 +31,11 @@ pub async fn show(Authenticated(user): Authenticated<User>, registry: Inject<Reg
     }
 
     let widgets = registry.dashboard_for(&user).await?;
+    let update = if user.can(UPDATES).await? {
+        updates::available().await?
+    } else {
+        None
+    };
     let (clients, activity) = if user.can("clients.view").await? {
         (Client::query().count().await?, recent_activity().await?)
     } else {
@@ -42,6 +49,7 @@ pub async fn show(Authenticated(user): Authenticated<User>, registry: Inject<Reg
             clients,
             activity,
             modules => registry.manifests(),
+            update,
         },
     )
     .into_response())
