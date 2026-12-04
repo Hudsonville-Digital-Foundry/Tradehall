@@ -93,7 +93,9 @@ func TestTheUpdateCheckStoresTheNewestStableRelease(t *testing.T) {
 	}))
 
 	c.Command("updates:check").AssertSuccessful().AssertErrorOutputContains("Tradehall 10.0.0 is available.")
-	github.AssertSent(func(req *httpclienttest.Request) bool { return req.HasHeader("Authorization", "Bearer github_pat_test") })
+	github.AssertSent(func(req *httpclienttest.Request) bool {
+		return req.HasHeader("Authorization", "Bearer github_pat_test")
+	})
 
 	status, err := updates.CurrentStatus(c.Context())
 	if err != nil || status.Latest == nil || status.Latest.Version != "10.0.0" {
