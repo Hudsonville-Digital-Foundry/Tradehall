@@ -11,7 +11,7 @@ type Preset struct {
 	Intake       bool        `json:"intake"`
 }
 
-func presets() []Preset {
+func Presets() []Preset {
 	return []Preset{
 		{
 			Key:  "support",

@@ -88,7 +88,7 @@ type Client struct {
 	ID           int64             `json:"id"`
 	ClientID     string            `json:"client_id"`
 	Name         string            `json:"name"`
-	RedirectURIs db.JSON[[]string] `json:"redirect_uris"`
+	RedirectURIs db.JSON[[]string] `json:"redirect_uris" db:"redirect_uris"`
 	CreatedAt    time.Time         `json:"created_at"`
 	UpdatedAt    time.Time         `json:"updated_at"`
 }

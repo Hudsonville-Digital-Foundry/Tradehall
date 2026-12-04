@@ -100,7 +100,7 @@ func formPage(r *web.Request, agent *Agent) *web.Response {
 		"roles":   roles,
 		"tools":   summaries,
 		"signals": registry.Signals(),
-		"presets": presets(),
+		"presets": Presets(),
 		"models":  Models,
 		"efforts": Efforts,
 	})
