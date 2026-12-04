@@ -46,15 +46,15 @@ type Module interface {
 // Defaults gives a module every optional method, returning nothing.
 type Defaults struct{}
 
-func (Defaults) Permissions() []Permission         { return nil }
-func (Defaults) Navigation() []NavItem             { return nil }
-func (Defaults) PortalNavigation() []NavItem       { return nil }
-func (Defaults) ClientTabs() []ClientTab           { return nil }
-func (Defaults) InvoiceActions() []InvoiceAction   { return nil }
-func (Defaults) Tools() []tools.Tool               { return nil }
-func (Defaults) Signals() []signals.Kind           { return nil }
-func (Defaults) Dashboard() []dashboard.Source     { return nil }
-func (Defaults) Settings() []SettingsSection       { return nil }
+func (Defaults) Permissions() []Permission       { return nil }
+func (Defaults) Navigation() []NavItem           { return nil }
+func (Defaults) PortalNavigation() []NavItem     { return nil }
+func (Defaults) ClientTabs() []ClientTab         { return nil }
+func (Defaults) InvoiceActions() []InvoiceAction { return nil }
+func (Defaults) Tools() []tools.Tool             { return nil }
+func (Defaults) Signals() []signals.Kind         { return nil }
+func (Defaults) Dashboard() []dashboard.Source   { return nil }
+func (Defaults) Settings() []SettingsSection     { return nil }
 
 type Manifest struct {
 	ID          string `json:"id"`

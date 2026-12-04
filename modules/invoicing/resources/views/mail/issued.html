@@ -1,14 +1,12 @@
-{% extends "laravel::mail.message" %}
-{% import "laravel::mail.components" as mail %}
+{{template "mail::layout" .}}
 
-{% block content %}
-    <h1>Invoice {{ number }}</h1>
-    <p>{{ business }} has sent you a new invoice.</p>
+{{define "content"}}
+<h1>Invoice {{.Number}}</h1>
+<p>{{.Business}} has sent you a new invoice.</p>
 
-    {% call mail.panel() %}
-        <strong>Amount due</strong><br>
-        ${{ total }}, due {{ due_on }}
-    {% endcall %}
+{{template "mail::panel" (render "amount" .)}}
 
-    {{ mail.button("View invoice", url) }}
-{% endblock %}
+{{template "mail::button" (dict "Label" "View invoice" "URL" .URL)}}
+{{end}}
+
+{{define "amount"}}<strong>Amount due</strong><br>${{.Total}}, due {{.DueOn}}{{end}}

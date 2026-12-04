@@ -27,12 +27,12 @@ const DefaultColor = "#b45309"
 
 type Profile struct {
 	// Name is the business name. Empty means the app's configured name.
-	Name           string  `json:"name"`
-	Color          *string `json:"color"`
-	SupportEmail   *string `json:"support_email"`
-	SupportPhone   *string `json:"support_phone"`
-	PortalWelcome  *string `json:"portal_welcome"`
-	HidePoweredBy  bool    `json:"hide_powered_by"`
+	Name          string  `json:"name"`
+	Color         *string `json:"color"`
+	SupportEmail  *string `json:"support_email"`
+	SupportPhone  *string `json:"support_phone"`
+	PortalWelcome *string `json:"portal_welcome"`
+	HidePoweredBy bool    `json:"hide_powered_by"`
 	// LogoVersion changes with each upload, so browsers fetch a replaced logo instead of a cached one.
 	LogoVersion *string `json:"logo_version"`
 }

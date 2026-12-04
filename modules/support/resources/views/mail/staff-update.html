@@ -1,13 +1,12 @@
-{% extends "laravel::mail.message" %}
-{% import "laravel::mail.components" as mail %}
+{{template "mail::layout" .}}
 
-{% block content %}
-    <h1>{% if opened %}New ticket{% else %}New reply{% endif %} from {{ client }}</h1>
-    <p><strong>{{ author }}</strong> wrote on ticket #{{ ticket_id }}, "{{ subject }}":</p>
+{{define "content"}}
+<h1>{{if .Opened}}New ticket{{else}}New reply{{end}} from {{.Client}}</h1>
+<p><strong>{{.Author}}</strong> wrote on ticket #{{.TicketID}}, "{{.Subject}}":</p>
 
-    {% call mail.panel() %}
-        {{ body }}
-    {% endcall %}
+{{template "mail::panel" (render "body" .)}}
 
-    {{ mail.button("Open ticket", url) }}
-{% endblock %}
+{{template "mail::button" (dict "Label" "Open ticket" "URL" .URL)}}
+{{end}}
+
+{{define "body"}}{{.Body}}{{end}}

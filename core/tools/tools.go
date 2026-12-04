@@ -106,9 +106,9 @@ func (e *Error) Error() string {
 	}
 }
 
-func UnknownTool(name string) error   { return &Error{Kind: KindUnknownTool, Message: name} }
+func UnknownTool(name string) error     { return &Error{Kind: KindUnknownTool, Message: name} }
 func InvalidInput(message string) error { return &Error{Kind: KindInvalidInput, Message: message} }
-func Denied(message string) error     { return &Error{Kind: KindDenied, Message: message} }
+func Denied(message string) error       { return &Error{Kind: KindDenied, Message: message} }
 
 // NotFound reports that no record of the kind matches the ID the model sent.
 func NotFound(what string) error {

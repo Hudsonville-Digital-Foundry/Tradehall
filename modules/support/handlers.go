@@ -1,0 +1,296 @@
+package support
+
+import (
+	"fmt"
+	"net/http"
+
+	"go.laravel.com/db"
+	"go.laravel.com/inertia"
+	"go.laravel.com/model"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
+	"go.laravel.com/web"
+
+	"tradehall/core/access"
+	"tradehall/core/models"
+)
+
+type Filters struct {
+	Status *Status `json:"status"`
+}
+
+type TicketChanges struct {
+	Status     Status   `json:"status"`
+	Priority   Priority `json:"priority"`
+	AssigneeID *int64   `json:"assignee_id"`
+}
+
+func (f *TicketChanges) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Status, rule.Required, rule.In(statuses...)),
+		rule.Field(&f.Priority, rule.Required, rule.In(priorities...)),
+		rule.Field(&f.AssigneeID, model.Exists[models.User]()),
+	)
+}
+
+type StaffReply struct {
+	Body     string `json:"body"`
+	Internal bool   `json:"internal"`
+}
+
+func (f *StaffReply) Rules() validation.Rules {
+	return validation.For(f, rule.Field(&f.Body, rule.Required, rule.Max(20000)))
+}
+
+type NewTicket struct {
+	Subject  string   `json:"subject"`
+	Body     string   `json:"body"`
+	Priority Priority `json:"priority"`
+}
+
+func (f *NewTicket) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Subject, rule.Required, rule.Max(255)),
+		rule.Field(&f.Body, rule.Required, rule.Max(20000)),
+		rule.Field(&f.Priority, rule.Required, rule.In(priorities...)),
+	)
+}
+
+type ClientReply struct {
+	Body string `json:"body"`
+}
+
+func (f *ClientReply) Rules() validation.Rules {
+	return validation.For(f, rule.Field(&f.Body, rule.Required, rule.Max(20000)))
+}
+
+func index(r *web.Request) *web.Response {
+	if err := access.Authorize(r, models.CurrentUser(r), viewTickets); err != nil {
+		return web.Fail(err)
+	}
+
+	filters, err := r.Query[Filters]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	status := StatusOpen
+	if filters.Status != nil {
+		status = *filters.Status
+	}
+
+	tickets, err := model.Query[Ticket]().With("client").WhereEq("status", status).OrderByDesc("updated_at").OrderByDesc("id").Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("Support/Index", inertia.Props{"tickets": tickets, "status": status})
+}
+
+func show(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+	if err := access.Authorize(r, user, viewTickets); err != nil {
+		return web.Fail(err)
+	}
+
+	ticket, err := model.FromRoute[Ticket](r, "ticket")
+	if err != nil {
+		return web.Fail(err)
+	}
+	client, err := model.Find[models.Client](r, ticket.ClientID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	replies, err := model.Query[TicketReply]().With("user").WhereEq("ticket_id", ticket.ID).OrderBy("id").Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	staff, err := model.Query[models.User]().WhereNull("client_id").OrderBy("name").Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	canManage, err := user.Can(r, manageTickets)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("Support/Show", inertia.Props{
+		"ticket":     ticket,
+		"client":     client,
+		"replies":    replies,
+		"staff":      staff,
+		"can_manage": canManage,
+	})
+}
+
+func update(r *web.Request) *web.Response {
+	if err := access.Authorize(r, models.CurrentUser(r), manageTickets); err != nil {
+		return web.Fail(err)
+	}
+
+	ticket, err := model.FromRoute[Ticket](r, "ticket")
+	if err != nil {
+		return web.Fail(err)
+	}
+	changes, err := r.Validate[TicketChanges]()
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	if changes.AssigneeID != nil {
+		assignee, err := model.Find[models.User](r, *changes.AssigneeID)
+		if err != nil {
+			return web.Fail(err)
+		}
+		if !assignee.IsStaff() {
+			return web.Invalid("assignee_id", "Tickets can only be assigned to staff.")
+		}
+	}
+
+	err = model.Update(r, &ticket, db.Values{
+		"status":      changes.Status,
+		"priority":    changes.Priority,
+		"assignee_id": changes.AssigneeID,
+	})
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	inertia.Flash(r, "toast", "Ticket updated.")
+
+	return web.Redirect(ticketPath(ticket))
+}
+
+func storeReply(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+	if err := access.Authorize(r, user, manageTickets); err != nil {
+		return web.Fail(err)
+	}
+
+	ticket, err := model.FromRoute[Ticket](r, "ticket")
+	if err != nil {
+		return web.Fail(err)
+	}
+	input, err := r.Validate[StaffReply]()
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	if _, err := Reply(r, &ticket, user, input.Body, input.Internal); err != nil {
+		return web.Fail(err)
+	}
+
+	return web.Redirect(ticketPath(ticket))
+}
+
+// clientIndex is the Tickets tab on a client's page.
+func clientIndex(r *web.Request) *web.Response {
+	if err := access.Authorize(r, models.CurrentUser(r), viewTickets); err != nil {
+		return web.Fail(err)
+	}
+
+	client, err := model.FromRoute[models.Client](r, "client")
+	if err != nil {
+		return web.Fail(err)
+	}
+	tickets, err := model.Query[Ticket]().WhereEq("client_id", client.ID).OrderByDesc("id").Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("Support/ClientTab", inertia.Props{"client": client, "tickets": tickets})
+}
+
+func portalIndex(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+	if user.ClientID == nil {
+		return web.Abort(http.StatusNotFound)
+	}
+
+	tickets, err := model.Query[Ticket]().WhereEq("client_id", *user.ClientID).OrderByDesc("id").Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("Support/Portal/Index", inertia.Props{"tickets": tickets})
+}
+
+func portalCreate(r *web.Request) *web.Response {
+	if models.CurrentUser(r).ClientID == nil {
+		return web.Abort(http.StatusNotFound)
+	}
+
+	return inertia.Render("Support/Portal/Create", nil)
+}
+
+func portalStore(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+	if user.ClientID == nil {
+		return web.Abort(http.StatusNotFound)
+	}
+
+	input, err := r.Validate[NewTicket]()
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	ticket, err := OpenTicket(r, *user.ClientID, user, input.Subject, input.Body, input.Priority)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return web.Redirect(portalTicketPath(ticket))
+}
+
+func portalTicketPath(ticket Ticket) string {
+	return fmt.Sprintf("/portal/tickets/%d", ticket.ID)
+}
+
+// portalTicket loads the route's ticket when it belongs to the signed-in contact's client.
+func portalTicket(r *web.Request, user *models.User) (Ticket, *web.Response) {
+	ticket, err := model.FromRoute[Ticket](r, "ticket")
+	if err != nil {
+		return ticket, web.Fail(err)
+	}
+	if !user.BelongsToClient(ticket.ClientID) {
+		return ticket, web.Abort(http.StatusNotFound)
+	}
+
+	return ticket, nil
+}
+
+func portalShow(r *web.Request) *web.Response {
+	ticket, failed := portalTicket(r, models.CurrentUser(r))
+	if failed != nil {
+		return failed
+	}
+
+	replies, err := model.Query[TicketReply]().
+		With("user").
+		WhereEq("ticket_id", ticket.ID).
+		WhereEq("internal", false).
+		OrderBy("id").
+		Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("Support/Portal/Show", inertia.Props{"ticket": ticket, "replies": replies})
+}
+
+func portalReply(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+	ticket, failed := portalTicket(r, user)
+	if failed != nil {
+		return failed
+	}
+
+	input, err := r.Validate[ClientReply]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	if _, err := Reply(r, &ticket, user, input.Body, false); err != nil {
+		return web.Fail(err)
+	}
+
+	return web.Redirect(portalTicketPath(ticket))
+}

@@ -2,6 +2,7 @@ package models
 
 import (
 	"context"
+	"go.laravel.com/mail"
 	"time"
 
 	"go.laravel.com/model"
@@ -19,23 +20,17 @@ type Client struct {
 	Users []User `json:"users,omitzero" model:"has_many"`
 }
 
-// Recipient is someone email about a client goes to.
-type Recipient struct {
-	Email string
-	Name  string
-}
-
 // Recipients are where email for a client goes: its portal contacts, or the client's own address
 // when it has none.
-func Recipients(ctx context.Context, clientID int64) ([]Recipient, error) {
+func Recipients(ctx context.Context, clientID int64) ([]mail.Recipient, error) {
 	contacts, err := model.Query[User]().WhereEq("client_id", clientID).OrderBy("id").Get(ctx)
 	if err != nil {
 		return nil, err
 	}
 
-	recipients := []Recipient{}
+	recipients := []mail.Recipient{}
 	for _, contact := range contacts {
-		recipients = append(recipients, Recipient{Email: contact.Email, Name: contact.Name})
+		recipients = append(recipients, contact.MailAddress())
 	}
 	if len(recipients) > 0 {
 		return recipients, nil
@@ -46,7 +41,7 @@ func Recipients(ctx context.Context, clientID int64) ([]Recipient, error) {
 		return nil, err
 	}
 	if client.Email != nil {
-		recipients = append(recipients, Recipient{Email: *client.Email, Name: client.Name})
+		recipients = append(recipients, mail.Addr(*client.Email, client.Name))
 	}
 
 	return recipients, nil
