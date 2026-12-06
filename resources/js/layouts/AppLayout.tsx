@@ -15,6 +15,7 @@ export default function AppLayout({ title, children }: { title: string; children
         page.url.split('?')[0],
     );
     const [menuOpen, setMenuOpen] = useState(false);
+    const unread = navigation.some((item) => (item.badge ?? 0) > 0);
 
     // Close the phone menu whenever a visit starts, so tapping a link doesn't leave it covering the page.
     useEffect(() => router.on('start', () => setMenuOpen(false)), []);
@@ -44,13 +45,19 @@ export default function AppLayout({ title, children }: { title: string; children
                             href={item.href}
                             aria-current={active ? 'page' : undefined}
                             className={cn(
-                                'block rounded-md px-3 py-2.5 text-sm transition-colors md:py-2',
+                                'flex items-center justify-between gap-2 rounded-md px-3 py-2.5 text-sm transition-colors md:py-2',
                                 active
                                     ? 'bg-sidebar-accent font-medium text-sidebar-accent-foreground'
                                     : 'hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground',
                             )}
                         >
                             {item.label}
+                            {item.badge ? (
+                                <span className="min-w-5 rounded-full bg-primary px-1.5 text-center text-xs leading-5 font-medium text-primary-foreground">
+                                    {item.badge}
+                                    <span className="sr-only"> unread</span>
+                                </span>
+                            ) : null}
                         </Link>
                     );
                 })}
@@ -88,12 +95,15 @@ export default function AppLayout({ title, children }: { title: string; children
                 <button
                     type="button"
                     onClick={() => setMenuOpen(true)}
-                    className="-mr-2 rounded-md p-2 hover:bg-sidebar-accent"
-                    aria-label="Open menu"
+                    className="relative -mr-2 rounded-md p-2 hover:bg-sidebar-accent"
+                    aria-label={unread ? 'Open menu, unread messages' : 'Open menu'}
                     aria-expanded={menuOpen}
                     aria-controls="mobile-menu"
                 >
                     <MenuIcon />
+                    {unread && (
+                        <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-primary" aria-hidden />
+                    )}
                 </button>
             </header>
 

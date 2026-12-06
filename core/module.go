@@ -7,10 +7,13 @@
 package core
 
 import (
+	"context"
+
 	laravel "go.laravel.com"
 
 	"tradehall/core/catalog"
 	"tradehall/core/dashboard"
+	"tradehall/core/models"
 	"tradehall/core/runs"
 	"tradehall/core/signals"
 	"tradehall/core/tools"
@@ -85,6 +88,11 @@ type NavItem struct {
 	Label      string `json:"label"`
 	Href       string `json:"href"`
 	Permission string `json:"-"`
+	// Badge is a count shown beside the label, such as unread messages. Check sets it.
+	Badge int `json:"badge,omitzero"`
+	// Check, when set, runs on each page for a user who holds Permission: it can hide the entry,
+	// such as for a feature the owner turned off, and returns its badge. Keep it quick.
+	Check func(ctx context.Context, user *models.User) (show bool, badge int, err error) `json:"-"`
 }
 
 type ClientTab struct {

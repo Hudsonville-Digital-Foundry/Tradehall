@@ -8,6 +8,8 @@ export interface AuthUser {
 export interface NavItem {
     label: string;
     href: string;
+    /** A count beside the label, such as unread chats. */
+    badge?: number;
 }
 
 export interface Brand {

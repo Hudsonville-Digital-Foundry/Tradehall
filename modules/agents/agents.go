@@ -98,7 +98,10 @@ func (a *Agents) Register(app *laravel.Registrar) error {
 	}
 	app.Services(a)
 
-	app.Migrations(db.Migration{Name: "2026_12_04_100000_create_agents_tables", Run: createAgentsTables})
+	app.Migrations(
+		db.Migration{Name: "2026_12_04_100000_create_agents_tables", Run: createAgentsTables},
+		db.Migration{Name: "2026_12_06_800000_add_pending_results_to_agent_runs", Run: addPendingResults},
+	)
 	app.Listeners(laravel.Listen(startAgents))
 	app.Jobs(RunAgent{})
 	app.Commands(&pruneCommand{})
@@ -208,5 +211,11 @@ func createAgentsTables(ctx context.Context) error {
 		table.Timestamps()
 
 		table.Index("status", "created_at")
+	})
+}
+
+func addPendingResults(ctx context.Context) error {
+	return schema.Alter(ctx, "agent_runs", func(table *schema.Blueprint) {
+		table.JSON("pending_results").Nullable()
 	})
 }

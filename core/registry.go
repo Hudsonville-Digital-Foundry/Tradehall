@@ -108,7 +108,27 @@ func (r *Registry) NavigationFor(ctx context.Context, user *models.User) ([]NavI
 		}
 	}
 
-	return permitted(ctx, user, items, func(item NavItem) string { return item.Permission })
+	items, err := permitted(ctx, user, items, func(item NavItem) string { return item.Permission })
+	if err != nil {
+		return nil, err
+	}
+
+	shown := []NavItem{}
+	for _, item := range items {
+		if item.Check != nil {
+			show, badge, err := item.Check(ctx, user)
+			if err != nil {
+				return nil, err
+			}
+			if !show {
+				continue
+			}
+			item.Badge = badge
+		}
+		shown = append(shown, item)
+	}
+
+	return shown, nil
 }
 
 // Tools are every tool from core and the installed modules.

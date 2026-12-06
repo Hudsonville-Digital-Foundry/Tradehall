@@ -1,6 +1,7 @@
 package bootstrap
 
 import (
+	"context"
 	"strconv"
 	"strings"
 
@@ -47,9 +48,10 @@ func share(r *web.Request) (inertia.Props, error) {
 	registry := core.RegistryFrom(r)
 	props["auth.user"] = sharedUser{ID: user.ID, Name: user.Name, Email: user.Email, IsStaff: user.IsStaff()}
 
-	if props["navigation"], err = navigation(r, registry, user); err != nil {
-		return nil, err
-	}
+	// Lazy, so the menu's badges count after the handler runs, such as a chat it just marked read.
+	props["navigation"] = inertia.Lazy(func(context.Context) ([]core.NavItem, error) {
+		return navigation(r, registry, user)
+	})
 
 	if clientID, err := strconv.ParseInt(r.PathValue("client"), 10, 64); err == nil && user.IsStaff() {
 		if props["client_tabs"], err = registry.ClientTabsFor(r, user, clientID); err != nil {

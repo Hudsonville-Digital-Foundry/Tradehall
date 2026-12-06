@@ -39,6 +39,7 @@ export default defineConfig({
                         'docs/proposals-and-contracts',
                         'docs/automations',
                         'docs/ai-and-mcp',
+                        'docs/chat',
                         'docs/two-factor',
                     ],
                 },

@@ -57,13 +57,18 @@ const (
 	Manual Trigger = "manual"
 	Signal Trigger = "signal"
 	Intake Trigger = "intake"
+	// Chat runs answer people in a chat thread. A tool that needs approval pauses the run until
+	// someone decides, and the run then carries on with the result.
+	Chat Trigger = "chat"
 )
 
 type RunStatus string
 
 const (
-	Queued    RunStatus = "queued"
-	Running   RunStatus = "running"
+	Queued  RunStatus = "queued"
+	Running RunStatus = "running"
+	// Waiting runs are paused until a person decides on the actions they asked for.
+	Waiting   RunStatus = "waiting"
 	Completed RunStatus = "completed"
 	RunFailed RunStatus = "failed"
 	// Cancelled runs were stopped by a person before they started.
@@ -85,13 +90,30 @@ type AgentRun struct {
 	Error        *string                   `json:"error"`
 	InputTokens  int                       `json:"input_tokens" db:",default"`
 	OutputTokens int                       `json:"output_tokens" db:",default"`
-	StartedAt    *time.Time                `json:"started_at"`
-	FinishedAt   *time.Time                `json:"finished_at"`
-	CreatedAt    time.Time                 `json:"created_at"`
-	UpdatedAt    time.Time                 `json:"updated_at"`
+	// PendingResults holds a waiting run's answers to the turn's tool calls until every action
+	// it asked for is decided.
+	PendingResults *db.JSON[[]PendingResult] `json:"-"`
+	StartedAt      *time.Time                `json:"started_at"`
+	FinishedAt     *time.Time                `json:"finished_at"`
+	CreatedAt      time.Time                 `json:"created_at"`
+	UpdatedAt      time.Time                 `json:"updated_at"`
 
 	Agent  *Agent         `json:"agent,omitzero" model:"belongs_to"`
 	Client *models.Client `json:"client,omitzero" model:"belongs_to"`
+}
+
+// PendingResult is the answer to one tool call in a waiting run's turn. Calls that wait for a
+// person carry their action's ID and get their content once it is decided.
+type PendingResult struct {
+	ToolUseID jsontext.Value `json:"tool_use_id"`
+	Content   string         `json:"content"`
+	IsError   bool           `json:"is_error"`
+	ActionID  *int64         `json:"action_id,omitempty"`
+}
+
+// IsUnfinished reports whether the run still has work to do or is paused for a person.
+func (r AgentRun) IsUnfinished() bool {
+	return r.Status == Queued || r.Status == Running || r.Status == Waiting
 }
 
 type ActionStatus string

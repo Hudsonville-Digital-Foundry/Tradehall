@@ -39,7 +39,7 @@ The password is `password` for all of them.
 | Email | Who |
 | --- | --- |
 | `owner@tradehall.test` | Owner, every permission |
-| `tech@tradehall.test` | Technician: tickets, time, projects, read-only invoices |
+| `tech@tradehall.test` | Technician: tickets, time, projects, chat, read-only invoices |
 | `client@tradehall.test` | Portal contact at Lakeshore Insurance Agency |
 
 ## Background work
