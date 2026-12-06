@@ -25,7 +25,7 @@ export default function ActionList({ actions, showAgent = false }: { actions: Ag
                                 <span className="text-stone-500"> from {action.agent.name}</span>
                             )}
                             {' · '}
-                            <a className="text-amber-800 hover:underline" href={`/agents/runs/${action.agent_run_id}`}>
+                            <a className="text-amber-800 hover:underline" href={`/agent-runs/${action.agent_run_id}`}>
                                 run #{action.agent_run_id}
                             </a>
                         </div>

@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Invoice {{ invoice.number }} from {{ business }}</title>
+    <title>Invoice {{.Invoice.Number}} from {{.Business}}</title>
     <style>
         :root { color: #1c1917; font: 14px/1.5 ui-sans-serif, system-ui, sans-serif; }
         body { margin: 0; background: #f5f5f4; }
@@ -33,22 +33,22 @@
     <main>
         <header>
             <div>
-                <h1>{{ business }}</h1>
+                <h1>{{.Business}}</h1>
                 <div class="muted">Invoice</div>
             </div>
             <div class="meta">
-                <strong>{{ invoice.number }}</strong><br>
-                <span class="muted">Issued</span> {{ invoice.issued_on }}<br>
-                <span class="muted">Due</span> {{ invoice.due_on }}
-                {% if paid %}<br><span class="paid">Paid</span>{% endif %}
+                <strong>{{.Invoice.Number}}</strong><br>
+                <span class="muted">Issued</span> {{.Invoice.IssuedOn}}<br>
+                <span class="muted">Due</span> {{.Invoice.DueOn}}
+                {{if .Paid}}<br><span class="paid">Paid</span>{{end}}
             </div>
         </header>
 
         <div>
             <div class="muted">Bill to</div>
-            <strong>{{ client.name }}</strong>
-            {% if client.email %}<br>{{ client.email }}{% endif %}
-            {% if client.phone %}<br>{{ client.phone }}{% endif %}
+            <strong>{{.Client.Name}}</strong>
+            {{with .Client.Email}}<br>{{.}}{{end}}
+            {{with .Client.Phone}}<br>{{.}}{{end}}
         </div>
 
         <table>
@@ -56,21 +56,21 @@
                 <tr><th>Description</th><th class="num">Qty</th><th class="num">Price</th><th class="num">Amount</th></tr>
             </thead>
             <tbody>
-                {% for line in lines %}
+                {{range .Lines}}
                 <tr>
-                    <td>{{ line.description }}</td>
-                    <td class="num">{{ line.quantity }}</td>
-                    <td class="num">${{ line.unit_price }}</td>
-                    <td class="num">${{ line.amount }}</td>
+                    <td>{{.Description}}</td>
+                    <td class="num">{{.Quantity}}</td>
+                    <td class="num">${{.UnitPrice}}</td>
+                    <td class="num">${{.Amount}}</td>
                 </tr>
-                {% endfor %}
+                {{end}}
             </tbody>
             <tfoot>
-                <tr><td colspan="3" class="num">Total</td><td class="num">${{ invoice.total }}</td></tr>
+                <tr><td colspan="3" class="num">Total</td><td class="num">${{.Invoice.Total}}</td></tr>
             </tfoot>
         </table>
 
-        {% if invoice.notes %}<p class="notes">{{ invoice.notes }}</p>{% endif %}
+        {{with .Invoice.Notes}}<p class="notes">{{.}}</p>{{end}}
     </main>
 </body>
 </html>

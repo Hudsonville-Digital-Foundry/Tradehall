@@ -1,0 +1,86 @@
+package support
+
+import (
+	"time"
+
+	"tradehall/core/models"
+)
+
+type Status string
+
+const (
+	// StatusOpen tickets wait on staff.
+	StatusOpen Status = "open"
+	// StatusWaiting tickets wait on the client.
+	StatusWaiting Status = "waiting"
+	StatusClosed  Status = "closed"
+)
+
+type Priority string
+
+const (
+	Low    Priority = "low"
+	Normal Priority = "normal"
+	High   Priority = "high"
+	Urgent Priority = "urgent"
+)
+
+func (p Priority) rank() int {
+	switch p {
+	case Low:
+		return 0
+	case High:
+		return 2
+	case Urgent:
+		return 3
+	default:
+		return 1
+	}
+}
+
+var (
+	statuses   = []Status{StatusOpen, StatusWaiting, StatusClosed}
+	priorities = []Priority{Low, Normal, High, Urgent}
+)
+
+type Ticket struct {
+	ID          int64      `json:"id"`
+	ClientID    int64      `json:"client_id"`
+	UserID      int64      `json:"user_id"`
+	AssigneeID  *int64     `json:"assignee_id"`
+	Subject     string     `json:"subject"`
+	Status      Status     `json:"status" db:",default"`
+	Priority    Priority   `json:"priority" db:",default"`
+	LastReplyAt *time.Time `json:"last_reply_at"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+
+	Client *models.Client `json:"client,omitzero" model:"belongs_to"`
+	User   *models.User   `json:"user,omitzero" model:"belongs_to"`
+}
+
+type TicketReply struct {
+	ID        int64     `json:"id"`
+	TicketID  int64     `json:"ticket_id"`
+	UserID    int64     `json:"user_id"`
+	Body      string    `json:"body"`
+	Internal  bool      `json:"internal" db:",default"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+
+	User *models.User `json:"user,omitzero" model:"belongs_to"`
+}
+
+// TicketOpened is dispatched when anyone opens a ticket. Other modules may listen for it.
+type TicketOpened struct {
+	Ticket Ticket
+	Author models.User
+	Body   string
+}
+
+// TicketReplied is a reply both sides can see. Internal notes don't fire it.
+type TicketReplied struct {
+	Ticket Ticket
+	Reply  TicketReply
+	Author models.User
+}

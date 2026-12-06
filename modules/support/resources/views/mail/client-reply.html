@@ -1,13 +1,12 @@
-{% extends "laravel::mail.message" %}
-{% import "laravel::mail.components" as mail %}
+{{template "mail::layout" .}}
 
-{% block content %}
-    <h1>{{ author }} replied to your ticket</h1>
-    <p>Ticket #{{ ticket_id }}, "{{ subject }}"</p>
+{{define "content"}}
+<h1>{{.Author}} replied to your ticket</h1>
+<p>Ticket #{{.TicketID}}, "{{.Subject}}"</p>
 
-    {% call mail.panel() %}
-        {{ body }}
-    {% endcall %}
+{{template "mail::panel" (render "body" .)}}
 
-    {{ mail.button("View and reply", url) }}
-{% endblock %}
+{{template "mail::button" (dict "Label" "View and reply" "URL" .URL)}}
+{{end}}
+
+{{define "body"}}{{.Body}}{{end}}

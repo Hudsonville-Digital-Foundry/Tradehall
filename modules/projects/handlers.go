@@ -1,0 +1,344 @@
+package projects
+
+import (
+	"net/http"
+
+	"go.laravel.com/date"
+	"go.laravel.com/inertia"
+	"go.laravel.com/model"
+	"go.laravel.com/numeric"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
+	"go.laravel.com/web"
+
+	"tradehall/core/access"
+	"tradehall/core/models"
+)
+
+type CreateQuery struct {
+	Client *int64 `json:"client"`
+}
+
+type NewProject struct {
+	ClientID    int64      `json:"client_id"`
+	Name        string     `json:"name"`
+	Description *string    `json:"description"`
+	DueOn       *date.Date `json:"due_on"`
+}
+
+func (f *NewProject) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.ClientID, rule.Required, model.Exists[models.Client]()),
+		rule.Field(&f.Name, rule.Required, rule.Max(255)),
+		rule.Field(&f.Description, rule.Max(5000)),
+	)
+}
+
+type ProjectChanges struct {
+	Status ProjectStatus `json:"status"`
+}
+
+func (f *ProjectChanges) Rules() validation.Rules {
+	return validation.For(f, rule.Field(&f.Status, rule.Required, rule.In(Active, Completed)))
+}
+
+type NewTask struct {
+	Title      string     `json:"title"`
+	AssigneeID *int64     `json:"assignee_id"`
+	DueOn      *date.Date `json:"due_on"`
+	Internal   bool       `json:"internal"`
+}
+
+func (f *NewTask) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Title, rule.Required, rule.Max(255)),
+		rule.Field(&f.AssigneeID, model.Exists[models.User]()),
+	)
+}
+
+type TaskChanges struct {
+	Status TaskStatus `json:"status"`
+}
+
+func (f *TaskChanges) Rules() validation.Rules {
+	return validation.For(f, rule.Field(&f.Status, rule.Required, rule.In(taskStatuses...)))
+}
+
+type NewMilestone struct {
+	Name   string          `json:"name"`
+	Amount numeric.Decimal `json:"amount"`
+	DueOn  *date.Date      `json:"due_on"`
+}
+
+func (f *NewMilestone) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Name, rule.Required, rule.Max(255)),
+		rule.Field(&f.Amount, rule.Required, rule.DecimalBetween(0, 2), rule.Min(0)),
+	)
+}
+
+func index(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+	if err := access.Authorize(r, user, viewProjects); err != nil {
+		return web.Fail(err)
+	}
+
+	projects, err := model.Query[Project]().With("client").OrderBy("status").OrderByDesc("id").Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	canManage, err := user.Can(r, manageProjects)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("Projects/Index", inertia.Props{"projects": projects, "can_manage": canManage})
+}
+
+func create(r *web.Request) *web.Response {
+	if err := access.Authorize(r, models.CurrentUser(r), manageProjects); err != nil {
+		return web.Fail(err)
+	}
+
+	query, err := r.Query[CreateQuery]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	clients, err := model.Query[models.Client]().OrderBy("name").Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("Projects/Create", inertia.Props{"clients": clients, "client_id": query.Client})
+}
+
+func store(r *web.Request) *web.Response {
+	if err := access.Authorize(r, models.CurrentUser(r), manageProjects); err != nil {
+		return web.Fail(err)
+	}
+
+	input, err := r.Validate[NewProject]()
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	project := Project{ClientID: input.ClientID, Name: input.Name, Description: input.Description, DueOn: input.DueOn}
+	if err := model.Create(r, &project); err != nil {
+		return web.Fail(err)
+	}
+
+	return web.Redirect(projectPath(project))
+}
+
+func show(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+	if err := access.Authorize(r, user, viewProjects); err != nil {
+		return web.Fail(err)
+	}
+
+	project, err := model.FromRoute[Project](r, "project")
+	if err != nil {
+		return web.Fail(err)
+	}
+	client, err := model.Find[models.Client](r, project.ClientID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	tasks, err := model.Query[Task]().With("assignee").WhereEq("project_id", project.ID).OrderBy("id").Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	milestones, err := model.Query[Milestone]().WhereEq("project_id", project.ID).OrderBy("id").Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	staff, err := model.Query[models.User]().WhereNull("client_id").OrderBy("name").Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	canManage, err := user.Can(r, manageProjects)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("Projects/Show", inertia.Props{
+		"project":    project,
+		"client":     client,
+		"tasks":      tasks,
+		"milestones": milestones,
+		"staff":      staff,
+		"today":      date.Of(date.Now(r)),
+		"can_manage": canManage,
+	})
+}
+
+func update(r *web.Request) *web.Response {
+	if err := access.Authorize(r, models.CurrentUser(r), manageProjects); err != nil {
+		return web.Fail(err)
+	}
+
+	project, err := model.FromRoute[Project](r, "project")
+	if err != nil {
+		return web.Fail(err)
+	}
+	input, err := r.Validate[ProjectChanges]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := SetStatus(r, &project, input.Status); err != nil {
+		return web.Fail(err)
+	}
+
+	return web.Redirect(projectPath(project))
+}
+
+func storeTask(r *web.Request) *web.Response {
+	if err := access.Authorize(r, models.CurrentUser(r), manageProjects); err != nil {
+		return web.Fail(err)
+	}
+
+	project, err := model.FromRoute[Project](r, "project")
+	if err != nil {
+		return web.Fail(err)
+	}
+	input, err := r.Validate[NewTask]()
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	task := Task{
+		ProjectID:       project.ID,
+		Title:           input.Title,
+		AssigneeID:      input.AssigneeID,
+		DueOn:           input.DueOn,
+		VisibleToClient: !input.Internal,
+	}
+	if err := model.Create(r, &task); err != nil {
+		return web.Fail(err)
+	}
+
+	return web.Redirect(projectPath(project))
+}
+
+func updateTask(r *web.Request) *web.Response {
+	if err := access.Authorize(r, models.CurrentUser(r), manageProjects); err != nil {
+		return web.Fail(err)
+	}
+
+	task, err := model.FromRoute[Task](r, "task")
+	if err != nil {
+		return web.Fail(err)
+	}
+	input, err := r.Validate[TaskChanges]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := MoveTask(r, &task, input.Status); err != nil {
+		return web.Fail(err)
+	}
+
+	return web.Redirect(projectPath(Project{ID: task.ProjectID}))
+}
+
+func storeMilestone(r *web.Request) *web.Response {
+	if err := access.Authorize(r, models.CurrentUser(r), manageProjects); err != nil {
+		return web.Fail(err)
+	}
+
+	project, err := model.FromRoute[Project](r, "project")
+	if err != nil {
+		return web.Fail(err)
+	}
+	input, err := r.Validate[NewMilestone]()
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	milestone := Milestone{ProjectID: project.ID, Name: input.Name, Amount: input.Amount, DueOn: input.DueOn}
+	if err := model.Create(r, &milestone); err != nil {
+		return web.Fail(err)
+	}
+
+	return web.Redirect(projectPath(project))
+}
+
+// completeMilestone sends the milestone's fee to the client's unbilled work.
+func completeMilestone(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+	if err := access.Authorize(r, user, manageProjects); err != nil {
+		return web.Fail(err)
+	}
+
+	milestone, err := model.FromRoute[Milestone](r, "milestone")
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := CompleteMilestone(r, &milestone, user); err != nil {
+		return web.Fail(err)
+	}
+
+	if milestone.BillableItemID != nil {
+		inertia.Flash(r, "toast", "Milestone completed and sent to billing.")
+	}
+
+	return web.Redirect(projectPath(Project{ID: milestone.ProjectID}))
+}
+
+// clientIndex is the Projects tab on a client's page.
+func clientIndex(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+	if err := access.Authorize(r, user, viewProjects); err != nil {
+		return web.Fail(err)
+	}
+
+	client, err := model.FromRoute[models.Client](r, "client")
+	if err != nil {
+		return web.Fail(err)
+	}
+	projects, err := model.Query[Project]().WhereEq("client_id", client.ID).OrderByDesc("id").Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	canManage, err := user.Can(r, manageProjects)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("Projects/ClientTab", inertia.Props{"client": client, "projects": projects, "can_manage": canManage})
+}
+
+func portalIndex(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+	if user.ClientID == nil {
+		return web.Abort(http.StatusNotFound)
+	}
+
+	projects, err := model.Query[Project]().WhereEq("client_id", *user.ClientID).OrderBy("status").OrderByDesc("id").Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("Projects/Portal/Index", inertia.Props{"projects": projects})
+}
+
+// portalShow is what the client sees of a project: its visible tasks and its milestones.
+func portalShow(r *web.Request) *web.Response {
+	project, err := model.FromRoute[Project](r, "project")
+	if err != nil {
+		return web.Fail(err)
+	}
+	if !models.CurrentUser(r).BelongsToClient(project.ClientID) {
+		return web.Abort(http.StatusNotFound)
+	}
+
+	tasks, err := model.Query[Task]().WhereEq("project_id", project.ID).WhereEq("visible_to_client", true).OrderBy("id").Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	milestones, err := model.Query[Milestone]().WhereEq("project_id", project.ID).OrderBy("id").Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("Projects/Portal/Show", inertia.Props{"project": project, "tasks": tasks, "milestones": milestones})
+}

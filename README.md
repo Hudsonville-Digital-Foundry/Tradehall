@@ -2,11 +2,11 @@
 
 Tradehall is a management portal for service businesses: clients, invoicing, and support in one place, with a module system so other developers (or their AI agents) can add the rest of what a service business needs.
 
-This is a proof of concept built on [Laravel for Rust](https://laravel.com/rust) 0.1, which is in beta. Expect the framework's API to change before 1.0.
+This branch is a proof of concept built on [Laravel for Go](https://laravel.com/go) 0.2 (`go.laravel.com`), which is in beta, ported from the Laravel for Rust version on `main` to compare the two. Expect the framework's API to change before 1.0.
 
 ## What's in it
 
-- **Core** (`crates/core`): users, clients, roles and permissions, billing intake, the client activity timeline, the staff dashboard that modules add stats and lists to, and the module contract.
+- **Core** (`core/`): users, clients, roles and permissions, billing intake, the client activity timeline, the staff dashboard that modules add stats and lists to, and the module contract.
 - **Invoicing** (`modules/invoicing`): invoices with line items, recorded payments, recurring invoices, a printable invoice page, email to clients when an invoice is issued or paid, and invoicing other modules' unbilled work.
 - **Support** (`modules/support`): tickets with threaded replies, internal notes, status, priority, and assignee. Replies email the other side.
 - **Projects** (`modules/projects`): client projects with a task board and fixed-fee milestones. Completing a milestone bills it, and paying that invoice marks it paid.
@@ -27,21 +27,21 @@ The quickest way needs only Docker:
 git clone https://github.com/Hudsonville-Digital-Foundry/Tradehall.git && cd Tradehall && docker compose up
 ```
 
-The first build takes several minutes. Then open http://localhost:8000 and sign in with a demo login below. Compose runs PostgreSQL, the app, a queue worker, and the scheduler. The first start generates an app key, runs migrations, and seeds demo data; the key and database live in Docker volumes, so later starts keep them. Put optional settings such as `ANTHROPIC_API_KEY` or `STRIPE_SECRET` in a `.env` file or your shell before `docker compose up`, and set `APP_PORT` to use another port. `docker compose down -v` deletes everything for a fresh start.
+The first build takes a couple of minutes. Then open http://localhost:8000 and sign in with a demo login below. Compose runs PostgreSQL, the app, a queue worker, and the scheduler. The first start generates an app key, runs migrations, and seeds demo data; the key and database live in Docker volumes, so later starts keep them. Put optional settings such as `ANTHROPIC_API_KEY` or `STRIPE_SECRET` in a `.env` file or your shell before `docker compose up`, and set `APP_PORT` to use another port. `docker compose down -v` deletes everything for a fresh start.
 
-Without Docker, you need Rust 1.99 or later, Node.js 22 or later, and PostgreSQL. `bin/setup` checks those, creates `.env`, installs, generates a key, migrates, seeds an empty database, builds assets, and starts the server with a queue worker (`bin/setup --no-run` stops before starting). It's safe to run again. The steps it runs, if you'd rather do them by hand:
+Without Docker, you need Go 1.27 or later, Node.js 22 or later, and PostgreSQL. `bin/setup` checks those, creates `.env`, installs, generates a key, migrates, seeds an empty database, builds assets, and starts the server with a queue worker (`bin/setup --no-run` stops before starting). It's safe to run again. The steps it runs, if you'd rather do them by hand:
 
 ```shell
 cp .env.example .env
 npm install
-cargo run -- key:generate
-cargo run -- migrate        # add --force to create the database
-cargo run -- db:seed        # demo data
-npm run build               # or `npm run dev` for Vite with hot reload
-cargo run                   # http://127.0.0.1:8000
+go run . key:generate
+go run . migrate            # add --force to create the database
+go run . db:seed            # demo data
+npm run build               # or `npm run dev` for the server, a queue worker, and Vite, reloading on changes
+go run .                    # http://127.0.0.1:8000
 ```
 
-If you have the `laravel` CLI installed, `laravel dev` runs the server, a queue worker, and Vite together.
+`npm run dev` runs the server and a queue worker under air (rebuilding on Go changes) alongside Vite.
 
 To try Stripe, put test-mode keys in `STRIPE_SECRET` and `STRIPE_WEBHOOK_SECRET`, run `stripe listen --forward-to 127.0.0.1:8000/stripe/webhook`, and turn on the customer portal in the Stripe dashboard (Settings, Billing, Customer portal) so clients can manage cards.
 
@@ -49,7 +49,7 @@ To connect Claude, open Settings, then AI connections, copy the MCP address, and
 
 To run agents, set `ANTHROPIC_API_KEY`. The demo seed adds a support triage agent and a website intake agent (intake address `/intake/demo-intake`) under a "Support agent" role. Agent runs go through the queue, so keep a worker running.
 
-Email goes through a queue, so run a worker (`cargo run -- queue:work`) to send it. The default `log` mailer writes each email to the log instead of sending it. Recurring invoices are issued by `invoicing:recur`, which the scheduler runs daily at 06:00 UTC; in production, add a cron entry that runs `schedule:run` every minute.
+Email goes through a queue, so run a worker (`go run . queue:work`) to send it. The default `log` mailer writes each email to the log instead of sending it. Recurring invoices are issued by `invoicing:recur`, which the scheduler runs daily at 06:00 UTC; in production, add a cron entry that runs `schedule:run` every minute.
 
 With `SEED_DEMO_DATA=false` (Docker) or an unseeded database, the first visit opens `/setup` to create the owner account. It asks for a one-time setup token that the server writes to its log.
 
@@ -64,9 +64,9 @@ Demo logins (password `password` for all of them):
 ## Checks
 
 ```shell
-cargo test                                         # feature tests, needs PostgreSQL
-cargo clippy --workspace --all-targets -- -D warnings
-cargo fmt --all --check
+go test ./...                                      # feature tests, needs PostgreSQL
+go vet ./...
+gofmt -l .                                         # lists files that need formatting
 npm run types:check && npm run check
 ```
 

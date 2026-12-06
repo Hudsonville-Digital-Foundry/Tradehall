@@ -1,0 +1,127 @@
+// Package tests builds a Tradehall application for feature tests, with helpers for the people and
+// records most tests start from.
+package tests
+
+import (
+	"fmt"
+	"testing"
+
+	"go.laravel.com/hash"
+	"go.laravel.com/laraveltest"
+	"go.laravel.com/model"
+	"go.laravel.com/webtest"
+
+	"tradehall/bootstrap"
+	"tradehall/core/models"
+)
+
+func New(t testing.TB, with ...laraveltest.Option) *laraveltest.Client {
+	with = append([]laraveltest.Option{
+		laraveltest.Env(map[string]string{
+			"APP_NAME":               "Tradehall",
+			"APP_ENV":                "testing",
+			"APP_DEBUG":              "true",
+			"BCRYPT_ROUNDS":          "4",
+			"BROADCAST_CONNECTION":   "discard",
+			"CACHE_STORE":            "memory",
+			"FEATURE_STORE":          "memory",
+			"INERTIA_SSR":            "false",
+			"MAIL_MAILER":            "log",
+			"OTEL_SDK_DISABLED":      "true",
+			"QUEUE_CONNECTION":       "sync",
+			"SEARCH_ENGINE":          "database",
+			"SESSION_DRIVER":         "memory",
+			"SMS_SENDER":             "log",
+			"WORKFLOW_STORE":         "memory",
+			"ANTHROPIC_API_KEY":      "",
+			"STRIPE_SECRET":          "",
+			"STRIPE_WEBHOOK_SECRET":  "",
+			"SUPPORT_NOTIFY_ADDRESS": "",
+			"TRADEHALL_UPDATE_CHECK": "false",
+		}),
+		laraveltest.RefreshDatabase,
+	}, with...)
+
+	client := laraveltest.New(t, bootstrap.Options(), with...)
+	testOf[client] = t
+	t.Cleanup(func() { delete(testOf, client); delete(counter, client) })
+
+	return client
+}
+
+// Page checks a response is the Inertia page component. Module pages live under
+// modules/<id>/resources/js/pages, which AssertInertia's file check doesn't know about, so this
+// compares the component name only.
+func Page(res *webtest.Response, component string) *webtest.Response {
+	bare := *res
+	bare.Request = nil
+	bare.AssertInertia(component)
+
+	return res
+}
+
+// Owner is a staff member whose role holds every permission.
+func Owner(c *laraveltest.Client) *models.User {
+	return StaffWith(c, "*")
+}
+
+// StaffWith is a staff member whose role holds exactly these permissions.
+func StaffWith(c *laraveltest.Client, permissions ...string) *models.User {
+	testOf[c].Helper()
+
+	role := models.Role{Name: fmt.Sprintf("Role %d", next(c))}
+	must(c, model.Create(c.Context(), &role))
+	for _, permission := range permissions {
+		must(c, model.Create(c.Context(), &models.RolePermission{RoleID: role.ID, Permission: permission}))
+	}
+
+	return user(c, models.User{RoleID: &role.ID})
+}
+
+// Client is a client business with nothing else set up.
+func Client(c *laraveltest.Client) *models.Client {
+	testOf[c].Helper()
+
+	n := next(c)
+	email := fmt.Sprintf("office%d@client.test", n)
+	client := models.Client{Name: fmt.Sprintf("Client %d", n), Email: &email}
+	must(c, model.Create(c.Context(), &client))
+
+	return &client
+}
+
+// ContactOf is a portal contact who works at the client.
+func ContactOf(c *laraveltest.Client, client *models.Client) *models.User {
+	return user(c, models.User{ClientID: &client.ID})
+}
+
+func user(c *laraveltest.Client, account models.User) *models.User {
+	testOf[c].Helper()
+
+	n := next(c)
+	password, err := hash.Make(c.Context(), "password")
+	must(c, err)
+	account.Name = fmt.Sprintf("Person %d", n)
+	account.Email = fmt.Sprintf("person%d@tradehall.test", n)
+	account.Password = password
+	must(c, model.Create(c.Context(), &account))
+
+	return &account
+}
+
+var (
+	testOf  = map[*laraveltest.Client]testing.TB{}
+	counter = map[*laraveltest.Client]int{}
+)
+
+func next(c *laraveltest.Client) int {
+	counter[c]++
+	return counter[c]
+}
+
+func must(c *laraveltest.Client, err error) {
+	testOf[c].Helper()
+	if err != nil {
+		testOf[c].Fatal(err)
+	}
+}

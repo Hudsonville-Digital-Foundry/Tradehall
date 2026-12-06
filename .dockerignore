@@ -2,7 +2,7 @@
 .env
 .env.*
 !.env.example
-target
+storage/framework/air*
 node_modules
 public/build
 public/hot

@@ -1,0 +1,186 @@
+// Package invoicing handles invoices, line items, payments, and turning other modules' billable
+// work into invoices.
+package invoicing
+
+import (
+	"context"
+	"embed"
+	"io/fs"
+
+	laravel "go.laravel.com"
+	"go.laravel.com/auth"
+	"go.laravel.com/config"
+	"go.laravel.com/db"
+	"go.laravel.com/routing"
+	"go.laravel.com/schedule"
+	"go.laravel.com/schema"
+
+	"tradehall/core"
+	"tradehall/core/dashboard"
+	"tradehall/core/tools"
+)
+
+const (
+	viewInvoices   = "invoicing.invoices.view"
+	manageInvoices = "invoicing.invoices.manage"
+)
+
+//go:embed resources/views
+var views embed.FS
+
+type Invoicing struct {
+	core.Defaults
+}
+
+func New() *Invoicing {
+	return &Invoicing{}
+}
+
+func (*Invoicing) Register(app *laravel.Registrar) error {
+	files, err := fs.Sub(views, "resources/views")
+	if err != nil {
+		return err
+	}
+	app.Views("invoicing", files)
+
+	app.Migrations(
+		db.Migration{Name: "2026_12_02_100000_create_invoicing_tables", Run: createInvoicingTables},
+		db.Migration{Name: "2026_12_03_100000_create_recurring_invoices_tables", Run: createRecurringInvoicesTables},
+	)
+	app.Listeners(
+		laravel.Listen(recordIssued),
+		laravel.Listen(emailIssued),
+		laravel.Listen(recordPaid),
+		laravel.Listen(emailReceipt),
+	)
+	app.Commands(&recurCommand{})
+	app.Schedule(func(ctx context.Context, s *schedule.Schedule) {
+		s.Command("invoicing:recur").DailyAt("06:00").WithoutOverlapping()
+	})
+
+	app.Web(func(route *routing.Router, _ *config.Config) {
+		route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
+			route.Get("/invoices", index)
+			route.Get("/invoices/create", create)
+			route.Post("/invoices", store)
+			route.Get("/invoices/{invoice}", show)
+			route.Get("/invoices/{invoice}/print", printable)
+			route.Post("/invoices/{invoice}/payment", storePayment)
+
+			route.Get("/clients/{client}/invoices", clientIndex)
+			route.Post("/clients/{client}/invoices", clientStore)
+			route.Get("/clients/{client}/recurring/create", createRecurring)
+			route.Post("/clients/{client}/recurring", storeRecurring)
+			route.Delete("/recurring/{recurring_invoice}", destroyRecurring)
+
+			route.Get("/portal/invoices", portalIndex)
+			route.Get("/portal/invoices/{invoice}", portalShow)
+		})
+	})
+
+	return nil
+}
+
+func (*Invoicing) Manifest() core.Manifest {
+	return core.Manifest{
+		ID:          "invoicing",
+		Name:        "Invoicing",
+		Version:     "0.1.0",
+		Description: "Invoices, payments, and billing for other modules' work.",
+	}
+}
+
+func (*Invoicing) Permissions() []core.Permission {
+	return []core.Permission{
+		{Key: viewInvoices, Label: "View invoices"},
+		{Key: manageInvoices, Label: "Create invoices and record payments"},
+	}
+}
+
+func (*Invoicing) Navigation() []core.NavItem {
+	return []core.NavItem{{Label: "Invoices", Href: "/invoices", Permission: viewInvoices}}
+}
+
+func (*Invoicing) PortalNavigation() []core.NavItem {
+	return []core.NavItem{{Label: "Invoices", Href: "/portal/invoices"}}
+}
+
+func (*Invoicing) ClientTabs() []core.ClientTab {
+	return []core.ClientTab{{Label: "Invoices", Path: "/clients/{client}/invoices", Permission: viewInvoices}}
+}
+
+func (*Invoicing) Dashboard() []dashboard.Source {
+	return []dashboard.Source{{Order: 20, Permission: viewInvoices, Load: loadDashboard}}
+}
+
+func (*Invoicing) Tools() []tools.Tool {
+	return allTools()
+}
+
+func createInvoicingTables(ctx context.Context) error {
+	err := schema.Create(ctx, "invoices", func(table *schema.Blueprint) {
+		table.ID()
+		table.ForeignID("client_id").Constrained().CascadeOnDelete()
+		table.String("number").Unique()
+		table.String("status").Default("open")
+		table.Date("issued_on")
+		table.Date("due_on")
+		table.Text("notes").Nullable()
+		table.Decimal("total", 12, 2).Default(0)
+		table.Timestamp("paid_at").Nullable()
+		table.Timestamps()
+
+		table.Index("client_id", "status")
+	})
+	if err != nil {
+		return err
+	}
+
+	return schema.Create(ctx, "invoice_lines", func(table *schema.Blueprint) {
+		table.ID()
+		table.ForeignID("invoice_id").Constrained().CascadeOnDelete()
+		table.String("description")
+		table.Decimal("quantity", 10, 2)
+		table.Decimal("unit_price", 12, 2)
+		table.Decimal("amount", 12, 2)
+		table.ForeignID("billable_item_id").Nullable().Constrained().NullOnDelete()
+		table.Timestamps()
+	})
+}
+
+func createRecurringInvoicesTables(ctx context.Context) error {
+	err := schema.Create(ctx, "recurring_invoices", func(table *schema.Blueprint) {
+		table.ID()
+		table.ForeignID("client_id").Constrained().CascadeOnDelete()
+		table.String("interval")
+		table.Date("starts_on")
+		table.Integer("issued_count").Default(0)
+		table.Date("next_on")
+		table.Date("ends_on").Nullable()
+		table.Integer("due_days").Default(30)
+		table.Text("notes").Nullable()
+		table.Boolean("active").Default(true)
+		table.Timestamps()
+
+		table.Index("active", "next_on")
+	})
+	if err != nil {
+		return err
+	}
+
+	err = schema.Create(ctx, "recurring_invoice_lines", func(table *schema.Blueprint) {
+		table.ID()
+		table.ForeignID("recurring_invoice_id").Constrained().CascadeOnDelete()
+		table.String("description")
+		table.Decimal("quantity", 10, 2)
+		table.Decimal("unit_price", 12, 2)
+		table.Timestamps()
+	})
+	if err != nil {
+		return err
+	}
+
+	return schema.Alter(ctx, "invoices", func(table *schema.Blueprint) {
+		table.ForeignID("recurring_invoice_id").Nullable().Constrained().NullOnDelete()
+	})
+}

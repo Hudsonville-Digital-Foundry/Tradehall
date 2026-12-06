@@ -1,0 +1,93 @@
+package routes
+
+import (
+	"net/http"
+
+	"go.laravel.com/auth"
+	"go.laravel.com/config"
+	"go.laravel.com/middleware"
+	"go.laravel.com/routing"
+	"go.laravel.com/web"
+
+	"tradehall/handlers/branding"
+	"tradehall/handlers/brandinglogos"
+	"tradehall/handlers/clients"
+	"tradehall/handlers/dashboard"
+	"tradehall/handlers/forgotpasswords"
+	"tradehall/handlers/invitations"
+	"tradehall/handlers/passwords"
+	"tradehall/handlers/portal"
+	"tradehall/handlers/profile"
+	"tradehall/handlers/resetpasswords"
+	"tradehall/handlers/roles"
+	"tradehall/handlers/sessions"
+	"tradehall/handlers/settings"
+	"tradehall/handlers/setup"
+	"tradehall/handlers/updatechecks"
+	"tradehall/handlers/updates"
+	"tradehall/handlers/userdeactivations"
+	"tradehall/handlers/userinvitations"
+	"tradehall/handlers/users"
+)
+
+func Web(route *routing.Router, cfg *config.Config) {
+	route.Middleware(auth.RedirectIfAuthenticated{}).Group(func(route *routing.Router) {
+		route.Get("/login", sessions.Create).Name("login")
+		route.Post("/login", sessions.Store)
+		route.Get("/setup", setup.Create).Name("setup")
+		route.Post("/setup", setup.Store)
+		route.Get("/forgot-password", forgotpasswords.Create).Name("password.request")
+		route.Post("/forgot-password", forgotpasswords.Store)
+		route.Get("/reset-password/{token}", resetpasswords.Create).Name("password.reset")
+		route.Post("/reset-password", resetpasswords.Store)
+	})
+
+	route.Get("/invitations/{token}", invitations.Show)
+	route.Post("/invitations", invitations.Store)
+	route.Get("/branding/logo", brandinglogos.Show)
+
+	route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
+		route.Get("/", dashboard.Show).Name("home")
+		route.Post("/logout", sessions.Destroy)
+		route.Get("/portal", portal.Show)
+
+		route.Get("/clients", clients.Index)
+		route.Get("/clients/create", clients.Create)
+		route.Post("/clients", clients.Store)
+		route.Get("/clients/{client}", clients.Show).Name("clients.show")
+
+		route.Get("/settings", settings.Index)
+		route.Get("/settings/profile", profile.Edit)
+		route.Put("/settings/profile", profile.Update)
+		route.Get("/settings/password", passwords.Edit)
+		route.Put("/settings/password", passwords.Update)
+
+		route.Get("/settings/users", users.Index)
+		route.Get("/settings/users/create", users.Create)
+		route.Post("/settings/users", users.Store)
+		route.Get("/settings/users/{user}/edit", users.Edit)
+		route.Put("/settings/users/{user}", users.Update)
+		route.Post("/settings/users/{user}/deactivation", userdeactivations.Store)
+		route.Delete("/settings/users/{user}/deactivation", userdeactivations.Destroy)
+		route.Post("/settings/users/{user}/invitation", userinvitations.Store)
+
+		route.Get("/settings/roles", roles.Index)
+		route.Get("/settings/roles/create", roles.Create)
+		route.Post("/settings/roles", roles.Store)
+		route.Get("/settings/roles/{role}/edit", roles.Edit)
+		route.Put("/settings/roles/{role}", roles.Update)
+		route.Delete("/settings/roles/{role}", roles.Destroy)
+
+		route.Get("/settings/branding", branding.Edit)
+		route.Put("/settings/branding", branding.Update)
+		route.Post("/settings/branding/logo", brandinglogos.Store)
+		route.Delete("/settings/branding/logo", brandinglogos.Destroy)
+
+		route.Get("/settings/updates", updates.Show).Name("settings.updates")
+		route.Post("/settings/updates/check", updatechecks.Store)
+	})
+
+	route.Fallback(func(*web.Request) *web.Response {
+		return web.Abort(http.StatusNotFound)
+	}).Without(middleware.ValidateCSRFToken{})
+}

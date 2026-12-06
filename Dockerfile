@@ -8,17 +8,20 @@ RUN --mount=type=cache,target=/root/.npm npm ci
 COPY . .
 RUN npm run build
 
-FROM rust:1-slim-bookworm AS server
-# The image workflows set these; build.rs bakes them in for the About and updates page.
+# One static binary with every module, migration, seeder, and view compiled in.
+FROM golang:1.27-bookworm AS server
+# The image workflows set these; the About and updates page shows them.
 ARG TRADEHALL_COMMIT=""
 ARG TRADEHALL_BUILD=""
-ENV TRADEHALL_COMMIT=$TRADEHALL_COMMIT \
-    TRADEHALL_BUILD=$TRADEHALL_BUILD
 WORKDIR /app
+COPY go.mod go.sum ./
+RUN --mount=type=cache,target=/go/pkg/mod go mod download
 COPY . .
-RUN --mount=type=cache,target=/usr/local/cargo/registry \
-    --mount=type=cache,target=/app/target \
-    cargo build --release --locked && cp target/release/tradehall /usr/local/bin/tradehall
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 go build -trimpath \
+    -ldflags "-s -w -X tradehall/updates.commit=${TRADEHALL_COMMIT} -X tradehall/updates.build=${TRADEHALL_BUILD}" \
+    -o /usr/local/bin/tradehall .
 
 FROM debian:bookworm-slim
 WORKDIR /app
@@ -26,7 +29,6 @@ WORKDIR /app
 COPY --from=server /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 COPY --from=server /usr/local/bin/tradehall /usr/local/bin/tradehall
 COPY --from=assets /app/public ./public
-COPY resources/views ./resources/views
 COPY .env.example ./.env.example
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint
 RUN mkdir -p storage/app storage/logs && chmod +x /usr/local/bin/entrypoint

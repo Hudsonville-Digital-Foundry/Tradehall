@@ -1,153 +1,143 @@
 # Writing a Tradehall module
 
-A module is a Rust crate that plugs into Tradehall. It can add pages, database tables, permissions, sidebar entries, client tabs, and client portal pages, and it can reuse core's clients, users, permissions, and billing. `modules/timesheets` is the smallest complete example. Read it first. `modules/projects` is a fuller one that also listens for another module's events.
+A module is a Go package that plugs into Tradehall. It can add pages, database tables, permissions, sidebar entries, client tabs, and client portal pages, and it can reuse core's clients, users, permissions, and billing. `modules/timesheets` is the smallest complete example. Read it first. `modules/projects` is a fuller one that also listens for another module's events.
 
 ## How modules load
 
-Laravel for Rust compiles every package into the application binary; nothing loads at runtime. A module therefore ships as a crate, and an installation chooses its modules at build time:
+Laravel for Go compiles every package into the application binary; nothing loads at runtime. A module therefore ships as a Go package, and an installation chooses its modules at build time by listing them in `bootstrap/modules.go`:
 
-1. Add the crate to the root `Cargo.toml`.
-2. List its provider in `src/modules.rs`.
-
-```rust
-tradehall_core::install!(providers, [
-    tradehall_invoicing::Invoicing,
-    tradehall_support::Support,
-    tradehall_timesheets::Timesheets,
-]);
+```go
+func modules() []laravel.Package {
+	return core.Install(
+		invoicing.New(),
+		support.New(),
+		timesheets.New(),
+	)
+}
 ```
+
+A module in another repository is a Go module the app requires in `go.mod`, imported the same way.
 
 Out-of-process apps (a REST API, webhooks, embedded panels) are planned for third parties who can't or shouldn't compile into the binary. They will use the same permission keys and entity IDs.
 
 ## The contract
 
-Expose one unit struct that implements two traits:
+Export a type, usually built by `New()`, that implements `core.Module`:
 
-- `tradehall_core::Module` tells Tradehall how to present the module: its manifest, the permission keys it checks, staff sidebar entries, client portal entries, client tabs, invoice actions, dashboard widgets, AI tools, and signals. Every method except `manifest` has a default.
-- `laravel::foundation::ServiceProvider` registers what the module runs: routes, migrations, config sections, commands, listeners, and services. See the Laravel for Rust [package guide](https://laravel.com/rust/docs/packages).
+- `Register(app *laravel.Registrar) error`, from `laravel.Package`, adds what the module runs: routes (`app.Web`, or `app.Bare` for webhooks and public endpoints that take no session or CSRF token), migrations, listeners, jobs, commands, schedules, views, and its own settings read with `app.Env()`. Store settings on the module and call `app.Services(m)`, then read them anywhere with `laravel.ServicesOf[*Module](ctx)`. See the Laravel for Go [package guide](https://laravel.com/go/docs/packages).
+- The other methods tell Tradehall how to present the module: its manifest, the permission keys it checks, staff sidebar entries, client portal entries, client tabs, invoice actions, dashboard widgets, AI tools, signals, and settings pages. Embed `core.Defaults` and write only the ones you need.
 
-```rust
-impl Module for Timesheets {
-    fn manifest(&self) -> Manifest { /* id, name, version, description */ }
+```go
+type Timesheets struct {
+	core.Defaults
+	rate numeric.Decimal
+}
 
-    fn permissions(&self) -> Vec<Permission> {
-        vec![Permission { key: "timesheets.time.log", label: "Log time" }]
-    }
+func (*Timesheets) Manifest() core.Manifest { /* ID, Name, Version, Description */ }
 
-    fn client_tabs(&self) -> Vec<ClientTab> {
-        vec![ClientTab { label: "Time", path: "/clients/{client}/time", permission: Some("timesheets.time.log") }]
-    }
+func (*Timesheets) Permissions() []core.Permission {
+	return []core.Permission{{Key: "timesheets.time.log", Label: "Log time"}}
+}
+
+func (*Timesheets) ClientTabs() []core.ClientTab {
+	return []core.ClientTab{{Label: "Time", Path: "/clients/{client}/time", Permission: "timesheets.time.log"}}
 }
 ```
 
 ## Rules
 
-- **Permissions.** Name keys `<module>.<thing>.<verb>`, such as `invoicing.invoices.manage`. Check them in every staff handler with `tradehall_core::access::authorize(&user, "...")`. A role holding `*` passes every check.
-- **Client portal.** Portal users are `User`s with a `client_id`. Check ownership with `user.belongs_to_client(record.client_id)` and answer `404`, not `403`, so a contact can't probe for other clients' records.
-- **Routes.** Wrap them in `route.middleware(Authenticate).group(...)`. Put portal routes under `/portal/` and client tabs under `/clients/{client}/`.
-- **Tables.** Ship migrations in `database/migrations/` with a `build.rs` that reruns on changes (copy timesheets'). Name migration files with a timestamp after core's `2026_12_02_000000` so they run after the tables they reference.
-- **Billing.** Never write to invoicing's tables. Hand billable work to `tradehall_core::billing::record`, and invoicing will pick it up. The `source` you pass shows on the client's Invoices tab.
-- **Activity.** Record what happened to a client with `tradehall_core::activity::record`. Staff see every entry on the client page; set `visible_to_client` for entries the client should see on their portal home.
-- **Config.** Derive `laravel::config::Section` and call `config.discover(env!("CARGO_CRATE_NAME"), env)` in your provider's `config` hook. Fail fast on bad values in `boot`.
-- **Dependencies.** Depend on `laravel-rust` with `default-features = false` and only the features you use (`database`, `inertia`), plus `tradehall-core`.
+- **Permissions.** Name keys `<module>.<thing>.<verb>`, such as `invoicing.invoices.manage`. Check them in every staff handler with `access.Authorize(r, models.CurrentUser(r), "...")`. A role holding `*` passes every check.
+- **Client portal.** Portal users are `models.User`s with a `ClientID`. Check ownership with `user.BelongsToClient(record.ClientID)` and answer `404`, not `403`, so a contact can't probe for other clients' records.
+- **Routes.** Wrap them in `route.Middleware(auth.Authenticate{}).Group(...)`. Put portal routes under `/portal/` and client tabs under `/clients/{client}/`. Go's `net/http` patterns refuse two routes that overlap where neither is more specific, such as `/agents/runs/{run}` and `/agents/{agent}/edit`, so the app fails to start; pick paths that don't overlap.
+- **Tables.** Register migrations in `Register` with `app.Migrations(db.Migration{Name: ..., Run: ...})`, written with the schema builder. Name them with a timestamp after core's `2026_12_02_000000` so they run after the tables they reference. A model's field whose name has an initialism other than `ID`, such as `RedirectURIs`, needs an explicit `db:"redirect_uris"` tag.
+- **Billing.** Never write to invoicing's tables. Hand billable work to `billing.Record` from `tradehall/core/billing`, and invoicing will pick it up. The `Source` you pass shows on the client's Invoices tab.
+- **Activity.** Record what happened to a client with `activity.Record`. Staff see every entry on the client page; set `VisibleToClient` for entries the client should see on their portal home.
+- **Config.** Read environment variables in `Register` with `app.Env().String`, `.Int`, or `.Bool`, and return an error there for a bad value so the app fails at start.
 
 ## Settings
 
-A module adds pages under Settings with `Module::settings`. Put the user's own preferences in `SettingsGroup::Account` and business-wide controls in `SettingsGroup::Business`, guarded by a permission. Account sections without a permission show to client contacts too, unless you set `staff_only`. MCP's AI connections page is the example.
+A module adds pages under Settings with `Settings()`. Put the user's own preferences in the account group and business-wide controls in the business group, guarded by a permission. Account sections without a permission show to client contacts too, unless you set `StaffOnly`. MCP's AI connections page is the example.
 
-```rust
-fn settings(&self) -> Vec<SettingsSection> {
-    vec![SettingsSection {
-        label: "Ticket rules",
-        href: "/settings/support",
-        description: "Auto-close and assignment rules.",
-        group: SettingsGroup::Business,
-        permission: Some("support.settings.manage"),
-        staff_only: true,
-    }]
-}
-```
-
-Register the routes yourself under `/settings/<module>`, and render the page with `@/layouts/SettingsLayout`, which draws the settings menu beside the page on wide screens and a link back to it on phones. To store values an admin changes at runtime, use `tradehall_core::settings::{get, put, forget}` with keys named `<module>.<thing>`, rather than a table of your own. Keep secrets such as API keys in a config section read from the environment.
+Register the routes yourself under `/settings/<module>`, and render the page with `@/layouts/SettingsLayout`, which draws the settings menu beside the page on wide screens and a link back to it on phones. To store values an admin changes at runtime, use `settings.Get`, `settings.Put`, and `settings.Forget` from `tradehall/core/settings` with keys named `<module>.<thing>`, rather than a table of your own. Keep secrets such as API keys in environment variables.
 
 ## Branding
 
-Anything a client sees should read the business's name, logo, colour, and support contacts from `tradehall_core::branding::current()`, not from `APP_NAME`, so installations can white-label Tradehall. Pages get it as the shared `brand` prop, and primary buttons and `bg-brand`/`text-brand` classes follow the accent colour.
+Anything a client sees should read the business's name, logo, colour, and support contacts from `branding.Current(ctx)`, not from `APP_NAME`, so installations can white-label Tradehall. Pages get it as the shared `brand` prop, and primary buttons and `bg-brand`/`text-brand` classes follow the accent colour.
 
 ## Payment providers
 
-A payment provider is a module that adds `invoice_actions`, buttons on an unpaid invoice in the client portal. Each button posts to the provider's own route, with `{invoice}` replaced by the invoice's ID. When the money arrives, the provider calls `tradehall_invoicing::billing::mark_paid`, which fires `InvoicePaid` and does nothing if the invoice is already paid, so call it from both a return page and a webhook. `modules/stripe` is the example.
+A payment provider is a module that adds `InvoiceActions`, buttons on an unpaid invoice in the client portal. Each button posts to the provider's own route, with `{invoice}` replaced by the invoice's ID. When the money arrives, the provider calls `invoicing.MarkPaid`, which fires `InvoicePaid` and does nothing if the invoice is already paid, so call it from both a return page and a webhook. `modules/stripe` is the example.
 
 ## Tools for AI agents and MCP clients
 
-A module offers actions to AI through `Module::tools`. The same list backs the MCP server (`modules/mcp`), where Claude or another MCP client works as a signed-in staff member, and the agents module (`modules/agents`), where each agent works as its own staff account. Write each tool once and both get it.
+A module offers actions to AI through `Tools()`. The same list backs the MCP server (`modules/mcp`), where Claude or another MCP client works as a signed-in staff member, and the agents module (`modules/agents`), where each agent works as its own staff account. Write each tool once and both get it.
 
-```rust
-fn tools(&self) -> Vec<Tool> {
-    vec![Tool {
-        name: "timesheets_log_time",          // prefixed with the module ID, snake_case, 64 characters at most
-        module: "timesheets",
-        title: "Log time",
-        description: "Log hours worked for a client...", // written for the model that calls it
-        input_schema: || json!({ "type": "object", "properties": { ... }, "required": [...] }),
-        permission: Some("timesheets.time.log"),
-        effect: Effect::Write,                // Read, or Write for anything that changes data
-        run: |call| Box::pin(log_tool(call)),
-    }]
+```go
+func (*Timesheets) Tools() []tools.Tool {
+	return []tools.Tool{{
+		Name:        "timesheets_log_time", // prefixed with the module ID, snake_case, 64 characters at most
+		Module:      "timesheets",
+		Title:       "Log time",
+		Description: "Log hours worked for a client...", // written for the model that calls it
+		Schema:      map[string]any{"type": "object", "properties": map[string]any{ /* ... */ }},
+		Permission:  "timesheets.time.log",
+		Effect:      tools.Write, // Read, or Write for anything that changes data
+		Run:         logTool,
+	}}
 }
 ```
 
-- `run` gets an `Invocation` with the calling `user` and the JSON `arguments`. Read them with `call.input::<T>()`, and use `tools::decimal` and `tools::date` for amounts and dates, which models send as numbers or strings.
-- Return `Ok(json)` or a `ToolError`. An error reaches the model as a tool error it can read and correct, so write messages for it: "due_on can't be in the past."
-- The registry checks `permission` before `run`, and only staff ever get tools. Check record-level rules inside `run`, as a handler would.
+- `Run` gets a context and an `Invocation` with the calling `User` and the JSON arguments. Read them with `tools.Input[T](call)`.
+- Return a value that encodes as JSON, or an error from `tools.InvalidInput`, `tools.NotFound`, or `tools.Denied`. The error reaches the model as a tool error it can read and correct, so write messages for it: "due_on can't be in the past."
+- The registry checks `Permission` before `Run`, and only staff ever get tools. Check record-level rules inside `Run`, as a handler would.
 - Call the module's own domain functions so events, activity, and email happen as they do from the UI.
-- Mark a tool `Effect::Write` if it changes anything. Agents can be set to hold write tools for a person's approval.
+- Mark a tool `tools.Write` if it changes anything. Agents can be set to hold write tools for a person's approval.
 
 ## Dashboard widgets
 
-The staff dashboard is built from `Module::dashboard`. Return one or more `tradehall_core::dashboard::Source`s, each with an `order` (core's unbilled-work stat is 25; support 10, invoicing 20, projects 30, timesheets 40, agents 50), the `permission` a user needs to see it, and a `load` function that gets the signed-in user and returns widgets:
+The staff dashboard is built from `Dashboard()`. Return one or more `dashboard.Source`s, each with an `Order` (core's unbilled-work stat is 25; support 10, invoicing 20, projects 30, timesheets 40, agents 50), the `Permission` a user needs to see it, and a `Load` function that gets the signed-in user and returns widgets:
 
-- `Stat::count`, `Stat::money` or `Stat::hours` for a headline number, with `.detail(..)` for one line under it, `.href(..)` to link the card, and `.attention_if(..)` when someone should act on it.
-- `List::new(title, empty_text, items)` for up to five records to act on, each an `Item` with a title, a detail line, a link, and an optional badge. Add `.href(..)` for "View all".
+- `dashboard.Count`, `dashboard.MoneyStat`, or `dashboard.HoursStat` for a headline number, with `.WithDetail(..)` for one line under it, `.WithHref(..)` to link the card, and `.AttentionIf(..)` when someone should act on it.
+- `dashboard.NewList(title, emptyText, items)` for up to five records to act on, each a `dashboard.NewItem(title, detail, href)` with an optional `.WithBadge(..)`. Add `.WithHref(..)` for "View all".
 
-Keep loads quick: they run on every dashboard visit. Show only what a person can act on from the dashboard or one click away. A source that fails is logged and left out, so it can't take the dashboard down. `modules/support/src/dashboard.rs` is a short example.
+Keep loads quick: they run on every dashboard visit. Show only what a person can act on from the dashboard or one click away. A source that fails is logged and left out, so it can't take the dashboard down. `modules/support/dashboard.go` is a short example.
 
 ## Signals for agents
 
-A signal is a moment agents can act on, such as `support.ticket_opened`. List the ones a module sends in `Module::signals` so the agent form offers them, and send them with `tradehall_core::signals::send(key, client_id, summary, data)`, usually from a listener of the module's own event. The summary becomes the agent's task, so write it in plain language with the client's own words, and put record IDs in `data`. Don't signal for actions staff or agents took, or an agent can trigger itself.
+A signal is a moment agents can act on, such as `support.ticket_opened`. List the ones a module sends in `Signals()` so the agent form offers them, and send them with `signals.Send(ctx, key, clientID, summary, data)`, usually from a listener of the module's own event. The summary becomes the agent's task, so write it in plain language with the client's own words, and put record IDs in `data`. Don't signal for actions staff or agents took, or an agent can trigger itself.
 
 ## Events
 
-Modules talk to each other through events, never through each other's tables. A module publishes its events in a public `events` module, and dispatches them from its domain functions, not its handlers, so every path that changes the data fires them:
+Modules talk to each other through events, never through each other's tables. A module exports its event types and dispatches them with `event.Dispatch` from its domain functions, not its handlers, so every path that changes the data fires them:
 
 | Module | Events |
 | --- | --- |
-| Invoicing | `InvoiceIssued`, `InvoicePaid` |
-| Support | `TicketOpened`, `TicketReplied` (not fired for internal notes) |
+| Invoicing | `invoicing.InvoiceIssued`, `invoicing.InvoicePaid` |
+| Support | `support.TicketOpened`, `support.TicketReplied` (not fired for internal notes) |
 
-To react to another module's event, depend on its crate and write a `#[listener]`. Projects does this to mark milestones paid when their invoice is paid:
+To react to another module's event, import its package and register a listener in `Register`. Projects does this to mark milestones paid when their invoice is paid:
 
-```rust
-#[listener]
-pub async fn mark_milestones_paid(event: Event<InvoicePaid>) -> laravel::Result<()> {
-    delivery::mark_paid(&event.invoice.number).await
+```go
+app.Listeners(laravel.Listen(markMilestonesPaid))
+
+func markMilestonesPaid(ctx context.Context, e invoicing.InvoicePaid) error {
+	return MarkPaid(ctx, e.Invoice.Number)
 }
 ```
 
-Turn on listener discovery in your provider's `register` with `app.events().discover(env!("CARGO_CRATE_NAME"))`, or `app.discover(..)` if the crate also has console commands. A dependency on another module makes that module required, so only add one when your module has no reason to exist without it.
+Importing another module makes that module required, so only do it when your module has no reason to exist without it.
 
-Events dispatched inside a database transaction run their listeners after it commits. A listener's error is returned to whoever dispatched the event, so queue slow or fallible work such as email (`mail::to(..).queue(..)`) rather than sending it inline.
+Events dispatched inside a database transaction run their listeners after it commits. Queue slow or fallible work such as email (`mail.To(..).Queue(..)`) rather than sending it inline.
 
 ## Email, printable pages, and schedules
 
-- **Email.** Write a `#[derive(Mailable)]` struct whose view lives in your crate's `resources/views/mail/`, register the views with `app.views().namespace("<id>", laravel::embed!("resources/views"))`, and name the view `<id>::mail.<name>`. `tradehall_core::models::Client::recipients` gives the addresses for a client: its portal contacts, or the client's own email when it has none.
-- **Standalone pages.** For something that isn't an Inertia page, such as invoicing's print view, return `view("<id>::<name>", data! { .. })`.
-- **Schedules.** Write a `#[command]` and schedule it in `register` with `app.schedule().command("<id>:<name>").daily_at("06:00")`. Keep the work in a plain `pub async fn` so tests call it directly, as `invoicing::recurring::issue_due` does.
-- Add `cargo::rerun-if-changed=resources/views` to `build.rs`, because the views are embedded at compile time.
+- **Email.** Write a mailable whose view lives in your package's `resources/views/mail/`. Embed the views with `//go:embed resources/views`, register them with `app.Views("<id>", ...)`, and name the view `<id>::mail.<name>`. Mail views are `html/template` files that start with `{{template "mail::layout" .}}` and fill `{{define "content"}}`. `models.Recipients(ctx, clientID)` gives the addresses for a client: its portal contacts, or the client's own email when it has none.
+- **Standalone pages.** For something that isn't an Inertia page, such as invoicing's print view, return `web.View("<id>::<name>", data)`.
+- **Schedules.** Write a console command, register it with `app.Commands`, and schedule it with `app.Schedule`, such as invoicing's daily `invoicing:recur` at 06:00. Keep the work in a plain exported function so tests call it directly, as `invoicing.IssueDue` does.
 
 ## Pages
 
-Pages are React components rendered through Inertia. Put them in `modules/<id>/resources/js/pages/<Name>/`, and render them by that path, such as `inertia::render("Timesheets/ClientTab", ...)`. The app's Vite build finds module pages on its own.
+Pages are React components rendered through Inertia. Put them in `modules/<id>/resources/js/pages/<Name>/`, and render them by that path, such as `inertia.Render("Timesheets/ClientTab", ...)`. The app's Vite build finds module pages on its own.
 
 Import the shared building blocks with the `@/` alias:
 
@@ -155,8 +145,8 @@ Import the shared building blocks with the `@/` alias:
 - `@/components/ui` for panels, tables, buttons, fields, and badges.
 - `@/lib/format` for money and dates.
 
-Known gap: Laravel for Rust's `assert_inertia().component(..)` only looks for page files in `resources/js/pages`, so module tests assert on props instead. Modules published to crates.io will also need a step that copies their pages into the app's build. Both are fine for modules that live in this workspace.
+Known gap: Laravel for Go's `AssertInertia` checks that the page file exists in `resources/js/pages`, so tests check module pages with `tests.Page(res, "Component")`, which compares the component name only. A module published in its own repository will also need a step that copies its pages into the app's build. Both are fine for modules that live in this repository.
 
 ## Tests
 
-Feature tests live in the root `tests/` directory, because they need the whole application. `app::testing` has helpers: `owner()`, `staff_with(&["perm"])`, and `contact_of(&client)`. Cover the unauthenticated, forbidden, invalid, and happy paths for each route.
+Feature tests live in `tests/feature`, because they need the whole application. `tests` has helpers: `tests.New(t)`, `tests.Owner(c)`, `tests.StaffWith(c, "perm")`, `tests.Client(c)`, and `tests.ContactOf(c, client)`. Fake the Claude API, Stripe, and GitHub with `httpclienttest.New(c)`. Cover the unauthenticated, forbidden, invalid, and happy paths for each route.

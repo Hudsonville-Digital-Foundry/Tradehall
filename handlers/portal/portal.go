@@ -1,0 +1,30 @@
+package portal
+
+import (
+	"net/http"
+
+	"go.laravel.com/inertia"
+	"go.laravel.com/model"
+	"go.laravel.com/web"
+
+	"tradehall/core/activity"
+	"tradehall/core/models"
+)
+
+func Show(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+	if user.ClientID == nil {
+		return web.Abort(http.StatusNotFound)
+	}
+
+	client, err := model.Find[models.Client](r, *user.ClientID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	activities, err := activity.RecentForClientView(r, client.ID, 10)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("Portal/Home", inertia.Props{"client": client, "activities": activities})
+}

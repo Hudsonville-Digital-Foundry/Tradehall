@@ -1,0 +1,457 @@
+package invoicing
+
+import (
+	"fmt"
+	"net/http"
+	"strings"
+
+	"go.laravel.com/config"
+	"go.laravel.com/date"
+	"go.laravel.com/inertia"
+	"go.laravel.com/model"
+	"go.laravel.com/numeric"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
+	"go.laravel.com/web"
+
+	"tradehall/core"
+	"tradehall/core/access"
+	corebilling "tradehall/core/billing"
+	"tradehall/core/models"
+)
+
+type CreateQuery struct {
+	Client *int64 `json:"client"`
+}
+
+type NewInvoice struct {
+	ClientID int64     `json:"client_id"`
+	IssuedOn date.Date `json:"issued_on"`
+	DueOn    date.Date `json:"due_on"`
+	Notes    *string   `json:"notes"`
+	Lines    []NewLine `json:"lines"`
+}
+
+func (f *NewInvoice) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.ClientID, rule.Required, model.Exists[models.Client]()),
+		rule.Field(&f.IssuedOn, rule.Required),
+		rule.Field(&f.DueOn, rule.Required, rule.AfterOrEqual(&f.IssuedOn)),
+		rule.Field(&f.Lines, rule.Required, rule.Max(100)),
+	)
+}
+
+type NewLine struct {
+	Description string          `json:"description"`
+	Quantity    numeric.Decimal `json:"quantity"`
+	UnitPrice   numeric.Decimal `json:"unit_price"`
+}
+
+func (f *NewLine) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Description, rule.Required, rule.Max(255)),
+		rule.Field(&f.Quantity, rule.Required, rule.Min(0)),
+		rule.Field(&f.UnitPrice, rule.Required, rule.Min(0)),
+	)
+}
+
+func index(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+	if err := access.Authorize(r, user, viewInvoices); err != nil {
+		return web.Fail(err)
+	}
+
+	invoices, err := model.Query[Invoice]().With("client").OrderByDesc("id").Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	monthly, err := MonthlyRevenue(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	canCreate, err := user.Can(r, manageInvoices)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("Invoicing/Index", inertia.Props{
+		"invoices":        invoices,
+		"monthly_revenue": monthly,
+		"can_create":      canCreate,
+	})
+}
+
+func create(r *web.Request) *web.Response {
+	if err := access.Authorize(r, models.CurrentUser(r), manageInvoices); err != nil {
+		return web.Fail(err)
+	}
+
+	query, err := r.Query[CreateQuery]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	clients, err := model.Query[models.Client]().OrderBy("name").Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	today := date.Of(date.Now(r))
+
+	return inertia.Render("Invoicing/Create", inertia.Props{
+		"clients":   clients,
+		"client_id": query.Client,
+		"issued_on": today,
+		"due_on":    today.AddDays(30),
+	})
+}
+
+func store(r *web.Request) *web.Response {
+	if err := access.Authorize(r, models.CurrentUser(r), manageInvoices); err != nil {
+		return web.Fail(err)
+	}
+
+	input, err := r.Validate[NewInvoice]()
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	draft := Draft{ClientID: input.ClientID, IssuedOn: input.IssuedOn, DueOn: input.DueOn, Notes: input.Notes}
+	for _, line := range input.Lines {
+		draft.Lines = append(draft.Lines, Line{Description: line.Description, Quantity: line.Quantity, UnitPrice: line.UnitPrice})
+	}
+
+	invoice, err := Issue(r, draft)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return web.Redirect(invoicePath(invoice))
+}
+
+func show(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+	if err := access.Authorize(r, user, viewInvoices); err != nil {
+		return web.Fail(err)
+	}
+
+	invoice, err := model.FromRoute[Invoice](r, "invoice")
+	if err != nil {
+		return web.Fail(err)
+	}
+	client, err := model.Find[models.Client](r, invoice.ClientID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	lines, err := linesOf(r, invoice)
+	if err != nil {
+		return web.Fail(err)
+	}
+	canManage, err := user.Can(r, manageInvoices)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("Invoicing/Show", inertia.Props{
+		"invoice":    invoice,
+		"client":     client,
+		"lines":      lines,
+		"can_manage": canManage,
+	})
+}
+
+func linesOf(r *web.Request, invoice Invoice) ([]InvoiceLine, error) {
+	return model.Query[InvoiceLine]().WhereEq("invoice_id", invoice.ID).OrderBy("id").Get(r)
+}
+
+type printPage struct {
+	Business string
+	Paid     bool
+	Invoice  Invoice
+	Client   models.Client
+	Lines    []InvoiceLine
+}
+
+// printable is a standalone page for printing or saving as PDF, for staff and the invoice's own
+// client.
+func printable(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+	invoice, err := model.FromRoute[Invoice](r, "invoice")
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	if user.IsStaff() {
+		if err := access.Authorize(r, user, viewInvoices); err != nil {
+			return web.Fail(err)
+		}
+	} else if !user.BelongsToClient(invoice.ClientID) {
+		return web.Abort(http.StatusNotFound)
+	}
+
+	client, err := model.Find[models.Client](r, invoice.ClientID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	lines, err := linesOf(r, invoice)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return web.View("invoicing::print", printPage{
+		Business: config.From(r).App.Name,
+		Paid:     invoice.IsPaid(),
+		Invoice:  invoice,
+		Client:   client,
+		Lines:    lines,
+	})
+}
+
+// storePayment records that an invoice was paid in full outside Tradehall, such as by check.
+func storePayment(r *web.Request) *web.Response {
+	if err := access.Authorize(r, models.CurrentUser(r), manageInvoices); err != nil {
+		return web.Fail(err)
+	}
+
+	invoice, err := model.FromRoute[Invoice](r, "invoice")
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := MarkPaid(r, &invoice); err != nil {
+		return web.Fail(err)
+	}
+
+	inertia.Flash(r, "toast", invoice.Number+" marked paid.")
+
+	return web.Redirect(invoicePath(invoice))
+}
+
+// clientIndex is the Invoices tab on a client's page.
+func clientIndex(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+	if err := access.Authorize(r, user, viewInvoices); err != nil {
+		return web.Fail(err)
+	}
+
+	client, err := model.FromRoute[models.Client](r, "client")
+	if err != nil {
+		return web.Fail(err)
+	}
+	invoices, err := model.Query[Invoice]().WhereEq("client_id", client.ID).OrderByDesc("id").Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	unbilled, err := corebilling.Unbilled(r, client.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	recurring, err := summaries(r, client.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	canManage, err := user.Can(r, manageInvoices)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("Invoicing/ClientTab", inertia.Props{
+		"client":     client,
+		"invoices":   invoices,
+		"unbilled":   unbilled,
+		"recurring":  recurring,
+		"can_manage": canManage,
+	})
+}
+
+// clientStore invoices the client's unbilled work.
+func clientStore(r *web.Request) *web.Response {
+	if err := access.Authorize(r, models.CurrentUser(r), manageInvoices); err != nil {
+		return web.Fail(err)
+	}
+
+	client, err := model.FromRoute[models.Client](r, "client")
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	invoice, err := InvoiceUnbilled(r, client.ID, date.Of(date.Now(r)))
+	if err != nil {
+		return web.Fail(err)
+	}
+	if invoice == nil {
+		inertia.Flash(r, "toast", "Nothing to invoice yet.")
+		return web.Redirect(clientInvoicesPath(client.ID))
+	}
+
+	return web.Redirect(invoicePath(*invoice))
+}
+
+func clientInvoicesPath(clientID int64) string {
+	return fmt.Sprintf("/clients/%d/invoices", clientID)
+}
+
+type NewPlan struct {
+	Interval Interval   `json:"interval"`
+	StartsOn date.Date  `json:"starts_on"`
+	EndsOn   *date.Date `json:"ends_on"`
+	DueDays  int        `json:"due_days"`
+	Notes    *string    `json:"notes"`
+	Lines    []NewLine  `json:"lines"`
+}
+
+func (f *NewPlan) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Interval, rule.Required, rule.In(Monthly, Quarterly, Yearly)),
+		rule.Field(&f.StartsOn, rule.Required),
+		rule.Field(&f.EndsOn, rule.After(&f.StartsOn)),
+		rule.Field(&f.DueDays, rule.Required, rule.Min(0), rule.Max(365)),
+		rule.Field(&f.Lines, rule.Required, rule.Max(100)),
+	)
+}
+
+func createRecurring(r *web.Request) *web.Response {
+	if err := access.Authorize(r, models.CurrentUser(r), manageInvoices); err != nil {
+		return web.Fail(err)
+	}
+
+	client, err := model.FromRoute[models.Client](r, "client")
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("Invoicing/Recurring/Create", inertia.Props{
+		"client":    client,
+		"starts_on": date.Of(date.Now(r)),
+	})
+}
+
+func storeRecurring(r *web.Request) *web.Response {
+	if err := access.Authorize(r, models.CurrentUser(r), manageInvoices); err != nil {
+		return web.Fail(err)
+	}
+
+	client, err := model.FromRoute[models.Client](r, "client")
+	if err != nil {
+		return web.Fail(err)
+	}
+	input, err := r.Validate[NewPlan]()
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	plan := Plan{
+		ClientID: client.ID,
+		Interval: input.Interval,
+		StartsOn: input.StartsOn,
+		EndsOn:   input.EndsOn,
+		DueDays:  input.DueDays,
+		Notes:    input.Notes,
+	}
+	for _, line := range input.Lines {
+		plan.Lines = append(plan.Lines, PlanLine{Description: line.Description, Quantity: line.Quantity, UnitPrice: line.UnitPrice})
+	}
+	if _, err := StartPlan(r, plan); err != nil {
+		return web.Fail(err)
+	}
+
+	inertia.Flash(r, "toast", "Recurring invoice scheduled.")
+
+	return web.Redirect(clientInvoicesPath(client.ID))
+}
+
+// destroyRecurring stops a plan. Invoices it already issued stay as they are.
+func destroyRecurring(r *web.Request) *web.Response {
+	if err := access.Authorize(r, models.CurrentUser(r), manageInvoices); err != nil {
+		return web.Fail(err)
+	}
+
+	recurring, err := model.FromRoute[RecurringInvoice](r, "recurring_invoice")
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := StopPlan(r, &recurring); err != nil {
+		return web.Fail(err)
+	}
+
+	inertia.Flash(r, "toast", "Recurring invoice stopped.")
+
+	return web.Redirect(clientInvoicesPath(recurring.ClientID))
+}
+
+type PlanSummary struct {
+	ID          int64           `json:"id"`
+	Interval    Interval        `json:"interval"`
+	NextOn      date.Date       `json:"next_on"`
+	EndsOn      *date.Date      `json:"ends_on"`
+	Description string          `json:"description"`
+	Amount      numeric.Decimal `json:"amount"`
+}
+
+func summaries(r *web.Request, clientID int64) ([]PlanSummary, error) {
+	plans, err := model.Query[RecurringInvoice]().
+		With("lines").
+		WhereEq("client_id", clientID).
+		WhereEq("active", true).
+		OrderBy("next_on").
+		Get(r)
+	if err != nil {
+		return nil, err
+	}
+
+	summaries := []PlanSummary{}
+	for _, plan := range plans {
+		descriptions := []string{}
+		for _, line := range plan.Lines {
+			descriptions = append(descriptions, line.Description)
+		}
+
+		summaries = append(summaries, PlanSummary{
+			ID:          plan.ID,
+			Interval:    plan.Interval,
+			NextOn:      plan.NextOn,
+			EndsOn:      plan.EndsOn,
+			Description: strings.Join(descriptions, ", "),
+			Amount:      planAmount(plan),
+		})
+	}
+
+	return summaries, nil
+}
+
+func portalIndex(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+	if user.ClientID == nil {
+		return web.Abort(http.StatusNotFound)
+	}
+
+	invoices, err := model.Query[Invoice]().WhereEq("client_id", *user.ClientID).OrderByDesc("id").Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("Invoicing/Portal/Index", inertia.Props{"invoices": invoices})
+}
+
+func portalShow(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+	invoice, err := model.FromRoute[Invoice](r, "invoice")
+	if err != nil {
+		return web.Fail(err)
+	}
+	if !user.BelongsToClient(invoice.ClientID) {
+		return web.Abort(http.StatusNotFound)
+	}
+
+	lines, err := linesOf(r, invoice)
+	if err != nil {
+		return web.Fail(err)
+	}
+	actions := []core.Link{}
+	if !invoice.IsPaid() {
+		actions = core.RegistryFrom(r).InvoiceActionsFor(invoice.ID)
+	}
+
+	return inertia.Render("Invoicing/Portal/Show", inertia.Props{
+		"invoice": invoice,
+		"lines":   lines,
+		"actions": actions,
+	})
+}

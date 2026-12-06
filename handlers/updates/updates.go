@@ -1,0 +1,33 @@
+package updates
+
+import (
+	"go.laravel.com/inertia"
+	"go.laravel.com/web"
+
+	"tradehall/core/access"
+	"tradehall/core/models"
+	"tradehall/updates"
+)
+
+func Show(r *web.Request) *web.Response {
+	if err := access.Authorize(r, models.CurrentUser(r), access.Updates); err != nil {
+		return web.Fail(err)
+	}
+
+	config := updates.Settings(r)
+	status, err := updates.CurrentStatus(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("Settings/Updates", inertia.Props{
+		"running":          updates.Current(),
+		"install":          updates.Install(r),
+		"image":            "ghcr.io/" + config.Repository,
+		"checks_enabled":   config.Check,
+		"channel":          config.Channel,
+		"status":           status,
+		"available":        status.Latest != nil && status.Latest.IsNewer(),
+		"min_upgrade_from": updates.MinUpgradeFrom,
+	})
+}

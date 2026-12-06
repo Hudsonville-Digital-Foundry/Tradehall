@@ -4,7 +4,7 @@
 #   bin/setup            install, migrate, seed demo data, build assets, and run
 #   bin/setup --no-run   stop after setting up
 #
-# Needs Rust 1.99+, Node.js 22+, and a PostgreSQL server that DATABASE_URL in .env points at.
+# Needs Go 1.27+, Node.js 22+, and a PostgreSQL server that DATABASE_URL in .env points at.
 # Safe to run again: it keeps an existing .env and app key, and seeds only an empty database.
 set -euo pipefail
 
@@ -17,15 +17,15 @@ say() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
 fail() { printf '\033[31m%s\033[0m\n' "$*" >&2; exit 1; }
 
 say "Checking prerequisites"
-command -v cargo >/dev/null || fail "Rust is missing. Install it from https://rustup.rs (1.99 or later)."
+command -v go >/dev/null || fail "Go is missing. Install Go 1.27 or later from https://go.dev/dl/."
 command -v node >/dev/null || fail "Node.js is missing. Install Node.js 22 or later."
 command -v npm >/dev/null || fail "npm is missing. It comes with Node.js."
 
 node_major=$(node -p 'process.versions.node.split(".")[0]')
 [ "$node_major" -ge 22 ] || fail "Node.js 22 or later is needed; you have $(node --version)."
 
-rust_minor=$(rustc --version | sed -E 's/^rustc 1\.([0-9]+).*/\1/')
-[ "$rust_minor" -ge 99 ] || fail "Rust 1.99 or later is needed; you have $(rustc --version). Run: rustup update"
+go_minor=$(go env GOVERSION | sed -E 's/^go1\.([0-9]+).*/\1/')
+[ "$go_minor" -ge 27 ] || fail "Go 1.27 or later is needed; you have $(go env GOVERSION)."
 
 if [ ! -f .env ]; then
     say "Creating .env from .env.example"
@@ -36,20 +36,20 @@ fi
 say "Installing frontend dependencies"
 npm ci
 
-say "Building the app (the first build takes a few minutes)"
-cargo build
+say "Building the app"
+go build -o tradehall .
 
 if ! grep -qE '^APP_KEY=.+' .env; then
     say "Generating an app key"
-    cargo run --quiet -- key:generate
+    ./tradehall key:generate
 fi
 
 say "Running migrations"
-cargo run --quiet -- migrate --force
+./tradehall migrate --force
 
 if [ ! -f storage/app/.seeded ]; then
     say "Seeding demo data"
-    if cargo run --quiet -- db:seed --force; then
+    if ./tradehall db:seed --force; then
         echo "Seeded."
     else
         echo "Skipped demo data: the database already has some (the seeder only runs on an empty one)."
@@ -66,8 +66,8 @@ echo "Tradehall is set up. Sign in as owner@tradehall.test with password \"passw
 if $run; then
     say "Starting the server and a queue worker on http://127.0.0.1:8000 (Ctrl+C stops both)"
     trap 'kill 0' INT TERM EXIT
-    cargo run --quiet -- queue:work &
-    cargo run --quiet
+    ./tradehall queue:work &
+    ./tradehall
 else
-    echo "Start it with: cargo run   (and cargo run -- queue:work for email and agents)"
+    echo "Start it with: ./tradehall   (and ./tradehall queue:work for email and agents), or npm run dev to reload on changes"
 fi

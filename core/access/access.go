@@ -1,0 +1,55 @@
+// Package access holds the permission checks shared by core and every module.
+//
+// Modules declare permission keys such as invoicing.invoices.manage. Accounts group them into
+// roles, and a role holding * may do everything.
+package access
+
+import (
+	"context"
+	"net/http"
+
+	"go.laravel.com/web"
+
+	"tradehall/core/models"
+)
+
+const (
+	Everything = models.EveryPermission
+	Users      = "users.manage"
+	Roles      = "roles.manage"
+	Branding   = "branding.manage"
+	Updates    = "system.updates"
+)
+
+// Authorize fails with a 403 unless the user holds the permission.
+func Authorize(ctx context.Context, user *models.User, permission string) error {
+	allowed, err := user.Can(ctx, permission)
+	if err != nil {
+		return err
+	}
+	if !allowed {
+		return &web.Error{Status: http.StatusForbidden}
+	}
+
+	return nil
+}
+
+// AuthorizeClient fails with a 404 unless the user may see the client's records: staff need the
+// permission, and a client's own contacts always see their client.
+func AuthorizeClient(ctx context.Context, user *models.User, clientID int64, permission string) error {
+	if user.BelongsToClient(clientID) {
+		return nil
+	}
+
+	if user.IsStaff() {
+		allowed, err := user.Can(ctx, permission)
+		if err != nil {
+			return err
+		}
+		if allowed {
+			return nil
+		}
+	}
+
+	return &web.Error{Status: http.StatusNotFound}
+}

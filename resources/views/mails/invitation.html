@@ -1,0 +1,10 @@
+{{template "mail::layout" .}}
+
+{{define "content"}}
+<h1>Welcome, {{.Name}}</h1>
+<p>{{.InvitedBy}} set up an account for you at {{.Business}}. Choose a password to sign in.</p>
+
+{{template "mail::button" (dict "Label" "Choose your password" "URL" .URL)}}
+
+<p>This link works for 7 days. If it expires, ask {{.InvitedBy}} to send a new one.</p>
+{{end}}
