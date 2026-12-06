@@ -2,6 +2,8 @@
 
 Tradehall is a management portal for service businesses: clients, invoicing, and support in one place, with a module system so other developers (or their AI agents) can add the rest of what a service business needs.
 
+Website and docs: https://tradehall.hudsonvilledigital.com
+
 This branch is a proof of concept built on [Laravel for Go](https://laravel.com/go) 0.2 (`go.laravel.com`), which is in beta, ported from the Laravel for Rust version on `main` to compare the two. Expect the framework's API to change before 1.0.
 
 ## What's in it
@@ -87,7 +89,7 @@ Demo logins (password `password` for all of them):
 
 ## The website and docs
 
-`site/` is the marketing and docs site, built with [Astro](https://astro.build) and [Starlight](https://starlight.astro.build) and published to GitHub Pages by `.github/workflows/site.yml`. The docs pages are the Markdown files in `docs/`, copied in at build time, so edit them there; each file's first `# Heading` is its page title. Add a new doc to the sidebar in `site/astro.config.mjs`.
+`site/` is the marketing and docs site, built with [Astro](https://astro.build) and [Starlight](https://starlight.astro.build) and published to GitHub Pages at https://tradehall.hudsonvilledigital.com by `.github/workflows/site.yml`. The docs pages are the Markdown files in `docs/`, copied in at build time, so edit them there; each file's first `# Heading` is its page title. Add a new doc to the sidebar in `site/astro.config.mjs`.
 
 ```shell
 cd site && npm install && npm run dev   # http://localhost:4321

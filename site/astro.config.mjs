@@ -2,7 +2,7 @@ import starlight from '@astrojs/starlight';
 import { defineConfig } from 'astro/config';
 
 // The Pages workflow passes the address it publishes to. Locally the site serves from /.
-const site = process.env.SITE_URL || 'https://hudsonville-digital-foundry.github.io';
+const site = process.env.SITE_URL || 'https://tradehall.hudsonvilledigital.com';
 const base = process.env.BASE_PATH || '/';
 
 const repo = 'https://github.com/Hudsonville-Digital-Foundry/Tradehall';
@@ -28,6 +28,7 @@ export default defineConfig({
                         'docs/running-locally',
                         'docs/deploying',
                         'docs/updating',
+                        'docs/backups-and-storage',
                         'docs/license',
                     ],
                 },

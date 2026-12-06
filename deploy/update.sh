@@ -232,7 +232,7 @@ roll_back() {
         return 1
     fi
 
-    status failed "$reason, and $back didn't start either. See Restoring after a failed update in docs/updating.md${backup:+; the backup from before the update is $backup}."
+    status failed "$reason, and $back didn't start either. See https://tradehall.hudsonvilledigital.com/docs/updating/#restoring-after-a-failed-update${backup:+; the backup from before the update is $backup}."
     return 1
 }
 
