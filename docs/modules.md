@@ -98,7 +98,7 @@ Settings > Custom code (permission `branding.code`) adds the owner's CSS and scr
 
 ## Payment providers
 
-A payment provider is a module that adds `InvoiceActions`, buttons on an unpaid invoice in the client portal. Each button posts to the provider's own route, with `{invoice}` replaced by the invoice's ID. When the money arrives, the provider calls `invoicing.MarkPaid`, which fires `InvoicePaid` and does nothing if the invoice is already paid, so call it from both a return page and a webhook. `modules/stripe` is the example.
+A payment provider is a module that adds `InvoiceActions`, buttons on an unpaid invoice in the client portal. Each button posts to the provider's own route, with `{invoice}` replaced by the invoice's ID. When the money arrives, the provider calls `invoicing.MarkPaid`, which records the balance as an online payment, fires `PaymentRecorded` and `InvoicePaid`, and does nothing if the invoice is already paid, so call it from both a return page and a webhook. Payments staff record by hand (checks, cash, bank transfers, partial or in full) go through `invoicing.RecordPayment`, and only the one that clears the balance fires `InvoicePaid`. `modules/stripe` is the example.
 
 A provider that also sends invoices, such as Stripe Invoicing, implements `invoicing.Courier` so invoicing skips its own invoice and receipt emails, and stores the PDF and any tax it calculated with `invoicing.AttachDocument`. The invoice pages then link to the provider's PDF and show tax and amount due. [Finance on Stripe](stripe.md) describes the split.
 

@@ -6,9 +6,12 @@ import type { Invoice, InvoiceLine } from './types';
 export default function LinesTable({
     invoice,
     lines,
+    paid,
 }: {
     invoice: Pick<Invoice, 'total'> & { tax?: string };
     lines: InvoiceLine[];
+    /** What an invoice paid in part has taken so far, and what is still due. */
+    paid?: { amount: string; balance: string };
 }) {
     return (
         <>
@@ -35,6 +38,14 @@ export default function LinesTable({
                 </dl>
             ) : (
                 <div className="mt-4 flex justify-end text-base font-semibold">Total {formatMoney(invoice.total)}</div>
+            )}
+            {paid && (
+                <dl className="mt-2 ml-auto grid w-fit grid-cols-[auto_auto] gap-x-6 gap-y-1 text-right text-sm">
+                    <dt className="text-muted-foreground">Paid</dt>
+                    <dd>−{formatMoney(paid.amount)}</dd>
+                    <dt className="text-base font-semibold">Balance due</dt>
+                    <dd className="text-base font-semibold">{formatMoney(paid.balance)}</dd>
+                </dl>
             )}
         </>
     );
