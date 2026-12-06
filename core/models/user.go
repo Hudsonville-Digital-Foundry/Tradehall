@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/crypt"
 	"go.laravel.com/mail"
 	"go.laravel.com/model"
 )
@@ -23,8 +24,17 @@ type User struct {
 	ClientID        *int64     `json:"client_id"`
 	RoleID          *int64     `json:"role_id"`
 	DeactivatedAt   *time.Time `json:"deactivated_at"`
-	CreatedAt       time.Time  `json:"created_at"`
-	UpdatedAt       time.Time  `json:"updated_at"`
+
+	// TwoFactorSecret is the authenticator key. It is set while two-factor is being set up and
+	// only counts once TwoFactorConfirmedAt is set.
+	TwoFactorSecret        *crypt.Encrypted[string]   `json:"-"`
+	TwoFactorRecoveryCodes *crypt.Encrypted[[]string] `json:"-"`
+	TwoFactorConfirmedAt   *time.Time                 `json:"two_factor_confirmed_at"`
+	// TwoFactorLastStep is the 30-second period of the last code accepted, so no code works twice.
+	TwoFactorLastStep *int64 `json:"-"`
+
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 
 	Client *Client `json:"client,omitzero" model:"belongs_to"`
 	Role   *Role   `json:"role,omitzero" model:"belongs_to"`
@@ -48,6 +58,11 @@ func (u *User) IsActive() bool {
 // agent's, which never receive email or log in with a password.
 func (u *User) IsServiceAccount() bool {
 	return strings.HasSuffix(u.Email, ".invalid")
+}
+
+// HasTwoFactor is true once the user has confirmed an authenticator app.
+func (u User) HasTwoFactor() bool {
+	return u.TwoFactorConfirmedAt != nil && u.TwoFactorSecret != nil
 }
 
 func (u *User) BelongsToClient(clientID int64) bool {

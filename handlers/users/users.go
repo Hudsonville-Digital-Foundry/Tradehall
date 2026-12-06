@@ -81,6 +81,8 @@ type Row struct {
 	Client *string `json:"client"`
 	Active bool    `json:"active"`
 	IsYou  bool    `json:"is_you"`
+	// TwoFactor is whether the user has an authenticator app set up.
+	TwoFactor bool `json:"two_factor"`
 }
 
 func Index(r *web.Request) *web.Response {
@@ -112,7 +114,7 @@ func Index(r *web.Request) *web.Response {
 
 		row := Row{
 			ID: account.ID, Name: account.Name, Email: account.Email, Kind: kindOf(&account),
-			Active: account.IsActive(), IsYou: account.ID == user.ID,
+			Active: account.IsActive(), IsYou: account.ID == user.ID, TwoFactor: account.HasTwoFactor(),
 		}
 		if account.Role != nil {
 			row.Role = &account.Role.Name
@@ -190,14 +192,15 @@ func Store(r *web.Request) *web.Response {
 }
 
 type editedAccount struct {
-	ID       int64  `json:"id"`
-	Name     string `json:"name"`
-	Email    string `json:"email"`
-	RoleID   *int64 `json:"role_id"`
-	ClientID *int64 `json:"client_id"`
-	Kind     Kind   `json:"kind"`
-	Active   bool   `json:"active"`
-	IsYou    bool   `json:"is_you"`
+	ID        int64  `json:"id"`
+	Name      string `json:"name"`
+	Email     string `json:"email"`
+	RoleID    *int64 `json:"role_id"`
+	ClientID  *int64 `json:"client_id"`
+	Kind      Kind   `json:"kind"`
+	Active    bool   `json:"active"`
+	IsYou     bool   `json:"is_you"`
+	TwoFactor bool   `json:"two_factor"`
 }
 
 func Edit(r *web.Request) *web.Response {
@@ -220,6 +223,7 @@ func Edit(r *web.Request) *web.Response {
 		"account": editedAccount{
 			ID: account.ID, Name: account.Name, Email: account.Email, RoleID: account.RoleID,
 			ClientID: account.ClientID, Kind: kindOf(&account), Active: account.IsActive(), IsYou: account.ID == user.ID,
+			TwoFactor: account.HasTwoFactor(),
 		},
 		"roles":   roles,
 		"clients": clients,

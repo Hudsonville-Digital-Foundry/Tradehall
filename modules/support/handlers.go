@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 
+	laravel "go.laravel.com"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
@@ -83,7 +84,11 @@ func index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return inertia.Render("Support/Index", inertia.Props{"tickets": tickets, "status": status})
+	return inertia.Render("Support/Index", inertia.Props{
+		"tickets":       tickets,
+		"status":        status,
+		"inbound_email": laravel.ServicesOf[*Support](r).inbound.enabled(),
+	})
 }
 
 func show(r *web.Request) *web.Response {
@@ -293,4 +298,22 @@ func portalReply(r *web.Request) *web.Response {
 	}
 
 	return web.Redirect(portalTicketPath(ticket))
+}
+
+// inboundIndex lists the latest email the support address received and what became of each, so
+// staff can follow up on mail that didn't become a ticket.
+func inboundIndex(r *web.Request) *web.Response {
+	if err := access.Authorize(r, models.CurrentUser(r), manageTickets); err != nil {
+		return web.Fail(err)
+	}
+
+	emails, err := model.Query[InboundEmail]().OrderByDesc("id").Limit(100).Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("Support/InboundEmail", inertia.Props{
+		"emails":  emails,
+		"address": laravel.ServicesOf[*Support](r).inbound.Address,
+	})
 }

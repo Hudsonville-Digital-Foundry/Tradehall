@@ -14,6 +14,7 @@ interface Account {
     kind: 'staff' | 'contact';
     active: boolean;
     is_you: boolean;
+    two_factor: boolean;
 }
 
 export default function UsersEdit({ account, roles, clients }: { account: Account; roles: Role[]; clients: Client[] }) {
@@ -102,6 +103,23 @@ export default function UsersEdit({ account, roles, clients }: { account: Accoun
                                         Send link
                                     </Button>
                                 </Action>
+                                {account.two_factor && (
+                                    <Action
+                                        title="Turn off two-factor"
+                                        detail="For someone who lost their phone and recovery codes. If their role requires two-factor, they set it up again after signing in."
+                                    >
+                                        <Button
+                                            variant="outline"
+                                            onClick={() => {
+                                                if (window.confirm(`Turn off two-factor for ${account.name}?`)) {
+                                                    router.delete(`${base}/two-factor`);
+                                                }
+                                            }}
+                                        >
+                                            Turn off
+                                        </Button>
+                                    </Action>
+                                )}
                                 <Action
                                     title="Deactivate"
                                     detail="Signs them out everywhere and stops them signing in. Their history stays."

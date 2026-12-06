@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/web"
 
 	"tradehall/core/models"
+	"tradehall/core/twofactor"
 	"tradehall/handlers/setup"
 )
 
@@ -71,6 +72,11 @@ func Store(r *web.Request) *web.Response {
 
 	if err := rate.Clear(r, key); err != nil {
 		return web.Fail(err)
+	}
+	if user.HasTwoFactor() {
+		twofactor.StartChallenge(r, user, form.Remember)
+
+		return web.Redirect("/two-factor-challenge")
 	}
 	if err := auth.Login(r, user, form.Remember); err != nil {
 		return web.Fail(err)

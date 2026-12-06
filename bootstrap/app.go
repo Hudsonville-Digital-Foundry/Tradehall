@@ -16,6 +16,7 @@ import (
 	"tradehall/commands"
 	"tradehall/core/branding"
 	"tradehall/core/models"
+	"tradehall/core/twofactor"
 	"tradehall/database/migrations"
 	"tradehall/database/schema"
 	"tradehall/database/seeders"
@@ -35,6 +36,7 @@ func Options() laravel.Options {
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
 			m.Web.Append(auth.Session[models.User]{})
 			m.Web.Append(web.MiddlewareFunc(shareRootBranding))
+			m.Web.Append(twofactor.Enforce{})
 
 			m.Web.Append(inertia.Middleware{
 				Share:          share,

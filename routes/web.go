@@ -21,16 +21,22 @@ import (
 	"tradehall/handlers/passwords"
 	"tradehall/handlers/portal"
 	"tradehall/handlers/profile"
+	"tradehall/handlers/recoverycodes"
 	"tradehall/handlers/resetpasswords"
 	"tradehall/handlers/roles"
+	"tradehall/handlers/roletwofactors"
 	"tradehall/handlers/sessions"
 	"tradehall/handlers/settings"
 	"tradehall/handlers/setup"
+	"tradehall/handlers/twofactor"
+	"tradehall/handlers/twofactorchallenges"
+	"tradehall/handlers/twofactorconfirmations"
 	"tradehall/handlers/updatechecks"
 	"tradehall/handlers/updates"
 	"tradehall/handlers/userdeactivations"
 	"tradehall/handlers/userinvitations"
 	"tradehall/handlers/users"
+	"tradehall/handlers/usertwofactors"
 )
 
 func Web(route *routing.Router, cfg *config.Config) {
@@ -43,6 +49,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/forgot-password", forgotpasswords.Store)
 		route.Get("/reset-password/{token}", resetpasswords.Create).Name("password.reset")
 		route.Post("/reset-password", resetpasswords.Store)
+		route.Get("/two-factor-challenge", twofactorchallenges.Create)
+		route.Post("/two-factor-challenge", twofactorchallenges.Store)
 	})
 
 	route.Get("/invitations/{token}", invitations.Show)
@@ -65,6 +73,11 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Put("/settings/profile", profile.Update)
 		route.Get("/settings/password", passwords.Edit)
 		route.Put("/settings/password", passwords.Update)
+		route.Get("/settings/two-factor", twofactor.Show)
+		route.Post("/settings/two-factor", twofactor.Store)
+		route.Delete("/settings/two-factor", twofactor.Destroy)
+		route.Post("/settings/two-factor/confirmation", twofactorconfirmations.Store)
+		route.Post("/settings/two-factor/recovery-codes", recoverycodes.Store)
 
 		route.Get("/settings/users", users.Index)
 		route.Get("/settings/users/create", users.Create)
@@ -74,6 +87,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/settings/users/{user}/deactivation", userdeactivations.Store)
 		route.Delete("/settings/users/{user}/deactivation", userdeactivations.Destroy)
 		route.Post("/settings/users/{user}/invitation", userinvitations.Store)
+		route.Delete("/settings/users/{user}/two-factor", usertwofactors.Destroy)
 
 		route.Get("/settings/roles", roles.Index)
 		route.Get("/settings/roles/create", roles.Create)
@@ -81,6 +95,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/settings/roles/{role}/edit", roles.Edit)
 		route.Put("/settings/roles/{role}", roles.Update)
 		route.Delete("/settings/roles/{role}", roles.Destroy)
+		route.Put("/settings/roles/{role}/two-factor", roletwofactors.Update)
 
 		route.Get("/settings/branding", branding.Edit)
 		route.Put("/settings/branding", branding.Update)

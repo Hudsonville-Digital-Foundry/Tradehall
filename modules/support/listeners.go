@@ -25,10 +25,16 @@ type StaffUpdateMail struct {
 	Body     string
 	Opened   bool
 	URL      string
+	replyable
 }
 
 func (m StaffUpdateMail) Build() mail.Message {
-	return mail.Message{Subject: fmt.Sprintf("[#%d] %s", m.TicketID, m.Subject), View: "support::mail.staff-update", Data: m}
+	return m.message(fmt.Sprintf("[#%d] %s", m.TicketID, m.Subject), "support::mail.staff-update", m)
+}
+
+func (m StaffUpdateMail) replyVia(address string) mail.Mailable {
+	m.ReplyTo = address
+	return m
 }
 
 // ClientReplyMail tells the client staff answered their ticket.
@@ -38,10 +44,16 @@ type ClientReplyMail struct {
 	Author   string
 	Body     string
 	URL      string
+	replyable
 }
 
 func (m ClientReplyMail) Build() mail.Message {
-	return mail.Message{Subject: fmt.Sprintf("Re: %s [#%d]", m.Subject, m.TicketID), View: "support::mail.client-reply", Data: m}
+	return m.message(fmt.Sprintf("Re: %s [#%d]", m.Subject, m.TicketID), "support::mail.client-reply", m)
+}
+
+func (m ClientReplyMail) replyVia(address string) mail.Mailable {
+	m.ReplyTo = address
+	return m
 }
 
 func ticketPath(ticket Ticket) string {
@@ -83,46 +95,75 @@ func emailOtherSide(ctx context.Context, e TicketReplied) error {
 		return emailStaff(ctx, e.Ticket, e.Author, e.Reply.Body, false)
 	}
 
-	var recipients []mail.Recipient
+	// Each contact gets their own copy, so each has their own reply address.
+	var recipients []models.User
 	opener, err := model.Find[models.User](ctx, e.Ticket.UserID)
 	switch {
 	case err == nil && opener.BelongsToClient(e.Ticket.ClientID):
-		recipients = []mail.Recipient{opener.MailAddress()}
+		recipients = []models.User{opener}
 	case err != nil && !db.IsNotFound(err):
 		return err
 	default:
-		if recipients, err = models.Recipients(ctx, e.Ticket.ClientID); err != nil {
+		contacts, err := model.Query[models.User]().
+			WhereEq("client_id", e.Ticket.ClientID).
+			WhereNull("deactivated_at").
+			Get(ctx)
+		if err != nil {
 			return err
 		}
-	}
-	if len(recipients) == 0 {
-		return nil
+		recipients = contacts
 	}
 
-	return mail.To(recipients...).Queue(ctx, ClientReplyMail{
+	message := ClientReplyMail{
 		TicketID: e.Ticket.ID,
 		Subject:  e.Ticket.Subject,
 		Author:   e.Author.Name,
 		Body:     e.Reply.Body,
 		URL:      urls.To(ctx, fmt.Sprintf("/portal/tickets/%d", e.Ticket.ID)),
-	})
+	}
+	if len(recipients) == 0 {
+		// A client with no portal logins hears at its own address, which can't reply by email.
+		fallback, err := models.Recipients(ctx, e.Ticket.ClientID)
+		if err != nil || len(fallback) == 0 {
+			return err
+		}
+
+		return mail.To(fallback...).Queue(ctx, message)
+	}
+
+	for _, contact := range recipients {
+		if err := send(ctx, e.Ticket.ID, contact.ID, contact.MailAddress(), message); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 // emailStaff tells the assignee about client activity. Unassigned tickets go to
 // SUPPORT_NOTIFY_ADDRESS.
 func emailStaff(ctx context.Context, ticket Ticket, author models.User, body string, opened bool) error {
-	var recipient mail.Recipient
+	var (
+		recipient mail.Recipient
+		userID    int64
+	)
 	if ticket.AssigneeID != nil {
 		assignee, err := model.Find[models.User](ctx, *ticket.AssigneeID)
 		if err != nil && !db.IsNotFound(err) {
 			return err
 		}
-		if err == nil {
-			recipient = assignee.MailAddress()
+		if err == nil && !assignee.IsServiceAccount() {
+			recipient, userID = assignee.MailAddress(), assignee.ID
 		}
 	}
 	if address := laravel.ServicesOf[*Support](ctx).notifyAddress; recipient == nil && address != "" {
 		recipient = mail.Addr(address)
+		// When the notify address is a staff member's, they can answer the email too.
+		if staff, err := senderOf(ctx, address); err != nil {
+			return err
+		} else if staff != nil && staff.IsStaff() {
+			userID = staff.ID
+		}
 	}
 	if recipient == nil {
 		return nil
@@ -133,7 +174,7 @@ func emailStaff(ctx context.Context, ticket Ticket, author models.User, body str
 		return err
 	}
 
-	return mail.To(recipient).Queue(ctx, StaffUpdateMail{
+	return send(ctx, ticket.ID, userID, recipient, StaffUpdateMail{
 		TicketID: ticket.ID,
 		Subject:  ticket.Subject,
 		Client:   client.Name,

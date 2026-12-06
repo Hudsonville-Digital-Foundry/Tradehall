@@ -11,6 +11,7 @@ var migrations = []db.Migration{
 	{Name: "2026_12_02_000000_create_tradehall_core_tables", Run: createCoreTables},
 	{Name: "2026_12_03_000000_create_activities_table", Run: createActivitiesTable},
 	{Name: "2026_12_03_100000_create_settings_table", Run: createSettingsTable},
+	{Name: "2026_12_06_000000_add_two_factor_columns", Run: addTwoFactorColumns},
 }
 
 func createCoreTables(ctx context.Context) error {
@@ -98,5 +99,21 @@ func createSettingsTable(ctx context.Context) error {
 
 	return schema.Alter(ctx, "users", func(table *schema.Blueprint) {
 		table.Timestamp("deactivated_at").Nullable()
+	})
+}
+
+func addTwoFactorColumns(ctx context.Context) error {
+	err := schema.Alter(ctx, "users", func(table *schema.Blueprint) {
+		table.Text("two_factor_secret").Nullable()
+		table.Text("two_factor_recovery_codes").Nullable()
+		table.Timestamp("two_factor_confirmed_at").Nullable()
+		table.BigInteger("two_factor_last_step").Nullable()
+	})
+	if err != nil {
+		return err
+	}
+
+	return schema.Alter(ctx, "roles", func(table *schema.Blueprint) {
+		table.Boolean("requires_two_factor").Default(false)
 	})
 }

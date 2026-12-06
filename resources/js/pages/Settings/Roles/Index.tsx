@@ -1,4 +1,4 @@
-import { Link } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 
 import { Badge, ButtonLink, Panel } from '@/components/ui';
 import SettingsLayout from '@/layouts/SettingsLayout';
@@ -9,6 +9,7 @@ interface RoleSummary {
     everything: boolean;
     permissions: number;
     users: number;
+    requires_two_factor: boolean;
 }
 
 export default function RolesIndex({ roles }: { roles: RoleSummary[] }) {
@@ -66,6 +67,33 @@ export default function RolesIndex({ roles }: { roles: RoleSummary[] }) {
             <p className="mt-3 text-sm text-muted-foreground">
                 Roles holding every permission can't be edited, so the business can't lock itself out.
             </p>
+            <div className="mt-6">
+                <Panel title="Require two-factor">
+                    <p className="mb-4 text-sm text-muted-foreground">
+                        People with a checked role set up an authenticator app before they can use anything else. AI
+                        agents never sign in, so this doesn't affect them.
+                    </p>
+                    <div className="space-y-3">
+                        {roles.map((role) => (
+                            <label key={role.id} className="flex items-center gap-3 text-sm text-foreground">
+                                <input
+                                    type="checkbox"
+                                    checked={role.requires_two_factor}
+                                    onChange={(event) =>
+                                        router.put(
+                                            `/settings/roles/${role.id}/two-factor`,
+                                            { required: event.target.checked },
+                                            { preserveScroll: true },
+                                        )
+                                    }
+                                    className="size-4 shrink-0"
+                                />
+                                {role.name}
+                            </label>
+                        ))}
+                    </div>
+                </Panel>
+            </div>
         </SettingsLayout>
     );
 }

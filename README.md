@@ -65,6 +65,10 @@ To connect Claude, open Settings, then AI connections, copy the MCP address, and
 
 To run agents, set `ANTHROPIC_API_KEY`. The demo seed adds a support triage agent and a website intake agent (intake address `/intake/demo-intake`) under a "Support agent" role. Agent runs go through the queue, so keep a worker running.
 
+To let clients open and answer tickets by email, set `SUPPORT_INBOUND_ADDRESS` and either a webhook token or an IMAP mailbox; see [docs/email-to-ticket.md](docs/email-to-ticket.md).
+
+Anyone can turn on two-factor sign-in under Settings, Two-factor, with an authenticator app and eight single-use recovery codes. Under Settings, Roles and permissions, "Require two-factor" makes everyone with a role set it up before they can do anything else; it works on the owner's role too. Someone with `users.manage` can turn two-factor off for a person who lost their phone and codes.
+
 Email goes through a queue, so run a worker (`go run . queue:work`) to send it. The default `log` mailer writes each email to the log instead of sending it. Recurring invoices are issued by `invoicing:recur`, which the scheduler runs daily at 06:00 UTC; in production, add a cron entry that runs `schedule:run` every minute.
 
 With `SEED_DEMO_DATA=false` (Docker) or an unseeded database, the first visit opens `/setup` to create the owner account. It asks for a one-time setup token that the server writes to its log.

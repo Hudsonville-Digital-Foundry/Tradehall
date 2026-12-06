@@ -5,13 +5,18 @@ package support
 import (
 	"context"
 	"embed"
+	"errors"
+	"fmt"
 	"io/fs"
+	"net/mail"
+	"strings"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
 	"go.laravel.com/db"
 	"go.laravel.com/routing"
+	"go.laravel.com/schedule"
 	"go.laravel.com/schema"
 
 	"tradehall/core"
@@ -33,6 +38,7 @@ type Support struct {
 
 	// notifyAddress is where client activity on unassigned tickets is emailed. Empty sends nothing.
 	notifyAddress string
+	inbound       InboundConfig
 }
 
 func New() *Support {
@@ -40,7 +46,29 @@ func New() *Support {
 }
 
 func (s *Support) Register(app *laravel.Registrar) error {
-	s.notifyAddress = app.Env().String("SUPPORT_NOTIFY_ADDRESS", "")
+	env := app.Env()
+	s.notifyAddress = env.String("SUPPORT_NOTIFY_ADDRESS", "")
+	s.inbound = InboundConfig{
+		Address:              strings.ToLower(strings.TrimSpace(env.String("SUPPORT_INBOUND_ADDRESS", ""))),
+		Token:                env.String("SUPPORT_INBOUND_TOKEN", ""),
+		RequireAuthenticated: env.Bool("SUPPORT_INBOUND_REQUIRE_AUTH", true),
+		IMAP: IMAPConfig{
+			Host:     env.String("SUPPORT_IMAP_HOST", ""),
+			Port:     env.Int("SUPPORT_IMAP_PORT", 993),
+			Username: env.String("SUPPORT_IMAP_USERNAME", ""),
+			Password: env.String("SUPPORT_IMAP_PASSWORD", ""),
+			Mailbox:  env.String("SUPPORT_IMAP_MAILBOX", "INBOX"),
+			TLS:      env.Bool("SUPPORT_IMAP_TLS", true),
+		},
+	}
+	if address := s.inbound.Address; address != "" {
+		if _, err := mail.ParseAddress(address); err != nil || strings.Contains(address, "+") {
+			return fmt.Errorf("support: SUPPORT_INBOUND_ADDRESS %q must be a plain address such as support@example.com", address)
+		}
+	}
+	if s.inbound.IMAP.enabled() && s.inbound.Address == "" {
+		return errors.New("support: SUPPORT_IMAP_HOST needs SUPPORT_INBOUND_ADDRESS, the address that mailbox receives")
+	}
 	app.Services(s)
 
 	files, err := fs.Sub(views, "resources/views")
@@ -49,7 +77,20 @@ func (s *Support) Register(app *laravel.Registrar) error {
 	}
 	app.Views("support", files)
 
-	app.Migrations(db.Migration{Name: "2026_12_02_200000_create_support_tables", Run: createSupportTables})
+	app.Migrations(
+		db.Migration{Name: "2026_12_02_200000_create_support_tables", Run: createSupportTables},
+		db.Migration{Name: "2026_12_06_100000_create_inbound_emails_table", Run: createInboundEmailsTable},
+	)
+
+	app.Commands(&fetchMailCommand{})
+	if s.inbound.IMAP.enabled() {
+		app.Schedule(func(ctx context.Context, s *schedule.Schedule) {
+			s.Command("support:fetch-mail").EveryMinute().WithoutOverlapping()
+		})
+	}
+	app.Bare(func(route *routing.Router, _ *config.Config) {
+		route.Post("/support/inbound-email", storeInbound)
+	})
 	app.Listeners(
 		laravel.Listen(recordOpened),
 		laravel.Listen(emailStaffOnOpen),
@@ -69,6 +110,7 @@ func (s *Support) Register(app *laravel.Registrar) error {
 			route.Post("/tickets/{ticket}/replies", storeReply)
 
 			route.Get("/clients/{client}/tickets", clientIndex)
+			route.Get("/support/inbound-email", inboundIndex)
 
 			route.Get("/portal/tickets", portalIndex)
 			route.Get("/portal/tickets/create", portalCreate)
