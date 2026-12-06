@@ -1,0 +1,44 @@
+# Coolify: New Resource, Docker Compose Empty, and paste this file. Coolify fills the SERVICE_*
+# variables (domain, database login, app key) itself. See docs/deploying.md.
+services:
+    tradehall:
+        image: ghcr.io/hudsonville-digital-foundry/tradehall:latest
+        environment:
+            - SERVICE_URL_TRADEHALL_8000
+            - APP_URL=${SERVICE_URL_TRADEHALL}
+            - APP_KEY=${SERVICE_PASSWORD_64_APPKEY}
+            - DATABASE_URL=postgres://${SERVICE_USER_POSTGRES}:${SERVICE_PASSWORD_POSTGRES}@postgres:5432/tradehall
+            - TRADEHALL_ALL_IN_ONE=true
+            - TRADEHALL_INSTALL=compose
+            - TRUSTED_PROXIES=*
+            # Set to true once the domain is on HTTPS (Coolify's generated sslip.io address is HTTP).
+            - SESSION_SECURE_COOKIE=${SESSION_SECURE_COOKIE:-false}
+            - SEED_DEMO_DATA=false
+            - MAIL_FROM_ADDRESS=${MAIL_FROM_ADDRESS:-}
+            - RESEND_API_KEY=${RESEND_API_KEY:-}
+            - STRIPE_SECRET=${STRIPE_SECRET:-}
+            - STRIPE_WEBHOOK_SECRET=${STRIPE_WEBHOOK_SECRET:-}
+            - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+        volumes:
+            - tradehall-storage:/app/storage
+        depends_on:
+            postgres:
+                condition: service_healthy
+
+    postgres:
+        image: postgres:17-alpine
+        environment:
+            - POSTGRES_USER=${SERVICE_USER_POSTGRES}
+            - POSTGRES_PASSWORD=${SERVICE_PASSWORD_POSTGRES}
+            - POSTGRES_DB=tradehall
+        volumes:
+            - tradehall-postgres:/var/lib/postgresql/data
+        healthcheck:
+            test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER} -d tradehall']
+            interval: 5s
+            timeout: 5s
+            retries: 20
+
+volumes:
+    tradehall-storage:
+    tradehall-postgres:

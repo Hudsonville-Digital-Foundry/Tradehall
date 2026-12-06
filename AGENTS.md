@@ -9,6 +9,7 @@ This is a full-stack Laravel for Go application with an Inertia + React + TypeSc
 - `handlers/` — Request handler packages organized by resource.
 - `core/` — Shared models (`core/models`), permission checks (`core/access`), billing intake (`core/billing`), AI tools and signals (`core/tools`, `core/signals`), dashboard widgets (`core/dashboard`), settings, branding, and the `Module` interface with `core.Install`.
 - `modules/<id>/` — One Go package per module, with its own migrations, routes, embedded mail views, and React pages under `resources/js/pages/`.
+- `deploy/` — The one-line server install script and its compose file, and Fly.io, Coolify, and Dokploy templates. `render.yaml` and `.do/deploy.template.yaml` sit where Render and DigitalOcean look for them. See `docs/deploying.md`.
 - `updates/` — The version, release checks, and the `migrate:safely` and `migrate:wait` commands the container runs on start.
 - `services/` — Application services built in `services.New` and accessed via `services.From(ctx)`.
 - `commands/` — Console commands and scheduled tasks.

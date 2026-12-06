@@ -52,7 +52,8 @@ type Config struct {
 	Channel string
 	// Token is a GitHub token, needed only while the repository is private.
 	Token string
-	// Install is compose, kubernetes, or other. Left empty, Tradehall works it out.
+	// Install is compose, kubernetes, hosted (a platform such as Render or Fly.io), or other.
+	// Left empty, Tradehall works it out.
 	Install string
 }
 
@@ -268,6 +269,8 @@ func Install(ctx context.Context) string {
 		return "compose"
 	case "kubernetes":
 		return "kubernetes"
+	case "hosted":
+		return "hosted"
 	case "other":
 		return "other"
 	}

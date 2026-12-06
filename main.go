@@ -7,5 +7,6 @@ import (
 )
 
 func main() {
+	bootstrap.HostedAppKey()
 	laravel.Run(bootstrap.Options())
 }

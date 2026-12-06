@@ -19,6 +19,21 @@ This branch is a proof of concept built on [Laravel for Go](https://laravel.com/
 
 Read [docs/modules.md](docs/modules.md) before writing a module.
 
+## Deploying it
+
+Tradehall is self-hosted: each business runs its own copy. On a Linux server, one line installs it with Docker, Postgres, and HTTPS:
+
+```shell
+curl -fsSL https://raw.githubusercontent.com/Hudsonville-Digital-Foundry/Tradehall/main/deploy/install.sh | sudo sh
+```
+
+Or deploy it to a hosting platform:
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Hudsonville-Digital-Foundry/Tradehall)
+[![Deploy to DigitalOcean](https://www.deploytodo.com/do-btn-blue.svg)](https://cloud.digitalocean.com/apps/new?repo=https://github.com/Hudsonville-Digital-Foundry/Tradehall/tree/main)
+
+[docs/deploying.md](docs/deploying.md) covers those, Fly.io, Railway, Coolify, Dokploy, and Compose by hand. The buttons and the script need the repository and its image to be public first.
+
 ## Running it locally
 
 The quickest way needs only Docker:

@@ -108,6 +108,12 @@ func TestTheUpdateCheckStoresTheNewestStableRelease(t *testing.T) {
 	c.ActingAs(tests.Owner(c)).Get("/").AssertProp("update.version", "10.0.0")
 }
 
+func TestHostedInstallsSeeTheirOwnUpdateSteps(t *testing.T) {
+	c := tests.New(t, laraveltest.Env(map[string]string{"TRADEHALL_INSTALL": "hosted"}))
+
+	c.ActingAs(tests.Owner(c)).Get("/settings/updates").AssertOK().AssertProp("install", "hosted")
+}
+
 func TestMigrateSafelyRefusesADatabaseTooOldToUpdate(t *testing.T) {
 	c := tests.New(t)
 	if err := settings.Put(c.Context(), "system.version", "0.0.1"); err != nil {
