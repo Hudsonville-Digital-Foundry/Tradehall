@@ -27,12 +27,14 @@ import (
 	"tradehall/handlers/forgotpasswords"
 	"tradehall/handlers/invitations"
 	"tradehall/handlers/passwords"
+	"tradehall/handlers/pins"
 	"tradehall/handlers/portal"
 	"tradehall/handlers/profile"
 	"tradehall/handlers/recoverycodes"
 	"tradehall/handlers/resetpasswords"
 	"tradehall/handlers/roles"
 	"tradehall/handlers/roletwofactors"
+	"tradehall/handlers/search"
 	"tradehall/handlers/sessions"
 	"tradehall/handlers/settings"
 	"tradehall/handlers/setup"
@@ -73,6 +75,9 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/", dashboard.Show).Name("home")
 		route.Post("/logout", sessions.Destroy)
 		route.Get("/portal", portal.Show)
+		route.Get("/search", search.Index)
+		route.Post("/pins", pins.Store)
+		route.Delete("/pins/{pin}", pins.Destroy)
 
 		route.Get("/clients", clients.Index)
 		route.Get("/clients/create", clients.Create)

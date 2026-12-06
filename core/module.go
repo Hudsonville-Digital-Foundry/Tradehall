@@ -13,6 +13,7 @@ import (
 	"tradehall/core/dashboard"
 	"tradehall/core/fields"
 	"tradehall/core/runs"
+	"tradehall/core/search"
 	"tradehall/core/signals"
 	"tradehall/core/tools"
 )
@@ -26,9 +27,9 @@ type Module interface {
 	Manifest() Manifest
 	// Permissions are the keys the module checks, so accounts can grant them to roles.
 	Permissions() []Permission
-	// Navigation is the module's entries in the staff sidebar.
+	// Navigation is the module's entries in the staff sidebar, each under a NavGroup.
 	Navigation() []NavItem
-	// PortalNavigation is the module's entries in the client portal's sidebar.
+	// PortalNavigation is the module's entries in the client portal's sidebar, which has no groups.
 	PortalNavigation() []NavItem
 	// ClientTabs are tabs on a client's page. {client} in a tab's path becomes the client's ID.
 	ClientTabs() []ClientTab
@@ -48,6 +49,8 @@ type Module interface {
 	Settings() []SettingsSection
 	// Runs are the module's background runs, for the monitoring page.
 	Runs() []runs.Source
+	// Search finds the module's records for the staff command palette.
+	Search() []search.Source
 	// CustomFields are the module's record types the owner can add custom fields to.
 	CustomFields() []fields.Entity
 }
@@ -66,6 +69,7 @@ func (Defaults) Events() []catalog.Kind          { return nil }
 func (Defaults) Dashboard() []dashboard.Source   { return nil }
 func (Defaults) Settings() []SettingsSection     { return nil }
 func (Defaults) Runs() []runs.Source             { return nil }
+func (Defaults) Search() []search.Source         { return nil }
 func (Defaults) CustomFields() []fields.Entity   { return nil }
 
 type Manifest struct {
@@ -86,9 +90,43 @@ type PermissionGroup struct {
 }
 
 type NavItem struct {
-	Label      string `json:"label"`
-	Href       string `json:"href"`
+	Label string `json:"label"`
+	Href  string `json:"href"`
+	// Group is the sidebar heading the entry sits under. Leave it empty in PortalNavigation.
+	Group NavGroup `json:"group"`
+	// Icon names one of the icons in resources/js/lib/icons.ts, such as "life-buoy".
+	Icon string `json:"icon"`
+	// Order sorts entries within their group, lower first. Core's entries use multiples of 10.
+	Order      int    `json:"-"`
 	Permission string `json:"-"`
+}
+
+// NavGroup is a heading in the staff sidebar. Use one of core's, or name a new one, which shows
+// after Automation and before Admin.
+type NavGroup string
+
+const (
+	NavWork       NavGroup = "Work"
+	NavSales      NavGroup = "Sales"
+	NavAutomation NavGroup = "Automation"
+	NavAdmin      NavGroup = "Admin"
+)
+
+func (g NavGroup) rank() int {
+	switch g {
+	case "":
+		return 0
+	case NavWork:
+		return 10
+	case NavSales:
+		return 20
+	case NavAutomation:
+		return 30
+	case NavAdmin:
+		return 90
+	default:
+		return 50
+	}
 }
 
 type ClientTab struct {

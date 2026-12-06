@@ -38,22 +38,15 @@ interface RecentActivity extends Activity {
     client: { id: number; name: string } | null;
 }
 
-interface Manifest {
-    id: string;
-    name: string;
-    version: string;
-}
-
 interface Props {
     widgets: Widget[];
     clients: number;
     activity: RecentActivity[];
-    modules: Manifest[];
     update: { version: string; name: string } | null;
     backup_problem: string | null;
 }
 
-export default function Dashboard({ widgets, clients, activity, modules, update, backup_problem }: Props) {
+export default function Dashboard({ widgets, clients, activity, update, backup_problem }: Props) {
     const { auth } = usePage<SharedProps>().props;
     const stats = widgets.filter((widget): widget is Stat => widget.kind === 'stat');
     const lists = widgets.filter((widget): widget is List => widget.kind === 'list');
@@ -109,10 +102,6 @@ export default function Dashboard({ widgets, clients, activity, modules, update,
                     </Panel>
                 )}
             </div>
-
-            <p className="mt-8 text-xs text-muted-foreground">
-                Modules: {modules.map((module) => `${module.name} ${module.version}`).join(' · ')}
-            </p>
         </AppLayout>
     );
 }

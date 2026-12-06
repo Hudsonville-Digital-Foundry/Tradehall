@@ -10,6 +10,7 @@ import (
 	"tradehall/core"
 	"tradehall/core/branding"
 	"tradehall/core/models"
+	"tradehall/handlers/pins"
 )
 
 type sharedUser struct {
@@ -30,6 +31,7 @@ func share(r *web.Request) (inertia.Props, error) {
 		"brand":             brand,
 		"auth.user":         nil,
 		"navigation":        []core.NavItem{},
+		"pins":              []models.Pin{},
 		"client_tabs":       []core.Link{},
 		"settings_sections": []core.SettingsSection{},
 		"status":            r.Session().Get("status"),
@@ -47,7 +49,10 @@ func share(r *web.Request) (inertia.Props, error) {
 	registry := core.RegistryFrom(r)
 	props["auth.user"] = sharedUser{ID: user.ID, Name: user.Name, Email: user.Email, IsStaff: user.IsStaff()}
 
-	if props["navigation"], err = navigation(r, registry, user); err != nil {
+	if props["navigation"], err = registry.NavigationFor(r, user); err != nil {
+		return nil, err
+	}
+	if props["pins"], err = pins.For(r, user); err != nil {
 		return nil, err
 	}
 
@@ -64,28 +69,4 @@ func share(r *web.Request) (inertia.Props, error) {
 	}
 
 	return props, nil
-}
-
-func navigation(r *web.Request, registry *core.Registry, user *models.User) ([]core.NavItem, error) {
-	items := []core.NavItem{{Label: "Home", Href: "/portal"}}
-
-	if user.IsStaff() {
-		items = []core.NavItem{{Label: "Dashboard", Href: "/"}}
-
-		canViewClients, err := user.Can(r, "clients.view")
-		if err != nil {
-			return nil, err
-		}
-		if canViewClients {
-			items = append(items, core.NavItem{Label: "Clients", Href: "/clients"})
-		}
-	}
-
-	modules, err := registry.NavigationFor(r, user)
-	if err != nil {
-		return nil, err
-	}
-	items = append(items, modules...)
-
-	return append(items, core.NavItem{Label: "Settings", Href: "/settings"}), nil
 }
