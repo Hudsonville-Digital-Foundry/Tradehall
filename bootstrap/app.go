@@ -1,6 +1,8 @@
 package bootstrap
 
 import (
+	"context"
+	"html/template"
 	"strings"
 
 	laravel "go.laravel.com"
@@ -9,8 +11,10 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/db/postgres"
 	"go.laravel.com/inertia"
+	"go.laravel.com/web"
 
 	"tradehall/commands"
+	"tradehall/core/branding"
 	"tradehall/core/models"
 	"tradehall/database/migrations"
 	"tradehall/database/schema"
@@ -30,6 +34,7 @@ func Options() laravel.Options {
 		},
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
 			m.Web.Append(auth.Session[models.User]{})
+			m.Web.Append(web.MiddlewareFunc(shareRootBranding))
 
 			m.Web.Append(inertia.Middleware{
 				Share:          share,
@@ -38,6 +43,11 @@ func Options() laravel.Options {
 			})
 		},
 		Views: resources.Views,
+		ViewFuncs: func(ctx context.Context) template.FuncMap {
+			return template.FuncMap{
+				"brand": func() (branding.Mail, error) { return branding.CurrentMail(ctx) },
+			}
+		},
 
 		Drivers:    []db.Driver{postgres.Driver},
 		Migrations: migrations.All,
@@ -56,6 +66,8 @@ func Options() laravel.Options {
 type trustedProxies struct{}
 
 func (trustedProxies) Register(app *laravel.Registrar) error {
+	branding.UseSafeModeFrom(app.Env().String("TRADEHALL_SAFE_MODE", ""))
+
 	var proxies []string
 	for _, proxy := range strings.Split(app.Env().String("TRUSTED_PROXIES", ""), ",") {
 		if proxy = strings.TrimSpace(proxy); proxy != "" {

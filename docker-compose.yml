@@ -28,6 +28,7 @@ x-app: &app
         TRADEHALL_UPDATE_CHANNEL: ${TRADEHALL_UPDATE_CHANNEL:-stable}
         TRADEHALL_UPDATE_TOKEN: ${TRADEHALL_UPDATE_TOKEN:-}
         TRADEHALL_INSTALL: compose
+        TRADEHALL_SAFE_MODE: ${TRADEHALL_SAFE_MODE:-false}
     volumes:
         - storage:/app/storage
 

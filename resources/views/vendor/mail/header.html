@@ -1,0 +1,7 @@
+<tr>
+<td class="header" style="padding: 0 0 40px;">
+{{$brand := brand}}<a href="{{$brand.URL}}" style="color: #09090b; font-size: 18px; font-weight: 600; letter-spacing: -0.01em; text-decoration: none;">
+{{with $brand.LogoURL}}<img src="{{.}}" alt="{{$brand.Name}}" height="40" style="display: block; height: 40px; width: auto; border: 0;">{{else}}{{$brand.Name}}{{end}}
+</a>
+</td>
+</tr>

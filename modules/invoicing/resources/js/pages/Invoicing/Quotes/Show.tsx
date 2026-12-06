@@ -19,7 +19,7 @@ interface Props {
 }
 
 const linkClass =
-    'rounded-md border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50';
+    'rounded-md border border-input bg-card px-3 py-2 text-sm font-medium text-foreground hover:bg-accent';
 
 export default function QuotesShow({ quote, client, lines, can_manage, today }: Props) {
     return (
@@ -28,7 +28,7 @@ export default function QuotesShow({ quote, client, lines, can_manage, today }: 
                 title={quote.number}
                 description={
                     <>
-                        <Link href={`/clients/${client.id}/invoices`} className="text-amber-800 hover:underline">
+                        <Link href={`/clients/${client.id}/invoices`} className="text-primary hover:underline">
                             {client.name}
                         </Link>{' '}
                         · Issued {formatDate(quote.issued_on)} · Valid until {formatDate(quote.expires_on)}
@@ -45,7 +45,7 @@ export default function QuotesShow({ quote, client, lines, can_manage, today }: 
                             </Link>
                         )}
                         {can_manage && quote.status === 'sent' && (
-                            <Button variant="secondary" onClick={() => router.post(`/quotes/${quote.id}/withdraw`)}>
+                            <Button variant="outline" onClick={() => router.post(`/quotes/${quote.id}/withdraw`)}>
                                 Withdraw
                             </Button>
                         )}
@@ -54,8 +54,8 @@ export default function QuotesShow({ quote, client, lines, can_manage, today }: 
             />
             <Panel title="Line items" actions={<QuoteBadge quote={quote} today={today} />}>
                 <LinesTable invoice={quote} lines={lines} />
-                {quote.notes && <p className="mt-4 text-sm whitespace-pre-line text-stone-600">{quote.notes}</p>}
-                <p className="mt-4 text-sm text-stone-600">
+                {quote.notes && <p className="mt-4 text-sm whitespace-pre-line text-muted-foreground">{quote.notes}</p>}
+                <p className="mt-4 text-sm text-muted-foreground">
                     {quote.status === 'sent'
                         ? `Once accepted, the invoice is due ${quote.due_days} days after it's issued.`
                         : quote.answered_at && `Answered ${formatDate(quote.answered_at)}.`}

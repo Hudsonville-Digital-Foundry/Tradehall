@@ -23,7 +23,7 @@ export default function ClientProjects({
                 title="Projects"
                 actions={
                     can_manage && (
-                        <ButtonLink href={`/projects/create?client=${client.id}`} variant="secondary">
+                        <ButtonLink href={`/projects/create?client=${client.id}`} variant="outline">
                             New project
                         </ButtonLink>
                     )
@@ -35,7 +35,7 @@ export default function ClientProjects({
                             <Cell>
                                 <Link
                                     href={`/projects/${project.id}`}
-                                    className="font-medium text-amber-800 hover:underline"
+                                    className="font-medium text-primary hover:underline"
                                 >
                                     {project.name}
                                 </Link>

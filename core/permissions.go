@@ -10,7 +10,8 @@ func corePermissions() []Permission {
 		{Key: "clients.manage", Label: "Add and edit clients"},
 		{Key: access.Users, Label: "Add, edit, and deactivate staff and client logins"},
 		{Key: access.Roles, Label: "Create and edit roles (whoever holds this can grant any permission)"},
-		{Key: access.Branding, Label: "Change the business name, logo, and colours"},
+		{Key: access.Branding, Label: "Change the business name, logo, favicon, theme, and email look"},
+		{Key: access.BrandingCode, Label: "Add custom HTML, CSS, and JavaScript to pages (runs in every visitor's browser, so grant only to owners)"},
 		{Key: access.Updates, Label: "See which version is running and when a new one is out"},
 	}
 }
@@ -29,8 +30,18 @@ func coreSettings() []SettingsSection {
 		},
 		{
 			Label: "Branding", Href: "/settings/branding",
-			Description: "Business name, logo, colour, and contact details clients see.",
+			Description: "Business name, logo, favicon, email look, and contact details clients see.",
 			Group:       Business, Permission: access.Branding, StaffOnly: true,
+		},
+		{
+			Label: "Theme", Href: "/settings/branding/theme",
+			Description: "Colours, fonts, corner radius, and light and dark mode.",
+			Group:       Business, Permission: access.Branding, StaffOnly: true,
+		},
+		{
+			Label: "Custom code", Href: "/settings/branding/code",
+			Description: "Your own HTML, CSS, and scripts on the portal and login pages.",
+			Group:       Business, Permission: access.BrandingCode, StaffOnly: true,
 		},
 		{
 			Label: "About and updates", Href: "/settings/updates",

@@ -33,7 +33,7 @@ export default function QuotesIndex({
                             <Cell>
                                 <Link
                                     href={`/quotes/${quote.id}`}
-                                    className="font-medium whitespace-nowrap text-amber-800 hover:underline"
+                                    className="font-medium whitespace-nowrap text-primary hover:underline"
                                 >
                                     {quote.number}
                                 </Link>

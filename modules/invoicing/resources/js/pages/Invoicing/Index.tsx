@@ -15,9 +15,9 @@ interface Props {
 
 function Stat({ label, value }: { label: string; value: string }) {
     return (
-        <div className="rounded-lg border border-stone-200 bg-white px-4 py-3">
-            <div className="text-xs font-medium tracking-wide text-stone-500 uppercase">{label}</div>
-            <div className="mt-1 text-xl font-semibold text-stone-900">{value}</div>
+        <div className="rounded-lg border border-border bg-card px-4 py-3">
+            <div className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{label}</div>
+            <div className="mt-1 text-xl font-semibold text-foreground">{value}</div>
         </div>
     );
 }
@@ -49,7 +49,7 @@ export default function InvoicesIndex({ invoices, monthly_revenue, can_create }:
                             <Cell>
                                 <Link
                                     href={`/invoices/${invoice.id}`}
-                                    className="font-medium whitespace-nowrap text-amber-800 hover:underline"
+                                    className="font-medium whitespace-nowrap text-primary hover:underline"
                                 >
                                     {invoice.number}
                                 </Link>

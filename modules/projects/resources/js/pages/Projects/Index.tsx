@@ -21,7 +21,7 @@ export default function ProjectsIndex({ projects, can_manage }: { projects: Proj
                             <Cell>
                                 <Link
                                     href={`/projects/${project.id}`}
-                                    className="font-medium text-amber-800 hover:underline"
+                                    className="font-medium text-primary hover:underline"
                                 >
                                     {project.name}
                                 </Link>

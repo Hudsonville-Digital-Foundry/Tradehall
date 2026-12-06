@@ -21,8 +21,8 @@ export default function Connections({ endpoint, connections }: { endpoint: strin
         >
             <div className="space-y-6">
                 <Panel title="MCP server address">
-                    <code className="block rounded bg-stone-100 px-3 py-2 text-sm">{endpoint}</code>
-                    <p className="mt-3 text-sm text-stone-600">
+                    <code className="block rounded bg-muted px-3 py-2 text-sm">{endpoint}</code>
+                    <p className="mt-3 text-sm text-muted-foreground">
                         In Claude, add a custom connector with this address and sign in when asked. For clients that
                         take a header instead, such as Claude Code, make a personal token below and send it as{' '}
                         <code>Authorization: Bearer &lt;token&gt;</code>.
@@ -31,8 +31,8 @@ export default function Connections({ endpoint, connections }: { endpoint: strin
 
                 {typeof token === 'string' && (
                     <Panel title="Your new token">
-                        <p className="mb-2 text-sm text-stone-600">Copy it now. It won't be shown again.</p>
-                        <code className="block rounded bg-amber-50 px-3 py-2 text-sm break-all">{token}</code>
+                        <p className="mb-2 text-sm text-muted-foreground">Copy it now. It won't be shown again.</p>
+                        <code className="block rounded bg-warning/10 px-3 py-2 text-sm break-all">{token}</code>
                     </Panel>
                 )}
 
@@ -55,7 +55,7 @@ export default function Connections({ endpoint, connections }: { endpoint: strin
                                 </Cell>
                                 <Cell className="text-right">
                                     <Button
-                                        variant="secondary"
+                                        variant="outline"
                                         onClick={() => router.delete(`/settings/connections/${connection.id}`)}
                                     >
                                         Disconnect

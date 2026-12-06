@@ -10,7 +10,10 @@ import (
 	"go.laravel.com/web"
 
 	"tradehall/handlers/branding"
+	"tradehall/handlers/brandingcode"
+	"tradehall/handlers/brandingfavicons"
 	"tradehall/handlers/brandinglogos"
+	"tradehall/handlers/brandingthemes"
 	"tradehall/handlers/clients"
 	"tradehall/handlers/dashboard"
 	"tradehall/handlers/forgotpasswords"
@@ -45,6 +48,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 	route.Get("/invitations/{token}", invitations.Show)
 	route.Post("/invitations", invitations.Store)
 	route.Get("/branding/logo", brandinglogos.Show)
+	route.Get("/branding/favicon", brandingfavicons.Show)
 
 	route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
 		route.Get("/", dashboard.Show).Name("home")
@@ -82,6 +86,13 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Put("/settings/branding", branding.Update)
 		route.Post("/settings/branding/logo", brandinglogos.Store)
 		route.Delete("/settings/branding/logo", brandinglogos.Destroy)
+		route.Post("/settings/branding/favicon", brandingfavicons.Store)
+		route.Delete("/settings/branding/favicon", brandingfavicons.Destroy)
+		route.Get("/settings/branding/theme", brandingthemes.Edit)
+		route.Put("/settings/branding/theme", brandingthemes.Update)
+		route.Delete("/settings/branding/theme", brandingthemes.Destroy)
+		route.Get("/settings/branding/code", brandingcode.Edit)
+		route.Put("/settings/branding/code", brandingcode.Update)
 
 		route.Get("/settings/updates", updates.Show).Name("settings.updates")
 		route.Post("/settings/updates/check", updatechecks.Store)

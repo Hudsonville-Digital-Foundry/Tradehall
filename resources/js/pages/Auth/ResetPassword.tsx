@@ -7,8 +7,8 @@ export default function ResetPassword({ token, email, valid }: { token: string; 
     if (!valid) {
         return (
             <AuthCard title="Link expired" heading="This link has expired">
-                <p className="text-sm text-stone-600">Reset links work for an hour and only once.</p>
-                <Link href="/forgot-password" className="mt-4 block text-sm text-stone-900 underline">
+                <p className="text-sm text-muted-foreground">Reset links work for an hour and only once.</p>
+                <Link href="/forgot-password" className="mt-4 block text-sm text-foreground underline">
                     Send a new link
                 </Link>
             </AuthCard>
@@ -28,7 +28,7 @@ export default function ResetPassword({ token, email, valid }: { token: string; 
                                 value={email}
                                 readOnly
                                 autoComplete="username"
-                                className={`${inputClass} bg-stone-50`}
+                                className={`${inputClass} bg-muted`}
                             />
                         </Field>
                         <Field label="New password" error={errors.password}>

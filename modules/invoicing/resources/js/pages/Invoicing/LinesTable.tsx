@@ -24,9 +24,9 @@ export default function LinesTable({
             </Table>
             {Number(invoice.tax ?? 0) > 0 ? (
                 <dl className="mt-4 ml-auto grid w-fit grid-cols-[auto_auto] gap-x-6 gap-y-1 text-right text-sm">
-                    <dt className="text-stone-600">Subtotal</dt>
+                    <dt className="text-muted-foreground">Subtotal</dt>
                     <dd>{formatMoney(invoice.total)}</dd>
-                    <dt className="text-stone-600">Tax</dt>
+                    <dt className="text-muted-foreground">Tax</dt>
                     <dd>{formatMoney(invoice.tax ?? 0)}</dd>
                     <dt className="text-base font-semibold">Amount due</dt>
                     <dd className="text-base font-semibold">

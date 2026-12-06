@@ -62,7 +62,11 @@ Register the routes yourself under `/settings/<module>`, and render the page wit
 
 ## Branding
 
-Anything a client sees should read the business's name, logo, colour, and support contacts from `branding.Current(ctx)`, not from `APP_NAME`, so installations can white-label Tradehall. Pages get it as the shared `brand` prop, and primary buttons and `bg-brand`/`text-brand` classes follow the accent colour.
+Anything a client sees should read the business's name, logo, colour, and support contacts from `branding.Current(ctx)`, not from `APP_NAME`, so installations can white-label Tradehall. Pages get it as the shared `brand` prop. Emails that render `mail::layout` pick up the logo, name, primary colour, and footer on their own.
+
+The owner styles every page in Settings > Theme, which sets the shadcn/ui theme tokens for light and dark mode. So style pages only with token classes (`bg-background`, `bg-card`, `text-foreground`, `text-muted-foreground`, `border-border`, `bg-primary`, `text-primary`, `text-destructive`, `bg-success/15`, `bg-warning/10`, `bg-info/10`, `bg-sidebar`), never palette classes like `text-stone-500` or `bg-white`, which ignore the theme and break dark mode. `node bin/theme-tokens.mjs <files>` rewrites the old palette classes in a page for you.
+
+Settings > Custom code (permission `branding.code`) adds the owner's CSS and scripts to the head and end of body of portal and login pages, and markup slots above and below portal pages and under the login form. `TRADEHALL_SAFE_MODE=true` turns all of it off.
 
 ## Payment providers
 
@@ -144,7 +148,7 @@ Pages are React components rendered through Inertia. Put them in `modules/<id>/r
 Import the shared building blocks with the `@/` alias:
 
 - `@/layouts/AppLayout` for a normal page, or `@/layouts/ClientLayout` for a client tab (it draws the client header and every module's tabs).
-- `@/components/ui` for panels, tables, buttons, fields, and badges.
+- `@/components/ui` for panels, tables, buttons, fields, and badges. These are shadcn/ui components (`Button`, `Input`, `Select`, `Textarea`, `Card`, `Badge`, table parts) plus `PageHeader`, `Panel`, `Field`, `Table`, and `Cell`.
 - `@/lib/format` for money and dates.
 
 Known gap: Laravel for Go's `AssertInertia` checks that the page file exists in `resources/js/pages`, so tests check module pages with `tests.Page(res, "Component")`, which compares the component name only. A module published in its own repository will also need a step that copies its pages into the app's build. Both are fine for modules that live in this repository.

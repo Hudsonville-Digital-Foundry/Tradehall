@@ -18,15 +18,15 @@ export default function ClientsShow({
                 <Panel title="Details">
                     <dl className="space-y-2 text-sm">
                         <div>
-                            <dt className="text-stone-500">Email</dt>
+                            <dt className="text-muted-foreground">Email</dt>
                             <dd>{client.email ?? 'None'}</dd>
                         </div>
                         <div>
-                            <dt className="text-stone-500">Phone</dt>
+                            <dt className="text-muted-foreground">Phone</dt>
                             <dd>{client.phone ?? 'None'}</dd>
                         </div>
                         <div>
-                            <dt className="text-stone-500">Notes</dt>
+                            <dt className="text-muted-foreground">Notes</dt>
                             <dd className="whitespace-pre-line">{client.notes ?? 'None'}</dd>
                         </div>
                     </dl>

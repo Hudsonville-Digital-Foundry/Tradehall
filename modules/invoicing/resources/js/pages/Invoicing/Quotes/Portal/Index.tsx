@@ -22,7 +22,7 @@ export default function PortalQuotes({ quotes, today }: { quotes: Quote[]; today
                             <Cell>
                                 <Link
                                     href={`/portal/quotes/${quote.id}`}
-                                    className="font-medium whitespace-nowrap text-amber-800 hover:underline"
+                                    className="font-medium whitespace-nowrap text-primary hover:underline"
                                 >
                                     {quote.number}
                                 </Link>
