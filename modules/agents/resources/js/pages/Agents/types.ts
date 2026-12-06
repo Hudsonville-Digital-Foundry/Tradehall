@@ -16,7 +16,7 @@ export interface Agent {
     active: boolean;
 }
 
-export type RunStatus = 'queued' | 'running' | 'completed' | 'failed';
+export type RunStatus = 'queued' | 'running' | 'completed' | 'failed' | 'cancelled';
 
 export interface AgentRun {
     id: number;
@@ -61,4 +61,10 @@ export interface TranscriptMessage {
     content: string | TranscriptBlock[];
 }
 
-export const runTone = { queued: 'neutral', running: 'warn', completed: 'good', failed: 'bad' } as const;
+export const runTone = {
+    queued: 'neutral',
+    running: 'warn',
+    completed: 'good',
+    failed: 'bad',
+    cancelled: 'neutral',
+} as const;

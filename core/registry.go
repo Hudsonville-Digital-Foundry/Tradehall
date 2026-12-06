@@ -13,6 +13,7 @@ import (
 	"tradehall/core/catalog"
 	"tradehall/core/dashboard"
 	"tradehall/core/models"
+	"tradehall/core/runs"
 	"tradehall/core/signals"
 	"tradehall/core/tools"
 )
@@ -216,6 +217,16 @@ func (r *Registry) DashboardFor(ctx context.Context, user *models.User) ([]dashb
 	}
 
 	return widgets, nil
+}
+
+// RunsFor returns the run sources this user may see, in install order.
+func (r *Registry) RunsFor(ctx context.Context, user *models.User) ([]runs.Source, error) {
+	sources := []runs.Source{}
+	for _, module := range r.modules {
+		sources = append(sources, module.Runs()...)
+	}
+
+	return permitted(ctx, user, sources, func(source runs.Source) string { return source.Permission })
 }
 
 func (r *Registry) InvoiceActionsFor(invoiceID int64) []Link {

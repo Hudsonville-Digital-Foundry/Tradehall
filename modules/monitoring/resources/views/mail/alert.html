@@ -1,0 +1,14 @@
+{{template "mail::layout" .}}
+
+{{define "content"}}
+<h1>Background work needs a look</h1>
+<p>Since the last check, Tradehall found:</p>
+<ul>
+{{range .Problems}}
+<li><strong>{{.Title}}</strong>{{if .Detail}}<br>{{.Detail}}{{end}}</li>
+{{end}}
+</ul>
+<p>Failed jobs wait on the monitoring page, where you can retry or dismiss them.</p>
+
+{{template "mail::button" (dict "Label" "Open monitoring" "URL" .URL)}}
+{{end}}

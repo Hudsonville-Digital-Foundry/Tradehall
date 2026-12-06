@@ -11,6 +11,7 @@ import (
 
 	"tradehall/core/catalog"
 	"tradehall/core/dashboard"
+	"tradehall/core/runs"
 	"tradehall/core/signals"
 	"tradehall/core/tools"
 )
@@ -44,6 +45,8 @@ type Module interface {
 	// Settings are pages under Settings: the user's own preferences under Account, and controls
 	// for the whole business under Business. Each page renders with @/layouts/SettingsLayout.
 	Settings() []SettingsSection
+	// Runs are the module's background runs, for the monitoring page.
+	Runs() []runs.Source
 }
 
 // Defaults gives a module every optional method, returning nothing.
@@ -59,6 +62,7 @@ func (Defaults) Signals() []signals.Kind         { return nil }
 func (Defaults) Events() []catalog.Kind          { return nil }
 func (Defaults) Dashboard() []dashboard.Source   { return nil }
 func (Defaults) Settings() []SettingsSection     { return nil }
+func (Defaults) Runs() []runs.Source             { return nil }
 
 type Manifest struct {
 	ID          string `json:"id"`

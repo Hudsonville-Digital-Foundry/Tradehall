@@ -1,5 +1,5 @@
 export type Status = 'active' | 'paused';
-export type RunStatus = 'queued' | 'running' | 'succeeded' | 'failed' | 'skipped';
+export type RunStatus = 'queued' | 'running' | 'succeeded' | 'failed' | 'skipped' | 'cancelled';
 export type DraftStatus = 'drafting' | 'ready' | 'approved' | 'rejected' | 'discarded';
 
 export interface Call {
@@ -107,6 +107,7 @@ export const runTone = {
     succeeded: 'good',
     failed: 'bad',
     skipped: 'neutral',
+    cancelled: 'neutral',
 } as const;
 
 export const codeClass =

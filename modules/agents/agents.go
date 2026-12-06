@@ -8,6 +8,7 @@ package agents
 
 import (
 	"context"
+	"fmt"
 	"strings"
 
 	laravel "go.laravel.com"
@@ -18,12 +19,14 @@ import (
 	"go.laravel.com/middleware"
 	"go.laravel.com/model"
 	"go.laravel.com/routing"
+	"go.laravel.com/schedule"
 	"go.laravel.com/schema"
 	"go.laravel.com/str"
 
 	"tradehall/core"
 	"tradehall/core/dashboard"
 	"tradehall/core/models"
+	"tradehall/core/runs"
 )
 
 // Permission lets a staff member set up agents and approve their actions.
@@ -36,6 +39,8 @@ type Agents struct {
 	apiKey string
 	// maxTurns is how many model turns one run may take before it stops.
 	maxTurns int
+	// keepDays is how long finished runs are kept.
+	keepDays int
 }
 
 func New() *Agents {
@@ -87,11 +92,19 @@ func Ask(ctx context.Context, agent Agent, task string, startedBy *int64) (Agent
 func (a *Agents) Register(app *laravel.Registrar) error {
 	a.apiKey = app.Env().String("ANTHROPIC_API_KEY", "")
 	a.maxTurns = app.Env().Int("AGENTS_MAX_TURNS", 15)
+	a.keepDays = app.Env().Int("AGENTS_KEEP_DAYS", 180)
+	if a.keepDays < 1 {
+		return fmt.Errorf("agents: AGENTS_KEEP_DAYS must be positive")
+	}
 	app.Services(a)
 
 	app.Migrations(db.Migration{Name: "2026_12_04_100000_create_agents_tables", Run: createAgentsTables})
 	app.Listeners(laravel.Listen(startAgents))
 	app.Jobs(RunAgent{})
+	app.Commands(&pruneCommand{})
+	app.Schedule(func(_ context.Context, s *schedule.Schedule) {
+		s.Command("agents:prune").DailyAt("04:15").WithoutOverlapping()
+	})
 
 	// Website forms post here from other origins, so the route takes no session or CSRF token.
 	app.Bare(func(route *routing.Router, _ *config.Config) {
@@ -129,6 +142,10 @@ func (*Agents) Permissions() []core.Permission {
 
 func (*Agents) Navigation() []core.NavItem {
 	return []core.NavItem{{Label: "Agents", Href: "/agents", Permission: Permission}}
+}
+
+func (*Agents) Runs() []runs.Source {
+	return runSources()
 }
 
 func (*Agents) Dashboard() []dashboard.Source {
