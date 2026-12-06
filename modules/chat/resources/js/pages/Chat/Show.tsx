@@ -1,6 +1,7 @@
 import { Link, router, useForm, usePage } from '@inertiajs/react';
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
+import Markdown from '@/components/Markdown';
 import { Badge, Button, Card, Textarea } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { cn } from '@/lib/utils';
@@ -187,12 +188,17 @@ function MessageItem({
             )}
             <div
                 className={cn(
-                    'max-w-[85%] rounded-2xl px-3.5 py-2 text-sm break-words whitespace-pre-wrap sm:max-w-[75%]',
+                    'max-w-[85%] rounded-2xl px-3.5 py-2 text-sm break-words sm:max-w-[75%]',
+                    !message.html && 'whitespace-pre-wrap',
                     message.mine ? 'bg-primary text-primary-foreground' : 'bg-muted text-foreground',
                     message.author?.is_agent && 'border border-info/30 bg-info/10',
                 )}
             >
-                <WithMentions text={message.body} members={members} mine={message.mine} />
+                {message.html ? (
+                    <Markdown html={message.html} />
+                ) : (
+                    <WithMentions text={message.body} members={members} mine={message.mine} />
+                )}
             </div>
         </li>
     );

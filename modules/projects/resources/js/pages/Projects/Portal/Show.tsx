@@ -1,3 +1,4 @@
+import { type CustomFieldPanel, PortalCustomFields } from '@/components/CustomFields';
 import { Cell, PageHeader, Panel, Table } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDate, formatMoney } from '@/lib/format';
@@ -9,10 +10,12 @@ export default function PortalProject({
     project,
     tasks,
     milestones,
+    custom_fields,
 }: {
     project: Project;
     tasks: Task[];
     milestones: Milestone[];
+    custom_fields?: CustomFieldPanel;
 }) {
     const done = progress(tasks);
 
@@ -22,6 +25,7 @@ export default function PortalProject({
                 title={project.name}
                 description={project.due_on ? `Due ${formatDate(project.due_on)}` : undefined}
             />
+            <PortalCustomFields panel={custom_fields} className="mb-6" />
             <div className="space-y-6">
                 <Panel title={`Progress: ${done}%`}>
                     <div className="h-2 overflow-hidden rounded-full bg-muted">

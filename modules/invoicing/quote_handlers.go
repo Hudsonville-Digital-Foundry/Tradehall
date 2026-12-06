@@ -18,6 +18,7 @@ import (
 
 	"tradehall/core/access"
 	"tradehall/core/activity"
+	"tradehall/core/fields"
 	"tradehall/core/models"
 )
 
@@ -54,7 +55,16 @@ func quoteIndex(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	quotes, err := model.Query[Quote]().With("client").OrderByDesc("id").Get(r)
+	list := fields.ListFrom(r.URL.Query())
+	query, err := fields.Apply(r, model.Query[Quote]().With("client"), "quote", list)
+	if err != nil {
+		return web.Fail(err)
+	}
+	quotes, err := query.OrderByDesc("id").Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	customFields, err := fields.ListPageFor(r, "quote", list, fields.IDs(quotes, func(q Quote) int64 { return q.ID }))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -63,7 +73,12 @@ func quoteIndex(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return inertia.Render("Invoicing/Quotes/Index", inertia.Props{"quotes": quotes, "can_create": canCreate, "today": date.Today(r)})
+	return inertia.Render("Invoicing/Quotes/Index", inertia.Props{
+		"quotes":        quotes,
+		"custom_fields": customFields,
+		"can_create":    canCreate,
+		"today":         date.Today(r),
+	})
 }
 
 func quoteCreate(r *web.Request) *web.Response {
@@ -137,13 +152,18 @@ func quoteShow(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	customFields, err := fields.PanelFor(r, user, "quote", quote.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
 
 	return inertia.Render("Invoicing/Quotes/Show", inertia.Props{
-		"quote":      quote,
-		"client":     client,
-		"lines":      lines,
-		"can_manage": canManage,
-		"today":      date.Today(r),
+		"quote":         quote,
+		"client":        client,
+		"lines":         lines,
+		"can_manage":    canManage,
+		"today":         date.Today(r),
+		"custom_fields": customFields,
 	})
 }
 
@@ -253,12 +273,17 @@ func portalQuoteShow(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	customFields, err := fields.PortalPanelFor(r, "quote", quote.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
 
 	return inertia.Render("Invoicing/Quotes/Portal/Show", inertia.Props{
-		"quote":      quote,
-		"lines":      lines,
-		"can_answer": quote.AnswerURL == nil && quote.CanBeAnswered(date.Today(r)),
-		"today":      date.Today(r),
+		"quote":         quote,
+		"lines":         lines,
+		"can_answer":    quote.AnswerURL == nil && quote.CanBeAnswered(date.Today(r)),
+		"today":         date.Today(r),
+		"custom_fields": customFields,
 	})
 }
 

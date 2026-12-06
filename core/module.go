@@ -13,6 +13,7 @@ import (
 
 	"tradehall/core/catalog"
 	"tradehall/core/dashboard"
+	"tradehall/core/fields"
 	"tradehall/core/models"
 	"tradehall/core/runs"
 	"tradehall/core/signals"
@@ -50,6 +51,8 @@ type Module interface {
 	Settings() []SettingsSection
 	// Runs are the module's background runs, for the monitoring page.
 	Runs() []runs.Source
+	// CustomFields are the module's record types the owner can add custom fields to.
+	CustomFields() []fields.Entity
 }
 
 // Defaults gives a module every optional method, returning nothing.
@@ -66,6 +69,7 @@ func (Defaults) Events() []catalog.Kind          { return nil }
 func (Defaults) Dashboard() []dashboard.Source   { return nil }
 func (Defaults) Settings() []SettingsSection     { return nil }
 func (Defaults) Runs() []runs.Source             { return nil }
+func (Defaults) CustomFields() []fields.Entity   { return nil }
 
 type Manifest struct {
 	ID          string `json:"id"`

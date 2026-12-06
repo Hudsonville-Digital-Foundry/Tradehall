@@ -1,11 +1,20 @@
 import { usePage } from '@inertiajs/react';
 
 import ActivityFeed from '@/components/ActivityFeed';
+import { type CustomFieldPanel, PortalCustomFields } from '@/components/CustomFields';
 import { ButtonLink, PageHeader, Panel } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import type { Activity, Client, SharedProps } from '@/types';
 
-export default function PortalHome({ client, activities }: { client: Client; activities: Activity[] }) {
+export default function PortalHome({
+    client,
+    activities,
+    custom_fields,
+}: {
+    client: Client;
+    activities: Activity[];
+    custom_fields?: CustomFieldPanel;
+}) {
     const { auth, navigation, brand } = usePage<SharedProps>().props;
 
     return (
@@ -54,6 +63,11 @@ export default function PortalHome({ client, activities }: { client: Client; act
                         ))}
                 </div>
             </Panel>
+            {custom_fields && custom_fields.fields.length > 0 && (
+                <div className="mt-6">
+                    <PortalCustomFields panel={custom_fields} title="Your account" />
+                </div>
+            )}
             <div className="mt-6">
                 <Panel title="Recent activity">
                     <ActivityFeed activities={activities} linkable={false} />

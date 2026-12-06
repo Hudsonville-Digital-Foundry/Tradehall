@@ -1,4 +1,5 @@
 import ActivityFeed from '@/components/ActivityFeed';
+import { type CustomFieldPanel, CustomFieldsPanel } from '@/components/CustomFields';
 import { Cell, Panel, Table } from '@/components/ui';
 import ClientLayout from '@/layouts/ClientLayout';
 import type { Activity, Client, UserSummary } from '@/types';
@@ -7,10 +8,12 @@ export default function ClientsShow({
     client,
     contacts,
     activities,
+    custom_fields,
 }: {
     client: Client;
     contacts: UserSummary[];
     activities: Activity[];
+    custom_fields: CustomFieldPanel;
 }) {
     return (
         <ClientLayout client={client}>
@@ -31,6 +34,11 @@ export default function ClientsShow({
                         </div>
                     </dl>
                 </Panel>
+                {custom_fields.fields.length > 0 && (
+                    <div className="md:col-span-2">
+                        <CustomFieldsPanel panel={custom_fields} />
+                    </div>
+                )}
                 <Panel title="Portal contacts">
                     <Table headers={['Name', 'Email']} empty="No portal contacts yet.">
                         {contacts.map((contact) => (

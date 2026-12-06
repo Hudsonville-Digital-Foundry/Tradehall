@@ -388,7 +388,12 @@ func showRun(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return inertia.Render("Agents/Run", inertia.Props{"run": run, "actions": actions})
+	return inertia.Render("Agents/Run", inertia.Props{
+		"run":         run,
+		"output_html": run.OutputHTML(),
+		"steps":       run.Steps(),
+		"actions":     actions,
+	})
 }
 
 type Decision struct {

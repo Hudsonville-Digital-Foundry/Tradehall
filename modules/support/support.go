@@ -21,6 +21,7 @@ import (
 
 	"tradehall/core"
 	"tradehall/core/dashboard"
+	"tradehall/core/fields"
 	"tradehall/core/signals"
 	"tradehall/core/tools"
 )
@@ -147,6 +148,14 @@ func (*Support) PortalNavigation() []core.NavItem {
 
 func (*Support) ClientTabs() []core.ClientTab {
 	return []core.ClientTab{{Label: "Tickets", Path: "/clients/{client}/tickets", Permission: viewTickets}}
+}
+
+func (*Support) CustomFields() []fields.Entity {
+	return []fields.Entity{{
+		Key: "ticket", Label: "Tickets", Module: "support", Table: "tickets",
+		ViewPermission: viewTickets, EditPermission: manageTickets, Portal: true,
+		Find: fields.FindModel(func(ticket Ticket) *int64 { return &ticket.ClientID }),
+	}}
 }
 
 func (*Support) Tools() []tools.Tool {

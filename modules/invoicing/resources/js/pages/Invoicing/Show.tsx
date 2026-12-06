@@ -1,5 +1,6 @@
 import { Link, router } from '@inertiajs/react';
 
+import { type CustomFieldPanel, CustomFieldsPanel } from '@/components/CustomFields';
 import { Button, PageHeader, Panel } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDate } from '@/lib/format';
@@ -10,6 +11,7 @@ import StatusBadge from './StatusBadge';
 import { documentLink, type Invoice, type InvoiceLine } from './types';
 
 interface Props {
+    custom_fields: CustomFieldPanel;
     invoice: Invoice;
     client: Client;
     lines: InvoiceLine[];
@@ -23,7 +25,7 @@ function voidInvoice(invoice: Invoice) {
     }
 }
 
-export default function InvoicesShow({ invoice, client, lines, can_manage }: Props) {
+export default function InvoicesShow({ custom_fields, invoice, client, lines, can_manage }: Props) {
     return (
         <AppLayout title={invoice.number}>
             <PageHeader
@@ -59,6 +61,7 @@ export default function InvoicesShow({ invoice, client, lines, can_manage }: Pro
                     </>
                 }
             />
+            <CustomFieldsPanel panel={custom_fields} className="mb-6" />
             <Panel title="Line items" actions={<StatusBadge invoice={invoice} />}>
                 <LinesTable invoice={invoice} lines={lines} />
                 {invoice.notes && (

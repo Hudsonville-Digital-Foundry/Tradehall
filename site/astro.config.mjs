@@ -37,6 +37,7 @@ export default defineConfig({
                         'docs/stripe',
                         'docs/email-to-ticket',
                         'docs/proposals-and-contracts',
+                        'docs/custom-fields',
                         'docs/automations',
                         'docs/ai-and-mcp',
                         'docs/chat',

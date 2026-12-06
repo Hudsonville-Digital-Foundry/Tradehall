@@ -5,6 +5,7 @@ import (
 	"encoding/json/jsontext"
 	"errors"
 	"fmt"
+	"html/template"
 	"net/http"
 	"slices"
 	"strconv"
@@ -19,6 +20,7 @@ import (
 	"go.laravel.com/web"
 
 	"tradehall/core/access"
+	"tradehall/core/markdown"
 	"tradehall/core/models"
 	"tradehall/core/settings"
 	"tradehall/modules/agents"
@@ -337,13 +339,15 @@ func pick(r *web.Request, ids []int64, allowed []person) ([]models.User, *web.Re
 }
 
 type messageView struct {
-	ID        int64       `json:"id"`
-	Kind      Kind        `json:"kind"`
-	Body      string      `json:"body"`
-	Author    *person     `json:"author"`
-	Mine      bool        `json:"mine"`
-	CreatedAt time.Time   `json:"created_at"`
-	Approval  *approvalOf `json:"approval"`
+	ID   int64  `json:"id"`
+	Kind Kind   `json:"kind"`
+	Body string `json:"body"`
+	// HTML is an agent's message rendered from Markdown.
+	HTML      *template.HTML `json:"html"`
+	Author    *person        `json:"author"`
+	Mine      bool           `json:"mine"`
+	CreatedAt time.Time      `json:"created_at"`
+	Approval  *approvalOf    `json:"approval"`
 }
 
 type approvalOf struct {
@@ -458,6 +462,10 @@ func history(r *web.Request, user *models.User, thread Thread, agentAccounts map
 			if i := slices.IndexFunc(authors, func(a models.User) bool { return a.ID == *message.UserID }); i >= 0 {
 				_, isAgent := agentAccounts[authors[i].ID]
 				view.Author = &person{ID: authors[i].ID, Name: authors[i].Name, IsAgent: isAgent}
+				if isAgent && message.Kind == Said {
+					html := markdown.HTML(message.Body)
+					view.HTML = &html
+				}
 			}
 		}
 		if message.AgentActionID != nil {

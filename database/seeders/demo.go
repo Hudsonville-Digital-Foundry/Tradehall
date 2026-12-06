@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/str"
 
 	"tradehall/core/branding"
+	"tradehall/core/fields"
 	"tradehall/core/models"
 	"tradehall/modules/agents"
 	"tradehall/modules/chat"
@@ -137,6 +138,9 @@ func demo(ctx context.Context) error {
 	if err := seedProject(ctx, today, bakery, &owner, &technician); err != nil {
 		return err
 	}
+	if err := seedCustomFields(ctx, today, []models.Client{agency, bakery, cpa}, owner, technician, ticket); err != nil {
+		return err
+	}
 	if err := seedProposals(ctx, today, agency, cpa, &owner, &partner); err != nil {
 		return err
 	}
@@ -165,6 +169,47 @@ func demo(ctx context.Context) error {
 	}
 
 	return nil
+}
+
+// seedCustomFields adds the fields a consultancy might track on clients and tickets, and fills
+// them in.
+func seedCustomFields(ctx context.Context, today date.Date, clients []models.Client, owner, technician models.User, ticket support.Ticket) error {
+	definitions := []fields.Field{
+		{Entity: "client", Key: "lead_stage", Label: "Lead stage", Type: fields.Select, ShowInList: true,
+			Options: db.NewJSON([]string{"New lead", "Contacted", "Proposal sent", "Active client", "Former client"})},
+		{Entity: "client", Key: "referral_source", Label: "Referral source", Type: fields.Text, ShowInList: true},
+		{Entity: "client", Key: "account_manager", Label: "Account manager", Type: fields.User, VisibleToClient: true},
+		{Entity: "client", Key: "renewal_date", Label: "Plan renewal", Type: fields.Date, VisibleToClient: true},
+		{Entity: "client", Key: "services", Label: "Services", Type: fields.MultiSelect, VisibleToClient: true,
+			Options: db.NewJSON([]string{"Managed IT", "Networking", "Cameras", "Phones", "Backups"})},
+		{Entity: "ticket", Key: "site", Label: "Site", Type: fields.Select, ShowInList: true, VisibleToClient: true,
+			Options: db.NewJSON([]string{"Main office", "Branch office", "Remote"})},
+	}
+	for i := range definitions {
+		definitions[i].Position = i + 1
+		if definitions[i].Options.V == nil {
+			definitions[i].Options = db.NewJSON([]string{})
+		}
+		if err := model.Create(ctx, &definitions[i]); err != nil {
+			return err
+		}
+	}
+
+	values := []fields.Values{
+		{"lead_stage": "Active client", "referral_source": "Chamber of commerce", "account_manager": owner.ID,
+			"renewal_date": today.AddMonths(4).String(), "services": []string{"Managed IT", "Networking", "Backups"}},
+		{"lead_stage": "Proposal sent", "referral_source": "Riverbend CPA", "account_manager": technician.ID,
+			"services": []string{"Networking", "Cameras"}},
+		{"lead_stage": "Active client", "referral_source": "Website", "account_manager": owner.ID,
+			"renewal_date": today.AddMonths(9).String(), "services": []string{"Managed IT", "Phones"}},
+	}
+	for i, client := range clients {
+		if err := fields.SaveNew(ctx, "client", client.ID, values[i]); err != nil {
+			return err
+		}
+	}
+
+	return fields.SaveNew(ctx, "ticket", ticket.ID, fields.Values{"site": "Main office"})
 }
 
 func seedProject(ctx context.Context, today date.Date, client models.Client, owner, technician *models.User) error {

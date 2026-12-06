@@ -33,6 +33,8 @@ export interface Message {
     id: number;
     kind: 'message' | 'notice' | 'approval';
     body: string;
+    /** An agent's message, rendered from Markdown. */
+    html: string | null;
     author: Person | null;
     mine: boolean;
     created_at: string;

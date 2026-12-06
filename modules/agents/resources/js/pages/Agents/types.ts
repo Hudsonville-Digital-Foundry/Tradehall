@@ -56,6 +56,16 @@ export interface TranscriptBlock {
     is_error?: boolean;
 }
 
+/** One thing the agent did, as the server prepared it: its words come as rendered Markdown. */
+export interface RunStep {
+    type: 'text' | 'tool_use' | 'tool_result';
+    html?: string;
+    name?: string;
+    input?: unknown;
+    content?: unknown;
+    is_error?: boolean;
+}
+
 export interface TranscriptMessage {
     role: 'user' | 'assistant';
     content: string | TranscriptBlock[];

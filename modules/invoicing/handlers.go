@@ -18,6 +18,7 @@ import (
 	"tradehall/core"
 	"tradehall/core/access"
 	corebilling "tradehall/core/billing"
+	"tradehall/core/fields"
 	"tradehall/core/models"
 )
 
@@ -62,7 +63,16 @@ func index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	invoices, err := model.Query[Invoice]().With("client").OrderByDesc("id").Get(r)
+	list := fields.ListFrom(r.URL.Query())
+	query, err := fields.Apply(r, model.Query[Invoice]().With("client"), "invoice", list)
+	if err != nil {
+		return web.Fail(err)
+	}
+	invoices, err := query.OrderByDesc("id").Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	customFields, err := fields.ListPageFor(r, "invoice", list, fields.IDs(invoices, func(i Invoice) int64 { return i.ID }))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -77,6 +87,7 @@ func index(r *web.Request) *web.Response {
 
 	return inertia.Render("Invoicing/Index", inertia.Props{
 		"invoices":        invoices,
+		"custom_fields":   customFields,
 		"monthly_revenue": monthly,
 		"can_create":      canCreate,
 	})
@@ -150,12 +161,17 @@ func show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	customFields, err := fields.PanelFor(r, user, "invoice", invoice.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
 
 	return inertia.Render("Invoicing/Show", inertia.Props{
-		"invoice":    invoice,
-		"client":     client,
-		"lines":      lines,
-		"can_manage": canManage,
+		"invoice":       invoice,
+		"client":        client,
+		"lines":         lines,
+		"can_manage":    canManage,
+		"custom_fields": customFields,
 	})
 }
 
@@ -520,10 +536,15 @@ func portalShow(r *web.Request) *web.Response {
 	if invoice.IsOpen() {
 		actions = core.RegistryFrom(r).InvoiceActionsFor(invoice.ID)
 	}
+	customFields, err := fields.PortalPanelFor(r, "invoice", invoice.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
 
 	return inertia.Render("Invoicing/Portal/Show", inertia.Props{
-		"invoice": invoice,
-		"lines":   lines,
-		"actions": actions,
+		"invoice":       invoice,
+		"lines":         lines,
+		"actions":       actions,
+		"custom_fields": customFields,
 	})
 }
