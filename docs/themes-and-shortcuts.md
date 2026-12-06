@@ -28,8 +28,8 @@ Press `?` on any page to see every shortcut. The defaults:
 | `/` | Focus the page's search box, or open search |
 | Ctrl+Enter or ⌘Enter | Save the form you're typing in |
 | Shift+D | Switch light and dark |
-| `G` then a letter | Go to a page: `G D` dashboard, `G C` clients, `G T` tickets, `G I` invoices, `G Q` quotes, `G P` projects, `G S` settings |
-| `N` then a letter | Start something: `N C` client, `N I` invoice, `N Q` quote, `N P` project, `N O` proposal, `N K` contract |
+| `G` then a letter | Go to a page: `G D` dashboard, `G C` clients, `G T` tickets, `G I` invoices, `G Q` quotes, `G P` projects, `G F` forms, `G S` settings |
+| `N` then a letter | Start something: `N C` client, `N I` invoice, `N Q` quote, `N P` project, `N O` proposal, `N K` contract, `N F` form |
 
 Every sidebar page and every quick action can have a shortcut, including ones a module adds. Change them in Settings > Keyboard shortcuts: click a shortcut and press the new keys, one combination or two keys in a row. Backspace turns one off. Your shortcuts are saved to your account, so they follow you between devices.
 

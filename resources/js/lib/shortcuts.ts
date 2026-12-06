@@ -29,10 +29,12 @@ const goDefaults: Record<string, string> = {
     '/contracts': 'g k',
     '/agents': 'g a',
     '/automations': 'g u',
+    '/forms': 'g f',
     '/settings': 'g s',
     '/portal/tickets': 'g t',
     '/portal/invoices': 'g i',
     '/portal/projects': 'g p',
+    '/portal/forms': 'g f',
 };
 
 /** Default "n then letter" keys for quick actions, by action key. */
@@ -43,6 +45,7 @@ const createDefaults: Record<string, string> = {
     'projects.create': 'n p',
     'proposals.create': 'n o',
     'contracts.create': 'n k',
+    'forms.create': 'n f',
 };
 
 /** Every action the user's keyboard can reach, from their sidebar and quick actions. */
