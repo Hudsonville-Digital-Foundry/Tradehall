@@ -140,7 +140,7 @@ func addClient(ctx context.Context, call tools.Invocation) (any, error) {
 	}
 
 	client := models.Client{Name: strings.TrimSpace(input.Name), Email: input.Email, Phone: input.Phone, Notes: input.Notes}
-	if err := model.Create(ctx, &client); err != nil {
+	if err := CreateClient(ctx, &client); err != nil {
 		return nil, err
 	}
 

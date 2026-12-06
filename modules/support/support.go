@@ -57,6 +57,8 @@ func (s *Support) Register(app *laravel.Registrar) error {
 		laravel.Listen(recordReply),
 		laravel.Listen(emailOtherSide),
 		laravel.Listen(signalClientReply),
+		laravel.Listen(publishOpened),
+		laravel.Listen(publishReplied),
 	)
 
 	app.Web(func(route *routing.Router, _ *config.Config) {

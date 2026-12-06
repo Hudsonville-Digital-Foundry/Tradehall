@@ -8,17 +8,22 @@ package agents
 
 import (
 	"context"
+	"strings"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
 	"go.laravel.com/db"
+	"go.laravel.com/hash"
 	"go.laravel.com/middleware"
+	"go.laravel.com/model"
 	"go.laravel.com/routing"
 	"go.laravel.com/schema"
+	"go.laravel.com/str"
 
 	"tradehall/core"
 	"tradehall/core/dashboard"
+	"tradehall/core/models"
 )
 
 // Permission lets a staff member set up agents and approve their actions.
@@ -44,6 +49,39 @@ func settings(ctx context.Context) *Agents {
 // configured reports whether agents can run.
 func configured(ctx context.Context) bool {
 	return settings(ctx).apiKey != ""
+}
+
+// Configured reports whether agents can run, for modules that start agents of their own.
+func Configured(ctx context.Context) bool {
+	return configured(ctx)
+}
+
+// Create saves an agent with a new staff account holding the role, which caps what it can do.
+func Create(ctx context.Context, agent *Agent, roleID int64) error {
+	password, err := hash.Make(ctx, str.Random(48))
+	if err != nil {
+		return err
+	}
+	account := models.User{
+		Name:     agent.Name,
+		Email:    "agent-" + strings.ToLower(str.Random(16)) + "@agents.tradehall.invalid",
+		RoleID:   &roleID,
+		Password: password,
+	}
+
+	return db.Transaction(ctx, func(tx context.Context) error {
+		if err := model.Create(tx, &account); err != nil {
+			return err
+		}
+		agent.UserID = account.ID
+
+		return model.Create(tx, agent)
+	})
+}
+
+// Ask starts a run of the agent with a task, as if a person had typed it.
+func Ask(ctx context.Context, agent Agent, task string, startedBy *int64) (AgentRun, error) {
+	return startRun(ctx, agent, start{Trigger: Manual, StartedBy: startedBy, Input: task})
 }
 
 func (a *Agents) Register(app *laravel.Registrar) error {

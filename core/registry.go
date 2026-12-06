@@ -10,6 +10,7 @@ import (
 
 	laravel "go.laravel.com"
 
+	"tradehall/core/catalog"
 	"tradehall/core/dashboard"
 	"tradehall/core/models"
 	"tradehall/core/signals"
@@ -162,6 +163,26 @@ func (r *Registry) Signals() []signals.Kind {
 	}
 
 	return kinds
+}
+
+// Events are the catalog events core and every module publish.
+func (r *Registry) Events() []catalog.Kind {
+	kinds := coreEvents()
+	for _, module := range r.modules {
+		kinds = append(kinds, module.Events()...)
+	}
+
+	return kinds
+}
+
+func (r *Registry) Event(key string) (catalog.Kind, bool) {
+	kinds := r.Events()
+	i := slices.IndexFunc(kinds, func(kind catalog.Kind) bool { return kind.Key == key })
+	if i < 0 {
+		return catalog.Kind{}, false
+	}
+
+	return kinds[i], true
 }
 
 // DashboardFor returns the widgets this user may see, from core and every module, in order. A

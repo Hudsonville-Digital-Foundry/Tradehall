@@ -5,6 +5,7 @@ import (
 
 	"tradehall/core"
 	"tradehall/modules/agents"
+	"tradehall/modules/automations"
 	"tradehall/modules/invoicing"
 	"tradehall/modules/mcp"
 	"tradehall/modules/projects"
@@ -18,6 +19,7 @@ import (
 func modules() []laravel.Package {
 	return core.Install(
 		agents.New(),
+		automations.New(),
 		invoicing.New(),
 		mcp.New(),
 		projects.New(),

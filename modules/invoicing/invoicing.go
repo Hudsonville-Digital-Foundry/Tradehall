@@ -52,6 +52,8 @@ func (*Invoicing) Register(app *laravel.Registrar) error {
 		laravel.Listen(emailIssued),
 		laravel.Listen(recordPaid),
 		laravel.Listen(emailReceipt),
+		laravel.Listen(publishIssued),
+		laravel.Listen(publishPaid),
 	)
 	app.Commands(&recurCommand{})
 	app.Schedule(func(ctx context.Context, s *schedule.Schedule) {

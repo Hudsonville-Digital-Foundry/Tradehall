@@ -102,6 +102,16 @@ The staff dashboard is built from `Dashboard()`. Return one or more `dashboard.S
 
 Keep loads quick: they run on every dashboard visit. Show only what a person can act on from the dashboard or one click away. A source that fails is logged and left out, so it can't take the dashboard down. `modules/support/dashboard.go` is a short example.
 
+## Catalog events for automations
+
+The event catalog (`tradehall/core/catalog`) is how anything outside a module learns that something happened: automations today, and outgoing webhooks and the REST API later. Unlike signals, catalog events cover every change, including ones staff, agents, and automations make.
+
+- List the events a module publishes in `Events()`, each a `catalog.Kind` with a `Key` of `<module>.<thing>_<past tense verb>` (such as `invoicing.invoice_paid`), a `Label`, a `Description`, and an `Example` payload. Keys never change once released, since owners' scripts depend on them. The example is what the script editor shows, what dry runs replay when nothing real has happened yet, and what the drafting agent reads.
+- Publish with `catalog.Publish(ctx, key, clientID, data)`, from a listener of your module's own typed event so every path fires it. Put JSON-ready records in `data` named by kind (`{"invoice": invoice}`). Automations add `key`, `occurred_at`, and `client` before a script sees it.
+- Pass the `ctx` you were given. A context from an automation run carries the automation's account, which keeps an automation from triggering itself and stops chains between automations.
+
+`modules/invoicing/catalog.go` is the example.
+
 ## Signals for agents
 
 A signal is a moment agents can act on, such as `support.ticket_opened`. List the ones a module sends in `Signals()` so the agent form offers them, and send them with `signals.Send(ctx, key, clientID, summary, data)`, usually from a listener of the module's own event. The summary becomes the agent's task, so write it in plain language with the client's own words, and put record IDs in `data`. Don't signal for actions staff or agents took, or an agent can trigger itself.
