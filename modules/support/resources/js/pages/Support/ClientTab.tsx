@@ -1,6 +1,6 @@
 import { Link } from '@inertiajs/react';
 
-import { Cell, Panel, Table } from '@/components/ui';
+import { ButtonLink, Cell, Panel, Table } from '@/components/ui';
 import ClientLayout from '@/layouts/ClientLayout';
 import { formatDateTime } from '@/lib/format';
 import type { Client } from '@/types';
@@ -8,10 +8,27 @@ import type { Client } from '@/types';
 import { PriorityBadge, StatusBadge } from './Badges';
 import { type Ticket, statusLabels } from './types';
 
-export default function ClientTickets({ client, tickets }: { client: Client; tickets: Ticket[] }) {
+export default function ClientTickets({
+    client,
+    tickets,
+    can_create,
+}: {
+    client: Client;
+    tickets: Ticket[];
+    can_create: boolean;
+}) {
     return (
         <ClientLayout client={client}>
-            <Panel title="Tickets">
+            <Panel
+                title="Tickets"
+                actions={
+                    can_create && (
+                        <ButtonLink href={`/tickets/create?client=${client.id}`} variant="outline">
+                            New ticket
+                        </ButtonLink>
+                    )
+                }
+            >
                 <Table headers={['Subject', 'Status', 'Priority', 'Opened']} hideOnPhones={[4]} empty="No tickets yet.">
                     {tickets.map((ticket) => (
                         <tr key={ticket.id}>

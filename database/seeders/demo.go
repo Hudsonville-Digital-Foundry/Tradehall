@@ -499,7 +499,7 @@ func seedDomains(ctx context.Context, today date.Date, agency, bakery, cpa model
 		return &d
 	}
 	yes, no := true, false
-	account, active, strict, full, on, redaction := "McNees Media", "active", "strict", "full", "active", "redaction"
+	account, active, strict, full, on, redaction := "Main account", "active", "strict", "full", "active", "redaction"
 	plan := "Free Website"
 	now := time.Now()
 	all := []domains.Domain{
@@ -533,7 +533,7 @@ func seedDomains(ctx context.Context, today date.Date, agency, bakery, cpa model
 			NameServers: db.NewJSON(cloudflareNS), DNSRecords: db.NewJSON(records("riverbendcpa.com")),
 		},
 		{
-			Name: "hudsonvilledemo.dev", Registrar: domains.Cloudflare, Status: &active,
+			Name: "tradehall-demo.dev", Registrar: domains.Cloudflare, Status: &active,
 			RegisteredOn: day(-40), ExpiresOn: day(325), AutoRenew: &yes, Locked: &yes, PrivacyMode: &redaction,
 			PortalFields: db.NewJSON([]string{domains.ShowRegistration, domains.ShowNameservers}),
 			NameServers:  db.NewJSON([]string{}), DNSRecords: db.NewJSON([]domains.Record{}),

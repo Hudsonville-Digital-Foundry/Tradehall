@@ -2,7 +2,7 @@ import { Link, router, usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 
 import { Badge, Button, Card } from '@/components/ui';
-import { formatDateTime } from '@/lib/format';
+import { formatDateTime, statusLabel } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 export type Status = 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled' | 'skipped';
@@ -62,7 +62,7 @@ export const statusTone = {
 } as const;
 
 export function StatusBadge({ status }: { status: Status }) {
-    return <Badge tone={statusTone[status] ?? 'neutral'}>{status}</Badge>;
+    return <Badge tone={statusTone[status] ?? 'neutral'}>{statusLabel(status)}</Badge>;
 }
 
 const tabs = [

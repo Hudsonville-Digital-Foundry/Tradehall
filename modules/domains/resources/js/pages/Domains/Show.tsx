@@ -141,7 +141,7 @@ export default function DomainShow({
                     {domain.account_name ?? 'its Cloudflare account'}. It may have been transferred away or deleted.
                 </div>
             )}
-            <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_22rem]">
                 <div className="min-w-0 space-y-6">
                     <Panel
                         title="Registration"

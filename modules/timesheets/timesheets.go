@@ -79,7 +79,7 @@ func (*Timesheets) Permissions() []core.Permission {
 }
 
 func (*Timesheets) ClientTabs() []core.ClientTab {
-	return []core.ClientTab{{Label: "Time", Path: "/clients/{client}/time", Permission: logTime}}
+	return []core.ClientTab{{Label: "Time", Path: "/clients/{client}/time", Order: 60, Permission: logTime}}
 }
 
 func (*Timesheets) Tools() []tools.Tool {

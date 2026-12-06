@@ -62,6 +62,7 @@ func (*Contracts) Register(app *laravel.Registrar) error {
 	app.Web(func(route *routing.Router, _ *config.Config) {
 		route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
 			route.Get("/contracts", index)
+			route.Get("/clients/{client}/contracts", clientIndex)
 			route.Get("/contracts/create", create)
 			route.Post("/contracts", store)
 			route.Get("/contracts/{contract}", show)
@@ -107,6 +108,10 @@ func (*Contracts) Permissions() []core.Permission {
 
 func (*Contracts) QuickActions() []core.QuickAction {
 	return []core.QuickAction{{Key: "contracts.create", Label: "New contract", Href: "/contracts/create", Icon: "signature", Permission: manageContracts}}
+}
+
+func (*Contracts) ClientTabs() []core.ClientTab {
+	return []core.ClientTab{{Label: "Contracts", Path: "/clients/{client}/contracts", Order: 50, Permission: viewContracts}}
 }
 
 func (*Contracts) Navigation() []core.NavItem {

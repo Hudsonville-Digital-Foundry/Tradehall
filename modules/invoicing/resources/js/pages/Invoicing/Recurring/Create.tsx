@@ -31,7 +31,7 @@ export default function RecurringCreate({ client, starts_on }: { client: Client;
         <ClientLayout client={client}>
             <Panel title="New recurring invoice">
                 <form onSubmit={submit} className="space-y-6">
-                    <div className="grid gap-4 md:grid-cols-4">
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
                         <Field label="Every" error={errors.interval}>
                             <select
                                 value={form.data.interval}

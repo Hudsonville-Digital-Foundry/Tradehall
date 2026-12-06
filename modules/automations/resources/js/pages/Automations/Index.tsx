@@ -21,9 +21,9 @@ export default function AutomationsIndex({ automations, drafts, runs, roles, tri
             <PageHeader
                 title="Automations"
                 description="Rules that run a script when something happens in Tradehall."
-                actions={<ButtonLink href="/automations/create">Write an automation</ButtonLink>}
+                actions={<ButtonLink href="/automations/create">New automation</ButtonLink>}
             />
-            <div className="grid gap-6 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
                 <div className="space-y-6 lg:col-span-2">
                     <Panel title="Automations">
                         <Table headers={['Name', 'Runs on', 'Status']} hideOnPhones={[2]} empty="No automations yet.">

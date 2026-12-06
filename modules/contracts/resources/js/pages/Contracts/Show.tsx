@@ -74,7 +74,7 @@ export default function ContractShow({ custom_fields, contract, body_html, sent_
                 }
             />
             <CustomFieldsPanel panel={custom_fields} className="mb-6" />
-            <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_20rem]">
                 <Panel>
                     <Markdown html={body_html} />
                 </Panel>

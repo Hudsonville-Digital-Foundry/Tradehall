@@ -36,6 +36,9 @@ export default defineConfig({
                 {
                     label: 'Using Tradehall',
                     items: [
+                        'docs/support-tickets',
+                        'docs/invoices-and-payments',
+                        'docs/projects-and-time',
                         'docs/sending-email',
                         'docs/stripe',
                         'docs/email-to-ticket',
@@ -48,11 +51,12 @@ export default defineConfig({
                         'docs/ai-and-mcp',
                         'docs/chat',
                         'docs/two-factor',
+                        'docs/monitoring',
                     ],
                 },
                 {
                     label: 'Developers',
-                    items: ['docs/modules', 'docs/releasing'],
+                    items: ['docs/modules', 'docs/releasing', 'docs/changelog'],
                 },
             ],
         }),

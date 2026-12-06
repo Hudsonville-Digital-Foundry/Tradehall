@@ -113,11 +113,11 @@ func (*Domains) Navigation() []core.NavItem {
 }
 
 func (*Domains) PortalNavigation() []core.NavItem {
-	return []core.NavItem{{Label: "Domains", Href: "/portal/domains", Icon: "globe", Order: 40, Check: portalHasDomains}}
+	return []core.NavItem{{Label: "Domains", Href: "/portal/domains", Icon: "globe", Order: 28, Check: portalHasDomains}}
 }
 
 func (*Domains) ClientTabs() []core.ClientTab {
-	return []core.ClientTab{{Label: "Domains", Path: "/clients/{client}/domains", Permission: ViewPermission}}
+	return []core.ClientTab{{Label: "Domains", Path: "/clients/{client}/domains", Order: 28, Permission: ViewPermission}}
 }
 
 func (*Domains) Settings() []core.SettingsSection {

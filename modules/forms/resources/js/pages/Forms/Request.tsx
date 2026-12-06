@@ -54,7 +54,7 @@ export default function FormRequestShow({ request, questions, client, record, pe
                     </div>
                 }
             />
-            <div className="grid gap-6 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
                 <div className="lg:col-span-2">
                     <Panel
                         title={request.status === 'submitted' ? 'Answers' : 'Answers so far'}

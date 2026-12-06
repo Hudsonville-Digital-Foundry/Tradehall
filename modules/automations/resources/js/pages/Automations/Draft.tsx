@@ -1,4 +1,5 @@
 import { Form, Link } from '@inertiajs/react';
+import { statusLabel } from '@/lib/format';
 
 import Markdown from '@/components/Markdown';
 import { Badge, Button, Field, PageHeader, Panel, inputClass } from '@/components/ui';
@@ -43,9 +44,11 @@ export default function AutomationDraft({ draft, trigger_label, live, agent_run,
                         `Asked for by ${draft.requester?.name ?? 'someone'}, works as ${draft.role?.name ?? 'a role'}`
                     )
                 }
-                actions={<Badge tone={draft.status === 'ready' ? 'warn' : 'neutral'}>{draft.status}</Badge>}
+                actions={
+                    <Badge tone={draft.status === 'ready' ? 'warn' : 'neutral'}>{statusLabel(draft.status)}</Badge>
+                }
             />
-            <div className="grid gap-6 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
                 <div className="min-w-0 space-y-6 lg:col-span-2">
                     <Panel title="What was asked">
                         <p className="text-sm whitespace-pre-wrap text-foreground">{draft.prompt}</p>

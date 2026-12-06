@@ -107,6 +107,8 @@ func (s *Support) Register(app *laravel.Registrar) error {
 	app.Web(func(route *routing.Router, _ *config.Config) {
 		route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
 			route.Get("/tickets", index)
+			route.Get("/tickets/create", create)
+			route.Post("/tickets", store)
 			route.Get("/tickets/{ticket}", show)
 			route.Patch("/tickets/{ticket}", update)
 			route.Post("/tickets/{ticket}/replies", storeReply)
@@ -134,8 +136,12 @@ func (*Support) Manifest() core.Manifest {
 func (*Support) Permissions() []core.Permission {
 	return []core.Permission{
 		{Key: viewTickets, Label: "View tickets"},
-		{Key: manageTickets, Label: "Reply to and update tickets"},
+		{Key: manageTickets, Label: "Open, reply to, and update tickets"},
 	}
+}
+
+func (*Support) QuickActions() []core.QuickAction {
+	return []core.QuickAction{{Key: "tickets.create", Label: "New ticket", Href: "/tickets/create", Icon: "life-buoy", Permission: manageTickets}}
 }
 
 func (*Support) Navigation() []core.NavItem {
@@ -147,7 +153,7 @@ func (*Support) PortalNavigation() []core.NavItem {
 }
 
 func (*Support) ClientTabs() []core.ClientTab {
-	return []core.ClientTab{{Label: "Tickets", Path: "/clients/{client}/tickets", Permission: viewTickets}}
+	return []core.ClientTab{{Label: "Tickets", Path: "/clients/{client}/tickets", Order: 10, Permission: viewTickets}}
 }
 
 func (*Support) CustomFields() []fields.Entity {

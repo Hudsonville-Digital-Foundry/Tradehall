@@ -154,7 +154,7 @@ func (*Invoicing) PortalNavigation() []core.NavItem {
 }
 
 func (*Invoicing) ClientTabs() []core.ClientTab {
-	return []core.ClientTab{{Label: "Invoices", Path: "/clients/{client}/invoices", Permission: viewInvoices}}
+	return []core.ClientTab{{Label: "Invoices", Path: "/clients/{client}/invoices", Order: 40, Permission: viewInvoices}}
 }
 
 func (*Invoicing) Dashboard() []dashboard.Source {

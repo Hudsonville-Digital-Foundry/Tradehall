@@ -12,7 +12,7 @@ export default function ProjectsCreate({ clients, client_id }: { clients: Client
                 <Form action="/projects" method="post" className="space-y-4">
                     {({ errors, processing }) => (
                         <>
-                            <div className="grid gap-4 md:grid-cols-3">
+                            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                                 <Field label="Client" error={errors.client_id}>
                                     <select name="client_id" defaultValue={client_id ?? ''} className={inputClass}>
                                         <option value="">Choose a client</option>

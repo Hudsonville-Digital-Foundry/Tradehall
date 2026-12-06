@@ -296,10 +296,8 @@ func changeTool(ctx context.Context, call tools.Invocation) (any, error) {
 		values["assignee_id"] = assigneeID
 	}
 
-	if len(values) > 0 {
-		if err := model.Update(ctx, &ticket, values); err != nil {
-			return nil, err
-		}
+	if err := Change(ctx, &ticket, values); err != nil {
+		return nil, err
 	}
 
 	return map[string]any{"ticket": ticket}, nil

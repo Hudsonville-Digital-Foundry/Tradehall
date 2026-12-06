@@ -84,7 +84,7 @@ export default function ProjectsShow({
                 </p>
             )}
 
-            <div className="grid gap-4 md:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                 {columns.map((column) => {
                     const columnTasks = tasks.filter((task) => task.status === column.status);
 
@@ -134,7 +134,7 @@ export default function ProjectsShow({
                             method="post"
                             resetOnSuccess
                             options={{ preserveScroll: true }}
-                            className="grid gap-3 md:grid-cols-[1fr_12rem_10rem_auto_auto] md:items-end"
+                            className="grid grid-cols-1 gap-3 md:grid-cols-[1fr_12rem_10rem_auto_auto] md:items-end"
                         >
                             {({ errors, processing }) => (
                                 <>

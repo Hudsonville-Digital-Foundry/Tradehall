@@ -354,3 +354,30 @@ func userName(r *web.Request, id *int64) (string, error) {
 func conflict(message string) *web.Response {
 	return web.Fail(&web.Error{Status: http.StatusConflict, Message: message})
 }
+
+func clientIndex(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+	if err := access.Authorize(r, user, viewContracts); err != nil {
+		return web.Fail(err)
+	}
+
+	client, err := model.FromRoute[models.Client](r, "client")
+	if err != nil {
+		return web.Fail(err)
+	}
+	list, err := model.Query[Contract]().WhereEq("client_id", client.ID).OrderByDesc("id").Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	canManage, err := user.Can(r, manageContracts)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("Contracts/ClientTab", inertia.Props{
+		"client":     client,
+		"contracts":  list,
+		"can_manage": canManage,
+		"today":      date.Today(r),
+	})
+}

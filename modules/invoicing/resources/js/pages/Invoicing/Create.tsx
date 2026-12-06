@@ -36,7 +36,7 @@ export default function InvoicesCreate({ clients, client_id, issued_on, due_on }
             <PageHeader title="New invoice" />
             <Panel>
                 <form onSubmit={submit} className="space-y-6">
-                    <div className="grid gap-4 md:grid-cols-3">
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                         <Field label="Client" error={errors.client_id}>
                             <select
                                 value={form.data.client_id}

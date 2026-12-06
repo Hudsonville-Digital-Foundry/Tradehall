@@ -30,16 +30,22 @@ const goDefaults: Record<string, string> = {
     '/agents': 'g a',
     '/automations': 'g u',
     '/forms': 'g f',
+    '/domains': 'g n',
     '/settings': 'g s',
     '/portal/tickets': 'g t',
     '/portal/invoices': 'g i',
     '/portal/projects': 'g p',
     '/portal/forms': 'g f',
+    '/portal/domains': 'g n',
+    '/portal/proposals': 'g o',
+    '/portal/quotes': 'g q',
+    '/portal/contracts': 'g k',
 };
 
 /** Default "n then letter" keys for quick actions, by action key. */
 const createDefaults: Record<string, string> = {
     'clients.create': 'n c',
+    'tickets.create': 'n t',
     'invoices.create': 'n i',
     'quotes.create': 'n q',
     'projects.create': 'n p',

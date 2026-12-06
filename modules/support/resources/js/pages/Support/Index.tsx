@@ -13,7 +13,9 @@ export default function TicketsIndex({
     status,
     inbound_email,
     custom_fields,
+    can_create,
 }: {
+    can_create: boolean;
     tickets: Ticket[];
     status: Status;
     inbound_email: boolean;
@@ -25,11 +27,14 @@ export default function TicketsIndex({
             <PageHeader
                 title="Tickets"
                 actions={
-                    inbound_email && (
-                        <ButtonLink href="/support/inbound-email" variant="outline">
-                            Email log
-                        </ButtonLink>
-                    )
+                    <>
+                        {inbound_email && (
+                            <ButtonLink href="/support/inbound-email" variant="outline">
+                                Email log
+                            </ButtonLink>
+                        )}
+                        {can_create && <ButtonLink href="/tickets/create">New ticket</ButtonLink>}
+                    </>
                 }
             />
             <nav className="mb-4 flex gap-2">

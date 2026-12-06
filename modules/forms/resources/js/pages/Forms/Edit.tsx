@@ -130,7 +130,7 @@ export default function FormEditor({ form, types, mappings, creatable, templates
             />
             {!editing && templates.length > 0 && (
                 <Panel title="Start from a template" className="mb-6">
-                    <ul className="grid gap-3 md:grid-cols-2">
+                    <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
                         {templates.map((template) => (
                             <li key={template.slug}>
                                 <Link
@@ -169,7 +169,7 @@ export default function FormEditor({ form, types, mappings, creatable, templates
                                 onChange={(e) => setData('description', e.target.value)}
                             />
                         </Field>
-                        <div className="grid gap-4 md:grid-cols-2">
+                        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                             <label className="flex items-start gap-2 text-sm text-foreground">
                                 <input
                                     type="checkbox"
@@ -269,7 +269,7 @@ export default function FormEditor({ form, types, mappings, creatable, templates
                                         </IconButton>
                                     </div>
                                 </div>
-                                <div className="grid gap-3 md:grid-cols-[1fr_12rem]">
+                                <div className="grid grid-cols-1 gap-3 md:grid-cols-[1fr_12rem]">
                                     <Field label={section ? 'Heading' : 'Question'} error={at('label')}>
                                         <input
                                             className={inputClass}

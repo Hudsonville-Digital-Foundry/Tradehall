@@ -155,8 +155,10 @@ func (g NavGroup) rank() int {
 }
 
 type ClientTab struct {
-	Label      string `json:"label"`
-	Path       string `json:"path"`
+	Label string `json:"label"`
+	Path  string `json:"path"`
+	// Order sorts the tabs, lower first. Core's modules use the order of their portal entries.
+	Order      int    `json:"-"`
 	Permission string `json:"-"`
 }
 
