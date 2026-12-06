@@ -110,7 +110,7 @@ export const runTone = {
 } as const;
 
 export const codeClass =
-    'block w-full rounded-md border border-stone-300 bg-stone-50 px-3 py-2 font-mono text-xs leading-5 sm:text-sm';
+    'block w-full rounded-md border border-input bg-muted px-3 py-2 font-mono text-xs leading-5 sm:text-sm';
 
 export function triggerLabel(triggers: Trigger[], key: string): string {
     return triggers.find((trigger) => trigger.key === key)?.label ?? key;

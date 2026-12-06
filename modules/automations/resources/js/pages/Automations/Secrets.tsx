@@ -33,7 +33,7 @@ export default function Secrets({ secrets }: { secrets: Secret[] }) {
                                 <Cell>{formatDateTime(secret.updated_at)}</Cell>
                                 <Cell className="text-right">
                                     <Button
-                                        variant="secondary"
+                                        variant="outline"
                                         onClick={() => router.delete(`/settings/automation-secrets/${secret.id}`)}
                                     >
                                         Delete
@@ -59,7 +59,7 @@ export default function Secrets({ secrets }: { secrets: Secret[] }) {
                                 <Button type="submit" disabled={processing}>
                                     Save secret
                                 </Button>
-                                <p className="text-xs text-stone-500">
+                                <p className="text-xs text-muted-foreground">
                                     Scripts use it as <code>secret: "name"</code> in http.fetch, or{' '}
                                     <code>{'{{secret:name}}'}</code> in a header.
                                 </p>

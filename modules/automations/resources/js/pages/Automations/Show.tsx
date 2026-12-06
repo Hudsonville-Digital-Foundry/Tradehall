@@ -39,20 +39,20 @@ export default function AutomationShow({
                 actions={
                     <>
                         {automation.status === 'active' ? (
-                            <Button variant="secondary" onClick={() => setStatus('paused')}>
+                            <Button variant="outline" onClick={() => setStatus('paused')}>
                                 Pause
                             </Button>
                         ) : (
                             <Button onClick={() => setStatus('active')}>Resume</Button>
                         )}
-                        <ButtonLink variant="secondary" href={`${path}/edit`}>
+                        <ButtonLink variant="outline" href={`${path}/edit`}>
                             Edit
                         </ButtonLink>
                     </>
                 }
             />
             {automation.paused_reason && (
-                <p className="mb-6 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                <p className="mb-6 rounded-lg bg-warning/10 px-4 py-3 text-sm text-foreground">
                     {automation.paused_reason}
                 </p>
             )}
@@ -60,7 +60,7 @@ export default function AutomationShow({
                 <div className="space-y-6 lg:col-span-2">
                     {live && (
                         <Panel title={`Version ${live.number} is live`}>
-                            {live.summary && <p className="mb-3 text-sm text-stone-700">{live.summary}</p>}
+                            {live.summary && <p className="mb-3 text-sm text-foreground">{live.summary}</p>}
                             <pre className={`${codeClass} overflow-x-auto`}>{live.code}</pre>
                         </Panel>
                     )}
@@ -70,7 +70,7 @@ export default function AutomationShow({
                                 <tr key={run.id}>
                                     <Cell>
                                         <Link
-                                            className="text-amber-800 hover:underline"
+                                            className="text-primary hover:underline"
                                             href={`/automation-runs/${run.id}`}
                                         >
                                             #{run.id}
@@ -94,7 +94,7 @@ export default function AutomationShow({
                                     <Cell>
                                         {version.number}
                                         {version.source === 'drafted' && (
-                                            <span className="text-stone-500"> (drafted)</span>
+                                            <span className="text-muted-foreground"> (drafted)</span>
                                         )}
                                     </Cell>
                                     <Cell>{version.creator?.name ?? 'Unknown'}</Cell>
@@ -104,7 +104,7 @@ export default function AutomationShow({
                                             <Badge tone="good">Live</Badge>
                                         ) : (
                                             <Button
-                                                variant="secondary"
+                                                variant="outline"
                                                 onClick={() =>
                                                     router.put(`${path}/live-version`, { version_id: version.id })
                                                 }
@@ -144,14 +144,14 @@ export default function AutomationShow({
                                             </select>
                                         </Field>
                                     ) : (
-                                        <p className="text-sm text-stone-600">
+                                        <p className="text-sm text-muted-foreground">
                                             Nothing has happened yet, so it replays the event's example.
                                         </p>
                                     )}
-                                    <Button type="submit" variant="secondary" disabled={processing}>
+                                    <Button type="submit" variant="outline" disabled={processing}>
                                         Test run
                                     </Button>
-                                    <p className="text-xs text-stone-500">
+                                    <p className="text-xs text-muted-foreground">
                                         Nothing is sent or changed. Tools that only read run for real.
                                     </p>
                                 </>
@@ -168,7 +168,7 @@ export default function AutomationShow({
                                         <Field label="What should change?" error={errors.prompt}>
                                             <textarea name="prompt" rows={3} className={inputClass} />
                                         </Field>
-                                        <Button type="submit" variant="secondary" disabled={processing}>
+                                        <Button type="submit" variant="outline" disabled={processing}>
                                             Draft a new version
                                         </Button>
                                     </>
@@ -185,7 +185,7 @@ export default function AutomationShow({
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
     return (
         <div>
-            <dt className="text-xs text-stone-500">{label}</dt>
+            <dt className="text-xs text-muted-foreground">{label}</dt>
             <dd>{children}</dd>
         </div>
     );
