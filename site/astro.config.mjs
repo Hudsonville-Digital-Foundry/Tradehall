@@ -1,0 +1,51 @@
+import starlight from '@astrojs/starlight';
+import { defineConfig } from 'astro/config';
+
+// The Pages workflow passes the address it publishes to. Locally the site serves from /.
+const site = process.env.SITE_URL || 'https://hudsonville-digital-foundry.github.io';
+const base = process.env.BASE_PATH || '/';
+
+const repo = 'https://github.com/Hudsonville-Digital-Foundry/Tradehall';
+
+export default defineConfig({
+    site,
+    base,
+    trailingSlash: 'always',
+    integrations: [
+        starlight({
+            title: 'Tradehall',
+            description:
+                'A source available portal for service businesses: clients, invoicing, support, proposals, and projects, on your own server.',
+            logo: { src: './src/assets/mark.svg', replacesTitle: false },
+            favicon: '/favicon.svg',
+            social: [{ icon: 'github', label: 'GitHub', href: repo }],
+            customCss: ['@fontsource-variable/instrument-sans', './src/styles/docs.css'],
+            sidebar: [
+                {
+                    label: 'Start here',
+                    items: [
+                        { label: 'Introduction', slug: 'docs' },
+                        'docs/running-locally',
+                        'docs/deploying',
+                        'docs/license',
+                    ],
+                },
+                {
+                    label: 'Using Tradehall',
+                    items: [
+                        'docs/stripe',
+                        'docs/email-to-ticket',
+                        'docs/proposals-and-contracts',
+                        'docs/automations',
+                        'docs/ai-and-mcp',
+                        'docs/two-factor',
+                    ],
+                },
+                {
+                    label: 'Developers',
+                    items: ['docs/modules', 'docs/releasing'],
+                },
+            ],
+        }),
+    ],
+});
