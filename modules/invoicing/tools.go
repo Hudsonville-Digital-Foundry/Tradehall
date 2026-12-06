@@ -77,6 +77,7 @@ func allTools() []tools.Tool {
 			},
 			Permission: manageInvoices, Effect: tools.Write, Run: createTool,
 		},
+		importToolDefinition(),
 		{
 			Name: "invoicing_record_payment", Module: "invoicing", Title: "Record a payment",
 			Description: "Mark an invoice paid in full, for a payment received outside Tradehall such as a check. " +
