@@ -20,6 +20,7 @@ import (
 
 	"tradehall/core"
 	"tradehall/core/catalog"
+	"tradehall/core/fields"
 	"tradehall/core/models"
 )
 
@@ -44,7 +45,7 @@ func recordEvent(ctx context.Context, e catalog.Event) error {
 }
 
 func startAutomations(ctx context.Context, e catalog.Event) error {
-	payload, err := payloadOf(ctx, e.Key, e.ClientID, e.Data, date.Now(ctx))
+	payload, err := payloadOf(ctx, e.Key, e.ClientID, e.Data, date.Now(ctx), true)
 	if err != nil {
 		return err
 	}
@@ -105,8 +106,9 @@ func start(ctx context.Context, automation Automation, e *Event) (Run, error) {
 	return run, err
 }
 
-// payloadOf is the event a script receives: the published data, its key and time, and its client.
-func payloadOf(ctx context.Context, key string, clientID *int64, data map[string]any, at time.Time) (jsontext.Value, error) {
+// payloadOf is the event a script receives: the published data, its key and time, and its client,
+// with each record's custom fields. An example payload keeps the example's own fields.
+func payloadOf(ctx context.Context, key string, clientID *int64, data map[string]any, at time.Time, live bool) (jsontext.Value, error) {
 	payload := map[string]any{}
 	for name, value := range data {
 		payload[name] = value
@@ -124,6 +126,11 @@ func payloadOf(ctx context.Context, key string, clientID *int64, data map[string
 			if err == nil {
 				payload["client"] = map[string]any{"id": client.ID, "name": client.Name, "email": client.Email, "phone": client.Phone}
 			}
+		}
+	}
+	if live {
+		if err := fields.Attach(ctx, payload); err != nil {
+			return nil, err
 		}
 	}
 
@@ -304,7 +311,7 @@ func samples(ctx context.Context, trigger string, most int) ([]Event, []string, 
 	}
 
 	if len(recent) == 0 {
-		payload, err := payloadOf(ctx, trigger, nil, kind.Example, date.Now(ctx))
+		payload, err := payloadOf(ctx, trigger, nil, kind.Example, date.Now(ctx), false)
 		if err != nil {
 			return nil, nil, err
 		}

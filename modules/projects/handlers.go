@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/web"
 
 	"tradehall/core/access"
+	"tradehall/core/fields"
 	"tradehall/core/models"
 )
 
@@ -83,7 +84,16 @@ func index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	projects, err := model.Query[Project]().With("client").OrderBy("status").OrderByDesc("id").Get(r)
+	list := fields.ListFrom(r.URL.Query())
+	query, err := fields.Apply(r, model.Query[Project]().With("client"), "project", list)
+	if err != nil {
+		return web.Fail(err)
+	}
+	projects, err := query.OrderBy("status").OrderByDesc("id").Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	customFields, err := fields.ListPageFor(r, "project", list, fields.IDs(projects, func(p Project) int64 { return p.ID }))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -92,7 +102,11 @@ func index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return inertia.Render("Projects/Index", inertia.Props{"projects": projects, "can_manage": canManage})
+	return inertia.Render("Projects/Index", inertia.Props{
+		"projects":      projects,
+		"custom_fields": customFields,
+		"can_manage":    canManage,
+	})
 }
 
 func create(r *web.Request) *web.Response {
@@ -160,15 +174,20 @@ func show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	customFields, err := fields.PanelFor(r, user, "project", project.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
 
 	return inertia.Render("Projects/Show", inertia.Props{
-		"project":    project,
-		"client":     client,
-		"tasks":      tasks,
-		"milestones": milestones,
-		"staff":      staff,
-		"today":      date.Of(date.Now(r)),
-		"can_manage": canManage,
+		"project":       project,
+		"client":        client,
+		"tasks":         tasks,
+		"milestones":    milestones,
+		"staff":         staff,
+		"today":         date.Of(date.Now(r)),
+		"can_manage":    canManage,
+		"custom_fields": customFields,
 	})
 }
 
@@ -340,5 +359,15 @@ func portalShow(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return inertia.Render("Projects/Portal/Show", inertia.Props{"project": project, "tasks": tasks, "milestones": milestones})
+	customFields, err := fields.PortalPanelFor(r, "project", project.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("Projects/Portal/Show", inertia.Props{
+		"project":       project,
+		"tasks":         tasks,
+		"milestones":    milestones,
+		"custom_fields": customFields,
+	})
 }

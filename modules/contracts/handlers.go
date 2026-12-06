@@ -14,6 +14,7 @@ import (
 
 	"tradehall/core/access"
 	"tradehall/core/branding"
+	"tradehall/core/fields"
 	"tradehall/core/markdown"
 	"tradehall/core/models"
 )
@@ -56,11 +57,20 @@ func index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	contracts := model.Query[Contract]().With("client").OrderByDesc("id")
+	filters := fields.ListFrom(r.URL.Query())
+	contracts, err := fields.Apply(r, model.Query[Contract]().With("client"), "contract", filters)
+	if err != nil {
+		return web.Fail(err)
+	}
+	contracts = contracts.OrderByDesc("id")
 	if query.Client != nil {
 		contracts = contracts.WhereEq("client_id", *query.Client)
 	}
 	list, err := contracts.Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	customFields, err := fields.ListPageFor(r, "contract", filters, fields.IDs(list, func(c Contract) int64 { return c.ID }))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -69,7 +79,11 @@ func index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return inertia.Render("Contracts/Index", inertia.Props{"contracts": list, "can_manage": canManage})
+	return inertia.Render("Contracts/Index", inertia.Props{
+		"contracts":     list,
+		"custom_fields": customFields,
+		"can_manage":    canManage,
+	})
 }
 
 func formProps(r *web.Request) (inertia.Props, error) {
@@ -146,13 +160,18 @@ func show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	customFields, err := fields.PanelFor(r, user, "contract", contract.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
 
 	return inertia.Render("Contracts/Show", inertia.Props{
-		"contract":   contract,
-		"body_html":  markdown.HTML(contract.Body),
-		"sent_by":    sender,
-		"intact":     contract.Intact(),
-		"can_manage": canManage,
+		"contract":      contract,
+		"body_html":     markdown.HTML(contract.Body),
+		"sent_by":       sender,
+		"intact":        contract.Intact(),
+		"can_manage":    canManage,
+		"custom_fields": customFields,
 	})
 }
 
@@ -220,6 +239,9 @@ func destroy(r *web.Request) *web.Response {
 		return conflict("Only a draft can be deleted. Withdraw a sent contract instead.")
 	}
 	if err := model.Delete(r, &contract); err != nil {
+		return web.Fail(err)
+	}
+	if err := fields.Forget(r, "contract", contract.ID); err != nil {
 		return web.Fail(err)
 	}
 

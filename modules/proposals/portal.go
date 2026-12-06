@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
+	"tradehall/core/fields"
 	"tradehall/core/markdown"
 	"tradehall/core/models"
 	"tradehall/modules/contracts"
@@ -72,6 +73,10 @@ func portalShow(r *web.Request) *web.Response {
 	if contract != nil {
 		contractHTML = markdown.HTML(contract.Body)
 	}
+	customFields, err := fields.PortalPanelFor(r, "proposal", proposal.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
 
 	return inertia.Render("Proposals/Portal/Show", inertia.Props{
 		"proposal":      proposal,
@@ -82,6 +87,7 @@ func portalShow(r *web.Request) *web.Response {
 		"can_answer":    proposal.CanBeAnswered(date.Today(r)),
 		"signer":        models.CurrentUser(r).Name,
 		"today":         date.Today(r),
+		"custom_fields": customFields,
 	})
 }
 

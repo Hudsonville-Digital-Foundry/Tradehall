@@ -12,6 +12,7 @@ import (
 
 	"tradehall/core/catalog"
 	"tradehall/core/dashboard"
+	"tradehall/core/fields"
 	"tradehall/core/models"
 	"tradehall/core/runs"
 	"tradehall/core/signals"
@@ -37,8 +38,15 @@ func Install(modules ...Module) []laravel.Package {
 }
 
 func (r *Registry) Register(app *laravel.Registrar) error {
+	entities := coreEntities()
+	for _, module := range r.modules {
+		entities = append(entities, module.CustomFields()...)
+	}
+
 	app.Services(r)
+	app.Services(fields.NewRegistry(entities))
 	app.Migrations(migrations...)
+	app.Listeners(laravel.Listen(publishFieldChanges))
 
 	return nil
 }
@@ -113,7 +121,7 @@ func (r *Registry) NavigationFor(ctx context.Context, user *models.User) ([]NavI
 
 // Tools are every tool from core and the installed modules.
 func (r *Registry) Tools() []tools.Tool {
-	all := coreTools()
+	all := append(coreTools(), fieldTools()...)
 	for _, module := range r.modules {
 		all = append(all, module.Tools()...)
 	}

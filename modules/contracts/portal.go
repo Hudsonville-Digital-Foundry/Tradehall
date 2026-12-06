@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"tradehall/core/fields"
 	"tradehall/core/markdown"
 	"tradehall/core/models"
 )
@@ -79,11 +80,16 @@ func portalShow(r *web.Request) *web.Response {
 	if err := MarkViewed(r, &contract); err != nil {
 		return web.Fail(err)
 	}
+	customFields, err := fields.PortalPanelFor(r, "contract", contract.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
 
 	return inertia.Render("Contracts/Portal/Show", inertia.Props{
-		"contract":  contract,
-		"body_html": markdown.HTML(contract.Body),
-		"signer":    models.CurrentUser(r).Name,
+		"contract":      contract,
+		"body_html":     markdown.HTML(contract.Body),
+		"signer":        models.CurrentUser(r).Name,
+		"custom_fields": customFields,
 	})
 }
 

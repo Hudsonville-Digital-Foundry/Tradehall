@@ -1,0 +1,109 @@
+package clientexports
+
+import (
+	"encoding/csv"
+	"fmt"
+	"io"
+	"strconv"
+	"strings"
+	"time"
+
+	"go.laravel.com/model"
+	"go.laravel.com/web"
+
+	"tradehall/core/access"
+	"tradehall/core/fields"
+	"tradehall/core/models"
+)
+
+// Show downloads the clients list as CSV, with a column for each custom field. It takes the
+// list page's filters and sort, so it exports what the page shows.
+func Show(r *web.Request) *web.Response {
+	if err := access.Authorize(r, models.CurrentUser(r), "clients.view"); err != nil {
+		return web.Fail(err)
+	}
+
+	list := fields.ListFrom(r.URL.Query())
+	query, err := fields.Apply(r, model.Query[models.Client](), "client", list)
+	if err != nil {
+		return web.Fail(err)
+	}
+	clients, err := query.OrderBy("name").Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	ids := []int64{}
+	for _, client := range clients {
+		ids = append(ids, client.ID)
+	}
+	page, err := fields.ListPageFor(r, "client", list, ids)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	name := fmt.Sprintf("clients-%s.csv", time.Now().Format(time.DateOnly))
+
+	return web.StreamDownload(name, func(w io.Writer) error {
+		out := csv.NewWriter(w)
+		header := []string{"ID", "Name", "Email", "Phone", "Notes", "Added"}
+		for _, field := range page.Fields {
+			header = append(header, field.Label)
+		}
+		if err := out.Write(header); err != nil {
+			return err
+		}
+
+		for _, client := range clients {
+			row := []string{
+				fmt.Sprint(client.ID), client.Name, text(client.Email), text(client.Phone), text(client.Notes),
+				client.CreatedAt.Format(time.DateOnly),
+			}
+			for _, field := range page.Fields {
+				row = append(row, cell(field, page.Values[client.ID][field.Key]))
+			}
+			if err := out.Write(row); err != nil {
+				return err
+			}
+		}
+		out.Flush()
+
+		return out.Error()
+	})
+}
+
+func text(value *string) string {
+	if value == nil {
+		return ""
+	}
+
+	return *value
+}
+
+func cell(field fields.Definition, value any) string {
+	switch v := value.(type) {
+	case nil:
+		return ""
+	case bool:
+		if v {
+			return "Yes"
+		}
+		return "No"
+	case []any:
+		parts := []string{}
+		for _, part := range v {
+			parts = append(parts, fmt.Sprint(part))
+		}
+		return strings.Join(parts, "; ")
+	case float64:
+		if field.Type == fields.User {
+			for _, choice := range field.Choices {
+				if choice.Value == strconv.FormatInt(int64(v), 10) {
+					return choice.Label
+				}
+			}
+		}
+		return strconv.FormatFloat(v, 'f', -1, 64)
+	}
+
+	return fmt.Sprint(value)
+}

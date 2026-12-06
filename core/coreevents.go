@@ -2,10 +2,13 @@ package core
 
 import (
 	"context"
+	"fmt"
 
+	"go.laravel.com/db"
 	"go.laravel.com/model"
 
 	"tradehall/core/catalog"
+	"tradehall/core/fields"
 	"tradehall/core/models"
 )
 
@@ -28,20 +31,68 @@ func coreEvents() []catalog.Kind {
 				"contact": map[string]any{"id": 12, "name": "Dana Whitfield", "email": "dana@lakeshore.test"},
 			},
 		},
+		{
+			Key:    "core.custom_fields_changed",
+			Module: "core",
+			Label:  "Custom field changed",
+			Description: "Someone changed custom field values on a client or another record. entity names the record " +
+				"type, the record is under that name with its custom_fields, and changes holds each changed field's " +
+				"from and to.",
+			Example: map[string]any{
+				"entity": "client",
+				"client": exampleClient(),
+				"changes": map[string]any{
+					"lead_stage": map[string]any{"from": "Contacted", "to": "Proposal sent"},
+				},
+			},
+		},
 	}
 }
 
 func exampleClient() map[string]any {
 	return map[string]any{
 		"id": 7, "name": "Lakeshore Insurance Agency", "email": "office@lakeshore.test", "phone": "616-555-0142",
+		"custom_fields": map[string]any{"lead_stage": "Proposal sent", "referral_source": "Chamber of commerce"},
 	}
 }
 
-// CreateClient adds a client and announces it.
-func CreateClient(ctx context.Context, client *models.Client) error {
+// CreateClient adds a client with its custom field values, cleaned by fields.Validate, and
+// announces it.
+func CreateClient(ctx context.Context, client *models.Client, values fields.Values) error {
 	if err := model.Create(ctx, client); err != nil {
+		return err
+	}
+	if err := fields.SaveNew(ctx, "client", client.ID, values); err != nil {
 		return err
 	}
 
 	return catalog.Publish(ctx, "core.client_created", &client.ID, map[string]any{"client": client})
+}
+
+func coreEntities() []fields.Entity {
+	return []fields.Entity{{
+		Key: "client", Label: "Clients", Module: "core", Table: "clients",
+		ViewPermission: "clients.view", EditPermission: "clients.manage", Portal: true,
+		Find: fields.FindModel(func(client models.Client) *int64 { return &client.ID }),
+	}}
+}
+
+func publishFieldChanges(ctx context.Context, changed fields.Changed) error {
+	entity, ok := fields.From(ctx).Entity(changed.Entity)
+	if !ok {
+		return nil
+	}
+	record, err := entity.Find(ctx, changed.RecordID)
+	if db.IsNotFound(err) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("custom fields: finding %s %d: %w", changed.Entity, changed.RecordID, err)
+	}
+
+	return catalog.Publish(ctx, "core.custom_fields_changed", record.ClientID, map[string]any{
+		"entity":   entity.Key,
+		entity.Key: record.Data,
+		"changes":  changed.Changes,
+	})
 }

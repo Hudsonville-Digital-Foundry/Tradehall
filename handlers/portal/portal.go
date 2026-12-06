@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/web"
 
 	"tradehall/core/activity"
+	"tradehall/core/fields"
 	"tradehall/core/models"
 )
 
@@ -26,5 +27,14 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return inertia.Render("Portal/Home", inertia.Props{"client": client, "activities": activities})
+	customFields, err := fields.PortalPanelFor(r, "client", client.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("Portal/Home", inertia.Props{
+		"client":        client,
+		"activities":    activities,
+		"custom_fields": customFields,
+	})
 }

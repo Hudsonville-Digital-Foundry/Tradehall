@@ -17,6 +17,7 @@ import (
 
 	"tradehall/core"
 	"tradehall/core/dashboard"
+	"tradehall/core/fields"
 	"tradehall/core/tools"
 	"tradehall/modules/invoicing"
 )
@@ -90,6 +91,14 @@ func (*Projects) ClientTabs() []core.ClientTab {
 
 func (*Projects) Dashboard() []dashboard.Source {
 	return []dashboard.Source{{Order: 30, Permission: viewProjects, Load: loadDashboard}}
+}
+
+func (*Projects) CustomFields() []fields.Entity {
+	return []fields.Entity{{
+		Key: "project", Label: "Projects", Module: "projects", Table: "projects",
+		ViewPermission: viewProjects, EditPermission: manageProjects, Portal: true,
+		Find: fields.FindModel(func(project Project) *int64 { return &project.ClientID }),
+	}}
 }
 
 func (*Projects) Tools() []tools.Tool {
