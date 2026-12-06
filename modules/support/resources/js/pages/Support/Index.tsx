@@ -1,16 +1,33 @@
 import { Link } from '@inertiajs/react';
 
-import { Cell, PageHeader, Panel, Table } from '@/components/ui';
+import { ButtonLink, Cell, PageHeader, Panel, Table } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDateTime } from '@/lib/format';
 
 import { PriorityBadge } from './Badges';
 import { type Status, type Ticket, statusLabels } from './types';
 
-export default function TicketsIndex({ tickets, status }: { tickets: Ticket[]; status: Status }) {
+export default function TicketsIndex({
+    tickets,
+    status,
+    inbound_email,
+}: {
+    tickets: Ticket[];
+    status: Status;
+    inbound_email: boolean;
+}) {
     return (
         <AppLayout title="Tickets">
-            <PageHeader title="Tickets" />
+            <PageHeader
+                title="Tickets"
+                actions={
+                    inbound_email && (
+                        <ButtonLink href="/support/inbound-email" variant="secondary">
+                            Email log
+                        </ButtonLink>
+                    )
+                }
+            />
             <nav className="mb-4 flex gap-2">
                 {(Object.keys(statusLabels) as Status[]).map((key) => (
                     <Link
