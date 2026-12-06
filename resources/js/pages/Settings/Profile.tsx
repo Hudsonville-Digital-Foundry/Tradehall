@@ -40,7 +40,7 @@ export default function Profile({ profile }: { profile: { name: string; email: s
                                         autoComplete="current-password"
                                         className={inputClass}
                                     />
-                                    <span className="mt-1 block text-xs text-stone-500">
+                                    <span className="mt-1 block text-xs text-muted-foreground">
                                         You log in with your email, so changing it needs your password.
                                     </span>
                                 </Field>

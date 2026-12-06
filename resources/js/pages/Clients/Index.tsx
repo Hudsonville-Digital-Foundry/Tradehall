@@ -18,7 +18,7 @@ export default function ClientsIndex({ clients, can_create }: { clients: Client[
                             <Cell>
                                 <Link
                                     href={`/clients/${client.id}`}
-                                    className="font-medium text-amber-800 hover:underline"
+                                    className="font-medium text-primary hover:underline"
                                 >
                                     {client.name}
                                 </Link>

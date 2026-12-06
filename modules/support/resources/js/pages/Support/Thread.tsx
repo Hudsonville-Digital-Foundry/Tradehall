@@ -8,18 +8,18 @@ export default function Thread({ replies }: { replies: Reply[] }) {
             {replies.map((reply) => (
                 <li
                     key={reply.id}
-                    className={`rounded-lg border p-4 ${reply.internal ? 'border-amber-200 bg-amber-50' : reply.user.client_id ? 'border-stone-200 bg-white' : 'border-sky-100 bg-sky-50'}`}
+                    className={`rounded-lg border p-4 ${reply.internal ? 'border-warning/30 bg-warning/10' : reply.user.client_id ? 'border-border bg-card' : 'border-info/20 bg-info/10'}`}
                 >
                     <div className="mb-2 flex items-baseline justify-between text-sm">
                         <span className="font-medium">
                             {reply.user.name}
                             {reply.internal && (
-                                <span className="ml-2 text-xs font-normal text-amber-800">Internal note</span>
+                                <span className="ml-2 text-xs font-normal text-primary">Internal note</span>
                             )}
                         </span>
-                        <span className="text-xs text-stone-500">{formatDateTime(reply.created_at)}</span>
+                        <span className="text-xs text-muted-foreground">{formatDateTime(reply.created_at)}</span>
                     </div>
-                    <p className="text-sm whitespace-pre-line text-stone-800">{reply.body}</p>
+                    <p className="text-sm whitespace-pre-line text-foreground">{reply.body}</p>
                 </li>
             ))}
         </ol>

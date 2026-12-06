@@ -18,7 +18,10 @@ const (
 	Users      = "users.manage"
 	Roles      = "roles.manage"
 	Branding   = "branding.manage"
-	Updates    = "system.updates"
+	// BrandingCode adds HTML and scripts every visitor runs, staff included, so it is as powerful
+	// as holding every permission.
+	BrandingCode = "branding.code"
+	Updates      = "system.updates"
 )
 
 // Authorize fails with a 403 unless the user holds the permission.

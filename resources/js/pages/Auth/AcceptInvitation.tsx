@@ -16,10 +16,10 @@ export default function AcceptInvitation({
     if (!invitee) {
         return (
             <AuthCard title="Invitation expired" heading="This invitation has expired">
-                <p className="text-sm text-stone-600">
+                <p className="text-sm text-muted-foreground">
                     Invitations work for 7 days and only once. Ask whoever invited you to send a new one.
                 </p>
-                <Link href="/login" className="mt-4 block text-sm text-stone-900 underline">
+                <Link href="/login" className="mt-4 block text-sm text-foreground underline">
                     Go to log in
                 </Link>
             </AuthCard>
@@ -32,14 +32,14 @@ export default function AcceptInvitation({
                 {({ errors, processing }) => (
                     <>
                         <input type="hidden" name="token" value={token} />
-                        {errors.token && <p className="text-sm text-red-700">{errors.token}</p>}
+                        {errors.token && <p className="text-sm text-destructive">{errors.token}</p>}
                         <Field label="Email">
                             <input
                                 type="email"
                                 value={invitee.email}
                                 readOnly
                                 autoComplete="username"
-                                className={`${inputClass} bg-stone-50`}
+                                className={`${inputClass} bg-muted`}
                             />
                         </Field>
                         <Field label="Choose a password" error={errors.password}>

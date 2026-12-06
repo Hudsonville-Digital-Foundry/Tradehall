@@ -23,7 +23,7 @@ export default function TicketsShow({ ticket, client, replies, staff, can_manage
             <PageHeader
                 title={ticket.subject}
                 description={
-                    <Link href={`/clients/${client.id}/tickets`} className="text-amber-800 hover:underline">
+                    <Link href={`/clients/${client.id}/tickets`} className="text-primary hover:underline">
                         {client.name}
                     </Link>
                 }
@@ -51,7 +51,7 @@ export default function TicketsShow({ ticket, client, replies, staff, can_manage
                                             <textarea name="body" rows={5} className={inputClass} />
                                         </Field>
                                         <div className="flex items-center justify-between">
-                                            <label className="flex items-center gap-2 text-sm text-stone-600">
+                                            <label className="flex items-center gap-2 text-sm text-muted-foreground">
                                                 <input type="checkbox" name="internal" value="true" /> Internal note
                                                 (staff only)
                                             </label>
@@ -102,7 +102,7 @@ export default function TicketsShow({ ticket, client, replies, staff, can_manage
                                             ))}
                                         </select>
                                     </Field>
-                                    <Button type="submit" variant="secondary" disabled={processing} className="w-full">
+                                    <Button type="submit" variant="outline" disabled={processing} className="w-full">
                                         Save
                                     </Button>
                                 </>

@@ -7,11 +7,11 @@ export default function Setup() {
     const { name } = usePage<SharedProps>().props;
 
     return (
-        <div className="flex min-h-screen items-center justify-center bg-stone-100 px-4">
+        <div className="flex min-h-screen items-center justify-center bg-muted px-4">
             <Head title="Set up" />
-            <div className="w-full max-w-sm rounded-lg border border-stone-200 bg-white p-8 shadow-sm">
-                <h1 className="mb-2 text-xl font-semibold text-stone-900">Set up {name}</h1>
-                <p className="mb-6 text-sm text-stone-600">
+            <div className="w-full max-w-sm rounded-lg border border-border bg-card p-8 shadow-sm">
+                <h1 className="mb-2 text-xl font-semibold text-foreground">Set up {name}</h1>
+                <p className="mb-6 text-sm text-muted-foreground">
                     Create the owner account. The setup token is in the server log.
                 </p>
                 <Form action="/setup" method="post" className="space-y-4">

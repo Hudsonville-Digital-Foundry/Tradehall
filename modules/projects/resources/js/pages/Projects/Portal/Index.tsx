@@ -18,7 +18,7 @@ export default function PortalProjects({ projects }: { projects: Project[] }) {
                             <Cell>
                                 <Link
                                     href={`/portal/projects/${project.id}`}
-                                    className="font-medium text-amber-800 hover:underline"
+                                    className="font-medium text-primary hover:underline"
                                 >
                                     {project.name}
                                 </Link>

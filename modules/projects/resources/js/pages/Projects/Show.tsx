@@ -38,7 +38,7 @@ export default function ProjectsShow({ project, client, tasks, milestones, staff
                         <ProjectBadge project={project} />
                         {can_manage && (
                             <Button
-                                variant="secondary"
+                                variant="outline"
                                 onClick={() =>
                                     router.patch(`/projects/${project.id}`, {
                                         status: project.status === 'active' ? 'completed' : 'active',
@@ -53,7 +53,9 @@ export default function ProjectsShow({ project, client, tasks, milestones, staff
             />
 
             {project.description && (
-                <p className="mb-6 max-w-3xl text-sm whitespace-pre-line text-stone-600">{project.description}</p>
+                <p className="mb-6 max-w-3xl text-sm whitespace-pre-line text-muted-foreground">
+                    {project.description}
+                </p>
             )}
 
             <div className="grid gap-4 md:grid-cols-3">
@@ -64,9 +66,9 @@ export default function ProjectsShow({ project, client, tasks, milestones, staff
                         <Panel key={column.status} title={`${column.label} (${columnTasks.length})`}>
                             <ul className="space-y-2">
                                 {columnTasks.map((task) => (
-                                    <li key={task.id} className="rounded-md border border-stone-200 p-3 text-sm">
+                                    <li key={task.id} className="rounded-md border border-border p-3 text-sm">
                                         <div className="font-medium">{task.title}</div>
-                                        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-stone-500">
+                                        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                                             {task.assignee && <span>{task.assignee.name}</span>}
                                             {task.due_on && <span>Due {formatDate(task.due_on)}</span>}
                                             {!task.visible_to_client && <Badge>Internal</Badge>}
@@ -79,7 +81,7 @@ export default function ProjectsShow({ project, client, tasks, milestones, staff
                                                         <button
                                                             key={other.status}
                                                             type="button"
-                                                            className="rounded-md border border-stone-200 px-2.5 py-1.5 text-xs font-medium text-amber-800 hover:bg-amber-50 sm:border-0 sm:p-0 sm:hover:bg-transparent sm:hover:underline"
+                                                            className="rounded-md border border-border px-2.5 py-1.5 text-xs font-medium text-primary hover:bg-accent sm:border-0 sm:p-0 sm:hover:bg-transparent sm:hover:underline"
                                                             onClick={() => moveTask(task, other.status)}
                                                         >
                                                             → {other.label}
@@ -89,7 +91,9 @@ export default function ProjectsShow({ project, client, tasks, milestones, staff
                                         )}
                                     </li>
                                 ))}
-                                {columnTasks.length === 0 && <li className="text-sm text-stone-400">Nothing here.</li>}
+                                {columnTasks.length === 0 && (
+                                    <li className="text-sm text-muted-foreground">Nothing here.</li>
+                                )}
                             </ul>
                         </Panel>
                     );
@@ -124,7 +128,7 @@ export default function ProjectsShow({ project, client, tasks, milestones, staff
                                     <Field label="Due" error={errors.due_on}>
                                         <input type="date" name="due_on" className={inputClass} />
                                     </Field>
-                                    <label className="flex items-center gap-2 pb-2 text-sm text-stone-700">
+                                    <label className="flex items-center gap-2 pb-2 text-sm text-foreground">
                                         <input type="checkbox" name="internal" value="true" /> Staff only
                                     </label>
                                     <Button type="submit" disabled={processing}>
@@ -155,7 +159,7 @@ export default function ProjectsShow({ project, client, tasks, milestones, staff
                                 <Cell className="text-right">
                                     {can_manage && !milestone.completed_at && (
                                         <Button
-                                            variant="secondary"
+                                            variant="outline"
                                             onClick={() =>
                                                 router.post(
                                                     `/milestones/${milestone.id}/completion`,
@@ -184,7 +188,7 @@ export default function ProjectsShow({ project, client, tasks, milestones, staff
                             method="post"
                             resetOnSuccess
                             options={{ preserveScroll: true }}
-                            className="mt-4 grid gap-3 border-t border-stone-100 pt-4 md:grid-cols-[1fr_9rem_10rem_auto] md:items-end"
+                            className="mt-4 grid gap-3 border-t border-border pt-4 md:grid-cols-[1fr_9rem_10rem_auto] md:items-end"
                         >
                             {({ errors, processing }) => (
                                 <>

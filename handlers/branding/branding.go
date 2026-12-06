@@ -16,20 +16,20 @@ import (
 
 type BrandingForm struct {
 	Name          *string `json:"name"`
-	Color         *string `json:"color"`
 	SupportEmail  *string `json:"support_email"`
 	SupportPhone  *string `json:"support_phone"`
 	PortalWelcome *string `json:"portal_welcome"`
 	HidePoweredBy bool    `json:"hide_powered_by"`
+	EmailFooter   *string `json:"email_footer"`
 }
 
 func (f *BrandingForm) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Name, rule.Max(100)),
-		rule.Field(&f.Color, rule.HexColor),
 		rule.Field(&f.SupportEmail, rule.Email, rule.Max(255)),
 		rule.Field(&f.SupportPhone, rule.Max(50)),
 		rule.Field(&f.PortalWelcome, rule.Max(1000)),
+		rule.Field(&f.EmailFooter, rule.Max(500)),
 	)
 }
 
@@ -44,9 +44,8 @@ func Edit(r *web.Request) *web.Response {
 	}
 
 	return inertia.Render("Settings/Branding", inertia.Props{
-		"profile":       profile,
-		"default_name":  config.From(r).App.Name,
-		"default_color": corebranding.DefaultColor,
+		"profile":      profile,
+		"default_name": config.From(r).App.Name,
 	})
 }
 
@@ -68,15 +67,11 @@ func Update(r *web.Request) *web.Response {
 	if form.Name != nil {
 		profile.Name = strings.TrimSpace(*form.Name)
 	}
-	profile.Color = nil
-	if form.Color != nil {
-		color := strings.ToLower(*form.Color)
-		profile.Color = &color
-	}
 	profile.SupportEmail = form.SupportEmail
 	profile.SupportPhone = form.SupportPhone
 	profile.PortalWelcome = form.PortalWelcome
 	profile.HidePoweredBy = form.HidePoweredBy
+	profile.EmailFooter = form.EmailFooter
 
 	if err := corebranding.Save(r, profile); err != nil {
 		return web.Fail(err)

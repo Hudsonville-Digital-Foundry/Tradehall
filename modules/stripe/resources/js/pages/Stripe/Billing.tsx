@@ -23,7 +23,7 @@ export default function Billing({ configured, cards, autopay }: Props) {
             <AppLayout title="Billing">
                 <PageHeader title="Billing" />
                 <Panel>
-                    <p className="text-sm text-stone-600">Online payments aren't available yet.</p>
+                    <p className="text-sm text-muted-foreground">Online payments aren't available yet.</p>
                 </Panel>
             </AppLayout>
         );
@@ -36,7 +36,7 @@ export default function Billing({ configured, cards, autopay }: Props) {
                 <Panel
                     title="Saved cards"
                     actions={
-                        <Button variant="secondary" onClick={() => router.post('/portal/billing/cards')}>
+                        <Button variant="outline" onClick={() => router.post('/portal/billing/cards')}>
                             {cards.length > 0 ? 'Manage cards' : 'Add a card'}
                         </Button>
                     }
@@ -59,14 +59,14 @@ export default function Billing({ configured, cards, autopay }: Props) {
                     </Table>
                 </Panel>
                 <Panel title="Autopay" actions={autopay ? <Badge tone="good">On</Badge> : <Badge>Off</Badge>}>
-                    <p className="max-w-2xl text-sm text-stone-600">
+                    <p className="max-w-2xl text-sm text-muted-foreground">
                         With autopay on, each new invoice is charged to your most recently saved card on the day it's
                         issued. You still get every invoice by email, and you can turn autopay off at any time.
                     </p>
                     <div className="mt-4">
                         {autopay ? (
                             <Button
-                                variant="secondary"
+                                variant="outline"
                                 onClick={() => router.put('/portal/billing/autopay', { enabled: false })}
                             >
                                 Turn off autopay
@@ -80,7 +80,7 @@ export default function Billing({ configured, cards, autopay }: Props) {
                             </Button>
                         )}
                         {!autopay && cards.length === 0 && (
-                            <p className="mt-2 text-xs text-stone-500">Save a card first.</p>
+                            <p className="mt-2 text-xs text-muted-foreground">Save a card first.</p>
                         )}
                     </div>
                 </Panel>

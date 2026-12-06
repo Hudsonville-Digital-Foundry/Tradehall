@@ -9,14 +9,14 @@ export default function ForgotPassword() {
     return (
         <AuthCard title="Forgot password" heading="Reset your password">
             {typeof toast === 'string' ? (
-                <p className="rounded-md border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
+                <p className="rounded-md border border-success/30 bg-success/10 px-4 py-3 text-sm text-success">
                     {toast}
                 </p>
             ) : (
                 <Form action="/forgot-password" method="post" className="space-y-4">
                     {({ errors, processing }) => (
                         <>
-                            <p className="text-sm text-stone-600">
+                            <p className="text-sm text-muted-foreground">
                                 Enter your email and we'll send you a link to choose a new password.
                             </p>
                             <Field label="Email" error={errors.email}>
@@ -35,7 +35,7 @@ export default function ForgotPassword() {
                     )}
                 </Form>
             )}
-            <Link href="/login" className="mt-4 block text-center text-sm text-stone-600 underline">
+            <Link href="/login" className="mt-4 block text-center text-sm text-muted-foreground underline">
                 Back to log in
             </Link>
         </AuthCard>

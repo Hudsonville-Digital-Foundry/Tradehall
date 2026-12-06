@@ -25,7 +25,7 @@ export default function LineEditor({ lines, errors, onChange }: Props) {
 
     return (
         <div className="space-y-2">
-            <div className="hidden grid-cols-[1fr_6rem_8rem_2rem] gap-2 text-xs font-medium tracking-wide text-stone-500 uppercase sm:grid">
+            <div className="hidden grid-cols-[1fr_6rem_8rem_2rem] gap-2 text-xs font-medium tracking-wide text-muted-foreground uppercase sm:grid">
                 <span>Description</span>
                 <span>Qty</span>
                 <span>Price</span>
@@ -33,7 +33,7 @@ export default function LineEditor({ lines, errors, onChange }: Props) {
             {lines.map((line, index) => (
                 <div
                     key={index}
-                    className="grid grid-cols-[5rem_1fr_2.5rem] items-start gap-2 border-b border-stone-100 pb-3 sm:grid-cols-[1fr_6rem_8rem_2rem] sm:border-0 sm:pb-0"
+                    className="grid grid-cols-[5rem_1fr_2.5rem] items-start gap-2 border-b border-border pb-3 sm:grid-cols-[1fr_6rem_8rem_2rem] sm:border-0 sm:pb-0"
                 >
                     <div className="col-span-3 sm:col-span-1">
                         <Field label="" error={errors[`lines.${index}.description`]}>
@@ -69,7 +69,7 @@ export default function LineEditor({ lines, errors, onChange }: Props) {
                     <button
                         type="button"
                         aria-label="Remove line"
-                        className="h-10 text-xl text-stone-400 hover:text-red-700 disabled:invisible sm:mt-1 sm:h-auto"
+                        className="h-10 text-xl text-muted-foreground hover:text-destructive disabled:invisible sm:mt-1 sm:h-auto"
                         disabled={lines.length === 1}
                         onClick={() => onChange(lines.filter((_, i) => i !== index))}
                     >
@@ -77,8 +77,8 @@ export default function LineEditor({ lines, errors, onChange }: Props) {
                     </button>
                 </div>
             ))}
-            {errors.lines && <p className="text-sm text-red-700">{errors.lines}</p>}
-            <Button type="button" variant="secondary" onClick={() => onChange([...lines, { ...blankLine }])}>
+            {errors.lines && <p className="text-sm text-destructive">{errors.lines}</p>}
+            <Button type="button" variant="outline" onClick={() => onChange([...lines, { ...blankLine }])}>
                 Add line
             </Button>
         </div>

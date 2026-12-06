@@ -25,25 +25,25 @@ export default function SettingsIndex() {
 
                     return (
                         <section key={group.key}>
-                            <h2 className="mb-2 text-xs font-semibold tracking-wide text-stone-500 uppercase">
+                            <h2 className="mb-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                                 {group.label}
                             </h2>
-                            <ul className="divide-y divide-stone-100 overflow-hidden rounded-lg border border-stone-200 bg-white sm:grid sm:grid-cols-2 sm:gap-px sm:divide-y-0 sm:bg-stone-200">
+                            <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card sm:grid sm:grid-cols-2 sm:gap-px sm:divide-y-0 sm:bg-border">
                                 {items.map((section) => (
-                                    <li key={section.href} className="bg-white">
+                                    <li key={section.href} className="bg-card">
                                         <Link
                                             href={section.href}
-                                            className="flex items-center justify-between gap-4 px-4 py-4 hover:bg-stone-50"
+                                            className="flex items-center justify-between gap-4 px-4 py-4 hover:bg-accent"
                                         >
                                             <span>
-                                                <span className="block text-sm font-medium text-stone-900">
+                                                <span className="block text-sm font-medium text-foreground">
                                                     {section.label}
                                                 </span>
-                                                <span className="mt-0.5 block text-sm text-stone-500">
+                                                <span className="mt-0.5 block text-sm text-muted-foreground">
                                                     {section.description}
                                                 </span>
                                             </span>
-                                            <span aria-hidden className="text-stone-400">
+                                            <span aria-hidden className="text-muted-foreground">
                                                 ›
                                             </span>
                                         </Link>
