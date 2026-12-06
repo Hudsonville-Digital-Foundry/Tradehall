@@ -668,7 +668,7 @@ func exampleEvent(ctx context.Context, key string) (Event, error) {
 	if !ok {
 		kind = catalog.Kind{Key: key}
 	}
-	payload, err := payloadOf(ctx, key, nil, kind.Example, date.Now(ctx))
+	payload, err := payloadOf(ctx, key, nil, kind.Example, date.Now(ctx), false)
 
 	return Event{Key: key, Payload: db.NewJSON(payload)}, err
 }

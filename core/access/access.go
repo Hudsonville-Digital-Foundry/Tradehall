@@ -28,6 +28,8 @@ const (
 	// Email covers how Tradehall sends email. The mail server's password can send as the
 	// business, so it's for owners.
 	Email = "system.email"
+	// CustomFields adds, changes, and removes the custom fields on every record type.
+	CustomFields = "custom_fields.manage"
 )
 
 // Authorize fails with a 403 unless the user holds the permission.

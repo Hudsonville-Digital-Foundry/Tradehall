@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/web"
 
 	"tradehall/core/access"
+	"tradehall/core/fields"
 	"tradehall/core/markdown"
 	"tradehall/core/models"
 	"tradehall/modules/contracts"
@@ -74,11 +75,20 @@ func index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	proposals := model.Query[Proposal]().With("client").OrderByDesc("id")
+	filters := fields.ListFrom(r.URL.Query())
+	proposals, err := fields.Apply(r, model.Query[Proposal]().With("client"), "proposal", filters)
+	if err != nil {
+		return web.Fail(err)
+	}
+	proposals = proposals.OrderByDesc("id")
 	if query.Client != nil {
 		proposals = proposals.WhereEq("client_id", *query.Client)
 	}
 	list, err := proposals.Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	customFields, err := fields.ListPageFor(r, "proposal", filters, fields.IDs(list, func(p Proposal) int64 { return p.ID }))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -87,7 +97,12 @@ func index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return inertia.Render("Proposals/Index", inertia.Props{"proposals": list, "can_manage": canManage, "today": date.Today(r)})
+	return inertia.Render("Proposals/Index", inertia.Props{
+		"proposals":     list,
+		"custom_fields": customFields,
+		"can_manage":    canManage,
+		"today":         date.Today(r),
+	})
 }
 
 func formProps(r *web.Request) (inertia.Props, error) {
@@ -238,14 +253,19 @@ func show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	customFields, err := fields.PanelFor(r, user, "proposal", proposal.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
 
 	return inertia.Render("Proposals/Show", inertia.Props{
-		"proposal":   proposal,
-		"lines":      lines,
-		"body_html":  markdown.HTML(proposal.Body),
-		"contract":   contract,
-		"can_manage": canManage,
-		"today":      date.Today(r),
+		"proposal":      proposal,
+		"lines":         lines,
+		"body_html":     markdown.HTML(proposal.Body),
+		"contract":      contract,
+		"can_manage":    canManage,
+		"today":         date.Today(r),
+		"custom_fields": customFields,
 	})
 }
 
@@ -261,6 +281,9 @@ func destroy(r *web.Request) *web.Response {
 		return conflict("Only a draft can be deleted. Withdraw a sent proposal instead.")
 	}
 	if err := model.Delete(r, &proposal); err != nil {
+		return web.Fail(err)
+	}
+	if err := fields.Forget(r, "proposal", proposal.ID); err != nil {
 		return web.Fail(err)
 	}
 

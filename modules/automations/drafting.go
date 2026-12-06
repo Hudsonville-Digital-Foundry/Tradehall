@@ -470,7 +470,7 @@ func approve(ctx context.Context, draft *Draft, by *models.User) (Automation, er
 
 // examplePayload is the catalog example as a script receives it, for the editor.
 func examplePayload(ctx context.Context, kind catalog.Kind) string {
-	payload, err := payloadOf(ctx, kind.Key, nil, kind.Example, date.Now(ctx))
+	payload, err := payloadOf(ctx, kind.Key, nil, kind.Example, date.Now(ctx), false)
 	if err != nil {
 		return "{}"
 	}

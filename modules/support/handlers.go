@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/web"
 
 	"tradehall/core/access"
+	"tradehall/core/fields"
 	"tradehall/core/models"
 )
 
@@ -89,13 +90,23 @@ func index(r *web.Request) *web.Response {
 		status = *filters.Status
 	}
 
-	tickets, err := model.Query[Ticket]().With("client").WhereEq("status", status).OrderByDesc("updated_at").OrderByDesc("id").Get(r)
+	list := fields.ListFrom(r.URL.Query())
+	query, err := fields.Apply(r, model.Query[Ticket]().With("client").WhereEq("status", status), "ticket", list)
+	if err != nil {
+		return web.Fail(err)
+	}
+	tickets, err := query.OrderByDesc("updated_at").OrderByDesc("id").Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	customFields, err := fields.ListPageFor(r, "ticket", list, fields.IDs(tickets, func(t Ticket) int64 { return t.ID }))
 	if err != nil {
 		return web.Fail(err)
 	}
 
 	return inertia.Render("Support/Index", inertia.Props{
 		"tickets":       tickets,
+		"custom_fields": customFields,
 		"status":        status,
 		"inbound_email": laravel.ServicesOf[*Support](r).inbound.enabled(),
 	})
@@ -127,13 +138,18 @@ func show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	customFields, err := fields.PanelFor(r, user, "ticket", ticket.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
 
 	return inertia.Render("Support/Show", inertia.Props{
-		"ticket":     ticket,
-		"client":     client,
-		"replies":    replies,
-		"staff":      staff,
-		"can_manage": canManage,
+		"ticket":        ticket,
+		"client":        client,
+		"replies":       replies,
+		"staff":         staff,
+		"can_manage":    canManage,
+		"custom_fields": customFields,
 	})
 }
 
@@ -297,7 +313,12 @@ func portalShow(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return inertia.Render("Support/Portal/Show", inertia.Props{"ticket": ticket, "replies": replies})
+	customFields, err := fields.PortalPanelFor(r, "ticket", ticket.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("Support/Portal/Show", inertia.Props{"ticket": ticket, "replies": replies, "custom_fields": customFields})
 }
 
 func portalReply(r *web.Request) *web.Response {

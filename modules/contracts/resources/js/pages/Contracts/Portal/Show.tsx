@@ -1,6 +1,7 @@
 import { router, useForm, usePage } from '@inertiajs/react';
 import { useState, type FormEvent } from 'react';
 
+import { type CustomFieldPanel, PortalCustomFields } from '@/components/CustomFields';
 import { Button, Field, PageHeader, Panel, inputClass } from '@/components/ui';
 import Markdown from '@/components/Markdown';
 import AppLayout from '@/layouts/AppLayout';
@@ -12,12 +13,13 @@ import StatusBadge from '../StatusBadge';
 import type { Contract } from '../types';
 
 interface Props {
+    custom_fields: CustomFieldPanel;
     contract: Contract;
     body_html: string;
     signer: string;
 }
 
-export default function PortalContract({ contract, body_html, signer }: Props) {
+export default function PortalContract({ custom_fields, contract, body_html, signer }: Props) {
     const { brand } = usePage<SharedProps>().props;
     const form = useForm({ name: signer, agree: false });
     const [declining, setDeclining] = useState(false);
@@ -44,6 +46,7 @@ export default function PortalContract({ contract, body_html, signer }: Props) {
                     </a>
                 }
             />
+            <PortalCustomFields panel={custom_fields} className="mb-6" />
             <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
                 <Panel>
                     <Markdown html={body_html} />

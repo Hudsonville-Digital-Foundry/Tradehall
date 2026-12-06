@@ -1,5 +1,6 @@
 import { Form, Link, router } from '@inertiajs/react';
 
+import { type CustomFieldPanel, CustomFieldsPanel } from '@/components/CustomFields';
 import { Badge, Button, Cell, Field, PageHeader, Panel, Table, inputClass } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDate, formatMoney } from '@/lib/format';
@@ -9,6 +10,7 @@ import { MilestoneBadge, ProjectBadge } from './Badges';
 import { type Milestone, type Project, type Task, columns, progress } from './types';
 
 interface Props {
+    custom_fields: CustomFieldPanel;
     project: Project;
     client: Client;
     tasks: Task[];
@@ -17,7 +19,7 @@ interface Props {
     can_manage: boolean;
 }
 
-export default function ProjectsShow({ project, client, tasks, milestones, staff, can_manage }: Props) {
+export default function ProjectsShow({ custom_fields, project, client, tasks, milestones, staff, can_manage }: Props) {
     const moveTask = (task: Task, status: Task['status']) =>
         router.patch(`/tasks/${task.id}`, { status }, { preserveScroll: true });
 
@@ -51,6 +53,7 @@ export default function ProjectsShow({ project, client, tasks, milestones, staff
                     </div>
                 }
             />
+            <CustomFieldsPanel panel={custom_fields} className="mb-6" />
 
             {project.description && (
                 <p className="mb-6 max-w-3xl text-sm whitespace-pre-line text-muted-foreground">

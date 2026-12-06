@@ -1,5 +1,6 @@
 import { Link } from '@inertiajs/react';
 
+import { CustomFieldFilters, type CustomFieldList, listColumns } from '@/components/CustomFields';
 import { ButtonLink, Cell, PageHeader, Panel, Table } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDate } from '@/lib/format';
@@ -7,7 +8,16 @@ import { formatDate } from '@/lib/format';
 import StatusBadge from './StatusBadge';
 import type { Contract } from './types';
 
-export default function ContractsIndex({ contracts, can_manage }: { contracts: Contract[]; can_manage: boolean }) {
+export default function ContractsIndex({
+    contracts,
+    can_manage,
+    custom_fields,
+}: {
+    contracts: Contract[];
+    can_manage: boolean;
+    custom_fields: CustomFieldList;
+}) {
+    const columns = listColumns(custom_fields);
     return (
         <AppLayout title="Contracts">
             <PageHeader
@@ -23,9 +33,10 @@ export default function ContractsIndex({ contracts, can_manage }: { contracts: C
                     )
                 }
             />
+            <CustomFieldFilters list={custom_fields} />
             <Panel>
                 <Table
-                    headers={['Contract', 'Client', 'Sent', 'Signed', 'Status']}
+                    headers={['Contract', 'Client', 'Sent', 'Signed', 'Status', ...columns.headers]}
                     hideOnPhones={[3, 4]}
                     empty="No contracts yet."
                 >
@@ -46,6 +57,7 @@ export default function ContractsIndex({ contracts, can_manage }: { contracts: C
                             <Cell>
                                 <StatusBadge status={contract.status} />
                             </Cell>
+                            {columns.cells(contract.id)}
                         </tr>
                     ))}
                 </Table>
