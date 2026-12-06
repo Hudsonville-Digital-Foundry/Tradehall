@@ -186,7 +186,7 @@ func TestContractTemplatesFillInTheClient(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	tool := toolNamed(t, contracts.New().Tools(), "contracts_draft_contract")
+	tool := toolNamed(t, contracts.New().Tools(), "contracts_draft")
 	result, err := tool.Run(c.Context(), tools.Invocation{
 		User:      owner,
 		Arguments: jsontext.Value(fmt.Sprintf(`{"client_id": %d, "title": "MSA", "template_id": %d}`, client.ID, template.ID)),

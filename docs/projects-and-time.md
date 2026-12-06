@@ -18,7 +18,17 @@ Timesheets is also the smallest module in the codebase, so [Writing a Tradehall 
 
 ## For agents and automations
 
-MCP clients and agents can list and read projects, add tasks, and move tasks between columns. Agents can be set to act when a client posts on a project, and automations can run on `projects.comment_posted` (see [Automations](automations.md)).
+MCP clients and agents can list and read projects, add tasks, move tasks between columns, and log time. Agents can be set to act when a client posts on a project. Automations can run on these events (see [Automations](automations.md)):
+
+| Event | When |
+| --- | --- |
+| `projects.project_created` | Staff, an agent, or an intake form created a project |
+| `projects.task_added` | A task was added to a project |
+| `projects.task_moved` | A task changed columns, with `from` and `to` |
+| `projects.milestone_completed` | A milestone was marked complete |
+| `projects.project_completed` | A project was marked completed |
+| `projects.comment_posted` | Someone posted on a project's discussion where the client can see it |
+| `timesheets.time_logged` | Someone logged time for a client |
 
 ## Permissions
 

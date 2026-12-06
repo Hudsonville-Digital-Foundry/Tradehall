@@ -1,0 +1,17 @@
+{{template "mail::layout" .}}
+
+{{define "content"}}
+{{if gt .Late 0}}
+<h1>Invoice {{.Number}} is overdue</h1>
+<p>This is a reminder that invoice {{.Number}} from {{.Business}} was due on {{.DueOn}} and still has a balance. If you've already sent payment, thank you, and please ignore this email.</p>
+{{else}}
+<h1>Invoice {{.Number}} is due soon</h1>
+<p>This is a friendly reminder that invoice {{.Number}} from {{.Business}} is due on {{.DueOn}}.</p>
+{{end}}
+
+{{template "mail::panel" (render "amount" .)}}
+
+{{template "mail::button" (dict "Label" "View and pay invoice" "URL" .URL)}}
+{{end}}
+
+{{define "amount"}}<strong>Balance due</strong><br>${{.Balance}}, due {{.DueOn}}{{end}}

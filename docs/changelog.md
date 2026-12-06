@@ -8,12 +8,14 @@ What changed in each release, for the people running Tradehall. Each section ope
 
 - **Domains.** Connect Cloudflare accounts with read-only tokens under Settings > Domains, and Tradehall syncs every registration and zone every 6 hours. Assign each domain to a client, choose what the client sees in the portal, and get reminders before a domain that won't renew on its own expires. Renewals can be billed on the client's next invoice; this is off until you turn it on. See [Domains](domains.md).
 - **Intake forms and project discussion.** Build forms with text, choices, tables, and file uploads, send them from a client or a project, and let clients save and finish later in the portal. Every project gets a discussion and a file list shared with the client, with staff-only notes. Two templates are included. See [Intake forms and client projects](intake-forms.md).
-- **Checks, cash, and bank transfers.** Record a payment on any invoice with how it was paid, a reference, and a staff-only memo. Partial payments leave the rest due, and clients see their payment history in the portal. See [Invoices, quotes, and payments](invoices-and-payments.md).
+- **Checks, cash, and bank transfers.** Record a payment on any invoice with how it was paid, a reference, and a staff-only memo. Partial payments leave the rest due, are attached to the Stripe invoice so Stripe asks only for the rest, and clients see their payment history in the portal. See [Invoices, quotes, and payments](invoices-and-payments.md).
 - **Paste a theme.** Paste shadcn or tweakcn CSS, JSON, or a tweakcn link under Settings > Theme to preview it in light and dark before applying it.
 - **Keyboard shortcuts and quick actions.** `?` lists them, `G` then a letter opens a page, `N` then a letter starts something, and every shortcut can be changed under Settings > Keyboard shortcuts. See [Themes and keyboard shortcuts](themes-and-shortcuts.md).
 - **SQLite.** New installs can pick SQLite instead of PostgreSQL for a single small server. Existing installs stay on PostgreSQL. See [SQLite](sqlite.md).
 - **Staff open tickets.** New ticket (`N T`) on the Tickets page or a client's Tickets tab logs a request that came in by phone, and emails the client the first message.
 - **Client tabs for sales.** A client's page now has Proposals and Contracts tabs, and its Invoices tab lists the client's quotes.
+- **Invoice reminders without Stripe.** Tradehall emails clients before and after an invoice's due date when Stripe isn't set up. Pick the days under Settings > Invoicing. With Stripe set up, Stripe's reminders stay in charge. See [Invoices, quotes, and payments](invoices-and-payments.md).
+- **More triggers.** Agents can act when an invoice is paid or overdue and when a client accepts or declines a quote. Automations can run when an invoice goes overdue, a project is created or completed, a task is added or moved, a milestone is completed, or time is logged.
 
 ### Improved
 
@@ -29,8 +31,9 @@ What changed in each release, for the people running Tradehall. Each section ope
 ### Before you update
 
 - `TRADEHALL_METRICS_TOKEN` and `AGENTS_KEEP_DAYS` are now listed in `.env.example`. Nothing changes unless you set them.
-- Partial payments are not sent to Stripe yet. While part of an invoice is paid, Stripe's hosted page and reminders still ask for the full amount. Recording the rest closes the Stripe invoice.
-- Five migrations run on start: domains, user preferences, project discussion, forms, and invoice payments. Each already-paid invoice gets one payment record so its history isn't empty. Rolling back to 0.1.0 leaves the new tables unused.
+- Some agent and MCP tools were renamed so every module names them the same way: `contracts_draft`, `contracts_get`, `contracts_list`, `contracts_send`, `proposals_draft`, `proposals_get`, `proposals_list`, `proposals_send`, and `forms_list` (each used to repeat the record's name, such as `contracts_list_contracts`). Saved agents and automation scripts are updated on start. MCP clients pick up the new names when they reconnect; update any prompts or saved instructions that name the old ones.
+- Without Stripe, reminders are on by default, so invoices that are already overdue get one reminder each at the first run, 14:00 UTC. To skip that, turn reminders off under Settings > Invoicing right after updating.
+- Eight migrations run on start: domains, user preferences, project discussion, forms, invoice payments, invoice reminders, and the two tool renames. Each already-paid invoice gets one payment record so its history isn't empty. Rolling back to 0.1.0 leaves the new tables unused.
 
 ## 0.1.0
 

@@ -11,11 +11,35 @@ import (
 
 	"tradehall/core/activity"
 	"tradehall/core/billing"
+	"tradehall/core/catalog"
 	"tradehall/core/models"
 )
 
 func MoveTask(ctx context.Context, task *Task, status TaskStatus) error {
-	return model.Update(ctx, task, db.Values{"status": status})
+	from := task.Status
+	if err := model.Update(ctx, task, db.Values{"status": status}); err != nil || from == status {
+		return err
+	}
+
+	return publishTask(ctx, "projects.task_moved", *task, map[string]any{"from": from, "to": status})
+}
+
+// CreateProject saves a new project and announces it.
+func CreateProject(ctx context.Context, project *Project) error {
+	if err := model.Create(ctx, project); err != nil {
+		return err
+	}
+
+	return catalog.Publish(ctx, "projects.project_created", &project.ClientID, map[string]any{"project": project})
+}
+
+// AddTask saves a new task on a project and announces it.
+func AddTask(ctx context.Context, task *Task) error {
+	if err := model.Create(ctx, task); err != nil {
+		return err
+	}
+
+	return publishTask(ctx, "projects.task_added", *task, nil)
 }
 
 // CompleteMilestone marks the milestone complete and, when it carries a fee, hands that fee to
@@ -30,7 +54,7 @@ func CompleteMilestone(ctx context.Context, milestone *Milestone, by *models.Use
 		return err
 	}
 
-	return db.Transaction(ctx, func(ctx context.Context) error {
+	err = db.Transaction(ctx, func(ctx context.Context) error {
 		var billableItemID *int64
 		if milestone.Amount.Sign() > 0 {
 			item, err := billing.Record(ctx, billing.NewItem{
@@ -62,10 +86,37 @@ func CompleteMilestone(ctx context.Context, milestone *Milestone, by *models.Use
 
 		return err
 	})
+	if err != nil {
+		return err
+	}
+
+	return catalog.Publish(ctx, "projects.milestone_completed", &project.ClientID, map[string]any{
+		"project": project, "milestone": milestone,
+	})
 }
 
 func SetStatus(ctx context.Context, project *Project, status ProjectStatus) error {
-	return model.Update(ctx, project, db.Values{"status": status})
+	from := project.Status
+	if err := model.Update(ctx, project, db.Values{"status": status}); err != nil || from == status || status != Completed {
+		return err
+	}
+
+	return catalog.Publish(ctx, "projects.project_completed", &project.ClientID, map[string]any{"project": project})
+}
+
+// publishTask announces a task change with the task's project, so a script needs no lookup.
+func publishTask(ctx context.Context, key string, task Task, extra map[string]any) error {
+	project, err := model.Find[Project](ctx, task.ProjectID)
+	if err != nil {
+		return err
+	}
+
+	data := map[string]any{"project": project, "task": task}
+	for name, value := range extra {
+		data[name] = value
+	}
+
+	return catalog.Publish(ctx, key, &project.ClientID, data)
 }
 
 // MarkPaid marks milestones billed on this invoice as paid.

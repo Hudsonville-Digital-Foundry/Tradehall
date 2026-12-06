@@ -35,6 +35,7 @@ func (m MessageMail) Build() mail.Message {
 
 func (*Projects) Events() []catalog.Kind {
 	project := map[string]any{"id": 14, "client_id": 7, "name": "Office network refresh", "status": "active"}
+	task := map[string]any{"id": 31, "project_id": 14, "title": "Mount access points", "status": "doing", "assignee_id": 3, "due_on": "2026-12-12", "visible_to_client": true}
 	author := map[string]any{"id": 12, "name": "Todd Becker", "email": "todd@becker.test", "staff": false}
 
 	return []catalog.Kind{{
@@ -48,6 +49,38 @@ func (*Projects) Events() []catalog.Kind {
 			"comment": map[string]any{"id": 51, "body": "Here's the floor plan for the second floor."},
 			"files":   []map[string]any{{"id": 9, "name": "floor-plan.pdf", "content_type": "application/pdf", "size": 182044}},
 		},
+	}, {
+		Key:         "projects.project_created",
+		Module:      "projects",
+		Label:       "Project created",
+		Description: "Staff, an agent, or an intake form created a project.",
+		Example:     map[string]any{"project": project},
+	}, {
+		Key:         "projects.task_added",
+		Module:      "projects",
+		Label:       "Project task added",
+		Description: "A task was added to a project. task.visible_to_client is false for internal tasks.",
+		Example:     map[string]any{"project": project, "task": task},
+	}, {
+		Key:         "projects.task_moved",
+		Module:      "projects",
+		Label:       "Project task moved",
+		Description: "A task changed status. from and to are todo, doing, or done.",
+		Example:     map[string]any{"project": project, "task": task, "from": "todo", "to": "doing"},
+	}, {
+		Key:         "projects.milestone_completed",
+		Module:      "projects",
+		Label:       "Project milestone completed",
+		Description: "A milestone was marked complete. A milestone with an amount also went to billing.",
+		Example: map[string]any{"project": project, "milestone": map[string]any{
+			"id": 5, "project_id": 14, "name": "Wiring done", "amount": "1500.00", "due_on": "2026-12-20",
+		}},
+	}, {
+		Key:         "projects.project_completed",
+		Module:      "projects",
+		Label:       "Project completed",
+		Description: "A project's status changed to completed.",
+		Example:     map[string]any{"project": map[string]any{"id": 14, "client_id": 7, "name": "Office network refresh", "status": "completed"}},
 	}}
 }
 

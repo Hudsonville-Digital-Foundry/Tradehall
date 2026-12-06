@@ -83,7 +83,7 @@ func createFromRequest(ctx context.Context, request forms.Request, values map[st
 	if due, ok := changes["due_on"].(date.Date); ok {
 		project.DueOn = &due
 	}
-	if err := model.Create(ctx, &project); err != nil {
+	if err := CreateProject(ctx, &project); err != nil {
 		return 0, fmt.Errorf("creating a project from form request %d: %w", request.ID, err)
 	}
 

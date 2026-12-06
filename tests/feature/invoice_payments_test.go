@@ -137,14 +137,24 @@ func TestAgentsRecordPartialPaymentsWithACheckNumber(t *testing.T) {
 	c.AssertDatabaseHas("invoices", db.Values{"id": invoice.ID, "status": invoicing.Paid})
 }
 
-func TestOnlyTheFinalPaymentMarksTheStripeInvoicePaid(t *testing.T) {
+func TestPartialPaymentsGoToStripeAndTheFinalOneMarksItPaid(t *testing.T) {
 	c := tests.New(t, withStripe)
 	api := fakeStripe(c, nil)
 	invoice := issue(t, c, tests.Client(c))
 	path := fmt.Sprintf("/invoices/%d/payments", invoice.ID)
 
-	c.ActingAs(tests.Owner(c)).PostJSON(path, map[string]any{"amount": "90.00", "method": "check"})
+	c.ActingAs(tests.Owner(c)).PostJSON(path, map[string]any{"amount": "90.00", "method": "check", "reference": "1042"})
 	api.AssertNotSent(sentTo("/invoices/in_1/pay"))
+	api.AssertSent(func(req *httpclienttest.Request) bool {
+		data := req.Data()
+		return sentTo("/payment_records/report_payment")(req) && data["amount_requested[value]"] == "9000" &&
+			data["customer_details[customer]"] == "cus_123" && data["outcome"] == "guaranteed" &&
+			data["payment_method_details[custom][display_name]"] == "Check" &&
+			data["processor_details[custom][payment_reference]"] == "1042"
+	})
+	api.AssertSent(func(req *httpclienttest.Request) bool {
+		return sentTo("/invoices/in_1/attach_payment")(req) && req.Data()["payment_record"] == "pr_1"
+	})
 
 	c.ActingAs(tests.Owner(c)).PostJSON(path, map[string]any{"method": "check"})
 	api.AssertSent(func(req *httpclienttest.Request) bool {
