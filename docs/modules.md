@@ -127,7 +127,7 @@ func (*Timesheets) Tools() []tools.Tool {
 
 ## Dashboard widgets
 
-The staff dashboard is built from `Dashboard()`. Return one or more `dashboard.Source`s, each with an `Order` (core's unbilled-work stat is 25; support 10, invoicing 20, projects 30, timesheets 40, agents 50), the `Permission` a user needs to see it, and a `Load` function that gets the signed-in user and returns widgets:
+The staff dashboard is built from `Dashboard()`. Return one or more `dashboard.Source`s, each with an `Order` (core's unbilled-work stat is 25; support 10, invoicing 20, projects 30, domains 35, timesheets 40, agents 50), the `Permission` a user needs to see it, and a `Load` function that gets the signed-in user and returns widgets:
 
 - `dashboard.Count`, `dashboard.MoneyStat`, or `dashboard.HoursStat` for a headline number, with `.WithDetail(..)` for one line under it, `.WithHref(..)` to link the card, and `.AttentionIf(..)` when someone should act on it.
 - `dashboard.NewList(title, emptyText, items)` for up to five records to act on, each a `dashboard.NewItem(title, detail, href)` with an optional `.WithBadge(..)`. Add `.WithHref(..)` for "View all".
@@ -182,6 +182,7 @@ Modules talk to each other through events, never through each other's tables. A 
 | Contracts | `contracts.ContractSent`, `contracts.ContractSigned`, `contracts.ContractDeclined` |
 | Agents | `agents.RunFinished`, `agents.ActionsRequested` (a chat run paused for approval), `agents.ActionDecided` |
 | Proposals | `proposals.ProposalSent`, `proposals.ProposalAccepted` (with the signed contract and the issued invoice), `proposals.ProposalDeclined` |
+| Domains | `domains.DomainFound`, `domains.DomainChanged`, `domains.DomainExpiring`, `domains.DomainExpired`, `domains.DomainAssigned` |
 
 To react to another module's event, import its package and register a listener in `Register`. Projects does this to mark milestones paid when their invoice is paid:
 

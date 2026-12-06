@@ -1,0 +1,386 @@
+package feature_test
+
+import (
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"fmt"
+	"net/http"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"go.laravel.com/db"
+	"go.laravel.com/eventtest"
+	"go.laravel.com/httpclienttest"
+	"go.laravel.com/laraveltest"
+	"go.laravel.com/model"
+	"go.laravel.com/webtest"
+
+	"tradehall/core"
+	"tradehall/core/catalog"
+	"tradehall/core/models"
+	"tradehall/core/tools"
+	"tradehall/modules/domains"
+	"tradehall/tests"
+)
+
+const cfToken = "cf-test-token-abcd1234"
+
+// fakeCloudflare answers the Cloudflare API from fields a test changes between syncs.
+type fakeCloudflare struct {
+	mu            sync.Mutex
+	registrations []map[string]any
+	zones         []map[string]any
+	records       map[string][]map[string]any
+	// refuse lists paths, such as "/registrar/registrations", that answer 403.
+	refuse []string
+	api    *httpclienttest.Fake
+}
+
+func cloudflareResult(result any) httpclienttest.Response {
+	return httpclienttest.JSON(map[string]any{
+		"success": true, "errors": []any{}, "result": result,
+		"result_info": map[string]any{"page": 1, "total_pages": 1, "cursor": ""},
+	})
+}
+
+func newFakeCloudflare(c *laraveltest.Client) *fakeCloudflare {
+	f := &fakeCloudflare{records: map[string][]map[string]any{}}
+	f.api = httpclienttest.New(c).PreventStrayRequests().Respond("api.cloudflare.com/*", httpclienttest.AnswerFunc(f.answer))
+
+	return f
+}
+
+func (f *fakeCloudflare) answer(req *httpclienttest.Request) httpclienttest.Answer {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	if req.Header.Get("Authorization") != "Bearer "+cfToken {
+		return httpclienttest.JSON(map[string]any{"success": false, "errors": []map[string]any{{"code": 1000, "message": "Invalid API Token"}}}).WithStatus(http.StatusUnauthorized)
+	}
+	path := strings.TrimPrefix(strings.SplitN(req.URL, "?", 2)[0], "https://api.cloudflare.com/client/v4")
+	for _, refused := range f.refuse {
+		if strings.Contains(path, refused) {
+			return httpclienttest.JSON(map[string]any{"success": false, "errors": []map[string]any{{"code": 10000, "message": "Authentication error"}}}).WithStatus(http.StatusForbidden)
+		}
+	}
+	switch {
+	case path == "/accounts":
+		return cloudflareResult([]map[string]any{{"id": "acc1", "name": "McNees Media"}})
+	case path == "/accounts/acc1/registrar/registrations":
+		return cloudflareResult(f.registrations)
+	case path == "/zones":
+		return cloudflareResult(f.zones)
+	case strings.HasSuffix(path, "/settings/ssl"):
+		return cloudflareResult(map[string]any{"id": "ssl", "value": "strict"})
+	case strings.HasSuffix(path, "/dnssec"):
+		return cloudflareResult(map[string]any{"status": "active"})
+	case strings.HasSuffix(path, "/dns_records"):
+		zone := strings.Split(path, "/")[2]
+		records := f.records[zone]
+		if records == nil {
+			records = []map[string]any{}
+		}
+		return cloudflareResult(records)
+	}
+
+	return httpclienttest.Status(http.StatusNotFound)
+}
+
+func (f *fakeCloudflare) set(change func(f *fakeCloudflare)) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	change(f)
+}
+
+func registrationFor(name string, expires time.Time, autoRenew bool) map[string]any {
+	return map[string]any{
+		"domain_name": name, "status": "active", "created_at": "2021-03-14T10:00:00Z",
+		"expires_at": expires.UTC().Format(time.RFC3339), "auto_renew": autoRenew, "locked": true, "privacy_mode": "redaction",
+	}
+}
+
+func zoneFor(id, name string) map[string]any {
+	return map[string]any{
+		"id": id, "name": name, "status": "active", "name_servers": []string{"ada.ns.cloudflare.com", "bob.ns.cloudflare.com"},
+		"original_registrar": nil, "plan": map[string]any{"name": "Free Website"},
+	}
+}
+
+// connect connects the fake account through the settings page and returns its connection.
+func connect(t *testing.T, c *laraveltest.Client) domains.Connection {
+	t.Helper()
+	c.ActingAs(tests.Owner(c)).PostJSON("/settings/domains/connections", map[string]any{"name": "McNees Media", "token": cfToken}).
+		AssertRedirect("/settings/domains")
+	connection, err := model.Query[domains.Connection]().OrderByDesc("id").First(c.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return connection
+}
+
+func domainNamed(t *testing.T, c *laraveltest.Client, name string) domains.Domain {
+	t.Helper()
+	domain, err := model.Query[domains.Domain]().WhereEq("name", name).First(c.Context())
+	if err != nil {
+		t.Fatalf("no domain %s: %v", name, err)
+	}
+
+	return domain
+}
+
+func TestConnectingCloudflareChecksTheTokenAndSyncsDomains(t *testing.T) {
+	c := tests.New(t)
+	cf := newFakeCloudflare(c)
+	cf.set(func(f *fakeCloudflare) {
+		f.registrations = []map[string]any{
+			registrationFor("whitfield.com", time.Now().AddDate(0, 0, 200), true),
+			registrationFor("parked.dev", time.Now().AddDate(0, 0, 20), false),
+		}
+		f.zones = []map[string]any{zoneFor("z1", "whitfield.com"), zoneFor("z2", "elsewhere.org")}
+		f.records["z1"] = []map[string]any{
+			{"type": "A", "name": "whitfield.com", "content": "203.0.113.10", "proxied": true, "ttl": 1},
+			{"type": "TXT", "name": "whitfield.com", "content": "google-site-verification=secret", "proxied": false, "ttl": 1},
+		}
+	})
+
+	c.ActingAs(tests.StaffWith(c, domains.ViewPermission)).PostJSON("/settings/domains/connections", map[string]any{"name": "x", "token": cfToken}).AssertForbidden()
+	c.ActingAs(tests.Owner(c)).From("/settings/domains").PostJSON("/settings/domains/connections", map[string]any{"name": "x", "token": "wrong"}).AssertInvalid("token")
+	c.AssertDatabaseCount("domain_connections", 0)
+
+	connection := connect(t, c)
+	if connection.TokenHint != "1234" || connection.Token.Value != cfToken || len(connection.Accounts.V) != 1 {
+		t.Fatalf("the connection kept %+v", connection)
+	}
+	raw, err := db.Table("domain_connections").Value[string](c.Context(), "token")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(raw, cfToken) {
+		t.Fatal("the token was stored unencrypted")
+	}
+
+	c.AssertDatabaseHas("domain_syncs", db.Values{"connection_id": connection.ID, "status": domains.Succeeded, "trigger": "connected", "found": 3, "added": 3})
+	whitfield := domainNamed(t, c, "whitfield.com")
+	if whitfield.Registrar != domains.Cloudflare || whitfield.AutoRenew == nil || !*whitfield.AutoRenew || whitfield.ZoneID == nil ||
+		whitfield.SSLMode == nil || *whitfield.SSLMode != "strict" || len(whitfield.DNSRecords.V) != 2 || len(whitfield.NameServers.V) != 2 {
+		t.Fatalf("whitfield.com synced as %+v", whitfield)
+	}
+	if elsewhere := domainNamed(t, c, "elsewhere.org"); elsewhere.Registrar != domains.Elsewhere || elsewhere.ExpiresOn != nil {
+		t.Fatalf("a zone without a registration synced as %+v", elsewhere)
+	}
+	if parked := domainNamed(t, c, "parked.dev"); parked.ZoneID != nil || parked.ExpiresOn == nil {
+		t.Fatalf("a registration without a zone synced as %+v", parked)
+	}
+
+	res := c.ActingAs(tests.StaffWith(c, domains.ViewPermission)).Get("/domains?view=renewals")
+	tests.Page(res, "Domains/Index")
+	if rows := res.Prop[[]map[string]any]("domains"); len(rows) != 1 || rows[0]["name"] != "parked.dev" {
+		t.Fatalf("the renewals view listed %v", rows)
+	}
+	if strings.Contains(res.Body, cfToken) {
+		t.Fatal("the domains page carried the token")
+	}
+	c.ActingAs(tests.StaffWith(c, "clients.view")).Get("/domains").AssertForbidden()
+
+	settings := c.ActingAs(tests.Owner(c)).Get("/settings/domains")
+	tests.Page(settings, "Domains/Settings").AssertInertiaMatches(func(props *webtest.JSON) { props.Count("connections", 1) })
+	if strings.Contains(settings.Body, cfToken) {
+		t.Fatal("the settings page carried the token")
+	}
+	if dashboard := c.ActingAs(tests.Owner(c)).Get("/"); !strings.Contains(dashboard.Body, "parked.dev") {
+		t.Fatal("the dashboard didn't list the domain renewing in 20 days")
+	}
+	c.ActingAs(tests.Owner(c)).Get("/search?q=whitf").AssertJSONFragment(map[string]any{"kind": "Domain", "title": "whitfield.com"})
+}
+
+func TestSyncsReportChangesWarningsAndMissingDomains(t *testing.T) {
+	c := tests.New(t)
+	events := eventtest.New(c, eventtest.Only(catalog.Event{}))
+	cf := newFakeCloudflare(c)
+	cf.set(func(f *fakeCloudflare) {
+		f.registrations = []map[string]any{
+			registrationFor("whitfield.com", time.Now().AddDate(0, 0, 200), true),
+			registrationFor("gone.net", time.Now().AddDate(0, 0, 90), true),
+		}
+		f.zones = []map[string]any{zoneFor("z1", "whitfield.com")}
+	})
+	connection := connect(t, c)
+	events.AssertDispatched(func(e catalog.Event) bool { return e.Key == "domains.domain_found" })
+
+	cf.set(func(f *fakeCloudflare) {
+		f.registrations = []map[string]any{registrationFor("whitfield.com", time.Now().AddDate(0, 0, 200), false)}
+		f.refuse = []string{"/settings/ssl"}
+	})
+	if _, err := domains.QueueSync(c.Context(), connection, "manual", nil); err != nil {
+		t.Fatal(err)
+	}
+
+	events.AssertDispatched(func(e catalog.Event) bool {
+		changes, _ := e.Data["changes"].(map[string]domains.Change)
+		return e.Key == "domains.domain_changed" && changes["auto_renew"].From == true && changes["auto_renew"].To == false
+	})
+	if gone := domainNamed(t, c, "gone.net"); gone.MissingSince == nil {
+		t.Fatal("a domain no longer in the account wasn't marked missing")
+	}
+	run, err := model.Query[domains.Sync]().OrderByDesc("id").First(c.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if run.Status != domains.Succeeded || len(run.Warnings.V) != 1 || !strings.Contains(run.Warnings.V[0], "Zone Settings") {
+		t.Fatalf("the sync with a refused SSL read ended %s with warnings %v", run.Status, run.Warnings.V)
+	}
+
+	// A token Cloudflare stops accepting fails the sync, which monitoring offers to retry.
+	cf.set(func(f *fakeCloudflare) { f.refuse = []string{"/accounts"} })
+	if _, err := domains.QueueSync(c.Context(), connection, "manual", nil); err != nil {
+		t.Fatal(err)
+	}
+	failed, err := model.Query[domains.Sync]().OrderByDesc("id").First(c.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if failed.Status != domains.Failed || failed.Error == nil {
+		t.Fatalf("the refused sync ended %s", failed.Status)
+	}
+	c.AssertDatabaseHas("domain_connections", db.Values{"id": connection.ID, "last_error": *failed.Error})
+
+	cf.set(func(f *fakeCloudflare) { f.refuse = nil })
+	c.ActingAs(tests.Owner(c)).Post(fmt.Sprintf("/monitoring/runs/domains/%d/retries", failed.ID), nil)
+	c.AssertDatabaseHas("domain_syncs", db.Values{"trigger": "retry", "status": domains.Succeeded})
+	c.AssertDatabaseHas("domain_connections", db.Values{"id": connection.ID, "last_error": nil})
+}
+
+func TestClientsSeeOnlyTheirVisibleDomainsAndChosenSections(t *testing.T) {
+	c := tests.New(t)
+	cf := newFakeCloudflare(c)
+	cf.set(func(f *fakeCloudflare) {
+		f.registrations = []map[string]any{
+			registrationFor("whitfield.com", time.Now().AddDate(0, 0, 200), true),
+			registrationFor("hidden.com", time.Now().AddDate(0, 0, 200), true),
+		}
+		f.zones = []map[string]any{zoneFor("z1", "whitfield.com")}
+		f.records["z1"] = []map[string]any{
+			{"type": "A", "name": "whitfield.com", "content": "203.0.113.10", "proxied": true, "ttl": 1},
+			{"type": "TXT", "name": "whitfield.com", "content": "google-site-verification=secret", "proxied": false, "ttl": 1},
+		}
+	})
+	connect(t, c)
+	client, other := tests.Client(c), tests.Client(c)
+	contact, stranger := tests.ContactOf(c, client), tests.ContactOf(c, other)
+	whitfield, hidden := domainNamed(t, c, "whitfield.com"), domainNamed(t, c, "hidden.com")
+
+	c.ActingAs(tests.StaffWith(c, domains.ViewPermission)).PutJSON(fmt.Sprintf("/domains/%d", whitfield.ID), map[string]any{"client_id": client.ID}).AssertForbidden()
+	c.ActingAs(tests.Owner(c)).PutJSON(fmt.Sprintf("/domains/%d", whitfield.ID), map[string]any{
+		"client_id": client.ID, "portal_visible": true, "portal_fields": []string{"registration", "dns"}, "registrant": "Whitfield LLC",
+	}).AssertRedirect(fmt.Sprintf("/domains/%d", whitfield.ID))
+	c.ActingAs(tests.Owner(c)).From(fmt.Sprintf("/domains/%d", hidden.ID)).PutJSON(fmt.Sprintf("/domains/%d", hidden.ID), map[string]any{
+		"client_id": client.ID, "portal_visible": false, "portal_fields": []string{"passwords"},
+	}).AssertInvalid("portal_fields")
+	c.ActingAs(tests.Owner(c)).PutJSON(fmt.Sprintf("/domains/%d", hidden.ID), map[string]any{"client_id": client.ID, "portal_visible": false})
+	c.AssertDatabaseHas("activities", db.Values{"client_id": client.ID, "module": "domains"})
+
+	res := c.ActingAs(contact).Get("/portal/domains")
+	tests.Page(res, "Domains/Portal/Index")
+	if list := res.Prop[[]map[string]any]("domains"); len(list) != 1 || list[0]["name"] != "whitfield.com" {
+		t.Fatalf("the portal listed %v", list)
+	}
+
+	page := c.ActingAs(contact).Get(fmt.Sprintf("/portal/domains/%d", whitfield.ID))
+	tests.Page(page, "Domains/Portal/Show")
+	page.AssertProp("domain.registration.registrant", "Whitfield LLC").AssertPropMissing("domain.security").AssertPropMissing("domain.name_servers")
+	if strings.Contains(page.Body, "google-site-verification") || strings.Contains(page.Body, cfToken) || strings.Contains(page.Body, "McNees Media") {
+		t.Fatal("the portal page showed a TXT value, the token, or the Cloudflare account")
+	}
+	if records := page.Prop[[]map[string]any]("domain.dns_records"); len(records) != 2 {
+		t.Fatalf("the portal showed records %v", records)
+	}
+
+	c.ActingAs(contact).Get(fmt.Sprintf("/portal/domains/%d", hidden.ID)).AssertNotFound()
+	c.ActingAs(stranger).Get(fmt.Sprintf("/portal/domains/%d", whitfield.ID)).AssertNotFound()
+	c.ActingAs(stranger).Get("/portal/domains").AssertOK()
+
+	tests.Page(c.ActingAs(tests.Owner(c)).Get(fmt.Sprintf("/clients/%d/domains", client.ID)), "Domains/ClientTab").
+		AssertInertiaMatches(func(props *webtest.JSON) { props.Count("domains", 2) })
+}
+
+func TestRemindersFireOncePerThresholdAndOnExpiry(t *testing.T) {
+	c := tests.New(t)
+	events := eventtest.New(c, eventtest.Only(catalog.Event{}))
+	cf := newFakeCloudflare(c)
+	cf.set(func(f *fakeCloudflare) {
+		f.registrations = []map[string]any{
+			registrationFor("soon.com", time.Now().AddDate(0, 0, 25), false),
+			registrationFor("later.com", time.Now().AddDate(0, 0, 300), true),
+		}
+	})
+	connect(t, c)
+	soon := domainNamed(t, c, "soon.com")
+
+	expiring := func(threshold int) func(e catalog.Event) bool {
+		return func(e catalog.Event) bool {
+			return e.Key == "domains.domain_expiring" && e.Data["threshold"] == threshold
+		}
+	}
+
+	if fired, err := domains.Remind(c.Context()); err != nil || fired != 1 {
+		t.Fatalf("the first run fired %d reminders: %v", fired, err)
+	}
+	events.AssertDispatched(expiring(30))
+	if fired, _ := domains.Remind(c.Context()); fired != 0 {
+		t.Fatalf("running again the same day fired %d more", fired)
+	}
+
+	c.Travel(20 * 24 * time.Hour)
+	if fired, _ := domains.Remind(c.Context()); fired != 1 {
+		t.Fatalf("crossing 7 days fired %d", fired)
+	}
+	events.AssertDispatched(expiring(7))
+
+	c.Travel(10 * 24 * time.Hour)
+	if fired, _ := domains.Remind(c.Context()); fired != 1 {
+		t.Fatalf("expiring fired %d", fired)
+	}
+	events.AssertDispatched(func(e catalog.Event) bool { return e.Key == "domains.domain_expired" })
+	c.AssertDatabaseHas("domain_reminders", db.Values{"domain_id": soon.ID, "days": 0})
+	c.AssertDatabaseMissing("domain_reminders", db.Values{"domain_id": domainNamed(t, c, "later.com").ID})
+}
+
+func TestDomainToolsListAndAssign(t *testing.T) {
+	c := tests.New(t)
+	cf := newFakeCloudflare(c)
+	cf.set(func(f *fakeCloudflare) {
+		f.registrations = []map[string]any{registrationFor("whitfield.com", time.Now().AddDate(0, 0, 10), false)}
+	})
+	connect(t, c)
+	client := tests.Client(c)
+	domain := domainNamed(t, c, "whitfield.com")
+
+	result := runTool(t, c, tests.Owner(c), "domains_list", map[string]any{"expiring_within_days": 30})
+	if !strings.Contains(result, "whitfield.com") || strings.Contains(result, cfToken) {
+		t.Fatalf("domains_list answered %s", result)
+	}
+	runTool(t, c, tests.Owner(c), "domains_assign", map[string]any{"domain_id": domain.ID, "client_id": client.ID})
+	c.AssertDatabaseHas("domains", db.Values{"id": domain.ID, "client_id": client.ID, "portal_visible": true})
+}
+
+// runTool calls a tool as user, as an agent or MCP client would, and returns its JSON result.
+func runTool(t *testing.T, c *laraveltest.Client, user *models.User, name string, arguments map[string]any) string {
+	t.Helper()
+	encoded, err := json.Marshal(arguments)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := core.RegistryFrom(c.Context()).Call(c.Context(), user, name, tools.Invocation{Arguments: jsontext.Value(encoded)})
+	if err != nil {
+		t.Fatalf("%s failed: %v", name, err)
+	}
+	out, err := json.Marshal(result)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return string(out)
+}
