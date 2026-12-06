@@ -96,11 +96,11 @@ func (*Proposals) Permissions() []core.Permission {
 }
 
 func (*Proposals) Navigation() []core.NavItem {
-	return []core.NavItem{{Label: "Proposals", Href: "/proposals", Permission: viewProposals}}
+	return []core.NavItem{{Label: "Proposals", Href: "/proposals", Group: core.NavSales, Icon: "presentation", Order: 10, Permission: viewProposals}}
 }
 
 func (*Proposals) PortalNavigation() []core.NavItem {
-	return []core.NavItem{{Label: "Proposals", Href: "/portal/proposals"}}
+	return []core.NavItem{{Label: "Proposals", Href: "/portal/proposals", Icon: "presentation", Order: 30}}
 }
 
 func (*Proposals) Signals() []signals.Kind {

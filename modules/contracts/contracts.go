@@ -105,11 +105,11 @@ func (*Contracts) Permissions() []core.Permission {
 }
 
 func (*Contracts) Navigation() []core.NavItem {
-	return []core.NavItem{{Label: "Contracts", Href: "/contracts", Permission: viewContracts}}
+	return []core.NavItem{{Label: "Contracts", Href: "/contracts", Group: core.NavSales, Icon: "signature", Order: 30, Permission: viewContracts}}
 }
 
 func (*Contracts) PortalNavigation() []core.NavItem {
-	return []core.NavItem{{Label: "Contracts", Href: "/portal/contracts"}}
+	return []core.NavItem{{Label: "Contracts", Href: "/portal/contracts", Icon: "signature", Order: 50}}
 }
 
 func (*Contracts) Signals() []signals.Kind {

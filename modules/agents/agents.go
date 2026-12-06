@@ -141,7 +141,7 @@ func (*Agents) Permissions() []core.Permission {
 }
 
 func (*Agents) Navigation() []core.NavItem {
-	return []core.NavItem{{Label: "Agents", Href: "/agents", Permission: Permission}}
+	return []core.NavItem{{Label: "Agents", Href: "/agents", Group: core.NavAutomation, Icon: "bot", Order: 10, Permission: Permission}}
 }
 
 func (*Agents) Runs() []runs.Source {
