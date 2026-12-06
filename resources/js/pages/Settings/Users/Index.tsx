@@ -13,6 +13,7 @@ interface Row {
     role: string | null;
     client: string | null;
     active: boolean;
+    two_factor: boolean;
     is_you: boolean;
 }
 
@@ -72,6 +73,7 @@ export default function UsersIndex({ users, kind }: { users: Row[]; kind: Kind }
                                             {user.kind === 'staff' ? (user.role ?? 'No role') : user.client}
                                         </span>
                                         {!user.active && <Badge tone="bad">Deactivated</Badge>}
+                                        {user.active && user.two_factor && <Badge tone="good">2FA</Badge>}
                                     </span>
                                 </Link>
                             </li>

@@ -33,6 +33,8 @@ type summary struct {
 	Everything  bool   `json:"everything"`
 	Permissions int    `json:"permissions"`
 	Users       int    `json:"users"`
+	// RequiresTwoFactor is shown, and changed, on the roles list for every role, the owner's too.
+	RequiresTwoFactor bool `json:"requires_two_factor"`
 }
 
 func Index(r *web.Request) *web.Response {
@@ -57,8 +59,9 @@ func Index(r *web.Request) *web.Response {
 			Everything: slices.ContainsFunc(role.Permissions, func(grant models.RolePermission) bool {
 				return grant.Permission == access.Everything
 			}),
-			Permissions: len(role.Permissions),
-			Users:       count(holders, role.ID),
+			Permissions:       len(role.Permissions),
+			Users:             count(holders, role.ID),
+			RequiresTwoFactor: role.RequiresTwoFactor,
 		})
 	}
 

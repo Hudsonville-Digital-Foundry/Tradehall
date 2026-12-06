@@ -20,6 +20,7 @@ func coreSettings() []SettingsSection {
 	return []SettingsSection{
 		{Label: "Profile", Href: "/settings/profile", Description: "Your name and email address.", Group: Account},
 		{Label: "Password", Href: "/settings/password", Description: "Change your password and sign out other devices.", Group: Account},
+		{Label: "Two-factor", Href: "/settings/two-factor", Description: "Ask for a code from your phone when you sign in.", Group: Account},
 		{
 			Label: "Users", Href: "/settings/users", Description: "Staff accounts and client portal logins.",
 			Group: Business, Permission: access.Users, StaffOnly: true,

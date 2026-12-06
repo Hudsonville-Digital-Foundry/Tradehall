@@ -1,0 +1,46 @@
+package twofactor
+
+import (
+	"strings"
+
+	"go.laravel.com/web"
+
+	"tradehall/core/models"
+)
+
+// SetupPath is where a user sets up two-factor, and where Enforce sends them.
+const SetupPath = "/settings/two-factor"
+
+// Enforce sends a signed-in user whose role requires two-factor to set it up before they can use
+// anything else.
+type Enforce struct{}
+
+func (Enforce) Handle(r *web.Request, next web.Next) *web.Response {
+	user := models.CurrentUser(r)
+	if user == nil || user.HasTwoFactor() || exempt(r.URL.Path) {
+		return next(r)
+	}
+
+	required, err := Required(r, user)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if !required {
+		return next(r)
+	}
+
+	return web.Redirect(SetupPath)
+}
+
+func exempt(path string) bool {
+	if path == SetupPath || strings.HasPrefix(path, SetupPath+"/") {
+		return true
+	}
+
+	switch path {
+	case "/logout", "/branding/logo", "/up":
+		return true
+	}
+
+	return false
+}
