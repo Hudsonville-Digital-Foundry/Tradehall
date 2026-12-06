@@ -1,0 +1,79 @@
+# Production Tradehall on one server, from the published image. deploy/install.sh writes this file
+# and a .env next to it; see docs/deploying.md to set it up by hand.
+#
+# With TRADEHALL_DOMAIN set, Caddy serves Tradehall on it over HTTPS with a free certificate
+# (point the domain's DNS at this server first). Without it, Tradehall listens on APP_PORT over
+# plain HTTP: put your own proxy in front before real clients use it.
+
+x-app: &app
+    image: ghcr.io/hudsonville-digital-foundry/tradehall:${TRADEHALL_VERSION:-latest}
+    restart: unless-stopped
+    env_file: .env
+    environment: &app-env
+        DATABASE_URL: postgres://tradehall:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/tradehall
+        TRADEHALL_INSTALL: compose
+    volumes:
+        - storage:/app/storage
+
+services:
+    postgres:
+        image: postgres:17-alpine
+        restart: unless-stopped
+        environment:
+            POSTGRES_USER: tradehall
+            POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+            POSTGRES_DB: tradehall
+        volumes:
+            - postgres:/var/lib/postgresql/data
+        healthcheck:
+            test: ['CMD', 'pg_isready', '-U', 'tradehall']
+            interval: 2s
+            timeout: 3s
+            retries: 30
+
+    app:
+        <<: *app
+        command: serve
+        ports:
+            - '${APP_BIND:-127.0.0.1}:${APP_PORT:-8000}:8000'
+        depends_on:
+            postgres:
+                condition: service_healthy
+
+    worker:
+        <<: *app
+        command: queue:work
+        healthcheck:
+            disable: true
+        depends_on:
+            app:
+                condition: service_healthy
+
+    scheduler:
+        <<: *app
+        command: schedule:work
+        healthcheck:
+            disable: true
+        depends_on:
+            app:
+                condition: service_healthy
+
+    caddy:
+        image: caddy:2-alpine
+        restart: unless-stopped
+        profiles: [https]
+        command: caddy reverse-proxy --from ${TRADEHALL_DOMAIN:-localhost} --to app:8000
+        ports:
+            - '80:80'
+            - '443:443'
+            - '443:443/udp'
+        volumes:
+            - caddy:/data
+        depends_on:
+            app:
+                condition: service_healthy
+
+volumes:
+    postgres:
+    storage:
+    caddy:
