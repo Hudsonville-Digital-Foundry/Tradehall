@@ -12,8 +12,14 @@ x-app: &app
         APP_URL: ${APP_URL:-http://localhost:8000}
         APP_KEY: ${APP_KEY:-}
         DATABASE_URL: postgres://tradehall:tradehall@postgres:5432/tradehall
-        MAIL_MAILER: ${MAIL_MAILER:-log}
+        MAIL_MAILER: ${MAIL_MAILER:-}
         MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-hello@example.com}
+        MAIL_SMTP_HOST: ${MAIL_SMTP_HOST:-}
+        MAIL_SMTP_PORT: ${MAIL_SMTP_PORT:-587}
+        MAIL_SMTP_USERNAME: ${MAIL_SMTP_USERNAME:-}
+        MAIL_SMTP_PASSWORD: ${MAIL_SMTP_PASSWORD:-}
+        MAIL_SMTP_ENCRYPTION: ${MAIL_SMTP_ENCRYPTION:-}
+        SENDGRID_API_KEY: ${SENDGRID_API_KEY:-}
         RESEND_API_KEY: ${RESEND_API_KEY:-}
         SUPPORT_NOTIFY_ADDRESS: ${SUPPORT_NOTIFY_ADDRESS:-}
         SUPPORT_INBOUND_ADDRESS: ${SUPPORT_INBOUND_ADDRESS:-}

@@ -31,11 +31,9 @@ services:
           - key: SEED_DEMO_DATA
             value: 'false'
           # Leave these empty to set them up later in the service's Environment tab.
-          - key: MAIL_MAILER
-            value: log
+          # Email is set up in Settings > Email, or here with MAIL_MAILER=smtp and MAIL_SMTP_*
+          # (Render's free plan blocks SMTP ports; MAIL_MAILER=sendgrid with SENDGRID_API_KEY works).
           - key: MAIL_FROM_ADDRESS
-            sync: false
-          - key: RESEND_API_KEY
             sync: false
           - key: STRIPE_SECRET
             sync: false

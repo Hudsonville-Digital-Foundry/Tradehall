@@ -33,6 +33,7 @@ export default defineConfig({
                 {
                     label: 'Using Tradehall',
                     items: [
+                        'docs/sending-email',
                         'docs/stripe',
                         'docs/email-to-ticket',
                         'docs/proposals-and-contracts',
