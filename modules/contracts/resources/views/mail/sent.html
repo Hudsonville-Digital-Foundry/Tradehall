@@ -1,0 +1,8 @@
+{{template "mail::layout" .}}
+
+{{define "content"}}
+<h1>{{.Title}}</h1>
+<p>{{.Business}} has sent you contract {{.Number}} to review and sign online.</p>
+
+{{template "mail::button" (dict "Label" "Review and sign" "URL" .URL)}}
+{{end}}

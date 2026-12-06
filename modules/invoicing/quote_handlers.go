@@ -257,7 +257,7 @@ func portalQuoteShow(r *web.Request) *web.Response {
 	return inertia.Render("Invoicing/Quotes/Portal/Show", inertia.Props{
 		"quote":      quote,
 		"lines":      lines,
-		"can_answer": quote.CanBeAnswered(date.Today(r)),
+		"can_answer": quote.AnswerURL == nil && quote.CanBeAnswered(date.Today(r)),
 		"today":      date.Today(r),
 	})
 }
@@ -266,6 +266,9 @@ func portalQuoteAccept(r *web.Request) *web.Response {
 	quote, failed := portalQuote(r)
 	if failed != nil {
 		return failed
+	}
+	if quote.AnswerURL != nil {
+		return web.Redirect(*quote.AnswerURL)
 	}
 
 	invoice, err := AcceptQuote(r, &quote, models.CurrentUser(r))
@@ -282,6 +285,9 @@ func portalQuoteDecline(r *web.Request) *web.Response {
 	quote, failed := portalQuote(r)
 	if failed != nil {
 		return failed
+	}
+	if quote.AnswerURL != nil {
+		return web.Redirect(*quote.AnswerURL)
 	}
 
 	err := DeclineQuote(r, &quote, models.CurrentUser(r))
@@ -325,6 +331,9 @@ func (m QuoteMail) Build() mail.Message {
 // emailQuote sends the quote to the client. Payment providers don't send quotes, so this goes out
 // whether or not one delivers invoices.
 func emailQuote(ctx context.Context, e QuoteSent) error {
+	if e.Quote.AnswerURL != nil {
+		return nil
+	}
 	recipients, err := models.Recipients(ctx, e.Quote.ClientID)
 	if err != nil || len(recipients) == 0 {
 		return err

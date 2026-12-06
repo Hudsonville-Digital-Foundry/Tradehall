@@ -130,6 +130,8 @@ Modules talk to each other through events, never through each other's tables. A 
 | --- | --- |
 | Invoicing | `invoicing.InvoiceIssued`, `invoicing.InvoicePaid`, `invoicing.InvoiceVoided`, `invoicing.QuoteSent`, `invoicing.QuoteAccepted`, `invoicing.QuoteDeclined` |
 | Support | `support.TicketOpened`, `support.TicketReplied` (not fired for internal notes) |
+| Contracts | `contracts.ContractSent`, `contracts.ContractSigned`, `contracts.ContractDeclined` |
+| Proposals | `proposals.ProposalSent`, `proposals.ProposalAccepted` (with the signed contract and the issued invoice), `proposals.ProposalDeclined` |
 
 To react to another module's event, import its package and register a listener in `Register`. Projects does this to mark milestones paid when their invoice is paid:
 

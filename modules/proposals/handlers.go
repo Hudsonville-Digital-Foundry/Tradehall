@@ -1,0 +1,317 @@
+package proposals
+
+import (
+	"errors"
+	"fmt"
+	"net/http"
+
+	"go.laravel.com/date"
+	"go.laravel.com/inertia"
+	"go.laravel.com/model"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
+	"go.laravel.com/web"
+
+	"tradehall/core/access"
+	"tradehall/core/models"
+	"tradehall/modules/contracts"
+	"tradehall/modules/invoicing"
+)
+
+type ListQuery struct {
+	Client *int64 `json:"client"`
+}
+
+type ProposalForm struct {
+	ClientID   int64               `json:"client_id"`
+	Title      string              `json:"title"`
+	Body       string              `json:"body"`
+	ExpiresOn  date.Date           `json:"expires_on"`
+	DueDays    int                 `json:"due_days"`
+	ContractID *int64              `json:"contract_id"`
+	Lines      []invoicing.NewLine `json:"lines"`
+	// Send sends the proposal right away instead of saving a draft.
+	Send bool `json:"send"`
+}
+
+func (f *ProposalForm) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.ClientID, rule.Required, model.Exists[models.Client]()),
+		rule.Field(&f.Title, rule.Required, rule.Max(255)),
+		rule.Field(&f.Body, rule.Required, rule.Max(200_000)),
+		rule.Field(&f.ExpiresOn, rule.Required),
+		rule.Field(&f.DueDays, rule.Required, rule.Min(1), rule.Max(365)),
+		rule.Field(&f.ContractID, model.Exists[contracts.Contract]()),
+		rule.Field(&f.Lines, rule.Max(100)),
+	)
+}
+
+func (f ProposalForm) content() Content {
+	draft := Content{ClientID: f.ClientID, Title: f.Title, Body: f.Body, ExpiresOn: f.ExpiresOn, DueDays: f.DueDays, ContractID: f.ContractID}
+	for _, line := range f.Lines {
+		draft.Lines = append(draft.Lines, invoicing.Line{Description: line.Description, Quantity: line.Quantity, UnitPrice: line.UnitPrice})
+	}
+
+	return draft
+}
+
+func proposalPath(proposal Proposal) string {
+	return fmt.Sprintf("/proposals/%d", proposal.ID)
+}
+
+func portalPath(proposal Proposal) string {
+	return fmt.Sprintf("/portal/proposals/%d", proposal.ID)
+}
+
+func index(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+	if err := access.Authorize(r, user, viewProposals); err != nil {
+		return web.Fail(err)
+	}
+	query, err := r.Query[ListQuery]()
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	proposals := model.Query[Proposal]().With("client").OrderByDesc("id")
+	if query.Client != nil {
+		proposals = proposals.WhereEq("client_id", *query.Client)
+	}
+	list, err := proposals.Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	canManage, err := user.Can(r, manageProposals)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("Proposals/Index", inertia.Props{"proposals": list, "can_manage": canManage, "today": date.Today(r)})
+}
+
+func formProps(r *web.Request) (inertia.Props, error) {
+	clients, err := model.Query[models.Client]().OrderBy("name").Get(r)
+	if err != nil {
+		return nil, err
+	}
+	open, err := model.Query[contracts.Contract]().
+		WhereIn("status", []any{contracts.Draft, contracts.Sent, contracts.Signed}).
+		OrderByDesc("id").
+		Get(r)
+	if err != nil {
+		return nil, err
+	}
+	for i := range open {
+		open[i].Body = ""
+	}
+
+	return inertia.Props{"clients": clients, "contracts": open, "today": date.Today(r)}, nil
+}
+
+func create(r *web.Request) *web.Response {
+	if err := access.Authorize(r, models.CurrentUser(r), manageProposals); err != nil {
+		return web.Fail(err)
+	}
+	query, err := r.Query[ListQuery]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	props, err := formProps(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	props["proposal"] = nil
+	props["lines"] = []Line{}
+	props["client_id"] = query.Client
+	props["expires_on"] = date.Today(r).AddDays(30)
+
+	return inertia.Render("Proposals/Form", props)
+}
+
+func store(r *web.Request) *web.Response {
+	return save(r, Proposal{})
+}
+
+func edit(r *web.Request) *web.Response {
+	if err := access.Authorize(r, models.CurrentUser(r), manageProposals); err != nil {
+		return web.Fail(err)
+	}
+	proposal, err := model.FromRoute[Proposal](r, "proposal")
+	if err != nil {
+		return web.Fail(err)
+	}
+	if proposal.Status != Draft {
+		return web.Redirect(proposalPath(proposal))
+	}
+	lines, err := Lines(r, proposal)
+	if err != nil {
+		return web.Fail(err)
+	}
+	props, err := formProps(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	props["proposal"] = proposal
+	props["lines"] = lines
+	props["client_id"] = proposal.ClientID
+	props["expires_on"] = proposal.ExpiresOn
+
+	return inertia.Render("Proposals/Form", props)
+}
+
+func update(r *web.Request) *web.Response {
+	proposal, err := model.FromRoute[Proposal](r, "proposal")
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return save(r, proposal)
+}
+
+// save stores a new or edited draft, and sends it when the form asks to.
+func save(r *web.Request, proposal Proposal) *web.Response {
+	user := models.CurrentUser(r)
+	if err := access.Authorize(r, user, manageProposals); err != nil {
+		return web.Fail(err)
+	}
+	input, err := r.Validate[ProposalForm]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	if input.ContractID != nil {
+		contract, err := model.Find[contracts.Contract](r, *input.ContractID)
+		if err != nil {
+			return web.Fail(err)
+		}
+		if contract.ClientID != input.ClientID {
+			return web.Back().WithError("contract_id", "Choose a contract for the same client.")
+		}
+	}
+
+	if err := Save(r, &proposal, input.content()); errors.Is(err, ErrNotDraft) {
+		return conflict("Only a draft can be edited.")
+	} else if err != nil {
+		return web.Fail(err)
+	}
+	if !input.Send {
+		inertia.Flash(r, "toast", proposal.Number+" saved as a draft.")
+		return web.Redirect(proposalPath(proposal))
+	}
+
+	return sent(r, &proposal, user)
+}
+
+func sent(r *web.Request, proposal *Proposal, user *models.User) *web.Response {
+	switch err := Send(r, proposal, user); {
+	case errors.Is(err, ErrNotDraft):
+		return conflict("This proposal was already sent.")
+	case errors.Is(err, ErrExpiresInThePast), errors.Is(err, ErrContractClient), errors.Is(err, ErrContractClosed):
+		inertia.Flash(r, "toast", "Not sent: "+err.Error()+".")
+	case err != nil:
+		return web.Fail(err)
+	default:
+		inertia.Flash(r, "toast", proposal.Number+" sent.")
+	}
+
+	return web.Redirect(proposalPath(*proposal))
+}
+
+func show(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+	if err := access.Authorize(r, user, viewProposals); err != nil {
+		return web.Fail(err)
+	}
+	proposal, err := model.Query[Proposal]().With("client").Find(r, r.PathValue("proposal"))
+	if err != nil {
+		return web.Fail(err)
+	}
+	lines, err := Lines(r, proposal)
+	if err != nil {
+		return web.Fail(err)
+	}
+	contract, err := attachedContract(r, proposal)
+	if err != nil {
+		return web.Fail(err)
+	}
+	canManage, err := user.Can(r, manageProposals)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("Proposals/Show", inertia.Props{
+		"proposal":   proposal,
+		"lines":      lines,
+		"body_html":  contracts.HTML(proposal.Body),
+		"contract":   contract,
+		"can_manage": canManage,
+		"today":      date.Today(r),
+	})
+}
+
+func destroy(r *web.Request) *web.Response {
+	if err := access.Authorize(r, models.CurrentUser(r), manageProposals); err != nil {
+		return web.Fail(err)
+	}
+	proposal, err := model.FromRoute[Proposal](r, "proposal")
+	if err != nil {
+		return web.Fail(err)
+	}
+	if proposal.Status != Draft {
+		return conflict("Only a draft can be deleted. Withdraw a sent proposal instead.")
+	}
+	if err := model.Delete(r, &proposal); err != nil {
+		return web.Fail(err)
+	}
+
+	inertia.Flash(r, "toast", proposal.Number+" deleted.")
+
+	return web.Redirect("/proposals")
+}
+
+func send(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+	if err := access.Authorize(r, user, manageProposals); err != nil {
+		return web.Fail(err)
+	}
+	proposal, err := model.FromRoute[Proposal](r, "proposal")
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return sent(r, &proposal, user)
+}
+
+func withdraw(r *web.Request) *web.Response {
+	if err := access.Authorize(r, models.CurrentUser(r), manageProposals); err != nil {
+		return web.Fail(err)
+	}
+	proposal, err := model.FromRoute[Proposal](r, "proposal")
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := Withdraw(r, &proposal); errors.Is(err, ErrClosed) {
+		return conflict("Only a proposal waiting on the client can be withdrawn.")
+	} else if err != nil {
+		return web.Fail(err)
+	}
+
+	inertia.Flash(r, "toast", proposal.Number+" withdrawn.")
+
+	return web.Redirect(proposalPath(proposal))
+}
+
+func attachedContract(r *web.Request, proposal Proposal) (*contracts.Contract, error) {
+	if proposal.ContractID == nil {
+		return nil, nil
+	}
+	contract, err := model.Find[contracts.Contract](r, *proposal.ContractID)
+	if err != nil {
+		return nil, err
+	}
+
+	return &contract, nil
+}
+
+func conflict(message string) *web.Response {
+	return web.Fail(&web.Error{Status: http.StatusConflict, Message: message})
+}

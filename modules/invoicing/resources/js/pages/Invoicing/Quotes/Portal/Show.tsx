@@ -40,6 +40,11 @@ export default function PortalQuote({ quote, lines, can_answer, today }: Props) 
                                 </Button>
                             </>
                         )}
+                        {quote.answer_url && quote.status === 'sent' && (
+                            <Link href={quote.answer_url} className={linkClass}>
+                                Answer in the proposal
+                            </Link>
+                        )}
                         {quote.invoice_id && (
                             <Link href={`/portal/invoices/${quote.invoice_id}`} className={linkClass}>
                                 View invoice

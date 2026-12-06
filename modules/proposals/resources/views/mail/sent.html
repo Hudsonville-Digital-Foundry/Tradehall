@@ -1,0 +1,12 @@
+{{template "mail::layout" .}}
+
+{{define "content"}}
+<h1>{{.Title}}</h1>
+<p>{{.Business}} has sent you proposal {{.Number}}. You can read it, {{if .Contract}}sign the agreement, {{end}}and accept or decline it online.</p>
+
+{{if .Priced}}{{template "mail::panel" (render "amount" .)}}{{end}}
+
+{{template "mail::button" (dict "Label" "View proposal" "URL" .URL)}}
+{{end}}
+
+{{define "amount"}}<strong>Proposed total</strong><br>${{.Total}}, valid until {{.ExpiresOn}}{{end}}

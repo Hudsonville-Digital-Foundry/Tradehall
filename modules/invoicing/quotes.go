@@ -42,8 +42,11 @@ type Quote struct {
 	AnsweredAt *time.Time      `json:"answered_at"`
 	AnsweredBy *int64          `json:"answered_by"`
 	InvoiceID  *int64          `json:"invoice_id"`
-	CreatedAt  time.Time       `json:"created_at"`
-	UpdatedAt  time.Time       `json:"updated_at"`
+	// AnswerURL is where the client answers the quote instead of on the quote itself, such as the
+	// proposal it prices. Such a quote isn't emailed on its own.
+	AnswerURL *string   `json:"answer_url" db:"answer_url"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 
 	Client *models.Client `json:"client,omitzero" model:"belongs_to"`
 }
@@ -131,6 +134,8 @@ type QuoteDraft struct {
 	DueDays int
 	Notes   *string
 	Lines   []Line
+	// AnswerURL makes the quote part of another record the client answers, such as a proposal.
+	AnswerURL *string
 }
 
 // SendQuote creates a quote and sends it to the client.
@@ -150,6 +155,7 @@ func SendQuote(ctx context.Context, draft QuoteDraft) (Quote, error) {
 			ExpiresOn: draft.ExpiresOn,
 			DueDays:   max(draft.DueDays, 0),
 			Notes:     draft.Notes,
+			AnswerURL: draft.AnswerURL,
 		}
 		if quote.DueDays == 0 {
 			quote.DueDays = 30
@@ -259,4 +265,10 @@ func answerable(ctx context.Context, quote Quote) error {
 
 func quoteLines(ctx context.Context, quote Quote) ([]QuoteLine, error) {
 	return model.Query[QuoteLine]().WhereEq("quote_id", quote.ID).OrderBy("id").Get(ctx)
+}
+
+func addQuoteAnswerURL(ctx context.Context) error {
+	return schema.Alter(ctx, "quotes", func(table *schema.Blueprint) {
+		table.String("answer_url").Nullable()
+	})
 }

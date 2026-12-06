@@ -49,6 +49,7 @@ func (*Invoicing) Register(app *laravel.Registrar) error {
 		db.Migration{Name: "2026_12_06_100000_add_invoice_documents", Run: addInvoiceDocuments},
 		db.Migration{Name: "2026_12_06_110000_add_invoice_voiding", Run: addInvoiceVoiding},
 		db.Migration{Name: "2026_12_06_120000_create_quotes_tables", Run: createQuotesTables},
+		db.Migration{Name: "2026_12_06_130000_add_quote_answer_url", Run: addQuoteAnswerURL},
 	)
 	app.Listeners(
 		laravel.Listen(recordIssued),

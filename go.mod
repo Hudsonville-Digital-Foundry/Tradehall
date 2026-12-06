@@ -8,6 +8,7 @@ require (
 	github.com/dop251/goja v0.0.0-20261203221755-2444fb574d84
 	github.com/emersion/go-imap v1.2.1
 	github.com/emersion/go-message v0.18.2
+	github.com/yuin/goldmark v1.8.7
 	go.laravel.com v0.2.0
 	golang.org/x/mod v0.43.0
 	golang.org/x/net v0.62.0
