@@ -43,6 +43,7 @@ export default defineConfig({
                         'docs/custom-fields',
                         'docs/intake-forms',
                         'docs/themes-and-shortcuts',
+                        'docs/domains',
                         'docs/automations',
                         'docs/ai-and-mcp',
                         'docs/chat',

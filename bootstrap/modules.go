@@ -9,6 +9,7 @@ import (
 	"tradehall/modules/automations"
 	"tradehall/modules/chat"
 	"tradehall/modules/contracts"
+	"tradehall/modules/domains"
 	"tradehall/modules/forms"
 	"tradehall/modules/invoicing"
 	"tradehall/modules/mcp"
@@ -30,6 +31,7 @@ func modules() []laravel.Package {
 		chat.New(),
 		contracts.New(),
 		forms.New(),
+		domains.New(),
 		invoicing.New(),
 		mcp.New(),
 		monitoring.New(),
