@@ -69,13 +69,13 @@ export default function RolesIndex({ roles }: { roles: RoleSummary[] }) {
             </p>
             <div className="mt-6">
                 <Panel title="Require two-factor">
-                    <p className="mb-4 text-sm text-stone-600">
+                    <p className="mb-4 text-sm text-muted-foreground">
                         People with a checked role set up an authenticator app before they can use anything else. AI
                         agents never sign in, so this doesn't affect them.
                     </p>
                     <div className="space-y-3">
                         {roles.map((role) => (
-                            <label key={role.id} className="flex items-center gap-3 text-sm text-stone-900">
+                            <label key={role.id} className="flex items-center gap-3 text-sm text-foreground">
                                 <input
                                     type="checkbox"
                                     checked={role.requires_two_factor}

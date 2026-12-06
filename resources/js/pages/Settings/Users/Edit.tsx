@@ -109,7 +109,7 @@ export default function UsersEdit({ account, roles, clients }: { account: Accoun
                                         detail="For someone who lost their phone and recovery codes. If their role requires two-factor, they set it up again after signing in."
                                     >
                                         <Button
-                                            variant="secondary"
+                                            variant="outline"
                                             onClick={() => {
                                                 if (window.confirm(`Turn off two-factor for ${account.name}?`)) {
                                                     router.delete(`${base}/two-factor`);

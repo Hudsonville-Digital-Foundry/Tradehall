@@ -17,10 +17,10 @@ interface InboundEmail {
 }
 
 const outcomes = {
-    opened: { label: 'New ticket', tone: 'good' },
-    replied: { label: 'Reply', tone: 'good' },
-    ignored: { label: 'Ignored', tone: 'neutral' },
-    rejected: { label: 'Turned away', tone: 'bad' },
+    opened: { label: 'New ticket', variant: 'success' },
+    replied: { label: 'Reply', variant: 'success' },
+    ignored: { label: 'Ignored', variant: 'secondary' },
+    rejected: { label: 'Turned away', variant: 'destructive' },
 } as const;
 
 export default function InboundEmailIndex({ emails, address }: { emails: InboundEmail[]; address: string }) {
@@ -35,24 +35,24 @@ export default function InboundEmailIndex({ emails, address }: { emails: Inbound
                     {emails.map((email) => (
                         <tr key={email.id}>
                             <Cell>
-                                <span className="block text-stone-900">{email.from_name || email.from_address}</span>
+                                <span className="block text-foreground">{email.from_name || email.from_address}</span>
                                 {email.from_name && (
-                                    <span className="block text-xs text-stone-500">{email.from_address}</span>
+                                    <span className="block text-xs text-muted-foreground">{email.from_address}</span>
                                 )}
                             </Cell>
                             <Cell>{email.subject || '(no subject)'}</Cell>
                             <Cell>
-                                <Badge tone={outcomes[email.outcome].tone}>{outcomes[email.outcome].label}</Badge>
+                                <Badge variant={outcomes[email.outcome].variant}>{outcomes[email.outcome].label}</Badge>
                                 {email.ticket_id && (
                                     <Link
                                         href={`/tickets/${email.ticket_id}`}
-                                        className="ml-2 text-sm text-stone-600 underline"
+                                        className="ml-2 text-sm text-muted-foreground underline"
                                     >
                                         #{email.ticket_id}
                                     </Link>
                                 )}
                                 {email.detail && (
-                                    <span className="mt-1 block text-xs text-stone-500">{email.detail}</span>
+                                    <span className="mt-1 block text-xs text-muted-foreground">{email.detail}</span>
                                 )}
                             </Cell>
                             <Cell className="whitespace-nowrap">{formatDateTime(email.created_at)}</Cell>

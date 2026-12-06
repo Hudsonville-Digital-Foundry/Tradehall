@@ -22,7 +22,7 @@ export default function TicketsIndex({
                 title="Tickets"
                 actions={
                     inbound_email && (
-                        <ButtonLink href="/support/inbound-email" variant="secondary">
+                        <ButtonLink href="/support/inbound-email" variant="outline">
                             Email log
                         </ButtonLink>
                     )

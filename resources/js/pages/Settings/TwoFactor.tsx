@@ -25,29 +25,29 @@ export default function TwoFactor({
         <SettingsLayout
             title="Two-factor"
             description="After your password, sign-in asks for a code from an authenticator app on your phone."
-            actions={enabled ? <Badge tone="good">On</Badge> : <Badge>Off</Badge>}
+            actions={enabled ? <Badge variant="success">On</Badge> : <Badge variant="secondary">Off</Badge>}
         >
             <div className="space-y-6">
                 {required && !enabled && (
-                    <div className="rounded-md border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                    <div className="rounded-md border border-warning/30 bg-warning/10 p-4 text-sm text-foreground">
                         Your role requires two-factor. Set it up to keep using the app.
                     </div>
                 )}
 
                 {recovery_codes && recovery_codes.length > 0 && (
                     <Panel title="Your recovery codes">
-                        <p className="mb-3 text-sm text-stone-600">
+                        <p className="mb-3 text-sm text-muted-foreground">
                             Each code signs you in once if you lose your phone. Save them somewhere safe, such as a
                             password manager. They won't be shown again.
                         </p>
-                        <ul className="grid grid-cols-2 gap-2 rounded-md bg-stone-50 p-4 font-mono text-sm sm:max-w-sm">
+                        <ul className="grid grid-cols-2 gap-2 rounded-md bg-muted p-4 font-mono text-sm sm:max-w-sm">
                             {recovery_codes.map((code) => (
                                 <li key={code}>{code}</li>
                             ))}
                         </ul>
                         <Button
                             type="button"
-                            variant="secondary"
+                            variant="outline"
                             className="mt-3"
                             onClick={() => navigator.clipboard?.writeText(recovery_codes.join('\n'))}
                         >
@@ -58,7 +58,7 @@ export default function TwoFactor({
 
                 {!enabled && !setup && (
                     <Panel>
-                        <p className="mb-4 max-w-lg text-sm text-stone-600">
+                        <p className="mb-4 max-w-lg text-sm text-muted-foreground">
                             You'll need an authenticator app such as 1Password, Google Authenticator, Microsoft
                             Authenticator, or Authy.
                         </p>
@@ -70,14 +70,14 @@ export default function TwoFactor({
                     <Panel title="Scan this code">
                         <div className="flex flex-col gap-6 sm:flex-row">
                             <div
-                                className="size-48 shrink-0 rounded-md border border-stone-200"
+                                className="size-48 shrink-0 rounded-md border border-border"
                                 dangerouslySetInnerHTML={{ __html: setup.qr_code }}
                             />
                             <div className="max-w-sm space-y-4">
-                                <p className="text-sm text-stone-600">
+                                <p className="text-sm text-muted-foreground">
                                     Scan it with your authenticator app, or type this key into it:
                                 </p>
-                                <code className="block rounded-md bg-stone-50 p-2 font-mono text-sm break-all">
+                                <code className="block rounded-md bg-muted p-2 font-mono text-sm break-all">
                                     {setup.secret.match(/.{1,4}/g)?.join(' ')}
                                 </code>
                                 <Form
@@ -111,7 +111,7 @@ export default function TwoFactor({
                 {enabled && (
                     <>
                         <Panel title="Recovery codes">
-                            <p className="mb-4 max-w-lg text-sm text-stone-600">
+                            <p className="mb-4 max-w-lg text-sm text-muted-foreground">
                                 {remaining === 1 ? 'You have 1 unused code.' : `You have ${remaining} unused codes.`}{' '}
                                 Making new codes replaces all of them.
                             </p>
@@ -123,7 +123,7 @@ export default function TwoFactor({
                         </Panel>
                         {!required && (
                             <Panel title="Turn off two-factor">
-                                <p className="mb-4 max-w-lg text-sm text-stone-600">
+                                <p className="mb-4 max-w-lg text-sm text-muted-foreground">
                                     Sign-in will ask for your password only.
                                 </p>
                                 <PasswordForm action="/settings/two-factor" method="delete" label="Turn off" danger />
@@ -161,8 +161,8 @@ function PasswordForm({
                     </Field>
                     <Button
                         type="submit"
-                        variant={danger ? 'secondary' : 'primary'}
-                        className={danger ? 'text-red-700' : ''}
+                        variant={danger ? 'outline' : 'default'}
+                        className={danger ? 'text-destructive' : ''}
                         disabled={processing}
                     >
                         {label}

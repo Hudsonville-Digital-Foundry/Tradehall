@@ -46,11 +46,11 @@ export default function TwoFactorChallenge() {
                             <button
                                 type="button"
                                 onClick={() => setRecovery(!recovery)}
-                                className="text-stone-600 underline hover:text-stone-900"
+                                className="text-muted-foreground underline hover:text-foreground"
                             >
                                 {recovery ? 'Use your app instead' : 'Use a recovery code'}
                             </button>
-                            <Link href="/login" className="text-stone-600 underline hover:text-stone-900">
+                            <Link href="/login" className="text-muted-foreground underline hover:text-foreground">
                                 Start over
                             </Link>
                         </div>
