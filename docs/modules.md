@@ -25,7 +25,7 @@ Out-of-process apps (a REST API, webhooks, embedded panels) are planned for thir
 Export a type, usually built by `New()`, that implements `core.Module`:
 
 - `Register(app *laravel.Registrar) error`, from `laravel.Package`, adds what the module runs: routes (`app.Web`, or `app.Bare` for webhooks and public endpoints that take no session or CSRF token), migrations, listeners, jobs, commands, schedules, views, and its own settings read with `app.Env()`. Store settings on the module and call `app.Services(m)`, then read them anywhere with `laravel.ServicesOf[*Module](ctx)`. See the Laravel for Go [package guide](https://laravel.com/go/docs/packages).
-- The other methods tell Tradehall how to present the module: its manifest, the permission keys it checks, staff sidebar entries, client portal entries, client tabs, invoice actions, dashboard widgets, AI tools, signals, and settings pages. Embed `core.Defaults` and write only the ones you need.
+- The other methods tell Tradehall how to present the module: its manifest, the permission keys it checks, staff sidebar entries, client portal entries, client tabs, invoice actions, dashboard widgets, search, AI tools, signals, and settings pages. Embed `core.Defaults` and write only the ones you need.
 
 ```go
 type Timesheets struct {
@@ -55,6 +55,26 @@ func (*Timesheets) ClientTabs() []core.ClientTab {
 - **Activity.** Record what happened to a client with `activity.Record`. Staff see every entry on the client page; set `VisibleToClient` for entries the client should see on their portal home.
 - **Files.** Store uploads with `files.Uploads(ctx)` from `tradehall/core/files`, under a folder named for your module, and keep the path in your table. It writes to the storage volume or the bucket, whichever the owner chose, and finds files from before a switch. Serve them through a handler that checks access, with `disk.Download`. `modules/support/attachments.go` is the example.
 - **Config.** Read environment variables in `Register` with `app.Env().String`, `.Int`, or `.Bool`, and return an error there for a bad value so the app fails at start.
+
+## Sidebar
+
+`Navigation()` returns the module's staff sidebar entries and `PortalNavigation()` its client portal entries. Give each staff entry:
+
+- a `Group`: `core.NavWork` (clients and the work done for them), `core.NavSales` (proposals, quotes, contracts, invoices), `core.NavAutomation` (agents and automations), or `core.NavAdmin` (running the installation). A group of your own, such as `core.NavGroup("Inventory")`, shows after Automation and before Admin. Leave `Group` empty in `PortalNavigation`, which has no headings.
+- an `Icon`, named from the list in `resources/js/lib/icons.ts` (Lucide names such as `life-buoy`). Add the icon there if your module needs another; an unknown name draws a dot.
+- an `Order` within the group, lower first. Core and the bundled modules use multiples of 10, so a new entry can sit between them.
+
+```go
+func (*Support) Navigation() []core.NavItem {
+	return []core.NavItem{{Label: "Tickets", Href: "/tickets", Group: core.NavWork, Icon: "life-buoy", Order: 20, Permission: viewTickets}}
+}
+```
+
+Each person can pin sidebar pages. Pins show at the top of the sidebar, and on phones the bottom tab bar holds the first three after Dashboard or Home. A pin only stores the entry's `Href`, so keep hrefs stable once released.
+
+## Search
+
+Staff open the command palette with Ctrl+K or ⌘K, or the search button in the sidebar and on phones. It lists sidebar pages and, as they type, records from every module's `Search()`. Return a `search.Source` from `tradehall/core/search` with the `Permission` needed to see results and a `Find` function that matches the query, with `search.Pattern(query)` for a case-insensitive `WhereLike`, and returns at most `search.Limit` results. Each `search.Result` has a `Kind` ("Ticket"), which groups results, a `Title`, a short `Detail` such as the client's name, and the `Href` to open. Keep `Find` to one indexed query: it runs on every keystroke after a short pause. `modules/support/search.go` is the example.
 
 ## Background runs
 

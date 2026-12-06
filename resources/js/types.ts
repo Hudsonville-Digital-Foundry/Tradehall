@@ -10,6 +10,22 @@ export interface NavItem {
     href: string;
     /** A count beside the label, such as unread chats. */
     badge?: number;
+    /** The sidebar heading, empty for top-level entries and every portal entry. */
+    group: string;
+    /** A name from resources/js/lib/icons.ts. */
+    icon: string;
+}
+
+export interface Pin {
+    id: number;
+    href: string;
+}
+
+export interface SearchResult {
+    kind: string;
+    title: string;
+    detail: string;
+    href: string;
 }
 
 export interface Brand {
@@ -42,6 +58,8 @@ export interface SharedProps {
     settings_sections: SettingsSection[];
     auth: { user: AuthUser | null };
     navigation: NavItem[];
+    /** The pages the user pinned, oldest first. */
+    pins: Pin[];
     status: string | null;
     /** The owner's markup slots, sent only to clients and guests. */
     custom_html?: { portal_header: string; portal_footer: string; login_footer: string } | null;

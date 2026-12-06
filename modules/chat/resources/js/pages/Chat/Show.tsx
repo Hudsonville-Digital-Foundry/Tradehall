@@ -58,9 +58,6 @@ export default function ChatShow({ thread, members, messages, working, threads, 
                 <section className="flex min-w-0 flex-col">
                     <header className="mb-4 flex items-start justify-between gap-3">
                         <div className="min-w-0">
-                            <Link href="/chat" className="text-sm text-primary hover:underline lg:hidden">
-                                All chats
-                            </Link>
                             <h1 className="text-xl font-semibold tracking-tight break-words text-foreground md:text-2xl">
                                 {thread.title}
                             </h1>
@@ -356,7 +353,7 @@ function Composer({ threadId, members }: { threadId: number; members: Person[] }
     };
 
     return (
-        <div className="sticky bottom-0 -mx-4 border-t bg-background/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur md:-mx-0 md:rounded-lg md:border md:px-3">
+        <div className="sticky bottom-[calc(3.75rem+env(safe-area-inset-bottom))] -mx-4 border-t bg-background/95 px-4 py-3 backdrop-blur md:bottom-0 md:-mx-0 md:rounded-lg md:border md:px-3">
             {suggestions.length > 0 && (
                 <ul
                     className="mb-2 overflow-hidden rounded-md border bg-card shadow-sm"

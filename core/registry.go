@@ -15,6 +15,7 @@ import (
 	"tradehall/core/fields"
 	"tradehall/core/models"
 	"tradehall/core/runs"
+	"tradehall/core/search"
 	"tradehall/core/signals"
 	"tradehall/core/tools"
 )
@@ -106,8 +107,10 @@ func (r *Registry) SettingsFor(ctx context.Context, user *models.User) ([]Settin
 	return permitted(ctx, user, sections, func(section SettingsSection) string { return section.Permission })
 }
 
+// NavigationFor returns the sidebar entries the user may open, core's and the modules', sorted by
+// group and then order. Staff get the staff sidebar and client contacts the portal's.
 func (r *Registry) NavigationFor(ctx context.Context, user *models.User) ([]NavItem, error) {
-	items := []NavItem{}
+	items := coreNavigation(user)
 	for _, module := range r.modules {
 		if user.IsStaff() {
 			items = append(items, module.Navigation()...)
@@ -115,6 +118,16 @@ func (r *Registry) NavigationFor(ctx context.Context, user *models.User) ([]NavI
 			items = append(items, module.PortalNavigation()...)
 		}
 	}
+	slices.SortStableFunc(items, func(a, b NavItem) int {
+		if rank := a.Group.rank() - b.Group.rank(); rank != 0 {
+			return rank
+		}
+		if a.Group != b.Group {
+			return strings.Compare(string(a.Group), string(b.Group))
+		}
+
+		return a.Order - b.Order
+	})
 
 	items, err := permitted(ctx, user, items, func(item NavItem) string { return item.Permission })
 	if err != nil {
@@ -137,6 +150,35 @@ func (r *Registry) NavigationFor(ctx context.Context, user *models.User) ([]NavI
 	}
 
 	return shown, nil
+}
+
+// Search runs every search source the user may use, core's first, and returns what they found.
+// Only staff search. A source that fails is logged and left out.
+func (r *Registry) Search(ctx context.Context, user *models.User, query string) ([]search.Result, error) {
+	results := []search.Result{}
+	if !user.IsStaff() || strings.TrimSpace(query) == "" {
+		return results, nil
+	}
+
+	sources := coreSearch()
+	for _, module := range r.modules {
+		sources = append(sources, module.Search()...)
+	}
+	sources, err := permitted(ctx, user, sources, func(source search.Source) string { return source.Permission })
+	if err != nil {
+		return nil, err
+	}
+
+	for _, source := range sources {
+		found, err := source.Find(ctx, user, query)
+		if err != nil {
+			slog.ErrorContext(ctx, "A search source failed", "error", err)
+			continue
+		}
+		results = append(results, found[:min(len(found), search.Limit)]...)
+	}
+
+	return results, nil
 }
 
 // Tools are every tool from core and the installed modules.

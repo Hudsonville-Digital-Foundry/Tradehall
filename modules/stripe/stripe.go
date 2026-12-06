@@ -106,7 +106,7 @@ func (s *Stripe) PortalNavigation() []core.NavItem {
 		return nil
 	}
 
-	return []core.NavItem{{Label: "Billing", Href: "/portal/billing"}}
+	return []core.NavItem{{Label: "Billing", Href: "/portal/billing", Icon: "credit-card", Order: 70}}
 }
 
 func (s *Stripe) InvoiceActions() []core.InvoiceAction {

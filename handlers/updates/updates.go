@@ -4,6 +4,7 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
+	"tradehall/core"
 	"tradehall/core/access"
 	"tradehall/core/models"
 	"tradehall/updates"
@@ -29,5 +30,6 @@ func Show(r *web.Request) *web.Response {
 		"status":           status,
 		"available":        status.Latest != nil && status.Latest.IsNewer(),
 		"min_upgrade_from": updates.MinUpgradeFrom,
+		"modules":          core.RegistryFrom(r).Manifests(),
 	})
 }

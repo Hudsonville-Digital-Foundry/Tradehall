@@ -139,11 +139,11 @@ func (*Support) Permissions() []core.Permission {
 }
 
 func (*Support) Navigation() []core.NavItem {
-	return []core.NavItem{{Label: "Tickets", Href: "/tickets", Permission: viewTickets}}
+	return []core.NavItem{{Label: "Tickets", Href: "/tickets", Group: core.NavWork, Icon: "life-buoy", Order: 20, Permission: viewTickets}}
 }
 
 func (*Support) PortalNavigation() []core.NavItem {
-	return []core.NavItem{{Label: "Support", Href: "/portal/tickets"}}
+	return []core.NavItem{{Label: "Support", Href: "/portal/tickets", Icon: "life-buoy", Order: 10}}
 }
 
 func (*Support) ClientTabs() []core.ClientTab {

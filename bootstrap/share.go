@@ -11,6 +11,7 @@ import (
 	"tradehall/core"
 	"tradehall/core/branding"
 	"tradehall/core/models"
+	"tradehall/handlers/pins"
 )
 
 type sharedUser struct {
@@ -31,6 +32,7 @@ func share(r *web.Request) (inertia.Props, error) {
 		"brand":             brand,
 		"auth.user":         nil,
 		"navigation":        []core.NavItem{},
+		"pins":              []models.Pin{},
 		"client_tabs":       []core.Link{},
 		"settings_sections": []core.SettingsSection{},
 		"status":            r.Session().Get("status"),
@@ -49,9 +51,12 @@ func share(r *web.Request) (inertia.Props, error) {
 	props["auth.user"] = sharedUser{ID: user.ID, Name: user.Name, Email: user.Email, IsStaff: user.IsStaff()}
 
 	// Lazy, so the menu's badges count after the handler runs, such as a chat it just marked read.
-	props["navigation"] = inertia.Lazy(func(context.Context) ([]core.NavItem, error) {
-		return navigation(r, registry, user)
+	props["navigation"] = inertia.Lazy(func(ctx context.Context) ([]core.NavItem, error) {
+		return registry.NavigationFor(ctx, user)
 	})
+	if props["pins"], err = pins.For(r, user); err != nil {
+		return nil, err
+	}
 
 	if clientID, err := strconv.ParseInt(r.PathValue("client"), 10, 64); err == nil && user.IsStaff() {
 		if props["client_tabs"], err = registry.ClientTabsFor(r, user, clientID); err != nil {
@@ -66,28 +71,4 @@ func share(r *web.Request) (inertia.Props, error) {
 	}
 
 	return props, nil
-}
-
-func navigation(r *web.Request, registry *core.Registry, user *models.User) ([]core.NavItem, error) {
-	items := []core.NavItem{{Label: "Home", Href: "/portal"}}
-
-	if user.IsStaff() {
-		items = []core.NavItem{{Label: "Dashboard", Href: "/"}}
-
-		canViewClients, err := user.Can(r, "clients.view")
-		if err != nil {
-			return nil, err
-		}
-		if canViewClients {
-			items = append(items, core.NavItem{Label: "Clients", Href: "/clients"})
-		}
-	}
-
-	modules, err := registry.NavigationFor(r, user)
-	if err != nil {
-		return nil, err
-	}
-	items = append(items, modules...)
-
-	return append(items, core.NavItem{Label: "Settings", Href: "/settings"}), nil
 }

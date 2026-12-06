@@ -78,11 +78,11 @@ func (*Projects) Permissions() []core.Permission {
 }
 
 func (*Projects) Navigation() []core.NavItem {
-	return []core.NavItem{{Label: "Projects", Href: "/projects", Permission: viewProjects}}
+	return []core.NavItem{{Label: "Projects", Href: "/projects", Group: core.NavWork, Icon: "kanban", Order: 30, Permission: viewProjects}}
 }
 
 func (*Projects) PortalNavigation() []core.NavItem {
-	return []core.NavItem{{Label: "Projects", Href: "/portal/projects"}}
+	return []core.NavItem{{Label: "Projects", Href: "/portal/projects", Icon: "kanban", Order: 20}}
 }
 
 func (*Projects) ClientTabs() []core.ClientTab {

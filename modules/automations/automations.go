@@ -136,7 +136,7 @@ func (*Automations) Permissions() []core.Permission {
 }
 
 func (*Automations) Navigation() []core.NavItem {
-	return []core.NavItem{{Label: "Automations", Href: "/automations", Permission: Permission}}
+	return []core.NavItem{{Label: "Automations", Href: "/automations", Group: core.NavAutomation, Icon: "workflow", Order: 20, Permission: Permission}}
 }
 
 func (*Automations) Settings() []core.SettingsSection {

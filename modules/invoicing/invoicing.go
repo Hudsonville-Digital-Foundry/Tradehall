@@ -128,13 +128,16 @@ func (*Invoicing) Permissions() []core.Permission {
 
 func (*Invoicing) Navigation() []core.NavItem {
 	return []core.NavItem{
-		{Label: "Invoices", Href: "/invoices", Permission: viewInvoices},
-		{Label: "Quotes", Href: "/quotes", Permission: viewInvoices},
+		{Label: "Invoices", Href: "/invoices", Group: core.NavSales, Icon: "receipt", Order: 40, Permission: viewInvoices},
+		{Label: "Quotes", Href: "/quotes", Group: core.NavSales, Icon: "file-text", Order: 20, Permission: viewInvoices},
 	}
 }
 
 func (*Invoicing) PortalNavigation() []core.NavItem {
-	return []core.NavItem{{Label: "Invoices", Href: "/portal/invoices"}, {Label: "Quotes", Href: "/portal/quotes"}}
+	return []core.NavItem{
+		{Label: "Quotes", Href: "/portal/quotes", Icon: "file-text", Order: 40},
+		{Label: "Invoices", Href: "/portal/invoices", Icon: "receipt", Order: 60},
+	}
 }
 
 func (*Invoicing) ClientTabs() []core.ClientTab {

@@ -101,7 +101,7 @@ func (*Chat) Permissions() []core.Permission {
 }
 
 func (*Chat) Navigation() []core.NavItem {
-	return []core.NavItem{{Label: "Chat", Href: "/chat", Permission: UsePermission, Check: navigationBadge}}
+	return []core.NavItem{{Label: "Chat", Href: "/chat", Group: core.NavWork, Icon: "messages-square", Order: 40, Permission: UsePermission, Check: navigationBadge}}
 }
 
 func (*Chat) Settings() []core.SettingsSection {

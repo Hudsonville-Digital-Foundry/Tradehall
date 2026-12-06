@@ -13,6 +13,7 @@ var migrations = []db.Migration{
 	{Name: "2026_12_03_100000_create_settings_table", Run: createSettingsTable},
 	{Name: "2026_12_06_000000_add_two_factor_columns", Run: addTwoFactorColumns},
 	{Name: "2026_12_06_600000_create_custom_fields_tables", Run: createCustomFieldsTables},
+	{Name: "2026_12_06_900000_create_pins_table", Run: createPinsTable},
 }
 
 func createCoreTables(ctx context.Context) error {
@@ -116,6 +117,17 @@ func addTwoFactorColumns(ctx context.Context) error {
 
 	return schema.Alter(ctx, "roles", func(table *schema.Blueprint) {
 		table.Boolean("requires_two_factor").Default(false)
+	})
+}
+
+func createPinsTable(ctx context.Context) error {
+	return schema.Create(ctx, "pins", func(table *schema.Blueprint) {
+		table.ID()
+		table.ForeignID("user_id").Constrained().CascadeOnDelete()
+		table.String("href")
+		table.Timestamps()
+
+		table.Unique("user_id", "href")
 	})
 }
 

@@ -119,7 +119,7 @@ func (*Monitoring) Permissions() []core.Permission {
 }
 
 func (*Monitoring) Navigation() []core.NavItem {
-	return []core.NavItem{{Label: "Monitoring", Href: "/monitoring", Permission: ViewPermission}}
+	return []core.NavItem{{Label: "Monitoring", Href: "/monitoring", Group: core.NavAdmin, Icon: "activity", Order: 10, Permission: ViewPermission}}
 }
 
 func (*Monitoring) Settings() []core.SettingsSection {

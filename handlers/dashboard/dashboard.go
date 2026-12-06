@@ -73,7 +73,6 @@ func Show(r *web.Request) *web.Response {
 		"widgets":        widgets,
 		"clients":        clients,
 		"activity":       activity,
-		"modules":        registry.Manifests(),
 		"update":         update,
 		"backup_problem": backupProblem,
 	})
