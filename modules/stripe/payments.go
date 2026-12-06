@@ -2,7 +2,6 @@ package stripe
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -32,9 +31,14 @@ func customerFor(ctx context.Context, clientID int64) (Customer, error) {
 		return customer, err
 	}
 
+	// Stripe emails invoices to the customer's address, so use the first address Tradehall would.
 	params := url.Values{"name": {client.Name}, "metadata[tradehall_client_id]": {id(client.ID)}}
-	if client.Email != nil {
-		params.Set("email", *client.Email)
+	recipients, err := models.Recipients(ctx, clientID)
+	if err != nil {
+		return customer, err
+	}
+	if len(recipients) > 0 {
+		params.Set("email", recipients[0].MailAddress().Email)
 	}
 	created, err := post(ctx, "/customers", params, "")
 	if err != nil {
@@ -48,56 +52,6 @@ func customerFor(ctx context.Context, clientID int64) (Customer, error) {
 	customer = Customer{ClientID: clientID, CustomerID: stripeID}
 
 	return customer, model.Create(ctx, &customer)
-}
-
-// startCheckout starts a hosted Checkout page for the invoice and returns its URL.
-//
-// Checkout offers to save the card and pre-fills cards saved before. When the client has autopay
-// on, the card is saved for off-session use so later invoices can be charged automatically.
-func startCheckout(ctx context.Context, invoice invoicing.Invoice) (string, error) {
-	customer, err := customerFor(ctx, invoice.ClientID)
-	if err != nil {
-		return "", err
-	}
-
-	params := url.Values{
-		"mode":                                                {"payment"},
-		"customer":                                            {customer.CustomerID},
-		"client_reference_id":                                 {id(invoice.ID)},
-		"metadata[tradehall_invoice_id]":                      {id(invoice.ID)},
-		"line_items[0][quantity]":                             {"1"},
-		"line_items[0][price_data][currency]":                 {settings(ctx).Currency},
-		"line_items[0][price_data][unit_amount]":              {strconv.FormatInt(cents(invoice.Total), 10)},
-		"line_items[0][price_data][product_data][name]":       {"Invoice " + invoice.Number},
-		"payment_intent_data[metadata][tradehall_invoice_id]": {id(invoice.ID)},
-		"saved_payment_method_options[payment_method_save]":   {"enabled"},
-		"success_url":                                         {urls.To(ctx, fmt.Sprintf("/portal/invoices/%d/checkout", invoice.ID)) + "?session_id={CHECKOUT_SESSION_ID}"},
-		"cancel_url":                                          {urls.To(ctx, fmt.Sprintf("/portal/invoices/%d", invoice.ID))},
-	}
-	if customer.Autopay {
-		params.Set("payment_intent_data[setup_future_usage]", "off_session")
-	}
-
-	session, err := post(ctx, "/checkout/sessions", params, "")
-	if err != nil {
-		return "", asBadGateway(err)
-	}
-	sessionID, err := idOf(session)
-	if err != nil {
-		return "", err
-	}
-
-	err = model.Create(ctx, &Payment{InvoiceID: invoice.ID, Kind: Checkout, StripeID: sessionID, Amount: invoice.Total})
-	if err != nil {
-		return "", err
-	}
-
-	checkoutURL := session.String("url")
-	if checkoutURL == "" {
-		return "", &web.Error{Status: http.StatusBadGateway, Message: "Stripe didn't return a Checkout URL."}
-	}
-
-	return checkoutURL, nil
 }
 
 // settleCheckout settles a Checkout Session once Stripe reports it paid. It is safe to call from
@@ -170,95 +124,6 @@ func settle(ctx context.Context, payment *Payment) (invoicing.Invoice, error) {
 	})
 
 	return invoice, err
-}
-
-// ChargeAutopay charges the client's most recently saved card for the invoice, when the client
-// turned on autopay. A decline leaves the invoice open for the client to pay by hand.
-func ChargeAutopay(ctx context.Context, invoice invoicing.Invoice) error {
-	customer, err := model.Query[Customer]().WhereEq("client_id", invoice.ClientID).First(ctx)
-	if db.IsNotFound(err) {
-		return nil
-	} else if err != nil {
-		return err
-	}
-	if !customer.Autopay || invoice.IsPaid() {
-		return nil
-	}
-
-	saved, err := cards(ctx, customer)
-	if err != nil {
-		return err
-	}
-	if len(saved) == 0 {
-		return recordFailure(ctx, invoice, fmt.Sprintf("autopay-%d", invoice.ID), "There's no saved card.")
-	}
-
-	key := fmt.Sprintf("tradehall-autopay-invoice-%d", invoice.ID)
-	intent, err := post(ctx, "/payment_intents", url.Values{
-		"amount":                         {strconv.FormatInt(cents(invoice.Total), 10)},
-		"currency":                       {settings(ctx).Currency},
-		"customer":                       {customer.CustomerID},
-		"payment_method":                 {saved[0].ID},
-		"off_session":                    {"true"},
-		"confirm":                        {"true"},
-		"description":                    {"Invoice " + invoice.Number},
-		"metadata[tradehall_invoice_id]": {id(invoice.ID)},
-	}, key)
-
-	var refused *Refused
-	if errors.As(err, &refused) {
-		stripeID := refused.Body.String("error", "payment_intent", "id")
-		if stripeID == "" {
-			stripeID = key
-		}
-
-		return recordFailure(ctx, invoice, stripeID, refused.Message)
-	} else if err != nil {
-		return err
-	}
-
-	intentID, err := idOf(intent)
-	if err != nil {
-		return err
-	}
-	payment := Payment{InvoiceID: invoice.ID, Kind: Autopay, StripeID: intentID, Amount: invoice.Total}
-	if err := model.Create(ctx, &payment); err != nil {
-		return err
-	}
-	if intent.String("status") == "succeeded" {
-		_, err = settle(ctx, &payment)
-	}
-
-	return err
-}
-
-func recordFailure(ctx context.Context, invoice invoicing.Invoice, stripeID, message string) error {
-	exists, err := model.Query[Payment]().WhereEq("stripe_id", stripeID).Exists(ctx)
-	if err != nil || exists {
-		return err
-	}
-
-	err = model.Create(ctx, &Payment{
-		InvoiceID:      invoice.ID,
-		Kind:           Autopay,
-		StripeID:       stripeID,
-		Amount:         invoice.Total,
-		Status:         Failed,
-		FailureMessage: &message,
-	})
-	if err != nil {
-		return err
-	}
-
-	_, err = activity.Record(ctx, activity.Entry{
-		ClientID:        invoice.ClientID,
-		Module:          "stripe",
-		Description:     fmt.Sprintf("Automatic payment for %s failed: %s", invoice.Number, message),
-		URL:             fmt.Sprintf("/invoices/%d", invoice.ID),
-		VisibleToClient: true,
-	})
-
-	return err
 }
 
 // SetAutopay turns autopay on or off. Turning it on is the client's consent to charge their saved

@@ -63,7 +63,16 @@ func handleEvent(ctx context.Context, event Object) error {
 	object, _ := event.Get("data", "object").(map[string]any)
 
 	var err error
-	switch event.String("type") {
+	switch kind := event.String("type"); kind {
+	case "invoice.paid":
+		err = settleStripeInvoice(ctx, object)
+	case "invoice.voided":
+		err = voidStripeInvoice(ctx, object)
+	case "invoice.payment_failed", "invoice.marked_uncollectible":
+		err = recordStripeInvoiceEvent(ctx, kind, object)
+	case "credit_note.created":
+		err = recordCreditNote(ctx, object)
+	// Payments started before Stripe Invoicing.
 	case "checkout.session.completed", "checkout.session.async_payment_succeeded":
 		_, err = settleCheckout(ctx, object)
 	case "payment_intent.succeeded":

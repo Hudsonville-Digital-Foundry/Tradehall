@@ -2,6 +2,7 @@ package invoicing
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"go.laravel.com/date"
@@ -112,11 +113,44 @@ func InvoiceUnbilled(ctx context.Context, clientID int64, issuedOn date.Date) (*
 	return &invoice, nil
 }
 
+// ErrNotOpen is returned when an invoice that is paid or void is voided.
+var ErrNotOpen = errors.New("only an open invoice can be voided")
+
+// VoidInvoice withdraws an open invoice. Its number stays used and the invoice stays on record,
+// and the billable work it billed goes back to unbilled for the next invoice. Voiding a void
+// invoice changes nothing, so payment providers may call this from a webhook.
+func VoidInvoice(ctx context.Context, invoice *Invoice, reason string) error {
+	if invoice.Status == Void {
+		return nil
+	}
+	if !invoice.IsOpen() {
+		return ErrNotOpen
+	}
+
+	return db.Transaction(ctx, func(ctx context.Context) error {
+		values := db.Values{"status": Void, "voided_at": date.Now(ctx)}
+		if reason != "" {
+			values["void_reason"] = reason
+		}
+		if err := model.Update(ctx, invoice, values); err != nil {
+			return err
+		}
+		if err := corebilling.Release(ctx, invoice.Number); err != nil {
+			return err
+		}
+
+		return event.Dispatch(ctx, InvoiceVoided{Invoice: *invoice})
+	})
+}
+
 // MarkPaid records that the invoice is paid. Paying an invoice twice changes nothing, so payment
 // providers may call this from both their return page and their webhook.
 func MarkPaid(ctx context.Context, invoice *Invoice) error {
 	if invoice.IsPaid() {
 		return nil
+	}
+	if invoice.Status == Void {
+		return errors.New("a void invoice can't be paid")
 	}
 
 	err := model.Update(ctx, invoice, db.Values{"status": Paid, "paid_at": date.Now(ctx)})
@@ -131,4 +165,21 @@ func nextNumber(ctx context.Context) (string, error) {
 	issued, err := model.Query[Invoice]().Count(ctx)
 
 	return fmt.Sprintf("INV-%05d", issued+1), err
+}
+
+// Document is what a payment provider produced for an invoice: a PDF to link to in place of
+// Tradehall's print page, and the tax it calculated on top of the total.
+type Document struct {
+	PDFURL string
+	Tax    numeric.Decimal
+}
+
+// AttachDocument stores a provider's document for the invoice.
+func AttachDocument(ctx context.Context, invoice *Invoice, document Document) error {
+	values := db.Values{"tax": document.Tax}
+	if document.PDFURL != "" {
+		values["pdf_url"] = document.PDFURL
+	}
+
+	return model.Update(ctx, invoice, values)
 }

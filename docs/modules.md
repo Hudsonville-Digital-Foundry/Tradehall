@@ -72,6 +72,8 @@ Settings > Custom code (permission `branding.code`) adds the owner's CSS and scr
 
 A payment provider is a module that adds `InvoiceActions`, buttons on an unpaid invoice in the client portal. Each button posts to the provider's own route, with `{invoice}` replaced by the invoice's ID. When the money arrives, the provider calls `invoicing.MarkPaid`, which fires `InvoicePaid` and does nothing if the invoice is already paid, so call it from both a return page and a webhook. `modules/stripe` is the example.
 
+A provider that also sends invoices, such as Stripe Invoicing, implements `invoicing.Courier` so invoicing skips its own invoice and receipt emails, and stores the PDF and any tax it calculated with `invoicing.AttachDocument`. The invoice pages then link to the provider's PDF and show tax and amount due. [Finance on Stripe](stripe.md) describes the split.
+
 ## Tools for AI agents and MCP clients
 
 A module offers actions to AI through `Tools()`. The same list backs the MCP server (`modules/mcp`), where Claude or another MCP client works as a signed-in staff member, and the agents module (`modules/agents`), where each agent works as its own staff account. Write each tool once and both get it.
@@ -126,7 +128,7 @@ Modules talk to each other through events, never through each other's tables. A 
 
 | Module | Events |
 | --- | --- |
-| Invoicing | `invoicing.InvoiceIssued`, `invoicing.InvoicePaid` |
+| Invoicing | `invoicing.InvoiceIssued`, `invoicing.InvoicePaid`, `invoicing.InvoiceVoided`, `invoicing.QuoteSent`, `invoicing.QuoteAccepted`, `invoicing.QuoteDeclined` |
 | Support | `support.TicketOpened`, `support.TicketReplied` (not fired for internal notes) |
 
 To react to another module's event, import its package and register a listener in `Register`. Projects does this to mark milestones paid when their invoice is paid:

@@ -42,6 +42,12 @@ func (r *Registry) Register(app *laravel.Registrar) error {
 	return nil
 }
 
+// Modules are the installed modules in install order, for a module that looks for others
+// implementing one of its own interfaces, such as invoicing.Courier.
+func (r *Registry) Modules() []Module {
+	return r.modules
+}
+
 // RegistryFrom returns the registry of the application ctx carries.
 func RegistryFrom(ctx context.Context) *Registry {
 	return laravel.ServicesOf[*Registry](ctx)

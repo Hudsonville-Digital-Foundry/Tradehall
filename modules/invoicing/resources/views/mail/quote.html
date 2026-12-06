@@ -1,0 +1,12 @@
+{{template "mail::layout" .}}
+
+{{define "content"}}
+<h1>Quote {{.Number}}</h1>
+<p>{{.Business}} has sent you a quote. You can accept or decline it online.</p>
+
+{{template "mail::panel" (render "amount" .)}}
+
+{{template "mail::button" (dict "Label" "View quote" "URL" .URL)}}
+{{end}}
+
+{{define "amount"}}<strong>Quoted total</strong><br>${{.Total}}, valid until {{.ExpiresOn}}{{end}}

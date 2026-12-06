@@ -7,13 +7,20 @@ import type { Client } from '@/types';
 
 import LinesTable from './LinesTable';
 import StatusBadge from './StatusBadge';
-import type { Invoice, InvoiceLine } from './types';
+import { documentLink, type Invoice, type InvoiceLine } from './types';
 
 interface Props {
     invoice: Invoice;
     client: Client;
     lines: InvoiceLine[];
     can_manage: boolean;
+}
+
+function voidInvoice(invoice: Invoice) {
+    const reason = window.prompt(`Void ${invoice.number}? Give a reason the client will see, or leave it blank.`);
+    if (reason !== null) {
+        router.post(`/invoices/${invoice.id}/void`, { reason });
+    }
 }
 
 export default function InvoicesShow({ invoice, client, lines, can_manage }: Props) {
@@ -32,15 +39,22 @@ export default function InvoicesShow({ invoice, client, lines, can_manage }: Pro
                 actions={
                     <>
                         <a
-                            href={`/invoices/${invoice.id}/print`}
+                            href={documentLink(invoice).href}
                             target="_blank"
                             rel="noreferrer"
                             className="rounded-md border border-input bg-card px-3 py-2 text-sm font-medium text-foreground hover:bg-accent"
                         >
-                            Print
+                            {documentLink(invoice).label}
                         </a>
                         {can_manage && invoice.status === 'open' && (
-                            <Button onClick={() => router.post(`/invoices/${invoice.id}/payment`)}>Mark paid</Button>
+                            <>
+                                <Button variant="outline" onClick={() => voidInvoice(invoice)}>
+                                    Void
+                                </Button>
+                                <Button onClick={() => router.post(`/invoices/${invoice.id}/payment`)}>
+                                    Mark paid
+                                </Button>
+                            </>
                         )}
                     </>
                 }
@@ -49,6 +63,12 @@ export default function InvoicesShow({ invoice, client, lines, can_manage }: Pro
                 <LinesTable invoice={invoice} lines={lines} />
                 {invoice.notes && (
                     <p className="mt-4 text-sm whitespace-pre-line text-muted-foreground">{invoice.notes}</p>
+                )}
+                {invoice.status === 'void' && (
+                    <p className="mt-4 text-sm text-muted-foreground">
+                        Voided {invoice.voided_at && formatDate(invoice.voided_at)}
+                        {invoice.void_reason && `: ${invoice.void_reason}`}
+                    </p>
                 )}
             </Panel>
         </AppLayout>

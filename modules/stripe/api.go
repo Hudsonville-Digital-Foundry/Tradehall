@@ -78,6 +78,20 @@ func post(ctx context.Context, path string, params url.Values, idempotencyKey st
 	return read(response)
 }
 
+func del(ctx context.Context, path string) (Object, error) {
+	c, err := client(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	response, err := c.Delete(ctx, base+path)
+	if err != nil {
+		return nil, err
+	}
+
+	return read(response)
+}
+
 func get(ctx context.Context, path string, query url.Values) (Object, error) {
 	c, err := client(ctx)
 	if err != nil {

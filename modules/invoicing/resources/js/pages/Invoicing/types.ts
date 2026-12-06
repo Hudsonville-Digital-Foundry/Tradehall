@@ -2,12 +2,16 @@ export interface Invoice {
     id: number;
     client_id: number;
     number: string;
-    status: 'open' | 'paid';
+    status: 'open' | 'paid' | 'void';
     issued_on: string;
     due_on: string;
     notes: string | null;
     total: string;
     paid_at: string | null;
+    tax: string;
+    pdf_url: string | null;
+    voided_at: string | null;
+    void_reason: string | null;
     client?: { id: number; name: string };
 }
 
@@ -17,6 +21,12 @@ export interface InvoiceLine {
     quantity: string;
     unit_price: string;
     amount: string;
+}
+
+export function documentLink(invoice: Invoice): { href: string; label: string } {
+    return invoice.pdf_url
+        ? { href: invoice.pdf_url, label: 'Download PDF' }
+        : { href: `/invoices/${invoice.id}/print`, label: 'Print or download' };
 }
 
 export function isOverdue(invoice: Invoice): boolean {

@@ -1,6 +1,8 @@
-// Package stripe lets clients pay invoices on Stripe's hosted Checkout page, keep cards on file,
-// manage them in Stripe's hosted customer portal, and turn on autopay so new invoices charge their
-// saved card. No card data touches Tradehall.
+// Package stripe hands collecting invoices to Stripe Invoicing. Each invoice Tradehall issues is
+// mirrored as a Stripe invoice, which Stripe emails, renders as a PDF, reminds the client about,
+// taxes with Stripe Tax, and collects by card or bank debit on its hosted page. Clients keep cards
+// on file in Stripe's hosted customer portal and can turn on autopay so Stripe charges new invoices
+// to their saved card. No card or bank data touches Tradehall. docs/stripe.md has the design.
 package stripe
 
 import (
@@ -24,6 +26,11 @@ type Config struct {
 	// WebhookSecret is the signing secret of the webhook endpoint pointed at /stripe/webhook.
 	WebhookSecret string
 	Currency      string
+	// Tax turns on Stripe Tax for every invoice.
+	Tax bool
+	// PaymentMethods, when set, overrides the payment methods in the Stripe Dashboard's invoice
+	// settings, such as card and us_bank_account.
+	PaymentMethods []string
 }
 
 type Stripe struct {
@@ -43,15 +50,20 @@ func settings(ctx context.Context) Config {
 func (s *Stripe) Register(app *laravel.Registrar) error {
 	env := app.Env()
 	s.config = Config{
-		SecretKey:     env.String("STRIPE_SECRET", ""),
-		WebhookSecret: env.String("STRIPE_WEBHOOK_SECRET", ""),
-		Currency:      env.String("STRIPE_CURRENCY", "usd"),
+		SecretKey:      env.String("STRIPE_SECRET", ""),
+		WebhookSecret:  env.String("STRIPE_WEBHOOK_SECRET", ""),
+		Currency:       env.String("STRIPE_CURRENCY", "usd"),
+		Tax:            env.Bool("STRIPE_TAX", false),
+		PaymentMethods: env.List("STRIPE_PAYMENT_METHODS"),
 	}
 	app.Services(s)
 
-	app.Migrations(db.Migration{Name: "2026_12_03_500000_create_stripe_tables", Run: createStripeTables})
-	app.Listeners(laravel.Listen(queueAutopay))
-	app.Jobs(ChargeInvoice{})
+	app.Migrations(
+		db.Migration{Name: "2026_12_03_500000_create_stripe_tables", Run: createStripeTables},
+		db.Migration{Name: "2026_12_06_500000_create_stripe_invoices_table", Run: createStripeInvoicesTable},
+	)
+	app.Listeners(laravel.Listen(queueSync), laravel.Listen(markPaidOutOfBand), laravel.Listen(voidOnStripe))
+	app.Jobs(SyncInvoice{})
 
 	// Stripe signs its webhook instead of sending a CSRF token or a session.
 	app.Bare(func(route *routing.Router, _ *config.Config) {
@@ -59,8 +71,7 @@ func (s *Stripe) Register(app *laravel.Registrar) error {
 	})
 	app.Web(func(route *routing.Router, _ *config.Config) {
 		route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
-			route.Post("/portal/invoices/{invoice}/checkout", storeCheckout)
-			route.Get("/portal/invoices/{invoice}/checkout", showCheckout)
+			route.Post("/portal/invoices/{invoice}/pay", storePayment)
 			route.Get("/portal/billing", showBilling)
 			route.Post("/portal/billing/cards", manageCards)
 			route.Put("/portal/billing/autopay", updateAutopay)
@@ -76,12 +87,17 @@ func (s *Stripe) configured() bool {
 	return s.config.SecretKey != ""
 }
 
+// DeliversInvoices tells invoicing that Stripe emails invoices and receipts, so it sends neither.
+func (s *Stripe) DeliversInvoices(context.Context) bool {
+	return s.configured()
+}
+
 func (*Stripe) Manifest() core.Manifest {
 	return core.Manifest{
 		ID:          "stripe",
 		Name:        "Stripe",
-		Version:     "0.1.0",
-		Description: "Online card payments, saved cards, and autopay through Stripe's hosted pages.",
+		Version:     "0.2.0",
+		Description: "Stripe Invoicing: emailed and PDF invoices, reminders, tax, card and bank payments, saved cards, and autopay.",
 	}
 }
 
@@ -98,7 +114,7 @@ func (s *Stripe) InvoiceActions() []core.InvoiceAction {
 		return nil
 	}
 
-	return []core.InvoiceAction{{Label: "Pay online", Path: "/portal/invoices/{invoice}/checkout"}}
+	return []core.InvoiceAction{{Label: "Pay online", Path: "/portal/invoices/{invoice}/pay"}}
 }
 
 // Customer is the Stripe customer that holds a client's saved cards.
@@ -118,9 +134,11 @@ func (Customer) TableName() string { return "stripe_customers" }
 type PaymentKind string
 
 const (
-	// Checkout is a payment the client made on Stripe's hosted Checkout page.
+	// Checkout is a payment the client made on Stripe's hosted Checkout page, before invoices moved
+	// to Stripe Invoicing. Sessions started then still settle through the webhook.
 	Checkout PaymentKind = "checkout"
-	// Autopay is a charge Tradehall made to the client's saved card.
+	// Autopay is a charge Tradehall made to the client's saved card, before Stripe Invoicing
+	// charged autopay invoices itself.
 	Autopay PaymentKind = "autopay"
 )
 
@@ -132,8 +150,8 @@ const (
 	Failed    PaymentStatus = "failed"
 )
 
-// Payment is one attempt to collect an invoice through Stripe: a Checkout Session or a
-// PaymentIntent.
+// Payment is an attempt to collect an invoice made before Stripe Invoicing: a Checkout Session or
+// a PaymentIntent. New payments happen on Stripe invoices instead.
 type Payment struct {
 	ID             int64           `json:"id"`
 	InvoiceID      int64           `json:"invoice_id"`

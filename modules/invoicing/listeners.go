@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/mail"
 	"go.laravel.com/urls"
 
+	"tradehall/core"
 	"tradehall/core/activity"
 	"tradehall/core/models"
 )
@@ -55,7 +56,28 @@ func recordIssued(ctx context.Context, e InvoiceIssued) error {
 	return err
 }
 
+// Courier is a module that emails issued invoices and payment receipts itself, such as a payment
+// provider whose invoices the provider sends. While one delivers, invoicing sends neither email,
+// so clients don't get two.
+type Courier interface {
+	DeliversInvoices(ctx context.Context) bool
+}
+
+func couriered(ctx context.Context) bool {
+	for _, module := range core.RegistryFrom(ctx).Modules() {
+		if courier, ok := module.(Courier); ok && courier.DeliversInvoices(ctx) {
+			return true
+		}
+	}
+
+	return false
+}
+
 func emailIssued(ctx context.Context, e InvoiceIssued) error {
+	if couriered(ctx) {
+		return nil
+	}
+
 	recipients, err := models.Recipients(ctx, e.Invoice.ClientID)
 	if err != nil || len(recipients) == 0 {
 		return err
@@ -83,6 +105,10 @@ func recordPaid(ctx context.Context, e InvoicePaid) error {
 }
 
 func emailReceipt(ctx context.Context, e InvoicePaid) error {
+	if couriered(ctx) {
+		return nil
+	}
+
 	recipients, err := models.Recipients(ctx, e.Invoice.ClientID)
 	if err != nil || len(recipients) == 0 {
 		return err
@@ -94,6 +120,22 @@ func emailReceipt(ctx context.Context, e InvoicePaid) error {
 		Total:    e.Invoice.Total.String(),
 		URL:      portalURL(ctx, e.Invoice),
 	})
+}
+
+func recordVoided(ctx context.Context, e InvoiceVoided) error {
+	description := fmt.Sprintf("Invoice %s voided", e.Invoice.Number)
+	if e.Invoice.VoidReason != nil {
+		description += ": " + *e.Invoice.VoidReason
+	}
+	_, err := activity.Record(ctx, activity.Entry{
+		ClientID:        e.Invoice.ClientID,
+		Module:          "invoicing",
+		Description:     description,
+		URL:             invoicePath(e.Invoice),
+		VisibleToClient: true,
+	})
+
+	return err
 }
 
 func invoicePath(invoice Invoice) string {
