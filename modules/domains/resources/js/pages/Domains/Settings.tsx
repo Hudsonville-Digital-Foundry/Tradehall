@@ -26,7 +26,13 @@ interface SyncRun {
 }
 
 interface Props {
-    options: { reminder_days: number[]; portal_fields: string[] };
+    options: {
+        reminder_days: number[];
+        portal_fields: string[];
+        bill_renewals: boolean;
+        renewal_price: string;
+        renewal_markup: string;
+    };
     connections: { connection: Connection; domains: number; latest_sync: SyncRun | null }[];
     permissions: string[];
     sections: string[];
@@ -139,6 +145,9 @@ export default function DomainSettings({ options, connections, permissions, sect
     const settings = useForm({
         reminder_days: options.reminder_days.join(', '),
         portal_fields: options.portal_fields,
+        bill_renewals: options.bill_renewals,
+        renewal_price: Number(options.renewal_price) ? options.renewal_price : '',
+        renewal_markup: Number(options.renewal_markup) ? options.renewal_markup : '',
     });
 
     return (
@@ -225,7 +234,7 @@ export default function DomainSettings({ options, connections, permissions, sect
                         </div>
                     </form>
                 </Panel>
-                <Panel title="Reminders and portal defaults">
+                <Panel title="Reminders, portal and billing">
                     <form
                         className="space-y-4"
                         onSubmit={(event) => {
@@ -277,6 +286,50 @@ export default function DomainSettings({ options, connections, permissions, sect
                                     </span>
                                 </label>
                             ))}
+                        </fieldset>
+                        <fieldset className="space-y-3">
+                            <legend className="mb-1 text-sm font-medium text-foreground">Renewal billing</legend>
+                            <label className="flex items-start gap-3">
+                                <Checkbox
+                                    className="mt-0.5"
+                                    checked={settings.data.bill_renewals}
+                                    onChange={(event) => settings.setData('bill_renewals', event.target.checked)}
+                                />
+                                <span className="text-sm">
+                                    <span className="block text-foreground">Bill clients when a domain renews</span>
+                                    <span className="text-xs text-muted-foreground">
+                                        When a sync sees the expiry date move forward, the renewal goes on the client's
+                                        next invoice. Cloudflare's API has no prices, so set them here or on each
+                                        domain.
+                                    </span>
+                                </span>
+                            </label>
+                            <div className="grid gap-3 sm:grid-cols-2">
+                                <Field
+                                    label="Default price a year"
+                                    error={settings.errors.renewal_price}
+                                    hint="For domains with no cost or price of their own."
+                                >
+                                    <Input
+                                        inputMode="decimal"
+                                        placeholder="25.00"
+                                        value={settings.data.renewal_price}
+                                        onChange={(event) => settings.setData('renewal_price', event.target.value)}
+                                    />
+                                </Field>
+                                <Field
+                                    label="Markup on cost (%)"
+                                    error={settings.errors.renewal_markup}
+                                    hint="Added to a domain's registrar cost."
+                                >
+                                    <Input
+                                        inputMode="decimal"
+                                        placeholder="50"
+                                        value={settings.data.renewal_markup}
+                                        onChange={(event) => settings.setData('renewal_markup', event.target.value)}
+                                    />
+                                </Field>
+                            </div>
                         </fieldset>
                         <Button type="submit" disabled={settings.processing}>
                             Save

@@ -14,7 +14,6 @@ import (
 
 	"tradehall/core/access"
 	"tradehall/core/models"
-	"tradehall/core/settings"
 )
 
 // tokenPermissions are what a connection's Cloudflare token needs, all read-only.
@@ -59,12 +58,19 @@ func editSettings(r *web.Request) *web.Response {
 }
 
 type OptionsForm struct {
-	ReminderDays []int    `json:"reminder_days"`
-	PortalFields []string `json:"portal_fields"`
+	ReminderDays  []int    `json:"reminder_days"`
+	PortalFields  []string `json:"portal_fields"`
+	BillRenewals  bool     `json:"bill_renewals"`
+	RenewalPrice  string   `json:"renewal_price"`
+	RenewalMarkup string   `json:"renewal_markup"`
 }
 
 func (f *OptionsForm) Rules() validation.Rules {
-	return validation.For(f, rule.Field(&f.ReminderDays, rule.Max(10)))
+	return validation.For(f,
+		rule.Field(&f.ReminderDays, rule.Max(10)),
+		rule.Field(&f.RenewalPrice, rule.Max(12)),
+		rule.Field(&f.RenewalMarkup, rule.Max(12)),
+	)
 }
 
 func updateSettings(r *web.Request) *web.Response {
@@ -95,7 +101,22 @@ func updateSettings(r *web.Request) *web.Response {
 			chosen = append(chosen, section)
 		}
 	}
-	if err := settings.Put(r, settingsKey, Options{ReminderDays: days, PortalFields: chosen}); err != nil {
+	price, ok := parseMoney(form.RenewalPrice)
+	if !ok {
+		return web.Invalid("renewal_price", "Enter the yearly price as an amount, such as 25.00.")
+	}
+	markup, ok := parseMoney(strings.TrimSuffix(strings.TrimSpace(form.RenewalMarkup), "%"))
+	if !ok {
+		return web.Invalid("renewal_markup", "Enter the markup as a percent, such as 50.")
+	}
+	options := Options{ReminderDays: days, PortalFields: chosen, BillRenewals: form.BillRenewals}
+	if price != nil {
+		options.RenewalPrice = *price
+	}
+	if markup != nil {
+		options.RenewalMarkup = *markup
+	}
+	if err := SaveOptions(r, options); err != nil {
 		return web.Fail(err)
 	}
 	inertia.Flash(r, "toast", "Domain settings saved.")

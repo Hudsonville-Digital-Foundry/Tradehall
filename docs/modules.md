@@ -188,7 +188,7 @@ Modules talk to each other through events, never through each other's tables. A 
 | Proposals | `proposals.ProposalSent`, `proposals.ProposalAccepted` (with the signed contract and the issued invoice), `proposals.ProposalDeclined` |
 | Projects | `projects.CommentPosted` (internal notes included; check `Comment.Internal`) |
 | Forms | `forms.RequestSent`, `forms.FormSubmitted` (with `Created` when the submission made its record) |
-| Domains | `domains.DomainFound`, `domains.DomainChanged`, `domains.DomainExpiring`, `domains.DomainExpired`, `domains.DomainAssigned` |
+| Domains | `domains.DomainFound`, `domains.DomainChanged`, `domains.DomainExpiring`, `domains.DomainExpired`, `domains.DomainRenewed`, `domains.DomainAssigned` |
 
 To react to another module's event, import its package and register a listener in `Register`. Projects does this to mark milestones paid when their invoice is paid:
 

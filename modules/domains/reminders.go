@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/event"
 	"go.laravel.com/model"
+	"go.laravel.com/numeric"
 
 	"tradehall/core/settings"
 )
@@ -22,6 +23,12 @@ type Options struct {
 	ReminderDays []int `json:"reminder_days"`
 	// PortalFields are the sections a newly found domain shows its client.
 	PortalFields []string `json:"portal_fields"`
+	// BillRenewals sends a charge to the client's next invoice when a domain's expiry moves forward.
+	BillRenewals bool `json:"bill_renewals"`
+	// RenewalPrice is what a client pays a year for a domain with no price or cost of its own.
+	RenewalPrice numeric.Decimal `json:"renewal_price"`
+	// RenewalMarkup is the percent added to a domain's registrar cost.
+	RenewalMarkup numeric.Decimal `json:"renewal_markup"`
 }
 
 func defaultOptions() Options {
@@ -41,6 +48,11 @@ func currentOptions(ctx context.Context) (Options, error) {
 	}
 
 	return stored, nil
+}
+
+// SaveOptions stores what an owner chose in Settings > Domains.
+func SaveOptions(ctx context.Context, options Options) error {
+	return settings.Put(ctx, settingsKey, options)
 }
 
 func defaultPortalFields() []string {

@@ -52,10 +52,21 @@ Catalog events, for automations:
 | `domains.domain_expiring` | A reminder threshold is crossed. Carries `days_left` and `threshold`. |
 | `domains.domain_expired` | The expiry date passed. |
 | `domains.domain_changed` | A sync saw the registrar, status, expiry date, auto-renew, lock, nameservers, or zone status change. Carries `changes` with each field's `from` and `to`. |
+| `domains.domain_renewed` | The expiry date moved forward. Carries `years`, `amount`, `billed`, and `skipped`. |
 | `domains.domain_found` | A sync found a new domain. |
 | `domains.domain_assigned` | Staff assigned a domain to a client or moved it. |
 
 Agents can listen for the `domains.domain_expiring` signal, which only fires for domains that won't renew by themselves (auto-renew off, or registered elsewhere), and `domains.domain_expired`. The dashboard lists domains expiring in the next 60 days and flags the ones that won't renew by themselves.
+
+## Billing renewals
+
+Turn on **Bill clients when a domain renews** in Settings > Domains to send renewals to invoicing. When a sync sees a domain's expiry date move forward (or staff move a date forward on a domain registered elsewhere), Tradehall records the renewal once for that new date and, if the domain has a client, adds a line to the client's unbilled work, which their next invoice picks up. The line is the years added (rounded, at least one) times a yearly price:
+
+1. The domain's own **Price a year**, if set.
+2. Otherwise its **Cost a year** (what the registrar charges) plus the markup percent from settings.
+3. Otherwise the default price a year from settings.
+
+Nothing is billed when billing is off, the domain is unticked for billing (for example, the client pays the registrar directly), it has no client, or the price is zero. The domain page lists each renewal and whether it was billed, and every renewal fires `domains.domain_renewed`. Cloudflare's API has no prices, so they are entered in Tradehall.
 
 ## Tools for agents and MCP clients
 

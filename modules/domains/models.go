@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/crypt"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/numeric"
 	"go.laravel.com/schema"
 
 	"tradehall/core/models"
@@ -93,6 +94,12 @@ type Domain struct {
 	// Kept by staff, since Cloudflare's API doesn't return registrant contacts.
 	Registrant *string `json:"registrant"`
 	Notes      *string `json:"notes"`
+
+	// Renewal billing. RenewalCost is what the registrar charges a year, which the markup in
+	// Settings > Domains applies to. RenewalPrice, when set, is what the client pays a year instead.
+	RenewalCost  *numeric.Decimal `json:"renewal_cost"`
+	RenewalPrice *numeric.Decimal `json:"renewal_price"`
+	BillRenewals bool             `json:"bill_renewals" db:",default"`
 
 	SyncedAt *time.Time `json:"synced_at"`
 	// MissingSince is when a sync last failed to find the domain in its account, such as after
@@ -227,6 +234,9 @@ func createDomainTables(ctx context.Context) error {
 		table.JSON("portal_fields").Default("[]")
 		table.String("registrant").Nullable()
 		table.Text("notes").Nullable()
+		table.Decimal("renewal_cost", 10, 2).Nullable()
+		table.Decimal("renewal_price", 10, 2).Nullable()
+		table.Boolean("bill_renewals").Default(true)
 
 		table.Timestamp("synced_at").Nullable()
 		table.Timestamp("missing_since").Nullable()
@@ -257,7 +267,7 @@ func createDomainTables(ctx context.Context) error {
 		return err
 	}
 
-	return schema.Create(ctx, "domain_reminders", func(table *schema.Blueprint) {
+	if err := schema.Create(ctx, "domain_reminders", func(table *schema.Blueprint) {
 		table.ID()
 		table.ForeignID("domain_id").Constrained().CascadeOnDelete()
 		table.Date("expires_on")
@@ -265,5 +275,22 @@ func createDomainTables(ctx context.Context) error {
 		table.Timestamps()
 
 		table.Unique("domain_id", "expires_on", "days")
+	}); err != nil {
+		return err
+	}
+
+	return schema.Create(ctx, "domain_renewals", func(table *schema.Blueprint) {
+		table.ID()
+		table.ForeignID("domain_id").Constrained().CascadeOnDelete()
+		table.ForeignID("client_id").Nullable().Constrained().NullOnDelete()
+		table.Date("from_date").Nullable()
+		table.Date("expires_on")
+		table.Integer("years")
+		table.Decimal("amount", 10, 2).Default(0)
+		table.ForeignID("billable_item_id").Nullable().References("billable_items").NullOnDelete()
+		table.String("skipped").Nullable()
+		table.Timestamps()
+
+		table.Unique("domain_id", "expires_on")
 	})
 }

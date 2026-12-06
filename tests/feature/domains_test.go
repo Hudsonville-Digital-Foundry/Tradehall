@@ -15,6 +15,7 @@ import (
 	"go.laravel.com/httpclienttest"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
+	"go.laravel.com/numeric"
 	"go.laravel.com/webtest"
 
 	"tradehall/core"
@@ -383,4 +384,87 @@ func runTool(t *testing.T, c *laraveltest.Client, user *models.User, name string
 	}
 
 	return string(out)
+}
+
+func TestRenewalsGoOnTheClientsNextInvoiceOnce(t *testing.T) {
+	c := tests.New(t)
+	events := eventtest.New(c, eventtest.Only(catalog.Event{}))
+	cf := newFakeCloudflare(c)
+	expires := time.Now().AddDate(0, 0, 20)
+	cf.set(func(f *fakeCloudflare) {
+		f.registrations = []map[string]any{
+			registrationFor("whitfield.com", expires, true),
+			registrationFor("cheap.dev", expires, true),
+			registrationFor("orphan.net", expires, true),
+		}
+		f.zones = []map[string]any{zoneFor("z1", "whitfield.com"), zoneFor("z2", "elsewhere.org")}
+	})
+	connection := connect(t, c)
+	client := tests.Client(c)
+	owner := tests.Owner(c)
+
+	c.ActingAs(owner).From("/settings/domains").PutJSON("/settings/domains", map[string]any{
+		"reminder_days": []int{30}, "bill_renewals": true, "renewal_price": "abc",
+	}).AssertInvalid("renewal_price")
+	c.ActingAs(owner).PutJSON("/settings/domains", map[string]any{
+		"reminder_days": []int{30}, "bill_renewals": true, "renewal_price": "25", "renewal_markup": "50%",
+	}).AssertRedirect("/settings/domains")
+
+	whitfield, cheap := domainNamed(t, c, "whitfield.com"), domainNamed(t, c, "cheap.dev")
+	c.ActingAs(owner).PutJSON(fmt.Sprintf("/domains/%d", whitfield.ID), map[string]any{
+		"client_id": client.ID, "bill_renewals": true, "renewal_cost": "10.44",
+	}).AssertRedirect(fmt.Sprintf("/domains/%d", whitfield.ID))
+	c.ActingAs(owner).PutJSON(fmt.Sprintf("/domains/%d", cheap.ID), map[string]any{
+		"client_id": client.ID, "bill_renewals": false,
+	})
+
+	// Cloudflare renews all three for two years. The same date seen again bills nothing more.
+	cf.set(func(f *fakeCloudflare) {
+		f.registrations = []map[string]any{
+			registrationFor("whitfield.com", expires.AddDate(2, 0, 0), true),
+			registrationFor("cheap.dev", expires.AddDate(2, 0, 0), true),
+			registrationFor("orphan.net", expires.AddDate(2, 0, 0), true),
+		}
+	})
+	for range 2 {
+		if _, err := domains.QueueSync(c.Context(), connection, "manual", nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	items, err := model.Query[models.BillableItem]().WhereEq("source", "domains").Get(c.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(items) != 1 || items[0].ClientID != client.ID || !items[0].Quantity.Equal(numeric.FromInt(2)) ||
+		!items[0].UnitPrice.Equal(numeric.MustParse("15.66")) || !strings.Contains(items[0].Description, "whitfield.com (2 years") {
+		t.Fatalf("renewals billed %+v", items)
+	}
+	c.AssertDatabaseHas("domain_renewals", db.Values{"domain_id": cheap.ID, "skipped": "Not billed for this domain"})
+	c.AssertDatabaseHas("domain_renewals", db.Values{"domain_id": domainNamed(t, c, "orphan.net").ID, "skipped": "No client assigned"})
+	events.AssertDispatched(func(e catalog.Event) bool {
+		return e.Key == "domains.domain_renewed" && e.Data["billed"] == true && e.Data["years"] == 2
+	})
+
+	// A domain registered elsewhere renews when staff move its date forward, at the default price.
+	elsewhere := domainNamed(t, c, "elsewhere.org")
+	path := fmt.Sprintf("/domains/%d", elsewhere.ID)
+	first := time.Now().AddDate(0, 1, 0).Format("2006-01-02")
+	c.ActingAs(owner).PutJSON(path, map[string]any{"client_id": client.ID, "bill_renewals": true, "expires_on": first})
+	c.ActingAs(owner).PutJSON(path, map[string]any{
+		"client_id": client.ID, "bill_renewals": true, "expires_on": time.Now().AddDate(1, 1, 0).Format("2006-01-02"),
+	}).AssertRedirect(path)
+	manual, err := model.Query[models.BillableItem]().WhereEq("source", "domains").OrderByDesc("id").First(c.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !manual.UnitPrice.Equal(numeric.FromInt(25)) || !manual.Quantity.Equal(numeric.FromInt(1)) || !strings.Contains(manual.Description, "elsewhere.org") {
+		t.Fatalf("the hand-entered renewal billed %+v", manual)
+	}
+
+	page := c.ActingAs(owner).Get(path)
+	tests.Page(page, "Domains/Show")
+	if renewals := page.Prop[[]map[string]any]("renewals"); len(renewals) != 1 || renewals[0]["billable_item_id"] == nil {
+		t.Fatalf("the domain page showed renewals %v", renewals)
+	}
 }

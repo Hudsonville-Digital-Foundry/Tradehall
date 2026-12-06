@@ -531,5 +531,23 @@ func seedDomains(ctx context.Context, today date.Date, agency, bakery, cpa model
 		}
 	}
 
-	return nil
+	err := domains.SaveOptions(ctx, domains.Options{
+		ReminderDays: []int{60, 30, 14, 7, 1}, PortalFields: []string{domains.ShowRegistration, domains.ShowNameservers},
+		BillRenewals: true, RenewalPrice: numeric.FromInt(25), RenewalMarkup: numeric.FromInt(50),
+	})
+	if err != nil {
+		return err
+	}
+	// lakeshore.insure renewed last month, which billed the agency.
+	renewed, err := model.Query[domains.Domain]().WhereEq("name", "lakeshore.insure").First(ctx)
+	if err != nil {
+		return err
+	}
+	cost := numeric.MustParse("70.00")
+	if err := model.Update(ctx, &renewed, db.Values{"renewal_cost": cost}); err != nil {
+		return err
+	}
+	_, err = domains.Renewed(ctx, renewed, day(-300))
+
+	return err
 }

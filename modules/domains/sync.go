@@ -340,6 +340,9 @@ func apply(ctx context.Context, connection Connection, snap *snapshot) (found, a
 			if err != nil {
 				return found, added, err
 			}
+			if _, err := Renewed(ctx, updated, before.ExpiresOn); err != nil {
+				return found, added, err
+			}
 			if changes := changed(before, updated); len(changes) > 0 {
 				if err := event.Dispatch(ctx, DomainChanged{Domain: updated, Changes: changes}); err != nil {
 					return found, added, err

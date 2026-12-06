@@ -147,9 +147,22 @@ func show(r *web.Request) *web.Response {
 		left = n
 	}
 
+	options, err := currentOptions(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	renewals, err := model.Query[Renewal]().WhereEq("domain_id", domain.ID).OrderByDesc("expires_on").Limit(10).Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
 	return inertia.Render("Domains/Show", inertia.Props{
 		"domain": domain, "days_left": left, "clients": clients, "can_manage": canManage,
-		"custom_fields": customFields, "sections": portalSections,
+		"custom_fields": customFields, "sections": portalSections, "renewals": renewals,
+		"billing": map[string]any{
+			"enabled": options.BillRenewals, "yearly_price": yearlyPrice(domain, options),
+			"default_price": options.RenewalPrice, "markup": options.RenewalMarkup,
+		},
 	})
 }
 
@@ -161,7 +174,10 @@ type DomainChanges struct {
 	Registrant    string   `json:"registrant"`
 	Notes         string   `json:"notes"`
 	// ExpiresOn is the renewal date for a domain registered outside Cloudflare, which no sync reads.
-	ExpiresOn string `json:"expires_on"`
+	ExpiresOn    string `json:"expires_on"`
+	RenewalCost  string `json:"renewal_cost"`
+	RenewalPrice string `json:"renewal_price"`
+	BillRenewals bool   `json:"bill_renewals"`
 }
 
 func (f *DomainChanges) Rules() validation.Rules {
@@ -170,6 +186,8 @@ func (f *DomainChanges) Rules() validation.Rules {
 		rule.Field(&f.Registrant, rule.Max(255)),
 		rule.Field(&f.Notes, rule.Max(5000)),
 		rule.Field(&f.ExpiresOn, rule.Max(10)),
+		rule.Field(&f.RenewalCost, rule.Max(12)),
+		rule.Field(&f.RenewalPrice, rule.Max(12)),
 	)
 }
 
@@ -195,10 +213,20 @@ func update(r *web.Request) *web.Response {
 			chosen = append(chosen, section)
 		}
 	}
+	cost, ok := parseMoney(form.RenewalCost)
+	if !ok {
+		return web.Invalid("renewal_cost", "Enter the yearly cost as an amount, such as 10.44.")
+	}
+	price, ok := parseMoney(form.RenewalPrice)
+	if !ok {
+		return web.Invalid("renewal_price", "Enter the yearly price as an amount, such as 25.00.")
+	}
 	values := db.Values{
 		"portal_fields": db.NewJSON(chosen), "registrant": nullable(strings.TrimSpace(form.Registrant)),
-		"notes": nullable(strings.TrimSpace(form.Notes)), "updated_at": time.Now(),
+		"notes": nullable(strings.TrimSpace(form.Notes)), "renewal_cost": cost, "renewal_price": price,
+		"bill_renewals": form.BillRenewals, "updated_at": time.Now(),
 	}
+	before := domain.ExpiresOn
 	if domain.Registrar != Cloudflare {
 		values["expires_on"] = nil
 		if text := strings.TrimSpace(form.ExpiresOn); text != "" {
@@ -212,10 +240,22 @@ func update(r *web.Request) *web.Response {
 	if err := model.Update(r, &domain, values); err != nil {
 		return web.Fail(err)
 	}
-	if _, err := Assign(r, domain, form.ClientID, form.PortalVisible, user); err != nil {
+	saved, err := Assign(r, domain, form.ClientID, form.PortalVisible, user)
+	if err != nil {
 		return web.Fail(err)
 	}
-	inertia.Flash(r, "toast", "Domain saved.")
+	toast := "Domain saved."
+	// A domain registered elsewhere renews when staff move its date forward.
+	if saved.Registrar != Cloudflare {
+		renewal, err := Renewed(r, saved, before)
+		if err != nil {
+			return web.Fail(err)
+		}
+		if renewal != nil && renewal.BillableID != nil {
+			toast = "Domain saved. The renewal goes on the client's next invoice."
+		}
+	}
+	inertia.Flash(r, "toast", toast)
 
 	return web.Redirect(domainPath(domain))
 }

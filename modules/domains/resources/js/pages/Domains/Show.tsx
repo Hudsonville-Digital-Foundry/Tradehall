@@ -3,7 +3,7 @@ import { Link, router, useForm } from '@inertiajs/react';
 import { type CustomFieldPanel, CustomFieldsPanel } from '@/components/CustomFields';
 import { Badge, Button, Checkbox, Field, Input, PageHeader, Panel, Select, Textarea } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
-import { formatDate, formatDateTime } from '@/lib/format';
+import { formatDate, formatDateTime, formatMoney } from '@/lib/format';
 
 import {
     Detail,
@@ -44,12 +44,34 @@ interface Domain {
     portal_fields: string[];
     registrant: string | null;
     notes: string | null;
+    renewal_cost: string | null;
+    renewal_price: string | null;
+    bill_renewals: boolean;
     synced_at: string | null;
     missing_since: string | null;
 }
 
+interface Renewal {
+    id: number;
+    from_date: string | null;
+    expires_on: string;
+    years: number;
+    amount: string;
+    billable_item_id: number | null;
+    skipped: string | null;
+}
+
+interface Billing {
+    enabled: boolean;
+    yearly_price: string;
+    default_price: string;
+    markup: string;
+}
+
 interface Props {
     domain: Domain;
+    renewals: Renewal[];
+    billing: Billing;
     days_left: number | null;
     clients: { id: number; name: string }[];
     can_manage: boolean;
@@ -57,7 +79,16 @@ interface Props {
     sections: string[];
 }
 
-export default function DomainShow({ domain, days_left, clients, can_manage, custom_fields, sections }: Props) {
+export default function DomainShow({
+    domain,
+    days_left,
+    clients,
+    can_manage,
+    custom_fields,
+    sections,
+    renewals,
+    billing,
+}: Props) {
     const form = useForm({
         client_id: domain.client_id ? String(domain.client_id) : '',
         portal_visible: domain.portal_visible,
@@ -65,6 +96,9 @@ export default function DomainShow({ domain, days_left, clients, can_manage, cus
         registrant: domain.registrant ?? '',
         notes: domain.notes ?? '',
         expires_on: domain.registrar === 'other' ? (domain.expires_on ?? '') : '',
+        bill_renewals: domain.bill_renewals,
+        renewal_cost: domain.renewal_cost ?? '',
+        renewal_price: domain.renewal_price ?? '',
     });
     const toggle = (section: string, on: boolean) =>
         form.setData(
@@ -281,6 +315,62 @@ export default function DomainShow({ domain, days_left, clients, can_manage, cus
                                         />
                                     </Field>
                                 )}
+                                <fieldset className="space-y-3 rounded-md border p-3">
+                                    <legend className="px-1 text-xs font-medium text-muted-foreground">
+                                        Renewal billing
+                                    </legend>
+                                    {!billing.enabled && (
+                                        <p className="text-xs text-muted-foreground">
+                                            Renewal billing is off. Turn it on in{' '}
+                                            <Link href="/settings/domains" className="text-primary hover:underline">
+                                                Settings &gt; Domains
+                                            </Link>
+                                            .
+                                        </p>
+                                    )}
+                                    <label className="flex items-start gap-3">
+                                        <Checkbox
+                                            className="mt-0.5"
+                                            checked={form.data.bill_renewals}
+                                            onChange={(event) => form.setData('bill_renewals', event.target.checked)}
+                                        />
+                                        <span className="text-sm">
+                                            <span className="block text-foreground">Bill the client for renewals</span>
+                                            <span className="text-xs text-muted-foreground">
+                                                Goes on their next invoice when the expiry date moves forward.
+                                            </span>
+                                        </span>
+                                    </label>
+                                    <div className="grid grid-cols-2 gap-3">
+                                        <Field
+                                            label="Cost a year"
+                                            error={form.errors.renewal_cost}
+                                            hint={`Plus ${Number(billing.markup)}% markup`}
+                                        >
+                                            <Input
+                                                inputMode="decimal"
+                                                placeholder="10.44"
+                                                value={form.data.renewal_cost}
+                                                onChange={(event) => form.setData('renewal_cost', event.target.value)}
+                                            />
+                                        </Field>
+                                        <Field
+                                            label="Price a year"
+                                            error={form.errors.renewal_price}
+                                            hint="Overrides cost"
+                                        >
+                                            <Input
+                                                inputMode="decimal"
+                                                placeholder={formatMoney(billing.default_price)}
+                                                value={form.data.renewal_price}
+                                                onChange={(event) => form.setData('renewal_price', event.target.value)}
+                                            />
+                                        </Field>
+                                    </div>
+                                    <p className="text-xs text-muted-foreground">
+                                        The client pays {formatMoney(billing.yearly_price)} a year.
+                                    </p>
+                                </fieldset>
                                 <Field label="Notes for staff" error={form.errors.notes}>
                                     <Textarea
                                         rows={3}
@@ -305,6 +395,30 @@ export default function DomainShow({ domain, days_left, clients, can_manage, cus
                                 </Detail>
                                 {domain.notes && <Detail label="Notes">{domain.notes}</Detail>}
                             </dl>
+                        </Panel>
+                    )}
+                    {renewals.length > 0 && (
+                        <Panel title="Renewals">
+                            <ul className="divide-y text-sm">
+                                {renewals.map((renewal) => (
+                                    <li key={renewal.id} className="flex items-start justify-between gap-3 py-2">
+                                        <span>
+                                            <span className="block text-foreground">
+                                                Through {formatDate(renewal.expires_on)}
+                                            </span>
+                                            <span className="text-xs text-muted-foreground">
+                                                {plural(renewal.years, 'year')}
+                                                {renewal.skipped && <> · {renewal.skipped}</>}
+                                            </span>
+                                        </span>
+                                        {renewal.billable_item_id ? (
+                                            <Badge variant="success">Billed {formatMoney(renewal.amount)}</Badge>
+                                        ) : (
+                                            <Badge>Not billed</Badge>
+                                        )}
+                                    </li>
+                                ))}
+                            </ul>
                         </Panel>
                     )}
                     <CustomFieldsPanel panel={custom_fields} />

@@ -42,6 +42,15 @@ func catalogKinds() []catalog.Kind {
 			},
 		},
 		{
+			Key: "domains.domain_renewed", Module: "domains", Label: "Domain renewed",
+			Description: "A domain's expiry date moved forward. years is how many years were added. billed says whether " +
+				"amount went to the client's next invoice; skipped says why not, such as renewal billing being off.",
+			Example: map[string]any{
+				"domain": exampleDomain(map[string]any{"expires_on": "2028-03-14"}), "from_date": "2027-03-14",
+				"years": 1, "amount": "24.00", "billed": true, "skipped": nil,
+			},
+		},
+		{
 			Key: "domains.domain_found", Module: "domains", Label: "Domain found",
 			Description: "A sync found a domain Tradehall didn't know, such as a new registration. client_id is null " +
 				"until staff assign it.",

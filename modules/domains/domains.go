@@ -56,6 +56,7 @@ func (*Domains) Register(app *laravel.Registrar) error {
 		laravel.Listen(publishChanged),
 		laravel.Listen(publishExpiring),
 		laravel.Listen(publishExpired),
+		laravel.Listen(publishRenewed),
 		laravel.Listen(publishAssigned),
 		laravel.Listen(signalExpiring),
 		laravel.Listen(signalExpired),

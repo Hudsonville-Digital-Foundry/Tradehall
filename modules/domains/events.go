@@ -34,6 +34,12 @@ type DomainExpiring struct {
 	Threshold int
 }
 
+// DomainRenewed is dispatched once when a domain's expiry date moves forward, with what was billed.
+type DomainRenewed struct {
+	Domain  Domain
+	Renewal Renewal
+}
+
 // DomainExpired is dispatched once when a domain's expiry date passes.
 type DomainExpired struct {
 	Domain Domain
@@ -70,6 +76,13 @@ func publishChanged(ctx context.Context, e DomainChanged) error {
 func publishExpiring(ctx context.Context, e DomainExpiring) error {
 	return catalog.Publish(ctx, "domains.domain_expiring", e.Domain.ClientID, map[string]any{
 		"domain": payload(e.Domain), "days_left": e.DaysLeft, "threshold": e.Threshold,
+	})
+}
+
+func publishRenewed(ctx context.Context, e DomainRenewed) error {
+	return catalog.Publish(ctx, "domains.domain_renewed", e.Domain.ClientID, map[string]any{
+		"domain": payload(e.Domain), "from_date": e.Renewal.FromDate, "years": e.Renewal.Years,
+		"amount": e.Renewal.Amount, "billed": e.Renewal.BillableID != nil, "skipped": e.Renewal.Skipped,
 	})
 }
 
