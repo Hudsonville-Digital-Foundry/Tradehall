@@ -329,3 +329,28 @@ func TestAFailedBackupShowsOnTheDashboard(t *testing.T) {
 		props.Equals("backup_problem", nil)
 	})
 }
+
+func TestFailedBackupsShowOnTheMonitoringPageAndCanBeRetried(t *testing.T) {
+	c := tests.New(t, laraveltest.FakeDisk(files.BackupsDisk))
+	owner := tests.Owner(c)
+
+	failed := backups.Run{Trigger: backups.Scheduled, Location: files.Local, Status: backups.Failed, StartedAt: time.Now()}
+	if err := model.Create(c.Context(), &failed); err != nil {
+		t.Fatal(err)
+	}
+
+	problems := c.ActingAs(owner).Get("/monitoring").AssertOK().Prop[[]map[string]any]("problems")
+	found := false
+	for _, p := range problems {
+		if p["source"] == "backups" && p["can_retry"] == true {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("problems: %v", problems)
+	}
+
+	c.ActingAs(owner).From("/monitoring").PostJSON(fmt.Sprintf("/monitoring/runs/backups/%d/retries", failed.ID), nil).
+		AssertRedirect("/monitoring")
+	c.AssertDatabaseHas("backup_runs", db.Values{"trigger": "manual", "user_id": owner.ID})
+}

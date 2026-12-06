@@ -3,6 +3,7 @@ package bootstrap
 import (
 	laravel "go.laravel.com"
 
+	"tradehall/backups"
 	"tradehall/core"
 	"tradehall/modules/agents"
 	"tradehall/modules/automations"
@@ -21,6 +22,7 @@ import (
 // and list it here. Each brings its own routes, migrations, permissions, and pages.
 func modules() []laravel.Package {
 	return core.Install(
+		backups.New(),
 		agents.New(),
 		automations.New(),
 		contracts.New(),
