@@ -135,6 +135,10 @@ func (*Automations) Permissions() []core.Permission {
 	}
 }
 
+func (*Automations) QuickActions() []core.QuickAction {
+	return []core.QuickAction{{Key: "automations.create", Label: "New automation", Href: "/automations/create", Icon: "workflow", Permission: Permission}}
+}
+
 func (*Automations) Navigation() []core.NavItem {
 	return []core.NavItem{{Label: "Automations", Href: "/automations", Group: core.NavAutomation, Icon: "workflow", Order: 20, Permission: Permission}}
 }

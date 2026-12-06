@@ -77,6 +77,10 @@ func (*Projects) Permissions() []core.Permission {
 	}
 }
 
+func (*Projects) QuickActions() []core.QuickAction {
+	return []core.QuickAction{{Key: "projects.create", Label: "New project", Href: "/projects/create", Icon: "kanban", Permission: manageProjects}}
+}
+
 func (*Projects) Navigation() []core.NavItem {
 	return []core.NavItem{{Label: "Projects", Href: "/projects", Group: core.NavWork, Icon: "kanban", Order: 30, Permission: viewProjects}}
 }

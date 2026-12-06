@@ -27,7 +27,26 @@ export function useAppearance() {
         setAppearance(next);
     };
 
+    useEffect(() => {
+        const onSwitch = (event: Event) => choose((event as CustomEvent<Appearance>).detail);
+        window.addEventListener('tradehall:appearance', onSwitch);
+
+        return () => window.removeEventListener('tradehall:appearance', onSwitch);
+    });
+
     return [appearance, choose] as const;
+}
+
+/** Switches between light and dark from anywhere, such as a keyboard shortcut. */
+export function toggleAppearance() {
+    const next: Appearance = document.documentElement.classList.contains('dark') ? 'light' : 'dark';
+    try {
+        localStorage.setItem('appearance', next);
+    } catch {
+        // The class below still switches this page.
+    }
+    apply(next);
+    window.dispatchEvent(new CustomEvent<Appearance>('tradehall:appearance', { detail: next }));
 }
 
 function stored(): Appearance | null {

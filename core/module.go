@@ -56,6 +56,9 @@ type Module interface {
 	Search() []search.Source
 	// CustomFields are the module's record types the owner can add custom fields to.
 	CustomFields() []fields.Entity
+	// QuickActions are things staff can start from the command palette or a keyboard shortcut,
+	// such as writing a new invoice.
+	QuickActions() []QuickAction
 }
 
 // Defaults gives a module every optional method, returning nothing.
@@ -74,6 +77,7 @@ func (Defaults) Settings() []SettingsSection     { return nil }
 func (Defaults) Runs() []runs.Source             { return nil }
 func (Defaults) Search() []search.Source         { return nil }
 func (Defaults) CustomFields() []fields.Entity   { return nil }
+func (Defaults) QuickActions() []QuickAction     { return nil }
 
 type Manifest struct {
 	ID          string `json:"id"`
@@ -90,6 +94,19 @@ type Permission struct {
 type PermissionGroup struct {
 	Name        string       `json:"name"`
 	Permissions []Permission `json:"permissions"`
+}
+
+// QuickAction opens a page that starts something, such as a new invoice, from the command palette
+// or a keyboard shortcut.
+type QuickAction struct {
+	// Key names the action for keyboard shortcuts, such as "invoices.create". Keep it stable, since
+	// users' custom shortcuts are saved against it.
+	Key   string `json:"key"`
+	Label string `json:"label"`
+	Href  string `json:"href"`
+	// Icon names one of the icons in resources/js/lib/icons.ts.
+	Icon       string `json:"icon"`
+	Permission string `json:"-"`
 }
 
 type NavItem struct {

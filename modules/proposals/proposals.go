@@ -96,6 +96,10 @@ func (*Proposals) Permissions() []core.Permission {
 	}
 }
 
+func (*Proposals) QuickActions() []core.QuickAction {
+	return []core.QuickAction{{Key: "proposals.create", Label: "New proposal", Href: "/proposals/create", Icon: "presentation", Permission: manageProposals}}
+}
+
 func (*Proposals) Navigation() []core.NavItem {
 	return []core.NavItem{{Label: "Proposals", Href: "/proposals", Group: core.NavSales, Icon: "presentation", Order: 10, Permission: viewProposals}}
 }

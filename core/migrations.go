@@ -14,6 +14,7 @@ var migrations = []db.Migration{
 	{Name: "2026_12_06_000000_add_two_factor_columns", Run: addTwoFactorColumns},
 	{Name: "2026_12_06_600000_create_custom_fields_tables", Run: createCustomFieldsTables},
 	{Name: "2026_12_06_900000_create_pins_table", Run: createPinsTable},
+	{Name: "2026_12_07_000000_create_user_preferences_table", Run: createUserPreferencesTable},
 }
 
 func createCoreTables(ctx context.Context) error {
@@ -128,6 +129,18 @@ func createPinsTable(ctx context.Context) error {
 		table.Timestamps()
 
 		table.Unique("user_id", "href")
+	})
+}
+
+func createUserPreferencesTable(ctx context.Context) error {
+	return schema.Create(ctx, "user_preferences", func(table *schema.Blueprint) {
+		table.ID()
+		table.ForeignID("user_id").Constrained().CascadeOnDelete()
+		table.String("key")
+		table.JSONB("value")
+		table.Timestamps()
+
+		table.Unique("user_id", "key")
 	})
 }
 
