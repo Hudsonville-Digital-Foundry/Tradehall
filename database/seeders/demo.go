@@ -17,6 +17,7 @@ import (
 	"tradehall/modules/agents"
 	"tradehall/modules/chat"
 	"tradehall/modules/contracts"
+	"tradehall/modules/domains"
 	"tradehall/modules/invoicing"
 	"tradehall/modules/projects"
 	"tradehall/modules/proposals"
@@ -41,6 +42,7 @@ func demo(ctx context.Context) error {
 		"proposals.proposals.view",
 		"contracts.contracts.view",
 		"chat.use",
+		"domains.domains.view",
 	)
 
 	owner := s.user(models.User{Name: "Olivia Owner", Email: "owner@tradehall.test", RoleID: &ownerRole.ID})
@@ -146,6 +148,9 @@ func demo(ctx context.Context) error {
 	}
 
 	if err := seedChat(ctx, &owner, &technician); err != nil {
+		return err
+	}
+	if err := seedDomains(ctx, today, agency, bakery, cpa); err != nil {
 		return err
 	}
 
@@ -454,4 +459,72 @@ func text(value string) *string {
 
 func decimal(value string) numeric.Decimal {
 	return numeric.MustParse(value)
+}
+
+// seedDomains adds domains as a Cloudflare sync would find them, without a connection, so the demo
+// never calls Cloudflare.
+func seedDomains(ctx context.Context, today date.Date, agency, bakery, cpa models.Client) error {
+	cloudflareNS := []string{"ada.ns.cloudflare.com", "bob.ns.cloudflare.com"}
+	records := func(name string, extra ...domains.Record) []domains.Record {
+		return append([]domains.Record{
+			{Type: "A", Name: name, Content: "203.0.113.24", Proxied: true, TTL: 1},
+			{Type: "CNAME", Name: "www." + name, Content: name, Proxied: true, TTL: 1},
+			{Type: "MX", Name: name, Content: "aspmx.l.google.com", TTL: 3600},
+			{Type: "TXT", Name: name, Content: "v=spf1 include:_spf.google.com ~all", TTL: 3600},
+		}, extra...)
+	}
+	day := func(days int) *date.Date {
+		d := today.AddDays(days)
+		return &d
+	}
+	yes, no := true, false
+	account, active, strict, full, on, redaction := "McNees Media", "active", "strict", "full", "active", "redaction"
+	plan := "Free Website"
+	now := time.Now()
+	all := []domains.Domain{
+		{
+			Name: "lakeshoreinsurance.com", ClientID: &agency.ID, Registrar: domains.Cloudflare, Status: &active,
+			RegisteredOn: day(-1400), ExpiresOn: day(24), AutoRenew: &no, Locked: &yes, PrivacyMode: &redaction,
+			ZoneID: text("023e105f4ecef8ad9ca31a8372d0c353"), ZoneStatus: &active, Plan: &plan, SSLMode: &strict, DNSSEC: &on, Registrant: text("Lakeshore Insurance Agency LLC"),
+			PortalVisible: true, PortalFields: db.NewJSON([]string{domains.ShowRegistration, domains.ShowSecurity, domains.ShowNameservers, domains.ShowDNS}),
+			NameServers: db.NewJSON(cloudflareNS), DNSRecords: db.NewJSON(records("lakeshoreinsurance.com",
+				domains.Record{Type: "CNAME", Name: "portal.lakeshoreinsurance.com", Content: "agency.ezlynx.test", TTL: 1})),
+		},
+		{
+			Name: "lakeshore.insure", ClientID: &agency.ID, Registrar: domains.Cloudflare, Status: &active,
+			RegisteredOn: day(-300), ExpiresOn: day(65), AutoRenew: &yes, Locked: &yes, PrivacyMode: &redaction,
+			ZoneID: text("023e105f4ecef8ad9ca31a8372d0c353"), ZoneStatus: &active, Plan: &plan, SSLMode: &full, DNSSEC: text("disabled"),
+			PortalVisible: true, PortalFields: db.NewJSON([]string{domains.ShowRegistration, domains.ShowNameservers}),
+			NameServers: db.NewJSON(cloudflareNS), DNSRecords: db.NewJSON(records("lakeshore.insure")),
+		},
+		{
+			Name: "mainstreetbakery.com", ClientID: &bakery.ID, Registrar: domains.Cloudflare, Status: &active,
+			RegisteredOn: day(-2100), ExpiresOn: day(9), AutoRenew: &yes, Locked: &yes, PrivacyMode: &redaction,
+			ZoneID: text("023e105f4ecef8ad9ca31a8372d0c353"), ZoneStatus: &active, Plan: &plan, SSLMode: &strict, DNSSEC: &on,
+			PortalVisible: true, PortalFields: db.NewJSON([]string{domains.ShowRegistration, domains.ShowNameservers}),
+			NameServers: db.NewJSON(cloudflareNS), DNSRecords: db.NewJSON(records("mainstreetbakery.com")),
+		},
+		{
+			Name: "riverbendcpa.com", ClientID: &cpa.ID, Registrar: domains.Elsewhere, ExpiresOn: day(140),
+			OriginalRegistrar: text("GoDaddy.com, LLC"), ZoneID: text("9a7806061c88ada191ed06f989cc3dac"), ZoneStatus: &active, Plan: &plan, SSLMode: &full, DNSSEC: text("disabled"),
+			Notes:         text("Registered at GoDaddy under the partners' account. Transfer to Cloudflare at renewal."),
+			PortalVisible: true, PortalFields: db.NewJSON([]string{domains.ShowRegistration, domains.ShowNameservers}),
+			NameServers: db.NewJSON(cloudflareNS), DNSRecords: db.NewJSON(records("riverbendcpa.com")),
+		},
+		{
+			Name: "hudsonvilledemo.dev", Registrar: domains.Cloudflare, Status: &active,
+			RegisteredOn: day(-40), ExpiresOn: day(325), AutoRenew: &yes, Locked: &yes, PrivacyMode: &redaction,
+			PortalFields: db.NewJSON([]string{domains.ShowRegistration, domains.ShowNameservers}),
+			NameServers:  db.NewJSON([]string{}), DNSRecords: db.NewJSON([]domains.Record{}),
+		},
+	}
+	for _, domain := range all {
+		domain.AccountName = &account
+		domain.SyncedAt = &now
+		if err := model.Create(ctx, &domain); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }

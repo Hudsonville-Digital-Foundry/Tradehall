@@ -98,7 +98,7 @@ export default function DomainsIndex({ domains, view, q, counts, connected, can_
                 ) : (
                     <Table
                         headers={['Domain', 'Client', 'Expires', 'Renewal', 'Account']}
-                        hideOnPhones={[2, 5]}
+                        hideOnPhones={[2, 4, 5]}
                         empty={view === 'all' ? 'No domains yet. They appear after the first sync.' : 'Nothing here.'}
                     >
                         {domains.map((domain) => (
@@ -133,6 +133,11 @@ export default function DomainsIndex({ domains, view, q, counts, connected, can_
                                 <Cell>
                                     <div className="whitespace-nowrap">{expires(domain.expires_on)}</div>
                                     <ExpiryBadge days_left={domain.days_left} auto_renew={domain.auto_renew} />
+                                    {domain.auto_renew !== true && (
+                                        <div className="mt-1 sm:hidden">
+                                            <RenewBadge auto_renew={domain.auto_renew} registrar={domain.registrar} />
+                                        </div>
+                                    )}
                                 </Cell>
                                 <Cell>
                                     <RenewBadge auto_renew={domain.auto_renew} registrar={domain.registrar} />

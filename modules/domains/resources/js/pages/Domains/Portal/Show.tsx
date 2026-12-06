@@ -1,5 +1,3 @@
-import { Link } from '@inertiajs/react';
-
 import { type CustomFieldPanel, PortalCustomFields } from '@/components/CustomFields';
 import { Badge, PageHeader, Panel } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
@@ -20,14 +18,7 @@ export default function PortalDomain({
 
     return (
         <AppLayout title={domain.name}>
-            <PageHeader
-                title={domain.name}
-                description={
-                    <Link href="/portal/domains" className="text-primary hover:underline">
-                        All domains
-                    </Link>
-                }
-            />
+            <PageHeader title={domain.name} />
             <div className="space-y-6">
                 {registration && (
                     <Panel title="Registration">
@@ -44,7 +35,7 @@ export default function PortalDomain({
                                     registration.auto_renew ? (
                                         <Badge variant="success">Yes</Badge>
                                     ) : (
-                                        <Badge variant="warning">No, we renew it for you</Badge>
+                                        <Badge variant="warning">Off</Badge>
                                     )
                                 ) : (
                                     'Handled with your registrar'
