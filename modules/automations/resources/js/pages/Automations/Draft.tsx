@@ -1,5 +1,6 @@
 import { Form, Link } from '@inertiajs/react';
 
+import Markdown from '@/components/Markdown';
 import { Badge, Button, Field, PageHeader, Panel, inputClass } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 
@@ -10,11 +11,18 @@ interface Props {
     draft: Draft;
     trigger_label: string | null;
     live: Version | null;
-    agent_run: { id: number; status: string; output: string | null; error: string | null } | null;
+    agent_run: {
+        id: number;
+        status: string;
+        output: string | null;
+        output_html: string | null;
+        error: string | null;
+    } | null;
+    summary_html: string | null;
     ai: boolean;
 }
 
-export default function AutomationDraft({ draft, trigger_label, live, agent_run, ai }: Props) {
+export default function AutomationDraft({ draft, trigger_label, live, agent_run, summary_html, ai }: Props) {
     const decision = `/automation-drafts/${draft.id}/decision`;
     const open = draft.status === 'drafting' || draft.status === 'ready';
     const agentDone = agent_run && (agent_run.status === 'completed' || agent_run.status === 'failed');
@@ -38,7 +46,7 @@ export default function AutomationDraft({ draft, trigger_label, live, agent_run,
                 actions={<Badge tone={draft.status === 'ready' ? 'warn' : 'neutral'}>{draft.status}</Badge>}
             />
             <div className="grid gap-6 lg:grid-cols-3">
-                <div className="space-y-6 lg:col-span-2">
+                <div className="min-w-0 space-y-6 lg:col-span-2">
                     <Panel title="What was asked">
                         <p className="text-sm whitespace-pre-wrap text-foreground">{draft.prompt}</p>
                         {draft.notes && (
@@ -51,9 +59,12 @@ export default function AutomationDraft({ draft, trigger_label, live, agent_run,
                     {draft.status === 'drafting' && (
                         <Panel title="The agent is drafting">
                             {agentDone ? (
-                                <p className="text-sm text-foreground">
-                                    The agent finished without a draft: {agent_run.error ?? agent_run.output}
-                                </p>
+                                <div className="space-y-2 text-sm text-foreground">
+                                    <p>The agent finished without a draft{agent_run.error && `: ${agent_run.error}`}</p>
+                                    {!agent_run.error && agent_run.output_html && (
+                                        <Markdown html={agent_run.output_html} />
+                                    )}
+                                </div>
                             ) : (
                                 <p className="text-sm text-muted-foreground">Refresh in a minute to see its draft.</p>
                             )}
@@ -68,7 +79,7 @@ export default function AutomationDraft({ draft, trigger_label, live, agent_run,
                         </Panel>
                     )}
 
-                    {draft.summary && (
+                    {summary_html && (
                         <Panel title="What it does">
                             <dl className="space-y-3 text-sm">
                                 <div>
@@ -77,7 +88,9 @@ export default function AutomationDraft({ draft, trigger_label, live, agent_run,
                                 </div>
                                 <div>
                                     <dt className="text-xs text-muted-foreground">The agent's summary</dt>
-                                    <dd className="whitespace-pre-wrap">{draft.summary}</dd>
+                                    <dd>
+                                        <Markdown html={summary_html} />
+                                    </dd>
                                 </div>
                                 <div>
                                     <dt className="text-xs text-muted-foreground">Allowed domains</dt>

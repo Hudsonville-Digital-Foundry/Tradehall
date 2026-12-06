@@ -14,6 +14,7 @@ import (
 
 	"tradehall/core/access"
 	"tradehall/core/branding"
+	"tradehall/core/markdown"
 	"tradehall/core/models"
 )
 
@@ -148,7 +149,7 @@ func show(r *web.Request) *web.Response {
 
 	return inertia.Render("Contracts/Show", inertia.Props{
 		"contract":   contract,
-		"body_html":  HTML(contract.Body),
+		"body_html":  markdown.HTML(contract.Body),
 		"sent_by":    sender,
 		"intact":     contract.Intact(),
 		"can_manage": canManage,
@@ -310,7 +311,7 @@ func printable(r *web.Request) *web.Response {
 		Brand:    brand,
 		Contract: contract,
 		Client:   client,
-		Body:     HTML(contract.Body),
+		Body:     markdown.HTML(contract.Body),
 		SentBy:   sender,
 		Intact:   contract.Intact(),
 	})

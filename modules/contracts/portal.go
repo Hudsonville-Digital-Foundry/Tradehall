@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"tradehall/core/markdown"
 	"tradehall/core/models"
 )
 
@@ -81,7 +82,7 @@ func portalShow(r *web.Request) *web.Response {
 
 	return inertia.Render("Contracts/Portal/Show", inertia.Props{
 		"contract":  contract,
-		"body_html": HTML(contract.Body),
+		"body_html": markdown.HTML(contract.Body),
 		"signer":    models.CurrentUser(r).Name,
 	})
 }
