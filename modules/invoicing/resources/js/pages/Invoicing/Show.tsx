@@ -23,7 +23,7 @@ export default function InvoicesShow({ invoice, client, lines, can_manage }: Pro
                 title={invoice.number}
                 description={
                     <>
-                        <Link href={`/clients/${client.id}/invoices`} className="text-amber-800 hover:underline">
+                        <Link href={`/clients/${client.id}/invoices`} className="text-primary hover:underline">
                             {client.name}
                         </Link>{' '}
                         · Issued {formatDate(invoice.issued_on)} · Due {formatDate(invoice.due_on)}
@@ -35,7 +35,7 @@ export default function InvoicesShow({ invoice, client, lines, can_manage }: Pro
                             href={`/invoices/${invoice.id}/print`}
                             target="_blank"
                             rel="noreferrer"
-                            className="rounded-md border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50"
+                            className="rounded-md border border-input bg-card px-3 py-2 text-sm font-medium text-foreground hover:bg-accent"
                         >
                             Print
                         </a>
@@ -47,7 +47,9 @@ export default function InvoicesShow({ invoice, client, lines, can_manage }: Pro
             />
             <Panel title="Line items" actions={<StatusBadge invoice={invoice} />}>
                 <LinesTable invoice={invoice} lines={lines} />
-                {invoice.notes && <p className="mt-4 text-sm whitespace-pre-line text-stone-600">{invoice.notes}</p>}
+                {invoice.notes && (
+                    <p className="mt-4 text-sm whitespace-pre-line text-muted-foreground">{invoice.notes}</p>
+                )}
             </Panel>
         </AppLayout>
     );

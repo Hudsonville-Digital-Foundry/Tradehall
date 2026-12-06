@@ -67,7 +67,7 @@ export default function Dashboard({ widgets, clients, activity, modules, update 
             />
 
             {update && (
-                <div className="mb-6 flex flex-wrap items-center justify-between gap-2 rounded-md border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900">
+                <div className="mb-6 flex flex-wrap items-center justify-between gap-2 rounded-md border border-info/30 bg-info/10 px-4 py-3 text-sm text-foreground">
                     <span>Tradehall {update.version} is available.</span>
                     <Link href="/settings/updates" className="font-medium underline">
                         See what's new and how to update
@@ -100,7 +100,7 @@ export default function Dashboard({ widgets, clients, activity, modules, update 
                 )}
             </div>
 
-            <p className="mt-8 text-xs text-stone-400">
+            <p className="mt-8 text-xs text-muted-foreground">
                 Modules: {modules.map((module) => `${module.name} ${module.version}`).join(' · ')}
             </p>
         </AppLayout>
@@ -111,22 +111,24 @@ function StatCard({ stat }: { stat: Stat }) {
     const attention = stat.tone === 'attention';
     const body = (
         <>
-            <div className="flex items-center gap-2 text-sm text-stone-500">
-                {attention && <span className="size-2 rounded-full bg-amber-500" aria-label="Needs attention" />}
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                {attention && <span className="size-2 rounded-full bg-primary" aria-label="Needs attention" />}
                 {stat.label}
             </div>
-            <div className="mt-2 text-xl font-semibold text-stone-900 tabular-nums sm:text-2xl">{formatStat(stat)}</div>
+            <div className="mt-2 text-xl font-semibold text-foreground tabular-nums sm:text-2xl">
+                {formatStat(stat)}
+            </div>
             {stat.detail && (
-                <div className={`mt-1 text-xs ${attention ? 'font-medium text-amber-800' : 'text-stone-500'}`}>
+                <div className={`mt-1 text-xs ${attention ? 'font-medium text-primary' : 'text-muted-foreground'}`}>
                     {stat.detail}
                 </div>
             )}
         </>
     );
-    const className = `block min-w-0 rounded-lg border bg-white p-3 sm:p-4 ${attention ? 'border-amber-300' : 'border-stone-200'}`;
+    const className = `block min-w-0 rounded-lg border bg-card p-3 sm:p-4 ${attention ? 'border-warning/50' : 'border-border'}`;
 
     return stat.href ? (
-        <Link href={stat.href} className={`${className} transition-colors hover:border-stone-400`}>
+        <Link href={stat.href} className={`${className} transition-colors hover:border-ring`}>
             {body}
         </Link>
     ) : (
@@ -140,16 +142,16 @@ function ListPanel({ list }: { list: List }) {
             title={list.title}
             actions={
                 list.href && (
-                    <Link href={list.href} className="text-xs font-medium text-amber-800 hover:underline">
+                    <Link href={list.href} className="text-xs font-medium text-primary hover:underline">
                         View all
                     </Link>
                 )
             }
         >
             {list.items.length === 0 ? (
-                <p className="py-4 text-center text-sm text-stone-500">{list.empty}</p>
+                <p className="py-4 text-center text-sm text-muted-foreground">{list.empty}</p>
             ) : (
-                <ul className="-my-2 divide-y divide-stone-100">
+                <ul className="-my-2 divide-y divide-border">
                     {list.items.map((item) => (
                         <li key={item.href + item.title}>
                             <Link href={item.href} className="group flex items-center justify-between gap-3 py-2">
@@ -157,7 +159,7 @@ function ListPanel({ list }: { list: List }) {
                                     <span className="block truncate text-sm font-medium group-hover:underline">
                                         {item.title}
                                     </span>
-                                    <span className="block truncate text-xs text-stone-500">{item.detail}</span>
+                                    <span className="block truncate text-xs text-muted-foreground">{item.detail}</span>
                                 </span>
                                 {item.badge && (
                                     <span className="shrink-0 whitespace-nowrap">
@@ -178,7 +180,7 @@ function ListPanel({ list }: { list: List }) {
 function ActivityRow({ entry }: { entry: RecentActivity }) {
     return (
         <li className="flex gap-3 text-sm">
-            <span className="mt-1.5 size-2 shrink-0 rounded-full bg-amber-500" aria-hidden />
+            <span className="mt-1.5 size-2 shrink-0 rounded-full bg-primary" aria-hidden />
             <div className="min-w-0">
                 {entry.url ? (
                     <Link href={entry.url} className="font-medium hover:underline">
@@ -187,7 +189,7 @@ function ActivityRow({ entry }: { entry: RecentActivity }) {
                 ) : (
                     <span className="font-medium">{entry.description}</span>
                 )}
-                <div className="text-xs text-stone-500">
+                <div className="text-xs text-muted-foreground">
                     {entry.client && (
                         <>
                             <Link href={`/clients/${entry.client.id}`} className="hover:underline">

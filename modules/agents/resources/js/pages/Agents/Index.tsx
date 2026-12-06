@@ -24,7 +24,7 @@ export default function AgentsIndex({ agents, pending, runs, configured }: Props
             <div className="space-y-6">
                 {!configured && (
                     <Panel>
-                        <p className="text-sm text-amber-800">
+                        <p className="text-sm text-primary">
                             Agents are off until ANTHROPIC_API_KEY is set. You can still set them up.
                         </p>
                     </Panel>
@@ -38,13 +38,13 @@ export default function AgentsIndex({ agents, pending, runs, configured }: Props
                             <tr key={agent.id}>
                                 <Cell>
                                     <Link
-                                        className="font-medium text-amber-800 hover:underline"
+                                        className="font-medium text-primary hover:underline"
                                         href={`/agents/${agent.id}`}
                                     >
                                         {agent.name}
                                     </Link>
                                     {agent.description && (
-                                        <div className="text-xs text-stone-500">{agent.description}</div>
+                                        <div className="text-xs text-muted-foreground">{agent.description}</div>
                                     )}
                                 </Cell>
                                 <Cell>{startsOn(agent)}</Cell>
@@ -59,7 +59,7 @@ export default function AgentsIndex({ agents, pending, runs, configured }: Props
                         {runs.map((run) => (
                             <tr key={run.id}>
                                 <Cell>
-                                    <Link className="text-amber-800 hover:underline" href={`/agent-runs/${run.id}`}>
+                                    <Link className="text-primary hover:underline" href={`/agent-runs/${run.id}`}>
                                         #{run.id}
                                     </Link>
                                 </Cell>

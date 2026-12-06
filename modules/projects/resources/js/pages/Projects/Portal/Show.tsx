@@ -24,11 +24,11 @@ export default function PortalProject({
             />
             <div className="space-y-6">
                 <Panel title={`Progress: ${done}%`}>
-                    <div className="h-2 overflow-hidden rounded-full bg-stone-100">
-                        <div className="h-full bg-amber-500" style={{ width: `${done}%` }} />
+                    <div className="h-2 overflow-hidden rounded-full bg-muted">
+                        <div className="h-full bg-primary" style={{ width: `${done}%` }} />
                     </div>
                     {project.description && (
-                        <p className="mt-4 text-sm whitespace-pre-line text-stone-600">{project.description}</p>
+                        <p className="mt-4 text-sm whitespace-pre-line text-muted-foreground">{project.description}</p>
                     )}
                 </Panel>
                 <Panel title="Tasks">

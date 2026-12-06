@@ -2,14 +2,32 @@
 <html lang="en">
     <head>
         <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1">
-        <link rel="preconnect" href="https://fonts.bunny.net">
-        <link rel="stylesheet" href="https://fonts.bunny.net/css?family=instrument-sans:400,500,600|instrument-serif:400,400i">
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+        {{with shared "branding"}}
+        <meta name="application-name" content="{{.Name}}">
+        <meta name="apple-mobile-web-app-title" content="{{.Name}}">
+        <meta name="theme-color" content="{{.ThemeColor}}">
+        <script>
+            (function () {
+                var stored = null;
+                try { stored = localStorage.getItem('appearance'); } catch (e) {}
+                var mode = stored === 'light' || stored === 'dark' || stored === 'system' ? stored : {{.Appearance}};
+                var dark = mode === 'dark' || (mode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+                document.documentElement.classList.toggle('dark', dark);
+                document.documentElement.dataset.appearance = {{.Appearance}};
+            })();
+        </script>
+        {{with .FaviconURL}}<link rel="icon" href="{{.}}"><link rel="apple-touch-icon" href="{{.}}">{{end}}
+        {{with .FontURL}}<link rel="preconnect" href="https://fonts.bunny.net"><link rel="stylesheet" href="{{.}}">{{end}}
+        {{end}}
         {{viteReactRefresh}}
         {{vite "resources/js/app.tsx"}}
+        {{with shared "branding"}}<style id="tradehall-theme">{{.ThemeCSS}}</style>{{end}}
         {{.Head}}
+        {{with shared "branding"}}{{with .CustomCSS}}<style id="tradehall-custom-css">{{.}}</style>{{end}}{{.CustomHead}}{{end}}
     </head>
     <body class="antialiased">
         {{.Body}}
+        {{with shared "branding"}}{{.CustomBody}}{{end}}
     </body>
 </html>

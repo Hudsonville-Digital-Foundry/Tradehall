@@ -24,7 +24,7 @@ export default function PortalTickets({ tickets }: { tickets: Ticket[] }) {
                             <Cell>
                                 <Link
                                     href={`/portal/tickets/${ticket.id}`}
-                                    className="font-medium text-amber-800 hover:underline"
+                                    className="font-medium text-primary hover:underline"
                                 >
                                     {ticket.subject}
                                 </Link>
@@ -32,7 +32,7 @@ export default function PortalTickets({ tickets }: { tickets: Ticket[] }) {
                             <Cell>
                                 <StatusBadge status={ticket.status} label={portalLabels[ticket.status]} />
                             </Cell>
-                            <Cell className="text-stone-500">{formatDateTime(ticket.created_at)}</Cell>
+                            <Cell className="text-muted-foreground">{formatDateTime(ticket.created_at)}</Cell>
                         </tr>
                     ))}
                 </Table>

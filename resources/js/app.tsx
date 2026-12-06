@@ -19,11 +19,18 @@ function resolve(name: string) {
     return page().then((module) => module.default);
 }
 
+// The business's name, which app.html writes on every full page load, ends each page title.
+const appName =
+    typeof document === 'undefined'
+        ? ''
+        : (document.querySelector<HTMLMetaElement>('meta[name="application-name"]')?.content ?? '');
+
 void createInertiaApp({
     serverHead: true,
     resolve,
+    title: (title) => (title && appName && title !== appName ? `${title} · ${appName}` : title || appName),
     progress: {
-        color: '#b45309',
+        color: 'var(--primary)',
     },
 });
 

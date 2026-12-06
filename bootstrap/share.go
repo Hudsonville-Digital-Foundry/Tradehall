@@ -35,6 +35,10 @@ func share(r *web.Request) (inertia.Props, error) {
 		"status":            r.Session().Get("status"),
 	}
 
+	if props["custom_html"], err = customHTML(r); err != nil {
+		return nil, err
+	}
+
 	user := models.CurrentUser(r)
 	if user == nil {
 		return props, nil

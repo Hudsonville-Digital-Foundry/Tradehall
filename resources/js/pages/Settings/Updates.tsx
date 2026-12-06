@@ -73,7 +73,7 @@ export default function Updates({
                         checks_enabled && (
                             <Button
                                 type="button"
-                                variant="secondary"
+                                variant="outline"
                                 onClick={() => router.post('/settings/updates/check', {}, { preserveScroll: true })}
                             >
                                 Check now
@@ -82,7 +82,7 @@ export default function Updates({
                     }
                 >
                     {!checks_enabled ? (
-                        <p className="text-sm text-stone-600">
+                        <p className="text-sm text-muted-foreground">
                             Update checks are turned off. Remove <code>TRADEHALL_UPDATE_CHECK=false</code> from the
                             environment to hear about new releases here.
                         </p>
@@ -93,7 +93,7 @@ export default function Updates({
                                     <Badge tone="warn">Update available</Badge>
                                     <span className="font-medium">{latest.name}</span>
                                     {latest.published_at && (
-                                        <span className="text-stone-500">
+                                        <span className="text-muted-foreground">
                                             released {formatDate(latest.published_at)}
                                         </span>
                                     )}
@@ -103,7 +103,7 @@ export default function Updates({
                                 !status.error && (
                                     <div className="flex items-center gap-2">
                                         <Badge tone="good">Up to date</Badge>
-                                        <span className="text-stone-600">
+                                        <span className="text-muted-foreground">
                                             {latest
                                                 ? `The newest ${channel === 'prerelease' ? '' : 'stable '}release is ${latest.version}.`
                                                 : 'No releases have been published yet.'}
@@ -113,24 +113,29 @@ export default function Updates({
                             )}
 
                             {status.error && (
-                                <p className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-red-800">
+                                <p className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-destructive">
                                     The last check failed: {status.error}
                                 </p>
                             )}
 
                             {available && latest && latest.notes && (
-                                <div className="max-h-96 overflow-y-auto rounded-md border border-stone-200 bg-stone-50 p-3 text-xs leading-relaxed whitespace-pre-wrap text-stone-700">
+                                <div className="max-h-96 overflow-y-auto rounded-md border border-border bg-muted p-3 text-xs leading-relaxed whitespace-pre-wrap text-foreground">
                                     {latest.notes}
                                 </div>
                             )}
 
                             {available && latest?.url && (
-                                <a href={latest.url} target="_blank" rel="noreferrer" className="text-brand underline">
+                                <a
+                                    href={latest.url}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="text-primary underline"
+                                >
                                     Read the full release notes
                                 </a>
                             )}
 
-                            <p className="text-xs text-stone-500">
+                            <p className="text-xs text-muted-foreground">
                                 {status.checked_at
                                     ? `Last checked ${formatDateTime(status.checked_at)}. Tradehall checks once a day.`
                                     : 'Not checked yet. Tradehall checks once a day.'}
@@ -140,7 +145,7 @@ export default function Updates({
                 </Panel>
 
                 <Panel title="How to update">
-                    <div className="space-y-3 text-sm text-stone-700">
+                    <div className="space-y-3 text-sm text-foreground">
                         <Steps install={install} build={running.build} image={image} version={target} />
                         <p>
                             Back up the database before you update. Tradehall runs new migrations when the app starts,
@@ -158,8 +163,8 @@ export default function Updates({
 function Row({ label, children }: { label: string; children: ReactNode }) {
     return (
         <>
-            <dt className="font-medium text-stone-500">{label}</dt>
-            <dd className="text-stone-900">{children}</dd>
+            <dt className="font-medium text-muted-foreground">{label}</dt>
+            <dd className="text-foreground">{children}</dd>
         </>
     );
 }
@@ -210,7 +215,7 @@ function Steps({
                     Set the image in your compose file to <Code>{`${image}:${version}`}</Code>, or to{' '}
                     <Code>{`${image}:latest`}</Code> to always take the newest release, then run:
                 </p>
-                <pre className="overflow-x-auto rounded-md bg-stone-900 px-3 py-2 text-xs text-stone-100">
+                <pre className="overflow-x-auto rounded-md bg-foreground px-3 py-2 text-xs text-background">
                     docker compose pull{'\n'}docker compose up -d
                 </pre>
             </>
@@ -226,5 +231,5 @@ function Steps({
 }
 
 function Code({ children }: { children: ReactNode }) {
-    return <code className="rounded bg-stone-100 px-1 py-0.5 text-xs [overflow-wrap:anywhere]">{children}</code>;
+    return <code className="rounded bg-muted px-1 py-0.5 text-xs [overflow-wrap:anywhere]">{children}</code>;
 }

@@ -13,7 +13,7 @@ export default function AgentRunPage({ run, actions }: { run: AgentRun; actions:
                 title={`Run #${run.id}`}
                 description={
                     <>
-                        <Link className="text-amber-800 hover:underline" href={`/agents/${run.agent_id}`}>
+                        <Link className="text-primary hover:underline" href={`/agents/${run.agent_id}`}>
                             {run.agent?.name}
                         </Link>
                         {', started by '}
@@ -27,12 +27,12 @@ export default function AgentRunPage({ run, actions }: { run: AgentRun; actions:
             <div className="space-y-6">
                 {run.error && (
                     <Panel>
-                        <p className="text-sm text-red-700">{run.error}</p>
+                        <p className="text-sm text-destructive">{run.error}</p>
                     </Panel>
                 )}
                 {run.output && (
                     <Panel title="Summary">
-                        <p className="text-sm whitespace-pre-wrap text-stone-800">{run.output}</p>
+                        <p className="text-sm whitespace-pre-wrap text-foreground">{run.output}</p>
                     </Panel>
                 )}
                 {actions.length > 0 && (
@@ -41,7 +41,7 @@ export default function AgentRunPage({ run, actions }: { run: AgentRun; actions:
                     </Panel>
                 )}
                 <Panel title="Task">
-                    <p className="text-sm whitespace-pre-wrap text-stone-700">{run.input}</p>
+                    <p className="text-sm whitespace-pre-wrap text-foreground">{run.input}</p>
                 </Panel>
                 <Panel title="What it did">
                     <ol className="space-y-3">
@@ -53,7 +53,7 @@ export default function AgentRunPage({ run, actions }: { run: AgentRun; actions:
                                 )),
                             )}
                     </ol>
-                    {run.transcript.length <= 1 && <p className="text-sm text-stone-500">Nothing yet.</p>}
+                    {run.transcript.length <= 1 && <p className="text-sm text-muted-foreground">Nothing yet.</p>}
                 </Panel>
             </div>
         </AppLayout>
@@ -66,14 +66,14 @@ function blocks(content: string | TranscriptBlock[]): TranscriptBlock[] {
 
 function Step({ block }: { block: TranscriptBlock }) {
     if (block.type === 'text' && block.text) {
-        return <li className="text-sm whitespace-pre-wrap text-stone-800">{block.text}</li>;
+        return <li className="text-sm whitespace-pre-wrap text-foreground">{block.text}</li>;
     }
 
     if (block.type === 'tool_use') {
         return (
             <li className="text-sm">
-                <div className="font-medium text-stone-700">Used {block.name}</div>
-                <pre className="mt-1 overflow-x-auto rounded bg-stone-50 p-2 text-xs whitespace-pre-wrap text-stone-600">
+                <div className="font-medium text-foreground">Used {block.name}</div>
+                <pre className="mt-1 overflow-x-auto rounded bg-muted p-2 text-xs whitespace-pre-wrap text-muted-foreground">
                     {JSON.stringify(block.input, null, 2)}
                 </pre>
             </li>
@@ -84,10 +84,10 @@ function Step({ block }: { block: TranscriptBlock }) {
         const text = typeof block.content === 'string' ? block.content : JSON.stringify(block.content);
 
         return (
-            <li className={`text-xs ${block.is_error ? 'text-red-700' : 'text-stone-500'}`}>
+            <li className={`text-xs ${block.is_error ? 'text-destructive' : 'text-muted-foreground'}`}>
                 <details>
                     <summary className="cursor-pointer">{block.is_error ? 'Tool error' : 'Tool result'}</summary>
-                    <pre className="mt-1 overflow-x-auto rounded bg-stone-50 p-2 whitespace-pre-wrap">{text}</pre>
+                    <pre className="mt-1 overflow-x-auto rounded bg-muted p-2 whitespace-pre-wrap">{text}</pre>
                 </details>
             </li>
         );

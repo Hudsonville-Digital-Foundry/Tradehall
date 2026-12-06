@@ -13,12 +13,12 @@ export default function ClientLayout({ client, children }: { client: Client; chi
     return (
         <AppLayout title={client.name}>
             <PageHeader title={client.name} description={[client.email, client.phone].filter(Boolean).join(' · ')} />
-            <nav className="-mx-4 mb-6 flex gap-1 overflow-x-auto border-b border-stone-200 px-4 md:mx-0 md:px-0">
+            <nav className="-mx-4 mb-6 flex gap-1 overflow-x-auto border-b border-border px-4 md:mx-0 md:px-0">
                 {tabs.map((tab) => (
                     <Link
                         key={tab.href}
                         href={tab.href}
-                        className={`-mb-px shrink-0 border-b-2 px-3 py-2 text-sm whitespace-nowrap ${url === tab.href ? 'border-amber-700 font-medium text-stone-900' : 'border-transparent text-stone-500 hover:text-stone-800'}`}
+                        className={`-mb-px shrink-0 border-b-2 px-3 py-2 text-sm whitespace-nowrap ${url === tab.href ? 'border-primary font-medium text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
                     >
                         {tab.label}
                     </Link>

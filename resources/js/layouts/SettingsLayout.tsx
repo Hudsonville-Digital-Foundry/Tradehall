@@ -31,7 +31,10 @@ export default function SettingsLayout({
 
     return (
         <AppLayout title={title}>
-            <Link href="/settings" className="mb-4 inline-block text-sm text-stone-500 hover:text-stone-800 md:hidden">
+            <Link
+                href="/settings"
+                className="mb-4 inline-block text-sm text-muted-foreground hover:text-foreground md:hidden"
+            >
                 ‹ Settings
             </Link>
             <div className="md:flex md:gap-8">
@@ -45,7 +48,7 @@ export default function SettingsLayout({
 
                         return (
                             <div key={group.key} className="mb-6">
-                                <h2 className="mb-2 px-3 text-xs font-semibold tracking-wide text-stone-500 uppercase">
+                                <h2 className="mb-2 px-3 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                                     {group.label}
                                 </h2>
                                 {items.map((section) => {
@@ -56,7 +59,7 @@ export default function SettingsLayout({
                                             key={section.href}
                                             href={section.href}
                                             aria-current={active ? 'page' : undefined}
-                                            className={`block rounded-md px-3 py-2 text-sm ${active ? 'bg-white font-medium text-stone-900 shadow-xs ring-1 ring-stone-200' : 'text-stone-600 hover:bg-stone-100'}`}
+                                            className={`block rounded-md px-3 py-2 text-sm ${active ? 'bg-card font-medium text-foreground shadow-xs ring-1 ring-border' : 'text-muted-foreground hover:bg-accent'}`}
                                         >
                                             {section.label}
                                         </Link>

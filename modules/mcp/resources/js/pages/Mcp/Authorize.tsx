@@ -23,7 +23,7 @@ export default function Authorize({ client_name, redirect_host, request, problem
             <AppLayout title="Connect an app">
                 <PageHeader title="Connect an app" />
                 <Panel>
-                    <p className="text-sm text-stone-700">{problem}</p>
+                    <p className="text-sm text-foreground">{problem}</p>
                 </Panel>
             </AppLayout>
         );
@@ -35,7 +35,7 @@ export default function Authorize({ client_name, redirect_host, request, problem
         <AppLayout title="Connect an app">
             <PageHeader title={`Connect ${client_name}?`} />
             <Panel>
-                <div className="max-w-xl space-y-4 text-sm text-stone-700">
+                <div className="max-w-xl space-y-4 text-sm text-foreground">
                     <p>
                         <span className="font-medium">{client_name}</span> wants to work in Tradehall as you. It will be
                         able to read and change clients, invoices, tickets, projects, and time, with the same
@@ -45,10 +45,10 @@ export default function Authorize({ client_name, redirect_host, request, problem
                         Anything it does is recorded under your name. You can disconnect it at any time from AI
                         connections.
                     </p>
-                    <p className="text-stone-500">After you answer, you'll go back to {redirect_host}.</p>
+                    <p className="text-muted-foreground">After you answer, you'll go back to {redirect_host}.</p>
                     <div className="flex gap-2">
                         <Button onClick={() => decide(true)}>Allow</Button>
-                        <Button variant="secondary" onClick={() => decide(false)}>
+                        <Button variant="outline" onClick={() => decide(false)}>
                             Deny
                         </Button>
                     </div>

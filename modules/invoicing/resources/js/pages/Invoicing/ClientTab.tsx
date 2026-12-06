@@ -59,7 +59,7 @@ export default function ClientInvoices({ client, invoices, unbilled, recurring, 
                     >
                         {unbilled.map((item) => (
                             <tr key={item.id}>
-                                <Cell className="text-stone-500">{item.source}</Cell>
+                                <Cell className="text-muted-foreground">{item.source}</Cell>
                                 <Cell>{item.description}</Cell>
                                 <Cell>{Number(item.quantity)}</Cell>
                                 <Cell>{formatMoney(item.unit_price)}</Cell>
@@ -71,7 +71,7 @@ export default function ClientInvoices({ client, invoices, unbilled, recurring, 
                     title="Recurring"
                     actions={
                         can_manage && (
-                            <ButtonLink href={`/clients/${client.id}/recurring/create`} variant="secondary">
+                            <ButtonLink href={`/clients/${client.id}/recurring/create`} variant="outline">
                                 New recurring invoice
                             </ButtonLink>
                         )
@@ -88,7 +88,7 @@ export default function ClientInvoices({ client, invoices, unbilled, recurring, 
                                 <Cell>
                                     {plan.description}
                                     {plan.ends_on && (
-                                        <span className="block text-xs text-stone-500">
+                                        <span className="block text-xs text-muted-foreground">
                                             Ends {formatDate(plan.ends_on)}
                                         </span>
                                     )}
@@ -99,7 +99,7 @@ export default function ClientInvoices({ client, invoices, unbilled, recurring, 
                                     {can_manage && (
                                         <button
                                             type="button"
-                                            className="text-sm text-stone-500 hover:text-red-700"
+                                            className="text-sm text-muted-foreground hover:text-destructive"
                                             onClick={() => router.delete(`/recurring/${plan.id}`)}
                                         >
                                             Stop
@@ -114,7 +114,7 @@ export default function ClientInvoices({ client, invoices, unbilled, recurring, 
                     title="Invoices"
                     actions={
                         can_manage && (
-                            <ButtonLink href={`/invoices/create?client=${client.id}`} variant="secondary">
+                            <ButtonLink href={`/invoices/create?client=${client.id}`} variant="outline">
                                 New invoice
                             </ButtonLink>
                         )
@@ -130,7 +130,7 @@ export default function ClientInvoices({ client, invoices, unbilled, recurring, 
                                 <Cell>
                                     <Link
                                         href={`/invoices/${invoice.id}`}
-                                        className="font-medium whitespace-nowrap text-amber-800 hover:underline"
+                                        className="font-medium whitespace-nowrap text-primary hover:underline"
                                     >
                                         {invoice.number}
                                     </Link>

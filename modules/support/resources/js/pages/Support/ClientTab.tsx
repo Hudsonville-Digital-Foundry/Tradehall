@@ -18,7 +18,7 @@ export default function ClientTickets({ client, tickets }: { client: Client; tic
                             <Cell>
                                 <Link
                                     href={`/tickets/${ticket.id}`}
-                                    className="font-medium text-amber-800 hover:underline"
+                                    className="font-medium text-primary hover:underline"
                                 >
                                     {ticket.subject}
                                 </Link>
@@ -29,7 +29,7 @@ export default function ClientTickets({ client, tickets }: { client: Client; tic
                             <Cell>
                                 <PriorityBadge priority={ticket.priority} />
                             </Cell>
-                            <Cell className="text-stone-500">{formatDateTime(ticket.created_at)}</Cell>
+                            <Cell className="text-muted-foreground">{formatDateTime(ticket.created_at)}</Cell>
                         </tr>
                     ))}
                 </Table>

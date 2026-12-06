@@ -1,7 +1,9 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useEffect, useState, type ReactNode } from 'react';
 
-import { brandStyle } from '@/lib/brand';
+import AppearanceToggle from '@/components/AppearanceToggle';
+import CustomHtml from '@/components/CustomHtml';
+import { cn } from '@/lib/utils';
 import type { SharedProps } from '@/types';
 
 export default function AppLayout({ title, children }: { title: string; children: ReactNode }) {
@@ -26,6 +28,10 @@ export default function AppLayout({ title, children }: { title: string; children
         return () => window.removeEventListener('keydown', close);
     }, [menuOpen]);
 
+    const logo = brand?.logo_url && (
+        <img src={brand.logo_url} alt="" className="h-8 w-auto max-w-16 rounded bg-white object-contain p-0.5" />
+    );
+
     const sidebar = (
         <>
             <nav className="flex-1 space-y-1 overflow-y-auto px-3" aria-label="Main">
@@ -37,7 +43,12 @@ export default function AppLayout({ title, children }: { title: string; children
                             key={item.href}
                             href={item.href}
                             aria-current={active ? 'page' : undefined}
-                            className={`block rounded-md px-3 py-2.5 text-sm md:py-2 ${active ? 'bg-stone-700 text-white' : 'hover:bg-stone-800'}`}
+                            className={cn(
+                                'block rounded-md px-3 py-2.5 text-sm transition-colors md:py-2',
+                                active
+                                    ? 'bg-sidebar-accent font-medium text-sidebar-accent-foreground'
+                                    : 'hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground',
+                            )}
                         >
                             {item.label}
                         </Link>
@@ -45,33 +56,39 @@ export default function AppLayout({ title, children }: { title: string; children
                 })}
             </nav>
             {auth.user && (
-                <div className="border-t border-stone-800 px-5 py-4 text-sm">
-                    <div className="font-medium text-white">{auth.user.name}</div>
-                    <div className="truncate text-xs text-stone-400">{auth.user.email}</div>
-                    <button
-                        className="mt-2 py-1 text-xs text-stone-400 hover:text-white"
-                        onClick={() => router.post('/logout')}
-                    >
-                        Log out
-                    </button>
+                <div className="border-t border-sidebar-border px-5 py-4 text-sm">
+                    <div className="font-medium">{auth.user.name}</div>
+                    <div className="truncate text-xs opacity-70">{auth.user.email}</div>
+                    <div className="mt-3 flex items-center justify-between gap-2">
+                        <button
+                            className="py-1 text-xs opacity-70 hover:opacity-100"
+                            onClick={() => router.post('/logout')}
+                        >
+                            Log out
+                        </button>
+                        <AppearanceToggle />
+                    </div>
                 </div>
             )}
         </>
     );
 
     return (
-        <div className="min-h-screen bg-stone-50 text-stone-900 md:flex">
+        <div className="min-h-screen bg-background text-foreground md:flex">
             <Head title={title} />
-            <style>{brandStyle(brand?.color)}</style>
 
-            <header className="sticky top-0 z-30 flex items-center justify-between bg-stone-900 px-4 py-3 text-white md:hidden">
-                <Link href={navigation[0]?.href ?? '/'} className="text-base font-semibold">
-                    {name}
+            <header className="sticky top-0 z-30 flex items-center justify-between border-b border-sidebar-border bg-sidebar px-4 py-3 text-sidebar-foreground md:hidden">
+                <Link
+                    href={navigation[0]?.href ?? '/'}
+                    className="flex min-w-0 items-center gap-2 text-base font-semibold"
+                >
+                    {logo}
+                    <span className="truncate">{name}</span>
                 </Link>
                 <button
                     type="button"
                     onClick={() => setMenuOpen(true)}
-                    className="-mr-2 rounded-md p-2 hover:bg-stone-800"
+                    className="-mr-2 rounded-md p-2 hover:bg-sidebar-accent"
                     aria-label="Open menu"
                     aria-expanded={menuOpen}
                     aria-controls="mobile-menu"
@@ -84,20 +101,20 @@ export default function AppLayout({ title, children }: { title: string; children
                 <div className="fixed inset-0 z-40 md:hidden" role="dialog" aria-modal="true" aria-label="Menu">
                     <button
                         type="button"
-                        className="absolute inset-0 bg-stone-950/50"
+                        className="absolute inset-0 bg-black/50"
                         aria-label="Close menu"
                         onClick={() => setMenuOpen(false)}
                     />
                     <aside
                         id="mobile-menu"
-                        className="absolute inset-y-0 left-0 flex w-72 max-w-[85%] flex-col bg-stone-900 text-stone-200 shadow-xl"
+                        className="absolute inset-y-0 left-0 flex w-72 max-w-[85%] flex-col bg-sidebar text-sidebar-foreground shadow-xl"
                     >
                         <div className="flex items-center justify-between px-5 py-4">
-                            <span className="text-lg font-semibold text-white">{name}</span>
+                            <span className="text-lg font-semibold">{name}</span>
                             <button
                                 type="button"
                                 onClick={() => setMenuOpen(false)}
-                                className="-mr-2 rounded-md p-2 hover:bg-stone-800"
+                                className="-mr-2 rounded-md p-2 hover:bg-sidebar-accent"
                                 aria-label="Close menu"
                             >
                                 <CloseIcon />
@@ -108,27 +125,26 @@ export default function AppLayout({ title, children }: { title: string; children
                 </div>
             )}
 
-            <aside className="sticky top-0 hidden h-screen w-56 shrink-0 flex-col bg-stone-900 text-stone-200 md:flex">
-                <div className="flex items-center gap-3 px-5 py-5 text-lg font-semibold text-white">
-                    {brand?.logo_url && (
-                        <img
-                            src={brand.logo_url}
-                            alt=""
-                            className="h-8 w-auto max-w-16 rounded bg-white object-contain p-0.5"
-                        />
-                    )}
+            <aside className="sticky top-0 hidden h-screen w-56 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground md:flex">
+                <div className="flex items-center gap-3 px-5 py-5 text-lg font-semibold">
+                    {logo}
                     <span className="min-w-0 truncate">{name}</span>
                 </div>
                 {sidebar}
             </aside>
 
-            <main className="min-w-0 flex-1 px-4 py-6 md:px-8 md:py-8">
+            <main className="flex min-w-0 flex-1 flex-col px-4 py-6 md:px-8 md:py-8">
+                <CustomHtml slot="portal_header" className="mb-6" />
                 {typeof toast === 'string' && (
-                    <div className="mb-6 rounded-md border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
+                    <div
+                        role="status"
+                        className="mb-6 rounded-md border border-success/30 bg-success/10 px-4 py-3 text-sm text-success"
+                    >
                         {toast}
                     </div>
                 )}
-                {children}
+                <div className="flex-1">{children}</div>
+                <CustomHtml slot="portal_footer" className="mt-10" />
             </main>
         </div>
     );

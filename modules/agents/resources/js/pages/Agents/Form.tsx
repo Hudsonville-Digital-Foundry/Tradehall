@@ -98,10 +98,10 @@ export default function AgentForm({ agent, role_id, roles, tools, signals, prese
                                     type="button"
                                     key={preset.key}
                                     onClick={() => usePreset(preset)}
-                                    className="rounded-md border border-stone-200 p-3 text-left hover:border-amber-600"
+                                    className="rounded-md border border-border p-3 text-left hover:border-primary"
                                 >
                                     <div className="text-sm font-medium">{preset.name}</div>
-                                    <div className="mt-1 text-xs text-stone-500">{preset.description}</div>
+                                    <div className="mt-1 text-xs text-muted-foreground">{preset.description}</div>
                                 </button>
                             ))}
                         </div>
@@ -200,21 +200,21 @@ export default function AgentForm({ agent, role_id, roles, tools, signals, prese
                             />
                             Posts to a public intake address, such as a website form
                         </label>
-                        <p className="text-xs text-stone-500">Every agent can also be run by hand.</p>
-                        {errors.signals && <p className="text-sm text-red-700">{errors.signals}</p>}
+                        <p className="text-xs text-muted-foreground">Every agent can also be run by hand.</p>
+                        {errors.signals && <p className="text-sm text-destructive">{errors.signals}</p>}
                     </div>
                 </Panel>
 
                 <Panel title="Tools">
-                    {errors.tools && <p className="mb-3 text-sm text-red-700">{errors.tools}</p>}
-                    <p className="mb-4 text-xs text-stone-500">
+                    {errors.tools && <p className="mb-3 text-sm text-destructive">{errors.tools}</p>}
+                    <p className="mb-4 text-xs text-muted-foreground">
                         The agent's role still has to permit a tool. Tools that change something can wait for a person
                         to approve each use.
                     </p>
                     <div className="space-y-5">
                         {modules.map((module) => (
                             <div key={module}>
-                                <h3 className="mb-2 text-xs font-semibold tracking-wide text-stone-500 uppercase">
+                                <h3 className="mb-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                                     {module}
                                 </h3>
                                 <ul className="space-y-2">
@@ -236,7 +236,7 @@ export default function AgentForm({ agent, role_id, roles, tools, signals, prese
                                                         />
                                                         <span>
                                                             <span className="font-medium">{tool.title}</span>
-                                                            <span className="block text-xs text-stone-500">
+                                                            <span className="block text-xs text-muted-foreground">
                                                                 {tool.description}
                                                             </span>
                                                         </span>
@@ -247,7 +247,7 @@ export default function AgentForm({ agent, role_id, roles, tools, signals, prese
                                                             onChange={(event) =>
                                                                 setApproval(tool.name, event.target.value === 'approve')
                                                             }
-                                                            className="rounded-md border border-stone-300 px-2 py-1 text-xs"
+                                                            className="rounded-md border border-input px-2 py-1 text-xs"
                                                         >
                                                             <option value="approve">Needs approval</option>
                                                             <option value="act">Acts on its own</option>
