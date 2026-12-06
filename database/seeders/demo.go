@@ -41,6 +41,7 @@ func demo(ctx context.Context) error {
 		"projects.projects.manage",
 		"proposals.proposals.view",
 		"contracts.contracts.view",
+		"forms.requests.view",
 		"chat.use",
 		"domains.domains.view",
 	)
@@ -144,6 +145,10 @@ func demo(ctx context.Context) error {
 		return err
 	}
 	if err := seedProposals(ctx, today, agency, cpa, &owner, &partner); err != nil {
+		return err
+	}
+
+	if err := seedIntake(ctx, today, agency, contact, owner, technician); err != nil {
 		return err
 	}
 

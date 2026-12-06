@@ -127,7 +127,7 @@ func (*Timesheets) Tools() []tools.Tool {
 
 ## Dashboard widgets
 
-The staff dashboard is built from `Dashboard()`. Return one or more `dashboard.Source`s, each with an `Order` (core's unbilled-work stat is 25; support 10, invoicing 20, projects 30, domains 35, timesheets 40, agents 50), the `Permission` a user needs to see it, and a `Load` function that gets the signed-in user and returns widgets:
+The staff dashboard is built from `Dashboard()`. Return one or more `dashboard.Source`s, each with an `Order` (core's unbilled-work stat is 25; support 10, invoicing 20, projects 30, forms 35, domains 37, timesheets 40, agents 50), the `Permission` a user needs to see it, and a `Load` function that gets the signed-in user and returns widgets:
 
 - `dashboard.Count`, `dashboard.MoneyStat`, or `dashboard.HoursStat` for a headline number, with `.WithDetail(..)` for one line under it, `.WithHref(..)` to link the card, and `.AttentionIf(..)` when someone should act on it.
 - `dashboard.NewList(title, emptyText, items)` for up to five records to act on, each a `dashboard.NewItem(title, detail, href)` with an optional `.WithBadge(..)`. Add `.WithHref(..)` for "View all".
@@ -167,6 +167,10 @@ Make `Key` the record's name in your catalog payloads (`{"ticket": ticket}`), so
 
 The `custom_fields_*` tools already cover every registered record type, so a module writes no field tools of its own.
 
+## Intake forms
+
+A request from the forms module can be attached to a module's record, fill the record's own fields from answers, and create a record when a client submits a form, such as a new project request. Implement `FormTargets() []forms.Target` (from `tradehall/modules/forms`) and return the record's `Kind`, which should match its custom fields entity, the own `Fields` answers may fill, and `Choices`, `Find`, `Apply`, and `Create` functions that use your module's own code. `Apply` and `Create` run inside the submission's transaction. List a record's forms on its pages with `forms.ForRecord(ctx, kind, id)`. `modules/projects/intake.go` is the example.
+
 ## Signals for agents
 
 A signal is a moment agents can act on, such as `support.ticket_opened`. List the ones a module sends in `Signals()` so the agent form offers them, and send them with `signals.Send(ctx, key, clientID, summary, data)`, usually from a listener of the module's own event. The summary becomes the agent's task, so write it in plain language with the client's own words, and put record IDs in `data`. Don't signal for actions staff or agents took, or an agent can trigger itself.
@@ -182,6 +186,8 @@ Modules talk to each other through events, never through each other's tables. A 
 | Contracts | `contracts.ContractSent`, `contracts.ContractSigned`, `contracts.ContractDeclined` |
 | Agents | `agents.RunFinished`, `agents.ActionsRequested` (a chat run paused for approval), `agents.ActionDecided` |
 | Proposals | `proposals.ProposalSent`, `proposals.ProposalAccepted` (with the signed contract and the issued invoice), `proposals.ProposalDeclined` |
+| Projects | `projects.CommentPosted` (internal notes included; check `Comment.Internal`) |
+| Forms | `forms.RequestSent`, `forms.FormSubmitted` (with `Created` when the submission made its record) |
 | Domains | `domains.DomainFound`, `domains.DomainChanged`, `domains.DomainExpiring`, `domains.DomainExpired`, `domains.DomainAssigned` |
 
 To react to another module's event, import its package and register a listener in `Register`. Projects does this to mark milestones paid when their invoice is paid:

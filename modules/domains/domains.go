@@ -130,7 +130,7 @@ func (*Domains) Settings() []core.SettingsSection {
 }
 
 func (*Domains) Dashboard() []dashboard.Source {
-	return []dashboard.Source{{Order: 35, Permission: ViewPermission, Load: loadDashboard}}
+	return []dashboard.Source{{Order: 37, Permission: ViewPermission, Load: loadDashboard}}
 }
 
 func (*Domains) Events() []catalog.Kind {

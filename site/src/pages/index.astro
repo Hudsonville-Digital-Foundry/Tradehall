@@ -4,20 +4,22 @@ import Shot from '../components/Shot.astro';
 import Marketing from '../layouts/Marketing.astro';
 import { repo, url } from '../site';
 
-import aiConnections from '../assets/shots/ai-connections.webp';
-import automationDraft from '../assets/shots/automation-draft.webp';
+import agent from '../assets/shots/agent.webp';
+import automationEditor from '../assets/shots/automation-editor.webp';
+import chat from '../assets/shots/chat.webp';
+import clientFields from '../assets/shots/client-fields.webp';
 import dashboard from '../assets/shots/dashboard.webp';
+import invoice from '../assets/shots/invoice.webp';
 import monitoring from '../assets/shots/monitoring.webp';
-import payOnline from '../assets/shots/pay-online.webp';
-import phoneProposal from '../assets/shots/phone-proposal.webp';
+import phoneChat from '../assets/shots/phone-chat.webp';
 import phoneDashboard from '../assets/shots/phone-dashboard.webp';
 import phonePortalDark from '../assets/shots/phone-portal-dark.webp';
-import phoneSign from '../assets/shots/phone-sign.webp';
+import phoneProposal from '../assets/shots/phone-proposal.webp';
 import phoneTicket from '../assets/shots/phone-ticket.webp';
 import projectBoard from '../assets/shots/project-board.webp';
 import proposal from '../assets/shots/proposal.webp';
-import supportAgent from '../assets/shots/support-agent.webp';
 import themeDark from '../assets/shots/theme-dark.webp';
+import ticket from '../assets/shots/ticket.webp';
 
 const features = [
     {
@@ -44,8 +46,8 @@ const features = [
             'Logged hours and finished milestones become invoice lines',
             'Card and bank details stay with Stripe and never reach your server',
         ],
-        image: payOnline,
-        alt: 'An invoice in the client portal with a Pay online button',
+        image: invoice,
+        alt: 'An invoice in the client portal with its line items',
         doc: 'docs/stripe/',
     },
     {
@@ -58,8 +60,8 @@ const features = [
             'Quoted text and signatures trimmed from email replies',
             'An email log that shows what became of every message',
         ],
-        image: supportAgent,
-        alt: 'The support triage agent page with its instructions, tools, and triggers',
+        image: ticket,
+        alt: 'A ticket in the staff app with the client message, a reply box, and status, priority, and assignee',
         phone: phoneTicket,
         phoneAlt: 'A support ticket on a phone',
         doc: 'docs/email-to-ticket/',
@@ -74,17 +76,47 @@ const features = [
         alt: 'A project task board with to do, in progress, and done columns',
     },
     {
+        id: 'chat',
+        kicker: 'Team chat',
+        title: 'Talk it through with your team and your agents',
+        body: 'Start a thread with a teammate or an AI agent, bring in whoever else is needed, and work the task through together. Mention someone with @, and threads update live as people and agents write.',
+        points: [
+            'Unread counts in the menu so nothing gets missed',
+            'An agent in the thread does the lookups and changes for you',
+            'Changes that need approval show in the thread for a person to approve',
+        ],
+        image: chat,
+        alt: 'A chat thread between two staff members about a client printer',
+        phone: phoneChat,
+        phoneAlt: 'The same chat thread on a phone',
+        doc: 'docs/chat/',
+    },
+    {
+        id: 'fields',
+        kicker: 'Custom fields',
+        title: 'Track the details your business cares about',
+        body: 'Add your own fields to clients, tickets, invoices, projects, proposals, and contracts, such as a lead stage, a referral source, or who manages the account. Lists, automations, and agents pick them up with no extra setup.',
+        points: [
+            'Text, dates, dropdowns, checkboxes, links, staff members, and more',
+            'Show a field in lists and filter by it',
+            'Choose which fields clients can see in the portal',
+        ],
+        image: clientFields,
+        alt: 'A client page with custom fields for lead stage, referral source, account manager, renewal date, and services',
+        doc: 'docs/custom-fields/',
+    },
+    {
         id: 'automations',
         kicker: 'Automations',
         title: 'Describe a rule and approve it',
-        body: 'Say what should happen, such as "when a client signs up, add them to Mailchimp." An agent writes the rule, Tradehall replays it on recent events with nothing sent, and a person approves it before it runs.',
+        body: 'Write a short script that runs when something happens, such as a client being added. Or say what should happen in plain words: an agent writes the rule, Tradehall replays it on recent events with nothing sent, and a person approves it before it runs.',
         points: [
             'Rules are short JavaScript functions you can read and edit',
             'Sandboxed, with named secrets the script never sees',
             'Every run logged, every version one click from a rollback',
         ],
-        image: automationDraft,
-        alt: 'An AI-drafted automation showing what was asked, what it does, a dry run, and the script',
+        image: automationEditor,
+        alt: 'The automation editor with the trigger, the role it works as, the script, and a script reference',
         doc: 'docs/automations/',
     },
     {
@@ -97,8 +129,8 @@ const features = [
             'Agents triggered by hand, by events, or by an intake address',
             'Actions that change things can wait for a person to approve them',
         ],
-        image: aiConnections,
-        alt: 'The AI connections page with the MCP address and personal tokens',
+        image: agent,
+        alt: 'The support triage agent with its task box, settings, tools, and instructions',
         doc: 'docs/ai-and-mcp/',
     },
     {
@@ -108,18 +140,23 @@ const features = [
         body: 'Set your business name, logo, fonts, colours, and corner radius in a live theme editor, for light and dark mode. The portal, the staff app, and every email follow it.',
         points: ['A readability check on every colour pair', 'Custom code for analytics or chat widgets', 'Emails carry your logo, name, and colour'],
         image: themeDark,
-        alt: 'The theme editor with a dark blue theme and a live preview',
+        alt: 'The theme editor in dark mode with theme presets, colour settings, and a live preview',
         phone: phonePortalDark,
         phoneAlt: 'The client portal in a custom dark theme on a phone',
     },
     {
         id: 'monitoring',
-        kicker: 'Monitoring',
-        title: 'Know the background work is running',
-        body: 'See the queue, scheduled tasks, automation runs, and agent runs in one place. Retry a failed job, and get an email when something keeps failing.',
-        points: ['/health and /metrics endpoints for your uptime tools', 'A history of every run, filterable by status', 'Update notices when a new release is out'],
+        kicker: 'Monitoring and backups',
+        title: 'Know the background work ran, and the data is safe',
+        body: 'See the queue, scheduled tasks, backups, automation runs, and agent runs in one place, and get an email when something keeps failing. Back up the database on a schedule to the server or an S3-compatible bucket, and restore from the settings page.',
+        points: [
+            'Backups to Amazon S3, Cloudflare R2, Backblaze B2, DigitalOcean Spaces, and more',
+            'Uploads can live in the same bucket, so losing the server loses nothing',
+            '/health and /metrics endpoints for your uptime tools',
+        ],
         image: monitoring,
-        alt: 'The monitoring overview with queue, failures, scheduler status, and recent activity',
+        alt: 'The monitoring overview with queue, failures, scheduler status, and recent activity including a backup',
+        doc: 'docs/backups-and-storage/',
     },
 ];
 
@@ -206,11 +243,11 @@ const install =
             <header class="section-head">
                 <p class="eyebrow">On the go</p>
                 <h2>Built for the phone in your pocket</h2>
-                <p>Staff check the day from the van. Clients sign, pay, and open tickets from wherever they are.</p>
+                <p>A tab bar puts the main pages a thumb away, and search finds any client, ticket, or invoice. Staff check the day from the van, and clients sign, pay, and open tickets from wherever they are.</p>
             </header>
             <div class="phone-row">
                 <Phone src={phoneDashboard} alt="The staff dashboard on a phone" />
-                <Phone src={phoneSign} alt="Accepting and signing a proposal on a phone" />
+                <Phone src={phoneProposal} alt="A proposal in the client portal on a phone" />
                 <Phone src={phoneTicket} alt="A client's support ticket on a phone" />
             </div>
         </div>
