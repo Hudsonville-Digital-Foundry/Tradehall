@@ -15,6 +15,7 @@ import (
 	"tradehall/core/fields"
 	"tradehall/core/models"
 	"tradehall/modules/agents"
+	"tradehall/modules/chat"
 	"tradehall/modules/contracts"
 	"tradehall/modules/invoicing"
 	"tradehall/modules/projects"
@@ -39,6 +40,7 @@ func demo(ctx context.Context) error {
 		"projects.projects.manage",
 		"proposals.proposals.view",
 		"contracts.contracts.view",
+		"chat.use",
 	)
 
 	owner := s.user(models.User{Name: "Olivia Owner", Email: "owner@tradehall.test", RoleID: &ownerRole.ID})
@@ -140,6 +142,10 @@ func demo(ctx context.Context) error {
 		return err
 	}
 	if err := seedProposals(ctx, today, agency, cpa, &owner, &partner); err != nil {
+		return err
+	}
+
+	if err := seedChat(ctx, &owner, &technician); err != nil {
 		return err
 	}
 
@@ -338,6 +344,25 @@ Two visits over one week, after hours, so nobody loses a working day.`,
 }
 
 // agentFromPreset adds an agent that stays idle until ANTHROPIC_API_KEY is set.
+func seedChat(ctx context.Context, owner, technician *models.User) error {
+	thread, err := chat.Start(ctx, owner, chat.NewThread{
+		Title: "Lakeshore printer",
+		Staff: []models.User{*technician},
+		Body: "@Theo Technician can you swing by Lakeshore on Thursday for the printer? Carla says it jams on the " +
+			"first job every morning.",
+	})
+	if err != nil {
+		return err
+	}
+	if _, err := chat.Post(ctx, thread, technician, "Yes. I'll bring a roller kit. My guess is humidity, since that "+
+		"back room has no HVAC."); err != nil {
+		return err
+	}
+	_, err = chat.Post(ctx, thread, owner, "Thanks. Log your time on the ticket when you're done.")
+
+	return err
+}
+
 func agentFromPreset(ctx context.Context, key string, role models.Role) error {
 	var preset agents.Preset
 	for _, candidate := range agents.Presets() {

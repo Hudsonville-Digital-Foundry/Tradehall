@@ -7,11 +7,14 @@
 package core
 
 import (
+	"context"
+
 	laravel "go.laravel.com"
 
 	"tradehall/core/catalog"
 	"tradehall/core/dashboard"
 	"tradehall/core/fields"
+	"tradehall/core/models"
 	"tradehall/core/runs"
 	"tradehall/core/search"
 	"tradehall/core/signals"
@@ -99,6 +102,11 @@ type NavItem struct {
 	// Order sorts entries within their group, lower first. Core's entries use multiples of 10.
 	Order      int    `json:"-"`
 	Permission string `json:"-"`
+	// Badge is a count shown beside the label, such as unread messages. Check sets it.
+	Badge int `json:"badge,omitzero"`
+	// Check, when set, runs on each page for a user who holds Permission: it can hide the entry,
+	// such as for a feature the owner turned off, and returns its badge. Keep it quick.
+	Check func(ctx context.Context, user *models.User) (show bool, badge int, err error) `json:"-"`
 }
 
 // NavGroup is a heading in the staff sidebar. Use one of core's, or name a new one, which shows

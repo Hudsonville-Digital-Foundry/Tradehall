@@ -8,6 +8,8 @@ export interface AuthUser {
 export interface NavItem {
     label: string;
     href: string;
+    /** A count beside the label, such as unread chats. */
+    badge?: number;
     /** The sidebar heading, empty for top-level entries and every portal entry. */
     group: string;
     /** A name from resources/js/lib/icons.ts. */

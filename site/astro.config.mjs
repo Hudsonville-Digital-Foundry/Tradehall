@@ -40,6 +40,7 @@ export default defineConfig({
                         'docs/custom-fields',
                         'docs/automations',
                         'docs/ai-and-mcp',
+                        'docs/chat',
                         'docs/two-factor',
                     ],
                 },

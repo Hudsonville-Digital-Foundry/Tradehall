@@ -16,12 +16,12 @@ export interface Agent {
     active: boolean;
 }
 
-export type RunStatus = 'queued' | 'running' | 'completed' | 'failed' | 'cancelled';
+export type RunStatus = 'queued' | 'running' | 'waiting' | 'completed' | 'failed' | 'cancelled';
 
 export interface AgentRun {
     id: number;
     agent_id: number;
-    trigger: 'manual' | 'signal' | 'intake';
+    trigger: 'manual' | 'signal' | 'intake' | 'chat';
     signal_key: string | null;
     input: string;
     status: RunStatus;
@@ -74,6 +74,7 @@ export interface TranscriptMessage {
 export const runTone = {
     queued: 'neutral',
     running: 'warn',
+    waiting: 'warn',
     completed: 'good',
     failed: 'bad',
     cancelled: 'neutral',

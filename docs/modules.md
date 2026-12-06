@@ -51,6 +51,7 @@ func (*Timesheets) ClientTabs() []core.ClientTab {
 - **Routes.** Wrap them in `route.Middleware(auth.Authenticate{}).Group(...)`. Put portal routes under `/portal/` and client tabs under `/clients/{client}/`. Go's `net/http` patterns refuse two routes that overlap where neither is more specific, such as `/agents/runs/{run}` and `/agents/{agent}/edit`, so the app fails to start; pick paths that don't overlap.
 - **Tables.** Register migrations in `Register` with `app.Migrations(db.Migration{Name: ..., Run: ...})`, written with the schema builder. Name them with a timestamp after core's `2026_12_02_000000` so they run after the tables they reference. A model's field whose name has an initialism other than `ID`, such as `RedirectURIs`, needs an explicit `db:"redirect_uris"` tag.
 - **Billing.** Never write to invoicing's tables. Hand billable work to `billing.Record` from `tradehall/core/billing`, and invoicing will pick it up. The `Source` you pass shows on the client's Invoices tab.
+- **Sidebar.** A `NavItem` may set `Check`, which runs on each page to hide the entry, such as for a feature the owner turned off, and to give it a badge count. Chat uses it for unread threads. Keep it to one quick query.
 - **Activity.** Record what happened to a client with `activity.Record`. Staff see every entry on the client page; set `VisibleToClient` for entries the client should see on their portal home.
 - **Files.** Store uploads with `files.Uploads(ctx)` from `tradehall/core/files`, under a folder named for your module, and keep the path in your table. It writes to the storage volume or the bucket, whichever the owner chose, and finds files from before a switch. Serve them through a handler that checks access, with `disk.Download`. `modules/support/attachments.go` is the example.
 - **Config.** Read environment variables in `Register` with `app.Env().String`, `.Int`, or `.Bool`, and return an error there for a bad value so the app fails at start.
@@ -179,6 +180,7 @@ Modules talk to each other through events, never through each other's tables. A 
 | Invoicing | `invoicing.InvoiceIssued`, `invoicing.InvoicePaid`, `invoicing.InvoiceVoided`, `invoicing.QuoteSent`, `invoicing.QuoteAccepted`, `invoicing.QuoteDeclined` |
 | Support | `support.TicketOpened`, `support.TicketReplied` (not fired for internal notes) |
 | Contracts | `contracts.ContractSent`, `contracts.ContractSigned`, `contracts.ContractDeclined` |
+| Agents | `agents.RunFinished`, `agents.ActionsRequested` (a chat run paused for approval), `agents.ActionDecided` |
 | Proposals | `proposals.ProposalSent`, `proposals.ProposalAccepted` (with the signed contract and the issued invoice), `proposals.ProposalDeclined` |
 
 To react to another module's event, import its package and register a listener in `Register`. Projects does this to mark milestones paid when their invoice is paid:

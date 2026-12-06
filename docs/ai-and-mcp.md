@@ -23,7 +23,7 @@ Agents run on the Claude API with the same tools. Set `ANTHROPIC_API_KEY` to tur
 - **Tools** it may use, picked from the same list MCP clients see.
 - **Triggers**: by hand, a signal such as a client opening a ticket, or a public intake address for a website form.
 
-An agent works as its own staff account, so its role caps what it can do. Tools that change things can wait for a person to approve them, and the dashboard counts actions waiting for approval.
+An agent works as its own staff account, so its role caps what it can do. Staff can also work with agents in [chat](chat.md) threads. Tools that change things can wait for a person to approve them, and the dashboard counts actions waiting for approval.
 
 Presets cover support triage (reads a new ticket and the client's history, sets priority, leaves an internal note, and drafts a reply), website intake, and a back-office assistant. Agent runs go through the queue, so keep a worker running.
 

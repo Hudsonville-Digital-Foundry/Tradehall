@@ -72,6 +72,9 @@ export default function AppLayout({ title, children }: { title: string; children
               ),
           ].slice(0, TAB_BAR_SLOTS)
         : [];
+    const unreadElsewhere = navigation.some(
+        (item) => (item.badge ?? 0) > 0 && !tabs.some((tab) => tab.href === item.href),
+    );
     const moreActive = activeHref !== undefined && !tabs.some((item) => item.href === activeHref);
 
     // A page below a sidebar entry, such as one ticket, links back to the entry. Settings pages draw
@@ -239,8 +242,12 @@ export default function AppLayout({ title, children }: { title: string; children
                             moreActive ? 'text-sidebar-primary' : 'opacity-75',
                         )}
                     >
-                        <Ellipsis className="size-5" aria-hidden />
+                        <span className="relative">
+                            <Ellipsis className="size-5" aria-hidden />
+                            {unreadElsewhere && <UnreadDot />}
+                        </span>
                         More
+                        {unreadElsewhere && <span className="sr-only">, unread messages</span>}
                     </button>
                 </nav>
             )}
@@ -299,6 +306,12 @@ function NavLink({
             >
                 <Icon className="size-4 shrink-0 opacity-80" aria-hidden />
                 <span className="truncate">{item.label}</span>
+                {item.badge ? (
+                    <span className="ml-auto min-w-5 rounded-full bg-primary px-1.5 text-center text-xs leading-5 font-medium text-primary-foreground">
+                        {item.badge}
+                        <span className="sr-only"> unread</span>
+                    </span>
+                ) : null}
             </Link>
             {pinnable && (
                 <button
@@ -320,6 +333,10 @@ function NavLink({
     );
 }
 
+function UnreadDot() {
+    return <span className="absolute -top-0.5 -right-1 size-2 rounded-full bg-primary" aria-hidden />;
+}
+
 function TabLink({ item, active }: { item: NavItem; active: boolean }) {
     const Icon = navIcon(item.icon);
 
@@ -332,8 +349,14 @@ function TabLink({ item, active }: { item: NavItem; active: boolean }) {
                 active ? 'text-sidebar-primary' : 'opacity-75',
             )}
         >
-            <Icon className="size-5" aria-hidden />
-            <span className="max-w-full truncate">{item.label}</span>
+            <span className="relative">
+                <Icon className="size-5" aria-hidden />
+                {item.badge ? <UnreadDot /> : null}
+            </span>
+            <span className="max-w-full truncate">
+                {item.label}
+                {item.badge ? <span className="sr-only">, {item.badge} unread</span> : null}
+            </span>
         </Link>
     );
 }

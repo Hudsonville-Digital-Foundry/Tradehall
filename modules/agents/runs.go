@@ -29,17 +29,19 @@ func runSources() []runs.Source {
 }
 
 var statuses = map[RunStatus]runs.Status{
-	Queued: runs.Queued, Running: runs.Running, Completed: runs.Succeeded, RunFailed: runs.Failed, Cancelled: runs.Cancelled,
+	Queued: runs.Queued, Running: runs.Running, Waiting: runs.Running, Completed: runs.Succeeded, RunFailed: runs.Failed, Cancelled: runs.Cancelled,
 }
 
 func listRuns(ctx context.Context, filter runs.Filter) ([]runs.Run, error) {
 	query := model.Query[AgentRun]().With("agent").OrderByDesc("id")
 	if filter.Status != "" {
+		matching := []RunStatus{}
 		for status, monitored := range statuses {
 			if monitored == filter.Status {
-				query = query.WhereEq("status", status)
+				matching = append(matching, status)
 			}
 		}
+		query = query.WhereIn("status", matching)
 		if filter.Status == runs.Skipped {
 			return []runs.Run{}, nil
 		}
