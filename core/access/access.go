@@ -25,6 +25,9 @@ const (
 	// Storage covers file storage and database backups. A backup holds every record, so whoever
 	// can download one can read everything.
 	Storage = "system.storage"
+	// Email covers how Tradehall sends email. The mail server's password can send as the
+	// business, so it's for owners.
+	Email = "system.email"
 )
 
 // Authorize fails with a 403 unless the user holds the permission.

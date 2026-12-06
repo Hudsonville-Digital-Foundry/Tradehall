@@ -92,10 +92,14 @@ if [ ! -f .env ]; then
             echo "APP_PORT=${APP_PORT:-8000}"
         fi
         echo
-        echo "# Email. Tradehall sends through Resend; until it's set, emails only go to the log."
-        echo "MAIL_MAILER=log"
+        echo "# Email. Set it up in Settings > Email, or here (see docs/sending-email.md)."
+        echo "# Until then, emails only go to the log."
+        echo "MAIL_MAILER="
         echo "MAIL_FROM_ADDRESS=hello@example.com"
-        echo "RESEND_API_KEY="
+        echo "MAIL_SMTP_HOST="
+        echo "MAIL_SMTP_PORT=587"
+        echo "MAIL_SMTP_USERNAME="
+        echo "MAIL_SMTP_PASSWORD="
         echo
         echo "# Optional: online payments and AI agents."
         echo "STRIPE_SECRET="
@@ -125,7 +129,7 @@ cat <<EOF
 Next steps:
   1. Open $url/setup to create the owner account. It asks for a setup token, which is in the log:
        cd $dir && docker compose logs app | grep 'Finish setup'
-  2. Set up email in $dir/.env (MAIL_MAILER=resend, RESEND_API_KEY, MAIL_FROM_ADDRESS), then: docker compose up -d
+  2. Set up email in Settings > Email (any SMTP server, such as SendGrid).
   3. Back up the postgres volume and $dir/.env.
 
 To update later, run this script again, or: cd $dir && docker compose pull && docker compose up -d

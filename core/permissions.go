@@ -13,6 +13,7 @@ func corePermissions() []Permission {
 		{Key: access.Branding, Label: "Change the business name, logo, favicon, theme, and email look"},
 		{Key: access.BrandingCode, Label: "Add custom HTML, CSS, and JavaScript to pages (runs in every visitor's browser, so grant only to owners)"},
 		{Key: access.Updates, Label: "See which version is running and when a new one is out"},
+		{Key: access.Email, Label: "Set up how Tradehall sends email (the mail server login can send as your business, so grant only to owners)"},
 		{Key: access.Storage, Label: "Set up file storage and database backups, and download backups (they hold every record, so grant only to owners)"},
 	}
 }
@@ -44,6 +45,11 @@ func coreSettings() []SettingsSection {
 			Label: "Custom code", Href: "/settings/branding/code",
 			Description: "Your own HTML, CSS, and scripts on the portal and login pages.",
 			Group:       Business, Permission: access.BrandingCode, StaffOnly: true,
+		},
+		{
+			Label: "Email", Href: "/settings/email",
+			Description: "How Tradehall sends email: an SMTP server such as SendGrid, or SendGrid's API.",
+			Group:       Business, Permission: access.Email, StaffOnly: true,
 		},
 		{
 			Label: "File storage", Href: "/settings/storage",

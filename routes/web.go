@@ -18,6 +18,8 @@ import (
 	"tradehall/handlers/brandingthemes"
 	"tradehall/handlers/clients"
 	"tradehall/handlers/dashboard"
+	"tradehall/handlers/email"
+	"tradehall/handlers/emailtests"
 	"tradehall/handlers/forgotpasswords"
 	"tradehall/handlers/invitations"
 	"tradehall/handlers/passwords"
@@ -114,6 +116,9 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/settings/branding/code", brandingcode.Edit)
 		route.Put("/settings/branding/code", brandingcode.Update)
 
+		route.Get("/settings/email", email.Edit)
+		route.Put("/settings/email", email.Update)
+		route.Post("/settings/email/test", emailtests.Store)
 		route.Get("/settings/storage", storage.Edit)
 		route.Put("/settings/storage", storage.Update)
 		route.Post("/settings/storage/test", storagetests.Store)

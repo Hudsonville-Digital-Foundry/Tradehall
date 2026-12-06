@@ -16,6 +16,7 @@ import (
 	"tradehall/commands"
 	"tradehall/core/branding"
 	"tradehall/core/files"
+	"tradehall/core/mailers"
 	"tradehall/core/models"
 	"tradehall/core/twofactor"
 	"tradehall/database/migrations"
@@ -28,7 +29,10 @@ import (
 
 func Options() laravel.Options {
 	return laravel.Options{
-		Configure: files.Configure,
+		Configure: func(cfg *config.Config, env *config.Env) {
+			files.Configure(cfg, env)
+			mailers.Configure(cfg, env)
+		},
 		Routes: laravel.Routes{
 			Web:      routes.Web,
 			API:      routes.API,
@@ -60,7 +64,7 @@ func Options() laravel.Options {
 
 		Commands: commands.All,
 		Schedule: commands.Schedule,
-		Packages: append([]laravel.Package{trustedProxies{}, updates.New(allMigrations), files.New()}, modules()...),
+		Packages: append([]laravel.Package{trustedProxies{}, updates.New(allMigrations), files.New(), mailers.New()}, modules()...),
 	}
 }
 

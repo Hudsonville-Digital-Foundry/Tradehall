@@ -31,7 +31,7 @@ The buttons and the install script need things that aren't true yet:
 
 When it's up, open `/setup` to create the owner account. It asks for a one-time token, which Tradehall writes to its log as `Finish setup at /setup with token ...`; open the platform's log view to find it. The templates set `SEED_DEMO_DATA=false`, since demo data has a public login.
 
-Email goes through Resend: set `MAIL_MAILER=resend`, `RESEND_API_KEY`, and `MAIL_FROM_ADDRESS`. Until then emails only go to the log. Stripe and the Claude API are optional (`STRIPE_SECRET`, `STRIPE_WEBHOOK_SECRET`, `ANTHROPIC_API_KEY`); `.env.example` lists every setting.
+Set up email in **Settings > Email** once you've signed in. It sends through any SMTP server (SendGrid, Postmark, Mailgun, your own) or SendGrid's API, and until then emails only go to the log. You can set it in the environment instead; see `docs/sending-email.md`. Stripe and the Claude API are optional (`STRIPE_SECRET`, `STRIPE_WEBHOOK_SECRET`, `ANTHROPIC_API_KEY`); `.env.example` lists every setting.
 
 ## One-line install on a server
 
