@@ -76,7 +76,7 @@ export default function PortalProposal(props: Props) {
                                 </a>
                             }
                         >
-                            <div className="max-h-96 overflow-y-auto pr-2">
+                            <div className="lg:max-h-96 lg:overflow-y-auto lg:pr-2">
                                 <Document html={contract_html} />
                             </div>
                         </Panel>

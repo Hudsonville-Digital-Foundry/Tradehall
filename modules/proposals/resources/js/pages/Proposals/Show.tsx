@@ -1,6 +1,6 @@
 import { Link, router } from '@inertiajs/react';
 
-import { Badge, Button, ButtonLink, PageHeader, Panel } from '@/components/ui';
+import { Button, ButtonLink, PageHeader, Panel } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDate, formatDateTime } from '@/lib/format';
 
@@ -128,12 +128,12 @@ export default function ProposalShow({ proposal, lines, body_html, contract, can
                     </Panel>
                     {proposal.quote_id && (
                         <Panel title="Quote">
-                            <div className="flex items-center justify-between gap-3 text-sm">
-                                <Link href={`/quotes/${proposal.quote_id}`} className="text-primary hover:underline">
-                                    View the quote for this pricing
-                                </Link>
-                                <Badge variant="outline">Invoicing</Badge>
-                            </div>
+                            <Link
+                                href={`/quotes/${proposal.quote_id}`}
+                                className="text-sm text-primary hover:underline"
+                            >
+                                View the quote for this pricing
+                            </Link>
                         </Panel>
                     )}
                 </div>
