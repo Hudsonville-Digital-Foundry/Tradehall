@@ -28,6 +28,7 @@ import (
 	"go.laravel.com/schedule"
 	"go.laravel.com/schema"
 
+	"tradehall/core"
 	"tradehall/core/files"
 	"tradehall/core/settings"
 	"tradehall/updates"
@@ -87,6 +88,7 @@ func DefaultSchedule() Schedule {
 
 // Backups is the package that schedules backups and adds the backup commands.
 type Backups struct {
+	core.Defaults
 	binDir string
 }
 

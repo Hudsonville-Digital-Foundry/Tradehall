@@ -13,7 +13,6 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
-	"tradehall/backups"
 	"tradehall/commands"
 	"tradehall/core/branding"
 	"tradehall/core/files"
@@ -61,7 +60,7 @@ func Options() laravel.Options {
 
 		Commands: commands.All,
 		Schedule: commands.Schedule,
-		Packages: append([]laravel.Package{trustedProxies{}, updates.New(allMigrations), files.New(), backups.New()}, modules()...),
+		Packages: append([]laravel.Package{trustedProxies{}, updates.New(allMigrations), files.New()}, modules()...),
 	}
 }
 
