@@ -4,16 +4,21 @@
 # With TRADEHALL_DOMAIN set, Caddy serves Tradehall on it over HTTPS with a free certificate
 # (point the domain's DNS at this server first). Without it, Tradehall listens on APP_PORT over
 # plain HTTP: put your own proxy in front before real clients use it.
+#
+# update.sh, next to this file, installs new releases (docs/updating.md).
 
-x-app: &app
-    image: ghcr.io/hudsonville-digital-foundry/tradehall:${TRADEHALL_VERSION:-latest}
+x-app: &app # TRADEHALL_IMAGE in .env swaps in another registry, such as a mirror or your own build.
+    image: ${TRADEHALL_IMAGE:-ghcr.io/hudsonville-digital-foundry/tradehall}:${TRADEHALL_VERSION:-latest}
     restart: unless-stopped
     env_file: .env
     environment: &app-env
         DATABASE_URL: postgres://tradehall:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/tradehall
         TRADEHALL_INSTALL: compose
+        # Shared with update.sh on the host, so Settings > About and updates can install releases.
+        TRADEHALL_UPDATER_DIR: /app/updater
     volumes:
         - storage:/app/storage
+        - ./updater:/app/updater
 
 services:
     postgres:
