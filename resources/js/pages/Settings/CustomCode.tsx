@@ -1,6 +1,9 @@
-import { Form } from '@inertiajs/react';
+import { Form, router } from '@inertiajs/react';
+import { Palette } from 'lucide-react';
+import { useState } from 'react';
 
 import BrandingTabs from '@/components/BrandingTabs';
+import { looksLikeTheme, PASTE_HANDOFF_KEY } from '@/components/ThemePasteDialog';
 import { Button, Checkbox, Field, Panel, Textarea } from '@/components/ui';
 import SettingsLayout from '@/layouts/SettingsLayout';
 
@@ -17,6 +20,8 @@ interface Code {
 const codeClass = 'font-mono text-xs leading-relaxed';
 
 export default function CustomCode({ code, safe_mode }: { code: Code; safe_mode: boolean }) {
+    // A shadcn theme pasted as CSS would be stuck as code, so offer to read it into the theme instead.
+    const [theme, setTheme] = useState(() => (looksLikeTheme(code.css) ? code.css : ''));
     return (
         <SettingsLayout title="Custom code" description="Your own HTML, CSS, and JavaScript on the pages clients see.">
             <BrandingTabs />
@@ -47,8 +52,32 @@ export default function CustomCode({ code, safe_mode }: { code: Code; safe_mode:
                             title="CSS"
                             description="Loads after the theme, so it can restyle anything. Prefer the Theme page for colours and fonts."
                         >
+                            {theme && (
+                                <div
+                                    role="note"
+                                    className="mb-4 flex animate-fade-in flex-wrap items-center gap-3 rounded-md border border-primary/30 bg-primary/5 px-4 py-3 text-sm"
+                                >
+                                    <Palette className="size-4 shrink-0 text-primary" aria-hidden />
+                                    <p className="min-w-0 flex-1">
+                                        This looks like a shadcn theme. On the Theme page its colours become settings
+                                        you can edit, instead of code. Once it’s saved there, remove it from here.
+                                    </p>
+                                    <Button
+                                        size="sm"
+                                        onClick={() => {
+                                            sessionStorage.setItem(PASTE_HANDOFF_KEY, theme);
+                                            router.visit('/settings/branding/theme');
+                                        }}
+                                    >
+                                        Open in the theme editor
+                                    </Button>
+                                </div>
+                            )}
                             <Field label="Custom CSS" error={errors.css}>
                                 <Textarea
+                                    onChange={(event) =>
+                                        setTheme(looksLikeTheme(event.target.value) ? event.target.value : '')
+                                    }
                                     name="css"
                                     rows={8}
                                     defaultValue={code.css}

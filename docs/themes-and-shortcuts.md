@@ -1,0 +1,40 @@
+# Themes and keyboard shortcuts
+
+## Pasting a theme
+
+Settings > Theme takes any shadcn/ui theme. Copy one from [tweakcn](https://tweakcn.com) or [ui.shadcn.com/themes](https://ui.shadcn.com/themes), then press **Paste a theme**, or just press Ctrl+V (⌘V on a Mac) anywhere on the Theme page. Tradehall accepts:
+
+- The CSS, with its `:root` and `.dark` blocks. `@layer base` wrappers, comments, and the `@theme inline` block are fine.
+- The theme's JSON, as a shadcn registry item (`cssVars` with `theme`, `light`, and `dark`) or tweakcn's own export.
+- A tweakcn link, such as `https://tweakcn.com/themes/<id>`. Tradehall fetches the theme from tweakcn itself, and fetches links from tweakcn.com and ui.shadcn.com only.
+
+Colours in hex, rgb, hsl, oklch, oklab, lab, or lch all work, as do Tailwind 3's bare HSL numbers (`222.2 84% 4.9%`). `--radius` sets the corners, and `--font-sans` picks the matching font when Tradehall has it.
+
+Before anything changes, the preview shows your current theme beside the pasted one in light and dark, and lists:
+
+- **Worked out from its other colours**: tokens the paste left out that Tradehall filled the way shadcn does, such as the sidebar from the page colours in themes made before shadcn had a sidebar.
+- **Kept from your current theme**: tokens nothing could stand in for. Success, warning, and info are always here, since shadcn themes have no such colours.
+- **Not used by Tradehall**: chart colours, shadows, spacing, and fonts Tradehall doesn't offer.
+
+**Apply to the editor** fills the colour editor so you can tweak it before saving; **Apply and save** saves it straight away. Either way the theme is stored as editable colours, never as code. If a theme was pasted into Settings > Custom code instead, that page offers to open it in the theme editor. **Copy CSS** above the colour editor copies the current theme back out as shadcn CSS.
+
+## Keyboard shortcuts
+
+Press `?` on any page to see every shortcut. The defaults:
+
+| Keys | Does |
+| --- | --- |
+| Ctrl+K or ⌘K | Search pages, records, and actions |
+| `/` | Focus the page's search box, or open search |
+| Ctrl+Enter or ⌘Enter | Save the form you're typing in |
+| Shift+D | Switch light and dark |
+| `G` then a letter | Go to a page: `G D` dashboard, `G C` clients, `G T` tickets, `G I` invoices, `G Q` quotes, `G P` projects, `G F` forms, `G S` settings |
+| `N` then a letter | Start something: `N C` client, `N I` invoice, `N Q` quote, `N P` project, `N O` proposal, `N K` contract, `N F` form |
+
+Every sidebar page and every quick action can have a shortcut, including ones a module adds. Change them in Settings > Keyboard shortcuts: click a shortcut and press the new keys, one combination or two keys in a row. Backspace turns one off. Your shortcuts are saved to your account, so they follow you between devices.
+
+Shortcuts without Ctrl or ⌘ never fire while you type in a field. If they get in the way of a screen reader or voice control, turn off **Single-key shortcuts** on the same page.
+
+## Quick actions and recent items
+
+With nothing typed, the search palette lists the records you opened lately on this device, then quick actions such as **New invoice**, then pages. A module offers quick actions from `QuickActions()` (see [Writing a module](modules.md)).
