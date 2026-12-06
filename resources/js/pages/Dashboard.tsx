@@ -50,9 +50,10 @@ interface Props {
     activity: RecentActivity[];
     modules: Manifest[];
     update: { version: string; name: string } | null;
+    backup_problem: string | null;
 }
 
-export default function Dashboard({ widgets, clients, activity, modules, update }: Props) {
+export default function Dashboard({ widgets, clients, activity, modules, update, backup_problem }: Props) {
     const { auth } = usePage<SharedProps>().props;
     const stats = widgets.filter((widget): widget is Stat => widget.kind === 'stat');
     const lists = widgets.filter((widget): widget is List => widget.kind === 'list');
@@ -65,6 +66,15 @@ export default function Dashboard({ widgets, clients, activity, modules, update 
                 title={`${greeting()}, ${firstName}`}
                 description={clients > 0 ? `${today} · ${clients} clients` : today}
             />
+
+            {backup_problem && (
+                <div className="mb-6 flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-foreground">
+                    <span>{backup_problem}.</span>
+                    <Link href="/settings/backups" className="font-medium underline">
+                        Check backups
+                    </Link>
+                </div>
+            )}
 
             {update && (
                 <div className="mb-6 flex flex-wrap items-center justify-between gap-2 rounded-md border border-info/30 bg-info/10 px-4 py-3 text-sm text-foreground">

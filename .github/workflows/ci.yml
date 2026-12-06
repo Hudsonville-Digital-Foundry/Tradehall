@@ -38,6 +38,13 @@ jobs:
               with:
                   go-version-file: go.mod
 
+            # pg_dump must be at least the service's version for the backup test.
+            - name: Install PostgreSQL 18 client tools
+              run: |
+                  sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+                  sudo apt-get install -y postgresql-client-18
+                  echo "/usr/lib/postgresql/18/bin" >> "$GITHUB_PATH"
+
             - name: Check formatting
               run: test -z "$(gofmt -l . | tee /dev/stderr)"
 

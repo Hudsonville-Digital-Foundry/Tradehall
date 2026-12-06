@@ -13,8 +13,10 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
+	"tradehall/backups"
 	"tradehall/commands"
 	"tradehall/core/branding"
+	"tradehall/core/files"
 	"tradehall/core/models"
 	"tradehall/core/twofactor"
 	"tradehall/database/migrations"
@@ -27,6 +29,7 @@ import (
 
 func Options() laravel.Options {
 	return laravel.Options{
+		Configure: files.Configure,
 		Routes: laravel.Routes{
 			Web:      routes.Web,
 			API:      routes.API,
@@ -58,7 +61,7 @@ func Options() laravel.Options {
 
 		Commands: commands.All,
 		Schedule: commands.Schedule,
-		Packages: append([]laravel.Package{trustedProxies{}, updates.New(allMigrations)}, modules()...),
+		Packages: append([]laravel.Package{trustedProxies{}, updates.New(allMigrations), files.New(), backups.New()}, modules()...),
 	}
 }
 

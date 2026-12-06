@@ -22,6 +22,9 @@ const (
 	// as holding every permission.
 	BrandingCode = "branding.code"
 	Updates      = "system.updates"
+	// Storage covers file storage and database backups. A backup holds every record, so whoever
+	// can download one can read everything.
+	Storage = "system.storage"
 )
 
 // Authorize fails with a 403 unless the user holds the permission.

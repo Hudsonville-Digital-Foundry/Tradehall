@@ -4,9 +4,11 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"io"
+	"maps"
 	"mime"
 	"net/http"
 	"net/mail"
+	"slices"
 	"strings"
 
 	laravel "go.laravel.com"
@@ -125,15 +127,22 @@ func parsedForm(r *web.Request) (Email, error) {
 	}
 	email.Recipients = append(email.Recipients, envelopeTo(r.FormValue("envelope"))...)
 
+	// SendGrid names each file's form field (attachment1, attachment2, ...) in attachment-info.
 	var info map[string]json.RawMessage
 	if json.Unmarshal([]byte(r.FormValue("attachment-info")), &info) == nil {
-		for _, raw := range info {
+		for _, field := range slices.Sorted(maps.Keys(info)) {
 			var attachment struct {
 				Filename string `json:"filename"`
 			}
-			if json.Unmarshal(raw, &attachment) == nil {
-				email.Attachments = append(email.Attachments, attachment.Filename)
+			if json.Unmarshal(info[field], &attachment) != nil {
+				continue
 			}
+			var data []byte
+			if file, _, err := r.FormFile(field); err == nil {
+				data, _ = io.ReadAll(io.LimitReader(file, maxEmailSize))
+				file.Close()
+			}
+			email.Attachments = append(email.Attachments, NewAttachment{Name: attachment.Filename, Data: data})
 		}
 	}
 	if email.MessageID == "" {
