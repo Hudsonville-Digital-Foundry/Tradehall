@@ -1,1032 +1,958 @@
 {
- "name": "Website discovery questionnaire",
- "summary": "Written for a tattoo shop that wants online booking and deposits. Edit the questions to fit other businesses.",
- "description": "Thanks for filling this in. Every question is optional, and you can save your answers and finish later.",
- "clients_can_start": false,
- "creates": "",
- "questions": [
-  {
-   "key": "how_to_fill_this_out",
-   "label": "How to fill this out",
-   "type": "section",
-   "options": [],
-   "help": "These questions cover what we need to plan and build your website, including online booking and deposits.\n\n- Skip anything that doesn't apply. \"Not sure\" is a fine answer, and we can talk those through together.\n- Short on time? Start with **Artists and staff**, **Booking**, and **Deposits and payments**. Those decide which tools we pick.\n- You can save your answers and come back to finish later.\n- Please don't type any passwords in here. We'll sort out logins separately.",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "the_shop_basics",
-   "label": "The shop basics",
-   "type": "section",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "legal_business_name_if_it_s",
-   "label": "Legal business name, if it's different from the shop's name",
-   "type": "text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "street_address_anything_clients",
-   "label": "Street address. Anything clients should know about parking or finding the door?",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "phone_number_and_email_you_want",
-   "label": "Phone number and email you want listed publicly",
-   "type": "text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "regular_hours_day_by_day",
-   "label": "Regular hours, day by day",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "do_you_take_walk_ins_any_regular",
-   "label": "Do you take walk-ins? Any regular events like flash days or Friday the 13th specials?",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "when_did_the_shop_open_and_what",
-   "label": "When did the shop open, and what's the story behind it (and the name)?",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "who_is_your_typical_client_and",
-   "label": "Who is your typical client, and who do you want more of?",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "besides_tattoos_do_you_offer",
-   "label": "Besides tattoos, do you offer piercing, merch, aftercare products, or gift cards?",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "do_you_have_a_shop_license_or",
-   "label": "Do you have a shop license or health permit number that should be shown on the site?",
-   "type": "text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "accessibility_details_stairs",
-   "label": "Accessibility details (stairs, wheelchair access, restroom)",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "languages_spoken_in_the_shop",
-   "label": "Languages spoken in the shop",
-   "type": "text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "artists_and_staff",
-   "label": "Artists and staff",
-   "type": "section",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "your_team",
-   "label": "Your team",
-   "type": "table",
-   "options": [
-    "Name (as shown publicly)",
-    "Role",
-    "Styles they specialize in",
-    "Instagram handle",
-    "Books open, closed, or waitlist?",
-    "Their own deposit amount, if different",
-    "Wants a profile page on the site?"
-   ],
-   "rows": [
-    [
-     "",
-     "",
-     "",
-     "",
-     "",
-     "",
-     ""
+    "name": "Website discovery questionnaire",
+    "summary": "Written for a tattoo shop that wants online booking and deposits. Edit the questions to fit other businesses.",
+    "description": "Thanks for filling this in. Every question is optional, and you can save your answers and finish later.",
+    "clients_can_start": false,
+    "creates": "",
+    "questions": [
+        {
+            "key": "how_to_fill_this_out",
+            "label": "How to fill this out",
+            "type": "section",
+            "options": [],
+            "help": "These questions cover what we need to plan and build your website, including online booking and deposits.\n\n- Skip anything that doesn't apply. \"Not sure\" is a fine answer, and we can talk those through together.\n- Short on time? Start with **Artists and staff**, **Booking**, and **Deposits and payments**. Those decide which tools we pick.\n- You can save your answers and come back to finish later.\n- Please don't type any passwords in here. We'll sort out logins separately.",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "the_shop_basics",
+            "label": "The shop basics",
+            "type": "section",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "legal_business_name_if_it_s",
+            "label": "Legal business name, if it's different from the shop's name",
+            "type": "text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "street_address_anything_clients",
+            "label": "Street address. Anything clients should know about parking or finding the door?",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "phone_number_and_email_you_want",
+            "label": "Phone number and email you want listed publicly",
+            "type": "text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "regular_hours_day_by_day",
+            "label": "Regular hours, day by day",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "do_you_take_walk_ins_any_regular",
+            "label": "Do you take walk-ins? Any regular events like flash days or Friday the 13th specials?",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "when_did_the_shop_open_and_what",
+            "label": "When did the shop open, and what's the story behind it (and the name)?",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "who_is_your_typical_client_and",
+            "label": "Who is your typical client, and who do you want more of?",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "besides_tattoos_do_you_offer",
+            "label": "Besides tattoos, do you offer piercing, merch, aftercare products, or gift cards?",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "do_you_have_a_shop_license_or",
+            "label": "Do you have a shop license or health permit number that should be shown on the site?",
+            "type": "text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "accessibility_details_stairs",
+            "label": "Accessibility details (stairs, wheelchair access, restroom)",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "languages_spoken_in_the_shop",
+            "label": "Languages spoken in the shop",
+            "type": "text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "artists_and_staff",
+            "label": "Artists and staff",
+            "type": "section",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "your_team",
+            "label": "Your team",
+            "type": "table",
+            "options": [
+                "Name (as shown publicly)",
+                "Role",
+                "Styles they specialize in",
+                "Instagram handle",
+                "Books open, closed, or waitlist?",
+                "Their own deposit amount, if different",
+                "Wants a profile page on the site?"
+            ],
+            "rows": [["", "", "", "", "", "", ""]],
+            "help": "One row per person, including you. Add rows as needed. Roles might be artist, apprentice, piercer, front desk, or manager.",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "are_artists_employees_or_do_they",
+            "label": "Are artists employees, or do they rent a chair or work on commission?",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "should_deposits_and_payments_go",
+            "label": "Should deposits and payments go to the shop, or straight to each artist? If the shop, how is the split worked out today?",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "who_answers_booking_requests_now",
+            "label": "Who answers booking requests now?",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "who_should_be_able_to_log_in_and",
+            "label": "Who should be able to log in and see or change appointments?",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "should_each_artist_manage_their",
+            "label": "Should each artist manage their own calendar and availability?",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "do_you_host_guest_artists_how",
+            "label": "Do you host guest artists? How often?",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "are_you_hiring_or_would_you_like",
+            "label": "Are you hiring, or would you like an apprenticeship or jobs page?",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "services_styles_and_pricing",
+            "label": "Services, styles and pricing",
+            "type": "section",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "what_styles_is_the_shop_best",
+            "label": "What styles is the shop best known for?",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "anything_you_won_t_tattoo_hands",
+            "label": "Anything you won't tattoo (hands, face, neck, certain designs, someone else's art)?",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "do_you_do_cover_ups_reworks_or",
+            "label": "Do you do cover-ups, reworks, or touch-ups on other shops' work?",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "do_you_have_flash_sheets_clients",
+            "label": "Do you have flash sheets clients could pick from and book directly?",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "how_do_you_price_hourly_per",
+            "label": "How do you price: hourly, per piece, day sessions? What's the shop minimum?",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "should_prices_appear_on_the",
+            "label": "Should prices appear on the website, or should it say \"contact for a quote\"?",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "typical_session_lengths_consult",
+            "label": "Typical session lengths (consult, small piece, half day, full day)",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "minimum_age_and_what_id_clients",
+            "label": "Minimum age, and what ID clients need to bring",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "booking",
+            "label": "Booking",
+            "type": "section",
+            "options": [],
+            "help": "This section decides which booking tool fits best, so the more detail, the better.",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "how_do_clients_book_today",
+            "label": "How do clients book today (Instagram DMs, email, phone, walk-in, an app)? Walk me through it step by step.",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "does_the_shop_or_any_artist_use",
+            "label": "Does the shop or any artist use a booking app or calendar now (Square Appointments, Vagaro, Fresha, Porter, Calendly, Google Calendar, a paper book)?",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "what_do_you_like_about_it_and",
+            "label": "What do you like about it, and what drives you crazy?",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "for_custom_work_what_do_you_need",
+            "label": "For custom work, what do you need from a client up front (idea, placement, size, color or black and gray, reference photos, budget)?",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "do_clients_pick_a_specific",
+            "label": "Do clients pick a specific artist, or does someone assign them?",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "do_you_do_consultations_first_in",
+            "label": "Do you do consultations first? In person, phone, or video? Free or paid?",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "should_clients_pick_their_own",
+            "label": "Should clients pick their own time slot, or send a request and get offered times?",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "should_an_artist_approve_every",
+            "label": "Should an artist approve every request before it's confirmed?",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "how_far_ahead_do_you_book_do",
+            "label": "How far ahead do you book? Do artists open their books on set dates?",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "would_a_waitlist_help_for_when",
+            "label": "Would a waitlist help for when books are closed?",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "appointment_reminders_text_email",
+            "label": "Appointment reminders: text, email, or both? How far ahead?",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "roughly_how_many_appointments_a",
+            "label": "Roughly how many appointments a week across the shop, and how many inquiries?",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "deposits_and_payments",
+            "label": "Deposits and payments",
+            "type": "section",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "do_you_take_deposits_now_how",
+            "label": "Do you take deposits now? How much (flat amount or a percentage), and how do clients pay it (cash, card, Venmo, Cash App)?",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "does_the_deposit_come_off_the",
+            "label": "Does the deposit come off the final price, or the last session?",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "is_it_refundable_can_it_move_to",
+            "label": "Is it refundable? Can it move to a new date if they reschedule? How much notice do they have to give?",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "do_you_charge_a_no_show_or_late",
+            "label": "Do you charge a no-show or late cancellation fee?",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "what_do_you_use_to_take_card",
+            "label": "What do you use to take card payments in the shop (Square, Clover, Stripe, PayPal, something else)?",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "online_do_you_want_deposits_only",
+            "label": "Online, do you want deposits only, or full payment too?",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "should_clients_be_able_to_tip",
+            "label": "Should clients be able to tip online?",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "do_you_want_to_sell_gift_cards",
+            "label": "Do you want to sell gift cards online?",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "who_handles_the_books_you_a",
+            "label": "Who handles the books (you, a bookkeeper, QuickBooks)?",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "if_you_want_clients_to_cover",
+            "label": "If you want clients to cover card fees",
+            "type": "section",
+            "options": [],
+            "help": "Michigan allows it, with a few rules:\n\n- Credit cards only. Adding a fee to debit or prepaid cards isn't allowed anywhere.\n- The fee can't be more than 3% or what your processor actually charges you, whichever is lower.\n- It has to be posted clearly at the entrance, at the counter, and on the website before anyone pays.\n- Michigan treats the fee as taxable, so 6% sales tax applies to it.\n- The card networks expect 30 days' notice through your processor before you start.\n\nSources: [Michigan Attorney General](https://www.michigan.gov/consumerprotection/protect-yourself/consumer-alerts/shopping/credit-debit-card-surcharges), [Small Business Association of Michigan](https://www.sbam.org/michigan-department-of-treasury-says-credit-card-surcharge-fees-are-taxable/), [Digital Transactions on Visa's 3% cap](https://www.digitaltransactions.net/magazine_articles/will-visas-3-surcharge-cap-boost-cash-discounts/)",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "policies_forms_and_aftercare",
+            "label": "Policies, forms and aftercare",
+            "type": "section",
+            "options": [],
+            "help": "If any of these are already written down, paste them in or attach the file below.",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "cancellation_and_reschedule",
+            "label": "Cancellation and reschedule policy",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "late_arrival_policy",
+            "label": "Late arrival policy",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "touch_up_policy_free_within_a",
+            "label": "Touch-up policy (free within a certain time?)",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "which_client_record_and_consent",
+            "label": "Which client record and consent form do you use, and is it paper or digital? Would you like clients to fill it out online before they arrive?",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "aftercare_instructions",
+            "label": "Aftercare instructions",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "can_clients_bring_guests_or_kids",
+            "label": "Can clients bring guests or kids?",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "do_you_ask_clients_before",
+            "label": "Do you ask clients before posting photos of their tattoo?",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "what_questions_do_clients_ask",
+            "label": "What questions do clients ask you over and over? (These become the FAQ page.)",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "policy_documents_and_a_blank",
+            "label": "Policy documents and a blank copy of your consent form",
+            "type": "file",
+            "options": [],
+            "help": "Please send a blank form only, never one a client filled in.",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "look_and_feel",
+            "label": "Look and feel",
+            "type": "section",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "do_you_have_a_logo_who_made_it",
+            "label": "Do you have a logo? Who made it, and do you have the original files (AI, SVG, or a large PNG)?",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "logo_files",
+            "label": "Logo files",
+            "type": "file",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "brand_colors_or_fonts_you",
+            "label": "Brand colors or fonts you already use (signage, cards, Instagram)",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "three_words_that_describe_the",
+            "label": "Three words that describe the shop's vibe",
+            "type": "text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "websites_you_love_tattoo_or_not",
+            "label": "Websites you love, tattoo or not, and what you like about them",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "websites_you_dislike_and_why",
+            "label": "Websites you dislike, and why",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "anything_the_site_should_never",
+            "label": "Anything the site should never look or feel like",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "photos_and_written_content",
+            "label": "Photos and written content",
+            "type": "section",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "where_is_your_best_portfolio",
+            "label": "Where is your best portfolio work (Instagram, phones, a shared drive)? Could each artist send 10 to 20 favorite pieces, healed and fresh?",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "do_you_have_good_photos_of_the",
+            "label": "Do you have good photos of the shop inside and out, and headshots of the artists? Would you want a photographer?",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "where_do_clients_leave_reviews",
+            "label": "Where do clients leave reviews (Google, Facebook, Yelp)? OK to show them on the site?",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "want_your_instagram_feed_shown",
+            "label": "Want your Instagram feed shown on the site?",
+            "type": "select",
+            "options": ["Yes", "No", "Not sure"],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "who_should_write_the_bios_and",
+            "label": "Who should write the bios and page text: you, the artists, or should we draft it for you to edit?",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "any_press_awards_or_conventions",
+            "label": "Any press, awards, or conventions worth mentioning?",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "accounts_you_already_have",
+            "label": "Accounts you already have",
+            "type": "section",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "your_accounts",
+            "label": "Your accounts",
+            "type": "table",
+            "options": ["Account", "Have it?", "Whose login is it?", "Notes"],
+            "rows": [
+                ["Domain name", "", "", ""],
+                ["Current website", "", "", ""],
+                ["Business email", "", "", ""],
+                ["Google Business Profile (the Google Maps listing)", "", "", ""],
+                ["Instagram", "", "", ""],
+                ["Facebook", "", "", ""],
+                ["TikTok", "", "", ""],
+                ["Yelp", "", "", ""],
+                ["Booking app", "", "", ""],
+                ["Payment processor", "", "", ""],
+                ["Accounting software", "", "", ""]
+            ],
+            "help": "Just tell us whether each one exists and whose name or email it's under. No passwords here, please.",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "your_current_website_and_domain",
+            "label": "Your current website and domain",
+            "type": "section",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "what_web_address_do_you_want_the",
+            "label": "What web address do you want the new site to use?",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "can_you_still_log_in_to_your",
+            "label": "Can you still log in to your current website's account? Is it under your email or someone else's?",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "are_any_other_accounts_instagram",
+            "label": "Are any other accounts (Instagram, Google listing, email, booking, payments) still tied to a former partner's or employee's email or name?",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "anything_on_the_current_site",
+            "label": "Anything on the current site worth keeping (photos, text, policies)?",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "anything_on_the_current_site_2",
+            "label": "Anything on the current site that's out of date now and should change?",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "behind_the_counter",
+            "label": "Behind the counter",
+            "type": "section",
+            "options": [],
+            "help": "We can build custom tools if nothing off the shelf fits, so tell us about the daily stuff too.",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "what_software_or_apps_run_the",
+            "label": "What software or apps run the shop day to day (shop management app, spreadsheets, a notebook)?",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "where_do_client_records_and",
+            "label": "Where do client records and signed consent forms live now, and how do you find an old one?",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "how_do_you_track_artist",
+            "label": "How do you track artist schedules, time off, and who's working which day?",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "how_do_you_work_out_what_each",
+            "label": "How do you work out what each artist is owed at the end of the week or month?",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "how_do_you_track_supplies_ink",
+            "label": "How do you track supplies (ink, needles, gloves) and know when to reorder?",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "would_a_client_portal_help_where",
+            "label": "Would a client portal help, where clients see their appointments, upload reference photos, sign forms, and pay balances?",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "what_task_eats_the_most_time",
+            "label": "What task eats the most time that you wish a computer just handled?",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "goals_timing_and_budget",
+            "label": "Goals, timing and budget",
+            "type": "section",
+            "options": [],
+            "help": "The ongoing costs are the services the site plugs into, like a booking app, and the fees payment processors take on each transaction.",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "the_top_three_things_the_website",
+            "label": "The top three things the website must do",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "what_s_the_biggest_headache_the",
+            "label": "What's the biggest headache the site could take off your plate?",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "is_there_a_date_you_d_like_it",
+            "label": "Is there a date you'd like it live by (an anniversary, an event, a slow season)?",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "what_monthly_amount_feels_ok_for",
+            "label": "What monthly amount feels OK for a booking app or similar service? And should the shop absorb card fees, or pass them on to clients?",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "after_launch_who_will_update",
+            "label": "After launch, who will update things like hours, artists, and flash? How comfortable are they with tech?",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        },
+        {
+            "key": "anything_else_we_should_know",
+            "label": "Anything else we should know?",
+            "type": "long_text",
+            "options": [],
+            "help": "",
+            "required": false,
+            "maps_to": ""
+        }
     ]
-   ],
-   "help": "One row per person, including you. Add rows as needed. Roles might be artist, apprentice, piercer, front desk, or manager.",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "are_artists_employees_or_do_they",
-   "label": "Are artists employees, or do they rent a chair or work on commission?",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "should_deposits_and_payments_go",
-   "label": "Should deposits and payments go to the shop, or straight to each artist? If the shop, how is the split worked out today?",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "who_answers_booking_requests_now",
-   "label": "Who answers booking requests now?",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "who_should_be_able_to_log_in_and",
-   "label": "Who should be able to log in and see or change appointments?",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "should_each_artist_manage_their",
-   "label": "Should each artist manage their own calendar and availability?",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "do_you_host_guest_artists_how",
-   "label": "Do you host guest artists? How often?",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "are_you_hiring_or_would_you_like",
-   "label": "Are you hiring, or would you like an apprenticeship or jobs page?",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "services_styles_and_pricing",
-   "label": "Services, styles and pricing",
-   "type": "section",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "what_styles_is_the_shop_best",
-   "label": "What styles is the shop best known for?",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "anything_you_won_t_tattoo_hands",
-   "label": "Anything you won't tattoo (hands, face, neck, certain designs, someone else's art)?",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "do_you_do_cover_ups_reworks_or",
-   "label": "Do you do cover-ups, reworks, or touch-ups on other shops' work?",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "do_you_have_flash_sheets_clients",
-   "label": "Do you have flash sheets clients could pick from and book directly?",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "how_do_you_price_hourly_per",
-   "label": "How do you price: hourly, per piece, day sessions? What's the shop minimum?",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "should_prices_appear_on_the",
-   "label": "Should prices appear on the website, or should it say \"contact for a quote\"?",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "typical_session_lengths_consult",
-   "label": "Typical session lengths (consult, small piece, half day, full day)",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "minimum_age_and_what_id_clients",
-   "label": "Minimum age, and what ID clients need to bring",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "booking",
-   "label": "Booking",
-   "type": "section",
-   "options": [],
-   "help": "This section decides which booking tool fits best, so the more detail, the better.",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "how_do_clients_book_today",
-   "label": "How do clients book today (Instagram DMs, email, phone, walk-in, an app)? Walk me through it step by step.",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "does_the_shop_or_any_artist_use",
-   "label": "Does the shop or any artist use a booking app or calendar now (Square Appointments, Vagaro, Fresha, Porter, Calendly, Google Calendar, a paper book)?",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "what_do_you_like_about_it_and",
-   "label": "What do you like about it, and what drives you crazy?",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "for_custom_work_what_do_you_need",
-   "label": "For custom work, what do you need from a client up front (idea, placement, size, color or black and gray, reference photos, budget)?",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "do_clients_pick_a_specific",
-   "label": "Do clients pick a specific artist, or does someone assign them?",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "do_you_do_consultations_first_in",
-   "label": "Do you do consultations first? In person, phone, or video? Free or paid?",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "should_clients_pick_their_own",
-   "label": "Should clients pick their own time slot, or send a request and get offered times?",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "should_an_artist_approve_every",
-   "label": "Should an artist approve every request before it's confirmed?",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "how_far_ahead_do_you_book_do",
-   "label": "How far ahead do you book? Do artists open their books on set dates?",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "would_a_waitlist_help_for_when",
-   "label": "Would a waitlist help for when books are closed?",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "appointment_reminders_text_email",
-   "label": "Appointment reminders: text, email, or both? How far ahead?",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "roughly_how_many_appointments_a",
-   "label": "Roughly how many appointments a week across the shop, and how many inquiries?",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "deposits_and_payments",
-   "label": "Deposits and payments",
-   "type": "section",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "do_you_take_deposits_now_how",
-   "label": "Do you take deposits now? How much (flat amount or a percentage), and how do clients pay it (cash, card, Venmo, Cash App)?",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "does_the_deposit_come_off_the",
-   "label": "Does the deposit come off the final price, or the last session?",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "is_it_refundable_can_it_move_to",
-   "label": "Is it refundable? Can it move to a new date if they reschedule? How much notice do they have to give?",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "do_you_charge_a_no_show_or_late",
-   "label": "Do you charge a no-show or late cancellation fee?",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "what_do_you_use_to_take_card",
-   "label": "What do you use to take card payments in the shop (Square, Clover, Stripe, PayPal, something else)?",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "online_do_you_want_deposits_only",
-   "label": "Online, do you want deposits only, or full payment too?",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "should_clients_be_able_to_tip",
-   "label": "Should clients be able to tip online?",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "do_you_want_to_sell_gift_cards",
-   "label": "Do you want to sell gift cards online?",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "who_handles_the_books_you_a",
-   "label": "Who handles the books (you, a bookkeeper, QuickBooks)?",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "if_you_want_clients_to_cover",
-   "label": "If you want clients to cover card fees",
-   "type": "section",
-   "options": [],
-   "help": "Michigan allows it, with a few rules:\n\n- Credit cards only. Adding a fee to debit or prepaid cards isn't allowed anywhere.\n- The fee can't be more than 3% or what your processor actually charges you, whichever is lower.\n- It has to be posted clearly at the entrance, at the counter, and on the website before anyone pays.\n- Michigan treats the fee as taxable, so 6% sales tax applies to it.\n- The card networks expect 30 days' notice through your processor before you start.\n\nSources: [Michigan Attorney General](https://www.michigan.gov/consumerprotection/protect-yourself/consumer-alerts/shopping/credit-debit-card-surcharges), [Small Business Association of Michigan](https://www.sbam.org/michigan-department-of-treasury-says-credit-card-surcharge-fees-are-taxable/), [Digital Transactions on Visa's 3% cap](https://www.digitaltransactions.net/magazine_articles/will-visas-3-surcharge-cap-boost-cash-discounts/)",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "policies_forms_and_aftercare",
-   "label": "Policies, forms and aftercare",
-   "type": "section",
-   "options": [],
-   "help": "If any of these are already written down, paste them in or attach the file below.",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "cancellation_and_reschedule",
-   "label": "Cancellation and reschedule policy",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "late_arrival_policy",
-   "label": "Late arrival policy",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "touch_up_policy_free_within_a",
-   "label": "Touch-up policy (free within a certain time?)",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "which_client_record_and_consent",
-   "label": "Which client record and consent form do you use, and is it paper or digital? Would you like clients to fill it out online before they arrive?",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "aftercare_instructions",
-   "label": "Aftercare instructions",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "can_clients_bring_guests_or_kids",
-   "label": "Can clients bring guests or kids?",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "do_you_ask_clients_before",
-   "label": "Do you ask clients before posting photos of their tattoo?",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "what_questions_do_clients_ask",
-   "label": "What questions do clients ask you over and over? (These become the FAQ page.)",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "policy_documents_and_a_blank",
-   "label": "Policy documents and a blank copy of your consent form",
-   "type": "file",
-   "options": [],
-   "help": "Please send a blank form only, never one a client filled in.",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "look_and_feel",
-   "label": "Look and feel",
-   "type": "section",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "do_you_have_a_logo_who_made_it",
-   "label": "Do you have a logo? Who made it, and do you have the original files (AI, SVG, or a large PNG)?",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "logo_files",
-   "label": "Logo files",
-   "type": "file",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "brand_colors_or_fonts_you",
-   "label": "Brand colors or fonts you already use (signage, cards, Instagram)",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "three_words_that_describe_the",
-   "label": "Three words that describe the shop's vibe",
-   "type": "text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "websites_you_love_tattoo_or_not",
-   "label": "Websites you love, tattoo or not, and what you like about them",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "websites_you_dislike_and_why",
-   "label": "Websites you dislike, and why",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "anything_the_site_should_never",
-   "label": "Anything the site should never look or feel like",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "photos_and_written_content",
-   "label": "Photos and written content",
-   "type": "section",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "where_is_your_best_portfolio",
-   "label": "Where is your best portfolio work (Instagram, phones, a shared drive)? Could each artist send 10 to 20 favorite pieces, healed and fresh?",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "do_you_have_good_photos_of_the",
-   "label": "Do you have good photos of the shop inside and out, and headshots of the artists? Would you want a photographer?",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "where_do_clients_leave_reviews",
-   "label": "Where do clients leave reviews (Google, Facebook, Yelp)? OK to show them on the site?",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "want_your_instagram_feed_shown",
-   "label": "Want your Instagram feed shown on the site?",
-   "type": "select",
-   "options": [
-    "Yes",
-    "No",
-    "Not sure"
-   ],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "who_should_write_the_bios_and",
-   "label": "Who should write the bios and page text: you, the artists, or should we draft it for you to edit?",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "any_press_awards_or_conventions",
-   "label": "Any press, awards, or conventions worth mentioning?",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "accounts_you_already_have",
-   "label": "Accounts you already have",
-   "type": "section",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "your_accounts",
-   "label": "Your accounts",
-   "type": "table",
-   "options": [
-    "Account",
-    "Have it?",
-    "Whose login is it?",
-    "Notes"
-   ],
-   "rows": [
-    [
-     "Domain name",
-     "",
-     "",
-     ""
-    ],
-    [
-     "Current website",
-     "",
-     "",
-     ""
-    ],
-    [
-     "Business email",
-     "",
-     "",
-     ""
-    ],
-    [
-     "Google Business Profile (the Google Maps listing)",
-     "",
-     "",
-     ""
-    ],
-    [
-     "Instagram",
-     "",
-     "",
-     ""
-    ],
-    [
-     "Facebook",
-     "",
-     "",
-     ""
-    ],
-    [
-     "TikTok",
-     "",
-     "",
-     ""
-    ],
-    [
-     "Yelp",
-     "",
-     "",
-     ""
-    ],
-    [
-     "Booking app",
-     "",
-     "",
-     ""
-    ],
-    [
-     "Payment processor",
-     "",
-     "",
-     ""
-    ],
-    [
-     "Accounting software",
-     "",
-     "",
-     ""
-    ]
-   ],
-   "help": "Just tell us whether each one exists and whose name or email it's under. No passwords here, please.",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "your_current_website_and_domain",
-   "label": "Your current website and domain",
-   "type": "section",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "what_web_address_do_you_want_the",
-   "label": "What web address do you want the new site to use?",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "can_you_still_log_in_to_your",
-   "label": "Can you still log in to your current website's account? Is it under your email or someone else's?",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "are_any_other_accounts_instagram",
-   "label": "Are any other accounts (Instagram, Google listing, email, booking, payments) still tied to a former partner's or employee's email or name?",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "anything_on_the_current_site",
-   "label": "Anything on the current site worth keeping (photos, text, policies)?",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "anything_on_the_current_site_2",
-   "label": "Anything on the current site that's out of date now and should change?",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "behind_the_counter",
-   "label": "Behind the counter",
-   "type": "section",
-   "options": [],
-   "help": "We can build custom tools if nothing off the shelf fits, so tell us about the daily stuff too.",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "what_software_or_apps_run_the",
-   "label": "What software or apps run the shop day to day (shop management app, spreadsheets, a notebook)?",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "where_do_client_records_and",
-   "label": "Where do client records and signed consent forms live now, and how do you find an old one?",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "how_do_you_track_artist",
-   "label": "How do you track artist schedules, time off, and who's working which day?",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "how_do_you_work_out_what_each",
-   "label": "How do you work out what each artist is owed at the end of the week or month?",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "how_do_you_track_supplies_ink",
-   "label": "How do you track supplies (ink, needles, gloves) and know when to reorder?",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "would_a_client_portal_help_where",
-   "label": "Would a client portal help, where clients see their appointments, upload reference photos, sign forms, and pay balances?",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "what_task_eats_the_most_time",
-   "label": "What task eats the most time that you wish a computer just handled?",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "goals_timing_and_budget",
-   "label": "Goals, timing and budget",
-   "type": "section",
-   "options": [],
-   "help": "The ongoing costs are the services the site plugs into, like a booking app, and the fees payment processors take on each transaction.",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "the_top_three_things_the_website",
-   "label": "The top three things the website must do",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "what_s_the_biggest_headache_the",
-   "label": "What's the biggest headache the site could take off your plate?",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "is_there_a_date_you_d_like_it",
-   "label": "Is there a date you'd like it live by (an anniversary, an event, a slow season)?",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "what_monthly_amount_feels_ok_for",
-   "label": "What monthly amount feels OK for a booking app or similar service? And should the shop absorb card fees, or pass them on to clients?",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "after_launch_who_will_update",
-   "label": "After launch, who will update things like hours, artists, and flash? How comfortable are they with tech?",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  },
-  {
-   "key": "anything_else_we_should_know",
-   "label": "Anything else we should know?",
-   "type": "long_text",
-   "options": [],
-   "help": "",
-   "required": false,
-   "maps_to": ""
-  }
- ]
 }
