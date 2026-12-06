@@ -218,7 +218,7 @@ func (c *restoreCommand) download(ctx context.Context, out *console.Console, nam
 		}
 		defer file.Close()
 
-		temp, err := os.CreateTemp("", "tradehall-restore-*.dump")
+		temp, err := os.CreateTemp("", "tradehall-restore-*")
 		if err != nil {
 			return "", nil, err
 		}

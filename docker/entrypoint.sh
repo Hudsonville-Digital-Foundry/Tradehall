@@ -49,6 +49,16 @@ if [ -z "$APP_KEY" ]; then
     export APP_KEY
 fi
 
+# SQLite creates its database file, but not the folder it goes in.
+case "${DATABASE_URL:-}" in
+    sqlite:*)
+        db_path=${DATABASE_URL#sqlite:}
+        db_path=${db_path#//}
+        db_path=${db_path%%\?*}
+        [ "$db_path" = ":memory:" ] || mkdir -p "$(dirname "$db_path")"
+        ;;
+esac
+
 # Restarts a long-running command whenever it exits, until this shell is told to stop.
 keep_running() {
     trap 'kill -TERM "$child" 2>/dev/null; wait "$child"; exit 0' TERM

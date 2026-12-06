@@ -51,8 +51,14 @@ jobs:
             - name: Vet
               run: go vet ./...
 
-            - name: Test
+            - name: Test on PostgreSQL
               run: go test ./...
+
+            # Every test again on SQLite, in memory, so raw SQL keeps working on both databases.
+            - name: Test on SQLite
+              run: go test -count=1 ./...
+              env:
+                  DATABASE_URL: sqlite:storage/test.sqlite
 
     frontend:
         name: Frontend

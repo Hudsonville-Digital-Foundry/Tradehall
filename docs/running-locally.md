@@ -18,7 +18,7 @@ Compose runs PostgreSQL, the app, a queue worker, and the scheduler. The first s
 
 ## Without Docker
 
-You need Go 1.27 or later, Node.js 22 or later, and PostgreSQL. `bin/setup` checks those, creates `.env`, installs dependencies, generates a key, migrates, seeds an empty database, builds assets, and starts the server with a queue worker. `bin/setup --no-run` stops before starting. It's safe to run again.
+You need Go 1.27 or later, Node.js 22 or later, and PostgreSQL, or SQLite with nothing to install: set `DATABASE_URL=sqlite:storage/database.sqlite` in `.env` (see `sqlite.md`). `bin/setup` checks those, creates `.env`, installs dependencies, generates a key, migrates, seeds an empty database, builds assets, and starts the server with a queue worker. `bin/setup --no-run` stops before starting. It's safe to run again.
 
 The steps it runs, if you'd rather do them by hand:
 

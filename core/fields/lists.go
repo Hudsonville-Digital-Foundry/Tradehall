@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"go.laravel.com/db"
 	"go.laravel.com/model"
 )
 
@@ -50,9 +51,14 @@ func Apply[T any](ctx context.Context, query *model.Builder[T], entity string, l
 		return nil, err
 	}
 
+	sqlite := db.From(ctx).Dialect() == db.SQLite
 	for _, field := range definitions {
 		if term, ok := list.Filters[field.Key]; ok {
-			query = filter(query, registered.Table, field, term)
+			if sqlite {
+				query = filterSQLite(query, registered.Table, field, term)
+			} else {
+				query = filter(query, registered.Table, field, term)
+			}
 		}
 	}
 
@@ -62,7 +68,7 @@ func Apply[T any](ctx context.Context, query *model.Builder[T], entity string, l
 		if list.Direction == "desc" {
 			direction = "desc"
 		}
-		query = query.OrderByRaw(sortExpression(registered.Table, definitions[i])+" "+direction+" nulls last", definitions[i].ID)
+		query = query.OrderByRaw(sortExpression(registered.Table, definitions[i], sqlite)+" "+direction+" nulls last", definitions[i].ID)
 	}
 
 	return query, nil
@@ -101,13 +107,50 @@ func filter[T any](query *model.Builder[T], table string, field Field, term stri
 	return query
 }
 
-func sortExpression(table string, field Field) string {
+// filterSQLite is filter for SQLite, which keeps JSON as text: ->> '$' reads the value as a
+// string, number, or 0/1 for a boolean, and json_each walks a multi-select's array.
+func filterSQLite[T any](query *model.Builder[T], table string, field Field, term string) *model.Builder[T] {
+	match := "exists (select 1 from custom_field_values cfv where cfv.field_id = ? and cfv.record_id = " + table + ".id and "
+
+	switch field.Type {
+	case Text, LongText, URL:
+		return query.WhereRaw(match+"cfv.value ->> '$' like ? escape '\\')", field.ID, "%"+escapeLike(term)+"%")
+	case Select:
+		return query.WhereRaw(match+"cfv.value ->> '$' = ?)", field.ID, term)
+	case MultiSelect:
+		return query.WhereRaw(match+"exists (select 1 from json_each(cfv.value) item where item.value = ?))", field.ID, term)
+	case Checkbox:
+		if checked, ok := toBool(term); ok && !checked {
+			return query.WhereRaw("not "+match+"cfv.value ->> '$' = 1)", field.ID)
+		}
+
+		return query.WhereRaw(match+"cfv.value ->> '$' = 1)", field.ID)
+	case User:
+		id, err := strconv.ParseInt(term, 10, 64)
+		if err != nil {
+			return query
+		}
+
+		return query.WhereRaw(match+"cfv.value ->> '$' = ?)", field.ID, id)
+	}
+
+	return query
+}
+
+func sortExpression(table string, field Field, sqlite bool) string {
+	value := "cfv.value"
+	userID := "(cfv.value #>> '{}')::bigint"
+	if sqlite {
+		value = "cfv.value ->> '$'"
+		userID = value
+	}
+
 	if field.Type == User {
-		return "(select u.name from custom_field_values cfv join users u on u.id = (cfv.value #>> '{}')::bigint " +
+		return "(select u.name from custom_field_values cfv join users u on u.id = " + userID + " " +
 			"where cfv.field_id = ? and cfv.record_id = " + table + ".id)"
 	}
 
-	return "(select cfv.value from custom_field_values cfv where cfv.field_id = ? and cfv.record_id = " + table + ".id)"
+	return "(select " + value + " from custom_field_values cfv where cfv.field_id = ? and cfv.record_id = " + table + ".id)"
 }
 
 func escapeLike(term string) string {

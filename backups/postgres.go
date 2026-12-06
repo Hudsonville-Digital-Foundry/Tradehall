@@ -91,8 +91,8 @@ func checkVersions(ctx context.Context) (client, server int, err error) {
 	return client, server, nil
 }
 
-// dump writes a custom-format pg_dump of the whole database to w.
-func dump(ctx context.Context, w io.Writer) error {
+// dumpPostgres writes a custom-format pg_dump of the whole database to w.
+func dumpPostgres(ctx context.Context, w io.Writer) error {
 	conn, err := databaseConnection(ctx)
 	if err != nil {
 		return err
@@ -116,9 +116,9 @@ func dump(ctx context.Context, w io.Writer) error {
 // migrations added don't survive to confuse the next migrate.
 const prelude = "DROP SCHEMA IF EXISTS public CASCADE;\nCREATE SCHEMA public;\n"
 
-// restore replaces the whole database with the custom-format dump at file, in one transaction:
+// restorePostgres replaces the whole database with the custom-format dump at file, in one transaction:
 // if any statement fails, the database is left as it was.
-func restore(ctx context.Context, file string) error {
+func restorePostgres(ctx context.Context, file string) error {
 	conn, err := databaseConnection(ctx)
 	if err != nil {
 		return err

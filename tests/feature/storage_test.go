@@ -88,7 +88,7 @@ func TestTheSavedBucketSecretIsEncryptedAndKept(t *testing.T) {
 	if err := files.Save(c.Context(), files.Local, bucket); err != nil {
 		t.Fatal(err)
 	}
-	raw, err := db.SelectOne[string](c.Context(), "select value::text from settings where key = ?", "files.storage")
+	raw, err := db.SelectOne[string](c.Context(), "select cast(value as text) from settings where key = ?", "files.storage")
 	if err != nil || strings.Contains(raw, "very-secret") {
 		t.Errorf("stored %q (%v), want the secret encrypted", raw, err)
 	}
@@ -332,6 +332,7 @@ func TestAFailedBackupShowsOnTheDashboard(t *testing.T) {
 
 func TestFailedBackupsShowOnTheMonitoringPageAndCanBeRetried(t *testing.T) {
 	c := tests.New(t, laraveltest.FakeDisk(files.BackupsDisk))
+	tests.SkipOnSQLite(c, "retrying runs a backup, which copies the database file")
 	owner := tests.Owner(c)
 
 	failed := backups.Run{Trigger: backups.Scheduled, Location: files.Local, Status: backups.Failed, StartedAt: time.Now()}

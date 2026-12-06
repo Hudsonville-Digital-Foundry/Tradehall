@@ -19,14 +19,14 @@ This branch is a proof of concept built on [Laravel for Go](https://laravel.com/
 - **Automations** (`modules/automations`): business rules written in JavaScript that run when an event in the catalog fires, such as a client being added or an invoice being paid. A script runs sandboxed on the queue worker as the automation's own staff account, and can call Tradehall's tools, send email, and call HTTPS APIs on the domains it allows, using named secrets it never sees. Versions roll back in one click, every run is logged, and an automation that keeps failing pauses itself and emails the owner. Owners who don't write code describe the rule instead: an agent drafts it, Tradehall replays it on recent events with nothing sent, and a person approves it. Tune with `AUTOMATIONS_TIMEOUT_SECONDS` (10), `AUTOMATIONS_MEMORY_MB` (64), `AUTOMATIONS_RUNS_PER_MINUTE` (30), `AUTOMATIONS_PAUSE_AFTER` (5), and `AUTOMATIONS_KEEP_DAYS` (90); set `GOMEMLIMIT` on the worker as the hard memory cap.
 - **Monitoring** (`modules/monitoring`): one page for the queue, scheduled tasks, and automation and agent runs: what's waiting and running, every job attempt and task run with its duration and error, retry and cancel where it's safe, and a digest email to people with `monitoring.manage` when something fails or the queue backs up. Settings > Monitoring sets alerts and how long history is kept. Set `TRADEHALL_METRICS_TOKEN` to turn on `/health` (JSON, 503 when the database, worker, or scheduler is down) and Prometheus `/metrics`, sent as a bearer token or `?token=`. A module shows its own runs there by returning `runs.Source`s from `Runs()`. Agent runs are kept `AGENTS_KEEP_DAYS` (180).
 - **Settings**: everyone manages their own profile and password (with forgot-password emails). Admins invite staff and client contacts by email, deactivate accounts, edit roles and their permissions, and set the business name, logo, accent colour, and support contacts the portal shows. Modules add their own settings pages.
-- **Backups and file storage**: scheduled `pg_dump` backups with a number to keep, to the storage volume or any S3-compatible bucket (S3, R2, B2, MinIO, RustFS), a restore command that rolls back on failure, and uploads in the same bucket. See [docs/backups-and-storage.md](docs/backups-and-storage.md).
+- **Backups and file storage**: scheduled backups (`pg_dump`, or a copy of the file on SQLite) with a number to keep, to the storage volume or any S3-compatible bucket (S3, R2, B2, MinIO, RustFS), a restore command that rolls back on failure, and uploads in the same bucket. See [docs/backups-and-storage.md](docs/backups-and-storage.md).
 - **Client portal**: client contacts log in to see recent activity, their invoices and projects, and to open or reply to tickets.
 
 Read [docs/modules.md](docs/modules.md) before writing a module.
 
 ## Deploying it
 
-Tradehall is self-hosted: each business runs its own copy. On a Linux server, one line installs it with Docker, Postgres, and HTTPS:
+Tradehall is self-hosted: each business runs its own copy. On a Linux server, one line installs it with Docker, Postgres (or SQLite for a small server with no database to run, see [docs/sqlite.md](docs/sqlite.md)), and HTTPS:
 
 ```shell
 curl -fsSL https://raw.githubusercontent.com/Hudsonville-Digital-Foundry/Tradehall/main/deploy/install.sh | sudo sh
@@ -97,6 +97,7 @@ cd site && npm install && npm run dev   # http://localhost:4321
 
 ```shell
 go test ./...                                      # feature tests, needs PostgreSQL
+DATABASE_URL=sqlite:storage/test.sqlite go test ./... # the same on SQLite, in memory
 go vet ./...
 gofmt -l .                                         # lists files that need formatting
 npm run types:check && npm run check

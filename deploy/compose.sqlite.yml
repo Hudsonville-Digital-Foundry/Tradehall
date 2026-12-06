@@ -1,0 +1,69 @@
+# Production Tradehall on one server with SQLite in place of PostgreSQL, from the published image.
+# deploy/install.sh writes this file as compose.yml when you pick SQLite (TRADEHALL_DATABASE=sqlite
+# in .env); see docs/deploying.md and docs/sqlite.md.
+#
+# The database is one file in the storage volume, which the app, worker, and scheduler share. Keep
+# the volume on this server's own disk: SQLite's locking doesn't work over network file systems.
+#
+# With TRADEHALL_DOMAIN set, Caddy serves Tradehall on it over HTTPS with a free certificate
+# (point the domain's DNS at this server first). Without it, Tradehall listens on APP_PORT over
+# plain HTTP: put your own proxy in front before real clients use it.
+#
+# update.sh, next to this file, installs new releases (docs/updating.md).
+
+x-app: &app # TRADEHALL_IMAGE in .env swaps in another registry, such as a mirror or your own build.
+    image: ${TRADEHALL_IMAGE:-ghcr.io/hudsonville-digital-foundry/tradehall}:${TRADEHALL_VERSION:-latest}
+    restart: unless-stopped
+    env_file: .env
+    environment: &app-env
+        DATABASE_URL: sqlite:///app/storage/database/tradehall.sqlite
+        TRADEHALL_INSTALL: compose
+        # Shared with update.sh on the host, so Settings > About and updates can install releases.
+        TRADEHALL_UPDATER_DIR: /app/updater
+    volumes:
+        - storage:/app/storage
+        - ./updater:/app/updater
+
+services:
+    app:
+        <<: *app
+        command: serve
+        ports:
+            - '${APP_BIND:-127.0.0.1}:${APP_PORT:-8000}:8000'
+
+    worker:
+        <<: *app
+        command: queue:work
+        healthcheck:
+            disable: true
+        depends_on:
+            app:
+                condition: service_healthy
+
+    scheduler:
+        <<: *app
+        command: schedule:work
+        healthcheck:
+            disable: true
+        depends_on:
+            app:
+                condition: service_healthy
+
+    caddy:
+        image: caddy:2-alpine
+        restart: unless-stopped
+        profiles: [https]
+        command: caddy reverse-proxy --from ${TRADEHALL_DOMAIN:-localhost} --to app:8000
+        ports:
+            - '80:80'
+            - '443:443'
+            - '443:443/udp'
+        volumes:
+            - caddy:/data
+        depends_on:
+            app:
+                condition: service_healthy
+
+volumes:
+    storage:
+    caddy:

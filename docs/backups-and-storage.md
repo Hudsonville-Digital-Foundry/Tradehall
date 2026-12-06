@@ -1,6 +1,6 @@
 # Backups and file storage
 
-Tradehall keeps two kinds of data: the Postgres database, which holds every record, and uploaded files, such as ticket attachments. Both can go to an S3-compatible bucket, so losing the server loses neither.
+Tradehall keeps two kinds of data: the database (PostgreSQL, or SQLite as `sqlite.md` describes), which holds every record, and uploaded files, such as ticket attachments. Both can go to an S3-compatible bucket, so losing the server loses neither.
 
 ## The bucket
 
@@ -36,6 +36,8 @@ Files are always served through Tradehall, which checks who is asking: staff wit
 Backups are on by default: every day at 08:00 UTC, to the storage volume, keeping the newest 7. Change that on **Settings > Backups**, where you can also back up now, download or delete a backup, and see the last ten attempts with their errors. A failed backup shows a warning on the dashboard for anyone who can manage storage (`system.storage`).
 
 Each backup is a `pg_dump` of the whole database in PostgreSQL's custom format (compressed), named like `tradehall-2026-12-06-080000-v0.1.0.dump`. The scheduler queues one when it's due and the queue worker makes it, so both must be running. After each backup Tradehall deletes the oldest beyond the number to keep.
+
+On SQLite, a backup is a gzipped copy of the database file, `...sqlite.gz`, and needs no other tools; `sqlite.md` has the details.
 
 The image ships the PostgreSQL 19 client tools, which back up every server up to 19. Running Tradehall outside the image, install `pg_dump`, `pg_restore`, and `psql` at least as new as the server, or point `TRADEHALL_PG_BIN` at the folder that holds them. A backup of a newer server than the tools fails with a message saying so.
 

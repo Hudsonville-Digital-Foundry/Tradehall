@@ -249,3 +249,29 @@ func TestUpdateWithNothingPendingDoesNothing(t *testing.T) {
 		t.Errorf("err %v, calls %q\n%s", err, i.calls(), out)
 	}
 }
+
+func TestUpdateOfASQLiteInstallUsesTheSQLiteComposeFile(t *testing.T) {
+	i := newInstall(t, "0.1.0", "0.1.0")
+	if _, err := exec.LookPath("curl"); err != nil {
+		t.Skip("curl isn't installed")
+	}
+	env, _ := os.ReadFile(filepath.Join(i.dir, ".env"))
+	write(t, filepath.Join(i.dir, ".env"), string(env)+"TRADEHALL_DATABASE=sqlite\n", 0o600)
+
+	raw := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(raw, "v0.2.0", "deploy"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(raw, "v0.2.0", "deploy", "compose.yml"), "# postgres\n", 0o644)
+	write(t, filepath.Join(raw, "v0.2.0", "deploy", "compose.sqlite.yml"), "# sqlite\n", 0o644)
+
+	i.request("0.2.0")
+	if out, err := i.run([]string{"TRADEHALL_RAW_URL=file://" + raw}, "--pending"); err != nil {
+		t.Fatalf("update.sh failed: %v\n%s", err, out)
+	}
+
+	compose, _ := os.ReadFile(filepath.Join(i.dir, "compose.yml"))
+	if string(compose) != "# sqlite\n" {
+		t.Errorf("compose.yml is %q, want the release's compose.sqlite.yml", compose)
+	}
+}

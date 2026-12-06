@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"testing"
 
+	"go.laravel.com/db"
 	"go.laravel.com/hash"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
@@ -126,5 +127,14 @@ func must(c *laraveltest.Client, err error) {
 	testOf[c].Helper()
 	if err != nil {
 		testOf[c].Fatal(err)
+	}
+}
+
+// SkipOnSQLite skips a test that needs the database outside the test's transaction, such as a
+// backup, which SQLite's in-memory test database can't give. The backups package tests SQLite
+// backups against a database file instead.
+func SkipOnSQLite(c *laraveltest.Client, why string) {
+	if db.From(c.Context()).Dialect() == db.SQLite {
+		testOf[c].Skip("SQLite tests run in memory: " + why)
 	}
 }

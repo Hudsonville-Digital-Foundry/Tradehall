@@ -220,14 +220,14 @@ func quotePrintable(r *web.Request) *web.Response {
 		Number:   quote.Number,
 		Dates:    []printDate{{"Issued", quote.IssuedOn}, {"Valid until", quote.ExpiresOn}},
 		Client:   client,
-		Total:    quote.Total,
+		Total:    quote.Total.Round(2),
 		Notes:    quote.Notes,
 	}
 	if quote.Status == Accepted {
 		page.Badge = "Accepted"
 	}
 	for _, line := range lines {
-		page.Lines = append(page.Lines, printLine{line.Description, line.Quantity, line.UnitPrice, line.Amount})
+		page.Lines = append(page.Lines, printLine{line.Description, line.Quantity, line.UnitPrice.Round(2), line.Amount.Round(2)})
 	}
 
 	return web.View("invoicing::print", page)
@@ -367,7 +367,7 @@ func emailQuote(ctx context.Context, e QuoteSent) error {
 	return mail.To(recipients...).Queue(ctx, QuoteMail{
 		Business:  config.From(ctx).App.Name,
 		Number:    e.Quote.Number,
-		Total:     e.Quote.Total.String(),
+		Total:     e.Quote.Total.Round(2).String(),
 		ExpiresOn: e.Quote.ExpiresOn.String(),
 		URL:       urls.To(ctx, portalQuotePath(e.Quote)),
 	})

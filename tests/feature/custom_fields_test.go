@@ -287,3 +287,60 @@ func TestModulesRecordsTakeCustomFields(t *testing.T) {
 	c.ActingAs(tests.Owner(c)).Delete(fmt.Sprintf("/settings/custom-fields/%d", site.ID)).AssertRedirect("/settings/custom-fields?entity=ticket")
 	c.AssertDatabaseCount("custom_field_values", 0)
 }
+
+// TestEveryFieldTypeFiltersAndSortsTheList covers each type's SQL, which differs between
+// PostgreSQL and SQLite.
+func TestEveryFieldTypeFiltersAndSortsTheList(t *testing.T) {
+	c := tests.New(t)
+	owner := tests.Owner(c)
+	defineField(t, c, "client", map[string]any{"label": "Notes", "type": "text"})
+	defineField(t, c, "client", map[string]any{"label": "Services", "type": "multi_select", "options": []string{"Network", "Phones", "Cameras"}})
+	defineField(t, c, "client", map[string]any{"label": "Contract", "type": "checkbox"})
+	defineField(t, c, "client", map[string]any{"label": "Seats", "type": "number"})
+	defineField(t, c, "client", map[string]any{"label": "Account manager", "type": "user"})
+	alex := tests.StaffWith(c)
+	model.Query[models.User]().WhereEq("id", alex.ID).Update(c.Context(), db.Values{"name": "Alex"})
+	zoe := tests.StaffWith(c)
+	model.Query[models.User]().WhereEq("id", zoe.ID).Update(c.Context(), db.Values{"name": "Zoe"})
+
+	clients := []struct {
+		name   string
+		values map[string]any
+	}{
+		{"Anchor Dental", map[string]any{"notes": "Uses 100% Wi-Fi", "services": []string{"Network", "Phones"}, "contract": true, "seats": 9, "account_manager": zoe.ID}},
+		{"Beacon Realty", map[string]any{"notes": "wants new PHONES", "services": []string{"Phones"}, "contract": false, "seats": 12, "account_manager": alex.ID}},
+		{"Cove Bakery", map[string]any{"services": []string{"Cameras"}, "seats": 100}},
+	}
+	for _, client := range clients {
+		c.ActingAs(owner).PostJSON("/clients", map[string]any{"name": client.name, "custom_fields": client.values}).
+			AssertRedirectContains("/clients/")
+	}
+
+	names := func(path string) string {
+		found := []string{}
+		for _, client := range c.ActingAs(owner).Get(path).Prop[[]map[string]any]("clients") {
+			found = append(found, client["name"].(string))
+		}
+		return strings.Join(found, ", ")
+	}
+
+	for path, want := range map[string]string{
+		"/clients?field[notes]=phones":                                    "Beacon Realty",
+		"/clients?field[notes]=100%25":                                    "Anchor Dental",
+		"/clients?field[notes]=_":                                         "",
+		"/clients?field[services]=Phones":                                 "Anchor Dental, Beacon Realty",
+		"/clients?field[services]=Cameras":                                "Cove Bakery",
+		"/clients?field[contract]=1":                                      "Anchor Dental",
+		"/clients?field[contract]=0":                                      "Beacon Realty, Cove Bakery",
+		fmt.Sprintf("/clients?field[account_manager]=%d", alex.ID):        "Beacon Realty",
+		"/clients?sort=field.seats":                                       "Anchor Dental, Beacon Realty, Cove Bakery",
+		"/clients?sort=field.seats&direction=desc":                        "Cove Bakery, Beacon Realty, Anchor Dental",
+		"/clients?sort=field.account_manager":                             "Beacon Realty, Anchor Dental, Cove Bakery",
+		"/clients?sort=field.account_manager&direction=desc":              "Anchor Dental, Beacon Realty, Cove Bakery",
+		"/clients?field[services]=Phones&sort=field.notes&direction=desc": "Beacon Realty, Anchor Dental",
+	} {
+		if got := names(path); got != want {
+			t.Errorf("%s lists %q, want %q", path, got, want)
+		}
+	}
+}
