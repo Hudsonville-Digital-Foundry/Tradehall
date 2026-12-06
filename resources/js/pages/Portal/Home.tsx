@@ -15,16 +15,16 @@ export default function PortalHome({ client, activities }: { client: Client; act
                 <div className="mb-6">
                     <Panel>
                         {brand.portal_welcome && (
-                            <p className="text-sm whitespace-pre-line text-stone-700">{brand.portal_welcome}</p>
+                            <p className="text-sm whitespace-pre-line text-foreground">{brand.portal_welcome}</p>
                         )}
                         {(brand.support_email || brand.support_phone) && (
-                            <p className={`text-sm text-stone-600 ${brand.portal_welcome ? 'mt-3' : ''}`}>
+                            <p className={`text-sm text-muted-foreground ${brand.portal_welcome ? 'mt-3' : ''}`}>
                                 Need help? Reach {brand.name}
                                 {brand.support_email && (
                                     <>
                                         {' '}
                                         at{' '}
-                                        <a className="text-brand underline" href={`mailto:${brand.support_email}`}>
+                                        <a className="text-primary underline" href={`mailto:${brand.support_email}`}>
                                             {brand.support_email}
                                         </a>
                                     </>
@@ -32,7 +32,7 @@ export default function PortalHome({ client, activities }: { client: Client; act
                                 {brand.support_phone && (
                                     <>
                                         {brand.support_email ? ' or ' : ' at '}
-                                        <a className="text-brand underline" href={`tel:${brand.support_phone}`}>
+                                        <a className="text-primary underline" href={`tel:${brand.support_phone}`}>
                                             {brand.support_phone}
                                         </a>
                                     </>
@@ -48,7 +48,7 @@ export default function PortalHome({ client, activities }: { client: Client; act
                     {navigation
                         .filter((item) => item.href !== '/portal' && item.href !== '/settings')
                         .map((item) => (
-                            <ButtonLink key={item.href} href={item.href} variant="secondary">
+                            <ButtonLink key={item.href} href={item.href} variant="outline">
                                 {item.label}
                             </ButtonLink>
                         ))}

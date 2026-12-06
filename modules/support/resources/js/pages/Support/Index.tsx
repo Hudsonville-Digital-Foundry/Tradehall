@@ -16,7 +16,7 @@ export default function TicketsIndex({ tickets, status }: { tickets: Ticket[]; s
                     <Link
                         key={key}
                         href={`/tickets?status=${key}`}
-                        className={`rounded-full px-3 py-1 text-sm ${key === status ? 'bg-stone-800 text-white' : 'bg-white text-stone-600 ring-1 ring-stone-200 hover:bg-stone-100'}`}
+                        className={`rounded-full px-3 py-1 text-sm ${key === status ? 'bg-foreground text-background' : 'bg-card text-muted-foreground ring-1 ring-border hover:bg-accent'}`}
                     >
                         {statusLabels[key]}
                     </Link>
@@ -33,7 +33,7 @@ export default function TicketsIndex({ tickets, status }: { tickets: Ticket[]; s
                             <Cell>
                                 <Link
                                     href={`/tickets/${ticket.id}`}
-                                    className="font-medium text-amber-800 hover:underline"
+                                    className="font-medium text-primary hover:underline"
                                 >
                                     {ticket.subject}
                                 </Link>
@@ -42,7 +42,7 @@ export default function TicketsIndex({ tickets, status }: { tickets: Ticket[]; s
                             <Cell>
                                 <PriorityBadge priority={ticket.priority} />
                             </Cell>
-                            <Cell className="text-stone-500">{formatDateTime(ticket.updated_at)}</Cell>
+                            <Cell className="text-muted-foreground">{formatDateTime(ticket.updated_at)}</Cell>
                         </tr>
                     ))}
                 </Table>

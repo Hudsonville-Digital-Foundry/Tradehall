@@ -19,22 +19,22 @@ export default function RolesIndex({ roles }: { roles: RoleSummary[] }) {
             actions={<ButtonLink href="/settings/roles/create">New role</ButtonLink>}
         >
             <Panel>
-                <ul className="-my-2 divide-y divide-stone-100">
+                <ul className="-my-2 divide-y divide-border">
                     {roles.map((role) => {
                         const summary = (
                             <>
                                 <span className="min-w-0">
-                                    <span className="block truncate text-sm font-medium text-stone-900">
+                                    <span className="block truncate text-sm font-medium text-foreground">
                                         {role.name}
                                     </span>
-                                    <span className="block text-sm text-stone-500">
+                                    <span className="block text-sm text-muted-foreground">
                                         {role.users === 1 ? '1 account' : `${role.users} accounts`}
                                     </span>
                                 </span>
                                 {role.everything ? (
                                     <Badge tone="warn">Every permission</Badge>
                                 ) : (
-                                    <span className="shrink-0 text-sm text-stone-600">
+                                    <span className="shrink-0 text-sm text-muted-foreground">
                                         {role.permissions === 1 ? '1 permission' : `${role.permissions} permissions`}
                                     </span>
                                 )}
@@ -53,7 +53,7 @@ export default function RolesIndex({ roles }: { roles: RoleSummary[] }) {
                                 ) : (
                                     <Link
                                         href={`/settings/roles/${role.id}/edit`}
-                                        className="-mx-2 flex items-center justify-between gap-3 rounded-md px-2 py-3 hover:bg-stone-50"
+                                        className="-mx-2 flex items-center justify-between gap-3 rounded-md px-2 py-3 hover:bg-accent"
                                     >
                                         {summary}
                                     </Link>
@@ -63,7 +63,7 @@ export default function RolesIndex({ roles }: { roles: RoleSummary[] }) {
                     })}
                 </ul>
             </Panel>
-            <p className="mt-3 text-sm text-stone-500">
+            <p className="mt-3 text-sm text-muted-foreground">
                 Roles holding every permission can't be edited, so the business can't lock itself out.
             </p>
         </SettingsLayout>

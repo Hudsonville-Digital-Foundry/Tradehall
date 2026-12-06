@@ -34,7 +34,7 @@ export default function RoleForm({
                                 </Field>
                             </div>
                         </Panel>
-                        {errors.permissions && <p className="text-sm text-red-700">{errors.permissions}</p>}
+                        {errors.permissions && <p className="text-sm text-destructive">{errors.permissions}</p>}
                         {groups.map((group) => (
                             <Panel key={group.name} title={group.name}>
                                 <div className="space-y-3">
@@ -48,8 +48,8 @@ export default function RoleForm({
                                                 className="mt-0.5 size-4 shrink-0"
                                             />
                                             <span>
-                                                <span className="block text-stone-900">{permission.label}</span>
-                                                <code className="text-xs text-stone-500">{permission.key}</code>
+                                                <span className="block text-foreground">{permission.label}</span>
+                                                <code className="text-xs text-muted-foreground">{permission.key}</code>
                                             </span>
                                         </label>
                                     ))}
@@ -63,8 +63,8 @@ export default function RoleForm({
                             {role && (
                                 <Button
                                     type="button"
-                                    variant="secondary"
-                                    className="text-red-700"
+                                    variant="outline"
+                                    className="text-destructive"
                                     onClick={() => {
                                         if (window.confirm(`Delete the ${role.name} role?`)) {
                                             router.delete(`/settings/roles/${role.id}`);

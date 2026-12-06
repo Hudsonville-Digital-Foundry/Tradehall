@@ -22,7 +22,7 @@ export default function PortalInvoices({ invoices }: { invoices: Invoice[] }) {
                             <Cell>
                                 <Link
                                     href={`/portal/invoices/${invoice.id}`}
-                                    className="font-medium whitespace-nowrap text-amber-800 hover:underline"
+                                    className="font-medium whitespace-nowrap text-primary hover:underline"
                                 >
                                     {invoice.number}
                                 </Link>

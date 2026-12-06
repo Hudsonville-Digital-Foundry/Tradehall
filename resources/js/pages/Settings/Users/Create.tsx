@@ -25,7 +25,7 @@ export default function UsersCreate({
                     {({ errors, processing }) => (
                         <>
                             <fieldset>
-                                <legend className="mb-1 block text-sm font-medium text-stone-700">Account type</legend>
+                                <legend className="mb-1 block text-sm font-medium text-foreground">Account type</legend>
                                 <div className="grid gap-2 sm:grid-cols-2">
                                     {(
                                         [
@@ -35,7 +35,7 @@ export default function UsersCreate({
                                     ).map(([value, label, hint]) => (
                                         <label
                                             key={value}
-                                            className={`flex cursor-pointer gap-2 rounded-md border p-3 text-sm ${kind === value ? 'border-brand ring-1 ring-brand' : 'border-stone-300'}`}
+                                            className={`flex cursor-pointer gap-2 rounded-md border p-3 text-sm ${kind === value ? 'border-primary ring-1 ring-ring' : 'border-input'}`}
                                         >
                                             <input
                                                 type="radio"
@@ -46,8 +46,8 @@ export default function UsersCreate({
                                                 className="mt-0.5"
                                             />
                                             <span>
-                                                <span className="block font-medium text-stone-900">{label}</span>
-                                                <span className="block text-stone-500">{hint}</span>
+                                                <span className="block font-medium text-foreground">{label}</span>
+                                                <span className="block text-muted-foreground">{hint}</span>
                                             </span>
                                         </label>
                                     ))}

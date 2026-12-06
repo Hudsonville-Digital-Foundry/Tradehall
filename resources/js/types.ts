@@ -14,6 +14,8 @@ export interface Brand {
     name: string;
     color: string;
     logo_url: string | null;
+    favicon_url: string | null;
+    email_footer: string | null;
     support_email: string | null;
     support_phone: string | null;
     portal_welcome: string | null;
@@ -39,6 +41,8 @@ export interface SharedProps {
     auth: { user: AuthUser | null };
     navigation: NavItem[];
     status: string | null;
+    /** The owner's markup slots, sent only to clients and guests. */
+    custom_html?: { portal_header: string; portal_footer: string; login_footer: string } | null;
     [key: string]: unknown;
 }
 

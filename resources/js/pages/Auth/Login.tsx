@@ -24,12 +24,12 @@ export default function Login() {
                             />
                         </Field>
                         <div className="flex items-center justify-between gap-2">
-                            <label className="flex items-center gap-2 text-sm text-stone-600">
+                            <label className="flex items-center gap-2 text-sm text-muted-foreground">
                                 <input type="checkbox" name="remember" value="true" /> Remember me
                             </label>
                             <Link
                                 href="/forgot-password"
-                                className="text-sm text-stone-600 underline hover:text-stone-900"
+                                className="text-sm text-muted-foreground underline hover:text-foreground"
                             >
                                 Forgot password?
                             </Link>

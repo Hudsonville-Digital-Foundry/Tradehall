@@ -30,7 +30,7 @@ export default function AgentShow({ agent, role, tools, runs, intake_url, config
                 title={agent.name}
                 description={agent.description ?? undefined}
                 actions={
-                    <ButtonLink variant="secondary" href={`/agents/${agent.id}/edit`}>
+                    <ButtonLink variant="outline" href={`/agents/${agent.id}/edit`}>
                         Edit
                     </ButtonLink>
                 }
@@ -65,7 +65,7 @@ export default function AgentShow({ agent, role, tools, runs, intake_url, config
                             {runs.map((run) => (
                                 <tr key={run.id}>
                                     <Cell>
-                                        <Link className="text-amber-800 hover:underline" href={`/agent-runs/${run.id}`}>
+                                        <Link className="text-primary hover:underline" href={`/agent-runs/${run.id}`}>
                                             #{run.id}
                                         </Link>
                                     </Cell>
@@ -79,7 +79,7 @@ export default function AgentShow({ agent, role, tools, runs, intake_url, config
                         </Table>
                     </Panel>
                     <Panel title="Instructions">
-                        <p className="text-sm whitespace-pre-wrap text-stone-700">{agent.instructions}</p>
+                        <p className="text-sm whitespace-pre-wrap text-foreground">{agent.instructions}</p>
                     </Panel>
                 </div>
                 <div className="space-y-6">
@@ -95,8 +95,8 @@ export default function AgentShow({ agent, role, tools, runs, intake_url, config
                     </Panel>
                     {intake_url && (
                         <Panel title="Intake address">
-                            <code className="block rounded bg-stone-100 px-2 py-1 text-xs break-all">{intake_url}</code>
-                            <p className="mt-2 text-xs text-stone-500">
+                            <code className="block rounded bg-muted px-2 py-1 text-xs break-all">{intake_url}</code>
+                            <p className="mt-2 text-xs text-muted-foreground">
                                 POST name, email, phone, company, and message as JSON or a form. Limited to 10 a minute.
                             </p>
                         </Panel>
@@ -105,7 +105,7 @@ export default function AgentShow({ agent, role, tools, runs, intake_url, config
                         <ul className="space-y-2 text-sm">
                             {tools.map((tool) => (
                                 <li key={tool.name} className="flex items-center justify-between gap-2">
-                                    <span className={tool.allowed ? '' : 'text-stone-400 line-through'}>
+                                    <span className={tool.allowed ? '' : 'text-muted-foreground line-through'}>
                                         {tool.title}
                                     </span>
                                     {!tool.allowed ? (
@@ -128,7 +128,7 @@ export default function AgentShow({ agent, role, tools, runs, intake_url, config
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
     return (
         <div>
-            <dt className="text-xs text-stone-500">{label}</dt>
+            <dt className="text-xs text-muted-foreground">{label}</dt>
             <dd>{children}</dd>
         </div>
     );

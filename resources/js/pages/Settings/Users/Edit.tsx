@@ -61,7 +61,7 @@ export default function UsersEdit({ account, roles, clients }: { account: Accoun
                                         {account.is_you && (
                                             <>
                                                 <input type="hidden" name="role_id" value={account.role_id ?? ''} />
-                                                <span className="mt-1 block text-xs text-stone-500">
+                                                <span className="mt-1 block text-xs text-muted-foreground">
                                                     You can't change your own role.
                                                 </span>
                                             </>
@@ -98,7 +98,7 @@ export default function UsersEdit({ account, roles, clients }: { account: Accoun
                                     title="Send a password link"
                                     detail="Emails a link to choose a new password. Use it for a new user who lost their invitation, or someone locked out."
                                 >
-                                    <Button variant="secondary" onClick={() => router.post(`${base}/invitation`)}>
+                                    <Button variant="outline" onClick={() => router.post(`${base}/invitation`)}>
                                         Send link
                                     </Button>
                                 </Action>
@@ -107,8 +107,8 @@ export default function UsersEdit({ account, roles, clients }: { account: Accoun
                                     detail="Signs them out everywhere and stops them signing in. Their history stays."
                                 >
                                     <Button
-                                        variant="secondary"
-                                        className="text-red-700"
+                                        variant="outline"
+                                        className="text-destructive"
                                         onClick={() => {
                                             if (window.confirm(`Deactivate ${account.name}?`)) {
                                                 router.post(`${base}/deactivation`);
@@ -138,8 +138,8 @@ function Action({ title, detail, children }: { title: string; detail: string; ch
     return (
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
             <div>
-                <div className="text-sm font-medium text-stone-900">{title}</div>
-                <div className="text-sm text-stone-500">{detail}</div>
+                <div className="text-sm font-medium text-foreground">{title}</div>
+                <div className="text-sm text-muted-foreground">{detail}</div>
             </div>
             <div className="shrink-0">{children}</div>
         </div>
