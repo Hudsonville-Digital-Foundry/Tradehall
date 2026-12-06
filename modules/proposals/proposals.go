@@ -15,6 +15,7 @@ import (
 	"tradehall/core"
 	"tradehall/core/catalog"
 	"tradehall/core/dashboard"
+	"tradehall/core/fields"
 	"tradehall/core/signals"
 	"tradehall/core/tools"
 )
@@ -116,6 +117,14 @@ func (*Proposals) Events() []catalog.Kind {
 
 func (*Proposals) Dashboard() []dashboard.Source {
 	return []dashboard.Source{{Order: 21, Permission: viewProposals, Load: loadDashboard}}
+}
+
+func (*Proposals) CustomFields() []fields.Entity {
+	return []fields.Entity{{
+		Key: "proposal", Label: "Proposals", Module: "proposals", Table: "proposals",
+		ViewPermission: viewProposals, EditPermission: manageProposals, Portal: true,
+		Find: fields.FindModel(func(proposal Proposal) *int64 { return &proposal.ClientID }),
+	}}
 }
 
 func (*Proposals) Tools() []tools.Tool {

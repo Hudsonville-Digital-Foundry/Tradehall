@@ -1,12 +1,20 @@
 import { Link } from '@inertiajs/react';
 
+import Markdown from '@/components/Markdown';
 import { Badge, PageHeader, Panel } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 
 import ActionList from './ActionList';
-import { type AgentAction, type AgentRun, type TranscriptBlock, runTone } from './types';
+import { type AgentAction, type AgentRun, type RunStep, runTone } from './types';
 
-export default function AgentRunPage({ run, actions }: { run: AgentRun; actions: AgentAction[] }) {
+interface Props {
+    run: AgentRun;
+    output_html: string | null;
+    steps: RunStep[];
+    actions: AgentAction[];
+}
+
+export default function AgentRunPage({ run, output_html, steps, actions }: Props) {
     return (
         <AppLayout title={`Run #${run.id}`}>
             <PageHeader
@@ -30,9 +38,9 @@ export default function AgentRunPage({ run, actions }: { run: AgentRun; actions:
                         <p className="text-sm text-destructive">{run.error}</p>
                     </Panel>
                 )}
-                {run.output && (
+                {output_html && (
                     <Panel title="Summary">
-                        <p className="text-sm whitespace-pre-wrap text-foreground">{run.output}</p>
+                        <Markdown html={output_html} />
                     </Panel>
                 )}
                 {actions.length > 0 && (
@@ -45,48 +53,48 @@ export default function AgentRunPage({ run, actions }: { run: AgentRun; actions:
                 </Panel>
                 <Panel title="What it did">
                     <ol className="space-y-3">
-                        {run.transcript
-                            .slice(1)
-                            .flatMap((message, index) =>
-                                blocks(message.content).map((block, position) => (
-                                    <Step key={`${index}-${position}`} block={block} />
-                                )),
-                            )}
+                        {steps.map((step, index) => (
+                            <Step key={index} step={step} />
+                        ))}
                     </ol>
-                    {run.transcript.length <= 1 && <p className="text-sm text-muted-foreground">Nothing yet.</p>}
+                    {steps.length === 0 && (
+                        <p className="text-sm text-muted-foreground">
+                            {run.transcript.length > 1 ? 'Nothing besides the summary above.' : 'Nothing yet.'}
+                        </p>
+                    )}
                 </Panel>
             </div>
         </AppLayout>
     );
 }
 
-function blocks(content: string | TranscriptBlock[]): TranscriptBlock[] {
-    return typeof content === 'string' ? [{ type: 'text', text: content }] : content;
-}
-
-function Step({ block }: { block: TranscriptBlock }) {
-    if (block.type === 'text' && block.text) {
-        return <li className="text-sm whitespace-pre-wrap text-foreground">{block.text}</li>;
+function Step({ step }: { step: RunStep }) {
+    if (step.type === 'text' && step.html) {
+        return (
+            <li>
+                <Markdown html={step.html} />
+            </li>
+        );
     }
 
-    if (block.type === 'tool_use') {
+    if (step.type === 'tool_use') {
         return (
-            <li className="text-sm">
-                <div className="font-medium text-foreground">Used {block.name}</div>
+            <li className="min-w-0 text-sm">
+                <div className="font-medium break-words text-foreground">Used {step.name}</div>
                 <pre className="mt-1 overflow-x-auto rounded bg-muted p-2 text-xs whitespace-pre-wrap text-muted-foreground">
-                    {JSON.stringify(block.input, null, 2)}
+                    {JSON.stringify(step.input, null, 2)}
                 </pre>
             </li>
         );
     }
 
-    if (block.type === 'tool_result') {
-        const text = typeof block.content === 'string' ? block.content : JSON.stringify(block.content);
+    if (step.type === 'tool_result') {
+        const text = typeof step.content === 'string' ? step.content : JSON.stringify(step.content);
 
         return (
-            <li className={`text-xs ${block.is_error ? 'text-destructive' : 'text-muted-foreground'}`}>
+            <li className={`min-w-0 text-xs ${step.is_error ? 'text-destructive' : 'text-muted-foreground'}`}>
                 <details>
-                    <summary className="cursor-pointer">{block.is_error ? 'Tool error' : 'Tool result'}</summary>
+                    <summary className="cursor-pointer">{step.is_error ? 'Tool error' : 'Tool result'}</summary>
                     <pre className="mt-1 overflow-x-auto rounded bg-muted p-2 whitespace-pre-wrap">{text}</pre>
                 </details>
             </li>

@@ -1,5 +1,6 @@
 import { Link } from '@inertiajs/react';
 
+import { CustomFieldFilters, type CustomFieldList, listColumns } from '@/components/CustomFields';
 import { ButtonLink, Cell, PageHeader, Panel, Table } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDate } from '@/lib/format';
@@ -7,15 +8,29 @@ import { formatDate } from '@/lib/format';
 import { ProjectBadge } from './Badges';
 import type { Project } from './types';
 
-export default function ProjectsIndex({ projects, can_manage }: { projects: Project[]; can_manage: boolean }) {
+export default function ProjectsIndex({
+    projects,
+    can_manage,
+    custom_fields,
+}: {
+    projects: Project[];
+    can_manage: boolean;
+    custom_fields: CustomFieldList;
+}) {
+    const columns = listColumns(custom_fields);
     return (
         <AppLayout title="Projects">
             <PageHeader
                 title="Projects"
                 actions={can_manage && <ButtonLink href="/projects/create">New project</ButtonLink>}
             />
+            <CustomFieldFilters list={custom_fields} />
             <Panel>
-                <Table headers={['Project', 'Client', 'Due', 'Status']} hideOnPhones={[3]} empty="No projects yet.">
+                <Table
+                    headers={['Project', 'Client', 'Due', 'Status', ...columns.headers]}
+                    hideOnPhones={[3]}
+                    empty="No projects yet."
+                >
                     {projects.map((project) => (
                         <tr key={project.id}>
                             <Cell>
@@ -31,6 +46,7 @@ export default function ProjectsIndex({ projects, can_manage }: { projects: Proj
                             <Cell>
                                 <ProjectBadge project={project} />
                             </Cell>
+                            {columns.cells(project.id)}
                         </tr>
                     ))}
                 </Table>

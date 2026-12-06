@@ -1,5 +1,6 @@
 import { Link } from '@inertiajs/react';
 
+import { CustomFieldFilters, type CustomFieldList, listColumns } from '@/components/CustomFields';
 import { ButtonLink, Cell, PageHeader, Panel, Table } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDateTime } from '@/lib/format';
@@ -11,11 +12,14 @@ export default function TicketsIndex({
     tickets,
     status,
     inbound_email,
+    custom_fields,
 }: {
     tickets: Ticket[];
     status: Status;
     inbound_email: boolean;
+    custom_fields: CustomFieldList;
 }) {
+    const columns = listColumns(custom_fields);
     return (
         <AppLayout title="Tickets">
             <PageHeader
@@ -39,9 +43,10 @@ export default function TicketsIndex({
                     </Link>
                 ))}
             </nav>
+            <CustomFieldFilters list={custom_fields} />
             <Panel>
                 <Table
-                    headers={['Subject', 'Client', 'Priority', 'Updated']}
+                    headers={['Subject', 'Client', 'Priority', 'Updated', ...columns.headers]}
                     hideOnPhones={[4]}
                     empty="No tickets here."
                 >
@@ -60,6 +65,7 @@ export default function TicketsIndex({
                                 <PriorityBadge priority={ticket.priority} />
                             </Cell>
                             <Cell className="text-muted-foreground">{formatDateTime(ticket.updated_at)}</Cell>
+                            {columns.cells(ticket.id)}
                         </tr>
                     ))}
                 </Table>

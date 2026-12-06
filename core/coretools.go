@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/model"
 
 	"tradehall/core/activity"
+	"tradehall/core/fields"
 	"tradehall/core/models"
 	"tradehall/core/tools"
 )
@@ -17,12 +18,18 @@ func coreTools() []tools.Tool {
 	return []tools.Tool{
 		{
 			Name: "clients_search", Module: "core", Title: "Search clients",
-			Description: "Find clients by part of their name, email, or phone. Returns up to 25 matches with their " +
-				"IDs. Leave the query out to list clients alphabetically.",
+			Description: "Find clients by part of their name, email, or phone, or by custom field. Returns up to 25 " +
+				"matches with their IDs and custom fields. Leave the query out to list clients alphabetically.",
 			Schema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
 					"query": map[string]any{"type": "string", "description": "Part of a name, email address, or phone number."},
+					"custom_fields": map[string]any{
+						"type": "object",
+						"description": "Field keys to the value to match, such as {\"lead_stage\": \"Qualified\"}. Text " +
+							"matches part of the value; select, multi_select, user, and checkbox match exactly.",
+						"additionalProperties": map[string]any{"type": "string"},
+					},
 					"limit": map[string]any{"type": "integer", "minimum": 1, "maximum": 100},
 				},
 			},
@@ -32,11 +39,12 @@ func coreTools() []tools.Tool {
 		},
 		{
 			Name: "clients_get", Module: "core", Title: "Get a client",
-			Description: "A client's details, their portal contacts, and their 20 most recent activities from every module.",
-			Schema:      tools.ClientIDSchema(),
-			Permission:  "clients.view",
-			Effect:      tools.Read,
-			Run:         getClient,
+			Description: "A client's details and custom fields, their portal contacts, and their 20 most recent " +
+				"activities from every module.",
+			Schema:     tools.ClientIDSchema(),
+			Permission: "clients.view",
+			Effect:     tools.Read,
+			Run:        getClient,
 		},
 		{
 			Name: "clients_create", Module: "core", Title: "Add a client",
@@ -48,6 +56,10 @@ func coreTools() []tools.Tool {
 					"email": map[string]any{"type": "string"},
 					"phone": map[string]any{"type": "string"},
 					"notes": map[string]any{"type": "string"},
+					"custom_fields": map[string]any{
+						"type":        "object",
+						"description": "Custom field keys to values. custom_fields_list names the fields and their types.",
+					},
 				},
 				"required": []string{"name"},
 			},
@@ -59,8 +71,9 @@ func coreTools() []tools.Tool {
 }
 
 type clientSearch struct {
-	Query string `json:"query"`
-	Limit int    `json:"limit"`
+	Query        string            `json:"query"`
+	CustomFields map[string]string `json:"custom_fields"`
+	Limit        int               `json:"limit"`
 }
 
 func searchClients(ctx context.Context, call tools.Invocation) (any, error) {
@@ -74,7 +87,11 @@ func searchClients(ctx context.Context, call tools.Invocation) (any, error) {
 		limit = 25
 	}
 
-	query := model.Query[models.Client]().OrderBy("name").Limit(min(limit, 100))
+	query, err := fields.Apply(ctx, model.Query[models.Client](), "client", fields.List{Filters: input.CustomFields})
+	if err != nil {
+		return nil, err
+	}
+	query = query.OrderBy("name").Limit(min(limit, 100))
 	if term := strings.TrimSpace(input.Query); term != "" {
 		pattern := "%" + term + "%"
 		query = query.WhereGroup(func(q *model.Builder[models.Client]) *model.Builder[models.Client] {
@@ -87,7 +104,23 @@ func searchClients(ctx context.Context, call tools.Invocation) (any, error) {
 		return nil, err
 	}
 
-	return map[string]any{"clients": clients}, nil
+	ids := []int64{}
+	for _, client := range clients {
+		ids = append(ids, client.ID)
+	}
+	values, err := fields.Load(ctx, "client", ids...)
+	if err != nil {
+		return nil, err
+	}
+	found := []map[string]any{}
+	for _, client := range clients {
+		found = append(found, map[string]any{
+			"id": client.ID, "name": client.Name, "email": client.Email, "phone": client.Phone,
+			"custom_fields": values[client.ID],
+		})
+	}
+
+	return map[string]any{"clients": found}, nil
 }
 
 // ClientID is the input of a tool that takes only a client's ID.
@@ -118,15 +151,22 @@ func getClient(ctx context.Context, call tools.Invocation) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	values, err := fields.Load(ctx, "client", client.ID)
+	if err != nil {
+		return nil, err
+	}
 
-	return map[string]any{"client": client, "contacts": contacts, "recent_activity": activities}, nil
+	return map[string]any{
+		"client": client, "custom_fields": values[client.ID], "contacts": contacts, "recent_activity": activities,
+	}, nil
 }
 
 type newClient struct {
-	Name  string  `json:"name"`
-	Email *string `json:"email"`
-	Phone *string `json:"phone"`
-	Notes *string `json:"notes"`
+	Name         string         `json:"name"`
+	Email        *string        `json:"email"`
+	Phone        *string        `json:"phone"`
+	Notes        *string        `json:"notes"`
+	CustomFields map[string]any `json:"custom_fields"`
 }
 
 func addClient(ctx context.Context, call tools.Invocation) (any, error) {
@@ -139,10 +179,18 @@ func addClient(ctx context.Context, call tools.Invocation) (any, error) {
 		return nil, tools.InvalidInput("A client needs a name.")
 	}
 
+	values, invalid, err := fields.Validate(ctx, "client", input.CustomFields, true)
+	if err != nil {
+		return nil, err
+	}
+	if len(invalid) > 0 {
+		return nil, tools.InvalidInput(problems(invalid))
+	}
+
 	client := models.Client{Name: strings.TrimSpace(input.Name), Email: input.Email, Phone: input.Phone, Notes: input.Notes}
-	if err := CreateClient(ctx, &client); err != nil {
+	if err := CreateClient(ctx, &client, values); err != nil {
 		return nil, err
 	}
 
-	return map[string]any{"client": client}, nil
+	return map[string]any{"client": client, "custom_fields": values}, nil
 }

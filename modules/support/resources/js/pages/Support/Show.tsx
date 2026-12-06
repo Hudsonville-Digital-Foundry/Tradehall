@@ -1,5 +1,6 @@
 import { Form, Link } from '@inertiajs/react';
 
+import { type CustomFieldPanel, CustomFieldsPanel } from '@/components/CustomFields';
 import { Button, Field, PageHeader, Panel, inputClass } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { titleCase } from '@/lib/format';
@@ -10,6 +11,7 @@ import Thread, { AttachmentsField } from './Thread';
 import { type Reply, type Ticket, priorities, statusLabels } from './types';
 
 interface Props {
+    custom_fields: CustomFieldPanel;
     ticket: Ticket;
     client: Client;
     replies: Reply[];
@@ -17,7 +19,7 @@ interface Props {
     can_manage: boolean;
 }
 
-export default function TicketsShow({ ticket, client, replies, staff, can_manage }: Props) {
+export default function TicketsShow({ custom_fields, ticket, client, replies, staff, can_manage }: Props) {
     return (
         <AppLayout title={ticket.subject}>
             <PageHeader
@@ -66,51 +68,63 @@ export default function TicketsShow({ ticket, client, replies, staff, can_manage
                         </Panel>
                     )}
                 </div>
-                {can_manage && (
-                    <Panel title="Details">
-                        <Form action={`/tickets/${ticket.id}`} method="patch" className="space-y-3">
-                            {({ errors, processing }) => (
-                                <>
-                                    <Field label="Status" error={errors.status}>
-                                        <select name="status" defaultValue={ticket.status} className={inputClass}>
-                                            {Object.entries(statusLabels).map(([value, label]) => (
-                                                <option key={value} value={value}>
-                                                    {label}
-                                                </option>
-                                            ))}
-                                        </select>
-                                    </Field>
-                                    <Field label="Priority" error={errors.priority}>
-                                        <select name="priority" defaultValue={ticket.priority} className={inputClass}>
-                                            {priorities.map((priority) => (
-                                                <option key={priority} value={priority}>
-                                                    {titleCase(priority)}
-                                                </option>
-                                            ))}
-                                        </select>
-                                    </Field>
-                                    <Field label="Assignee" error={errors.assignee_id}>
-                                        <select
-                                            name="assignee_id"
-                                            defaultValue={ticket.assignee_id ?? ''}
-                                            className={inputClass}
+                <div className="space-y-6">
+                    {can_manage && (
+                        <Panel title="Details">
+                            <Form action={`/tickets/${ticket.id}`} method="patch" className="space-y-3">
+                                {({ errors, processing }) => (
+                                    <>
+                                        <Field label="Status" error={errors.status}>
+                                            <select name="status" defaultValue={ticket.status} className={inputClass}>
+                                                {Object.entries(statusLabels).map(([value, label]) => (
+                                                    <option key={value} value={value}>
+                                                        {label}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                        </Field>
+                                        <Field label="Priority" error={errors.priority}>
+                                            <select
+                                                name="priority"
+                                                defaultValue={ticket.priority}
+                                                className={inputClass}
+                                            >
+                                                {priorities.map((priority) => (
+                                                    <option key={priority} value={priority}>
+                                                        {titleCase(priority)}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                        </Field>
+                                        <Field label="Assignee" error={errors.assignee_id}>
+                                            <select
+                                                name="assignee_id"
+                                                defaultValue={ticket.assignee_id ?? ''}
+                                                className={inputClass}
+                                            >
+                                                <option value="">Unassigned</option>
+                                                {staff.map((member) => (
+                                                    <option key={member.id} value={member.id}>
+                                                        {member.name}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                        </Field>
+                                        <Button
+                                            type="submit"
+                                            variant="outline"
+                                            disabled={processing}
+                                            className="w-full"
                                         >
-                                            <option value="">Unassigned</option>
-                                            {staff.map((member) => (
-                                                <option key={member.id} value={member.id}>
-                                                    {member.name}
-                                                </option>
-                                            ))}
-                                        </select>
-                                    </Field>
-                                    <Button type="submit" variant="outline" disabled={processing} className="w-full">
-                                        Save
-                                    </Button>
-                                </>
-                            )}
-                        </Form>
-                    </Panel>
-                )}
+                                            Save
+                                        </Button>
+                                    </>
+                                )}
+                            </Form>
+                        </Panel>
+                    )}
+                    <CustomFieldsPanel panel={custom_fields} />
+                </div>
             </div>
         </AppLayout>
     );

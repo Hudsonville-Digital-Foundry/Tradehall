@@ -1,5 +1,6 @@
 import { Link, router } from '@inertiajs/react';
 
+import { type CustomFieldPanel, CustomFieldsPanel } from '@/components/CustomFields';
 import { Button, PageHeader, Panel } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDate } from '@/lib/format';
@@ -11,6 +12,7 @@ import QuoteBadge from './QuoteBadge';
 import type { Quote } from './types';
 
 interface Props {
+    custom_fields: CustomFieldPanel;
     quote: Quote;
     client: Client;
     lines: InvoiceLine[];
@@ -21,7 +23,7 @@ interface Props {
 const linkClass =
     'rounded-md border border-input bg-card px-3 py-2 text-sm font-medium text-foreground hover:bg-accent';
 
-export default function QuotesShow({ quote, client, lines, can_manage, today }: Props) {
+export default function QuotesShow({ custom_fields, quote, client, lines, can_manage, today }: Props) {
     return (
         <AppLayout title={quote.number}>
             <PageHeader
@@ -52,6 +54,7 @@ export default function QuotesShow({ quote, client, lines, can_manage, today }: 
                     </>
                 }
             />
+            <CustomFieldsPanel panel={custom_fields} className="mb-6" />
             <Panel title="Line items" actions={<QuoteBadge quote={quote} today={today} />}>
                 <LinesTable invoice={quote} lines={lines} />
                 {quote.notes && <p className="mt-4 text-sm whitespace-pre-line text-muted-foreground">{quote.notes}</p>}

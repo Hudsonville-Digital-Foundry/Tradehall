@@ -17,6 +17,7 @@ import (
 
 	"tradehall/core"
 	"tradehall/core/dashboard"
+	"tradehall/core/fields"
 	"tradehall/core/tools"
 )
 
@@ -233,4 +234,19 @@ func addInvoiceVoiding(ctx context.Context) error {
 		table.Timestamp("voided_at").Nullable()
 		table.String("void_reason").Nullable()
 	})
+}
+
+func (*Invoicing) CustomFields() []fields.Entity {
+	return []fields.Entity{
+		{
+			Key: "invoice", Label: "Invoices", Module: "invoicing", Table: "invoices",
+			ViewPermission: viewInvoices, EditPermission: manageInvoices, Portal: true,
+			Find: fields.FindModel(func(invoice Invoice) *int64 { return &invoice.ClientID }),
+		},
+		{
+			Key: "quote", Label: "Quotes", Module: "invoicing", Table: "quotes",
+			ViewPermission: viewInvoices, EditPermission: manageInvoices, Portal: true,
+			Find: fields.FindModel(func(quote Quote) *int64 { return &quote.ClientID }),
+		},
+	}
 }

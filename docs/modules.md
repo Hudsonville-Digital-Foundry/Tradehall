@@ -143,6 +143,29 @@ The event catalog (`tradehall/core/catalog`) is how anything outside a module le
 
 `modules/invoicing/catalog.go` is the example.
 
+## Custom fields
+
+The owner adds custom fields to record types in Settings > Custom fields ([Custom fields](custom-fields.md)). Core stores the definitions and values, so a module adds no columns. To let the owner add fields to a module's records, return `fields.Entity`s from `CustomFields()` (from `tradehall/core/fields`):
+
+```go
+func (*Support) CustomFields() []fields.Entity {
+	return []fields.Entity{{
+		Key: "ticket", Label: "Tickets", Module: "support", Table: "tickets",
+		ViewPermission: viewTickets, EditPermission: manageTickets, Portal: true,
+		Find: fields.FindModel(func(ticket Ticket) *int64 { return &ticket.ClientID }),
+	}}
+}
+```
+
+Make `Key` the record's name in your catalog payloads (`{"ticket": ticket}`), so automations see its `custom_fields`. Then:
+
+- **Record page.** Pass `fields.PanelFor(r, user, "ticket", ticket.ID)` as the `custom_fields` prop and render `<CustomFieldsPanel panel={custom_fields} />` from `@/components/CustomFields`. It saves through core's `PUT /custom-fields/{entity}/{record}`, which checks `EditPermission` and fires `core.custom_fields_changed`.
+- **List.** Read `fields.ListFrom(r.URL.Query())`, narrow the query with `fields.Apply` before your own `OrderBy`, and pass `fields.ListPageFor` as `custom_fields`. Render `<CustomFieldFilters list={custom_fields} />` above the table and spread `listColumns(custom_fields)` into its headers and rows.
+- **Portal page.** Pass `fields.PortalPanelFor(r, "ticket", ticket.ID)` and render `<PortalCustomFields panel={custom_fields} />`. It holds only the fields marked for clients.
+- **Deleting a record.** Call `fields.Forget(ctx, "ticket", id)`.
+
+The `custom_fields_*` tools already cover every registered record type, so a module writes no field tools of its own.
+
 ## Signals for agents
 
 A signal is a moment agents can act on, such as `support.ticket_opened`. List the ones a module sends in `Signals()` so the agent form offers them, and send them with `signals.Send(ctx, key, clientID, summary, data)`, usually from a listener of the module's own event. The summary becomes the agent's task, so write it in plain language with the client's own words, and put record IDs in `data`. Don't signal for actions staff or agents took, or an agent can trigger itself.

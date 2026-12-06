@@ -16,7 +16,11 @@ import (
 	"tradehall/handlers/brandingfavicons"
 	"tradehall/handlers/brandinglogos"
 	"tradehall/handlers/brandingthemes"
+	"tradehall/handlers/clientexports"
 	"tradehall/handlers/clients"
+	"tradehall/handlers/customfieldorders"
+	"tradehall/handlers/customfields"
+	"tradehall/handlers/customfieldvalues"
 	"tradehall/handlers/dashboard"
 	"tradehall/handlers/email"
 	"tradehall/handlers/emailtests"
@@ -77,8 +81,11 @@ func Web(route *routing.Router, cfg *config.Config) {
 
 		route.Get("/clients", clients.Index)
 		route.Get("/clients/create", clients.Create)
+		route.Get("/clients/export", clientexports.Show)
 		route.Post("/clients", clients.Store)
 		route.Get("/clients/{client}", clients.Show).Name("clients.show")
+
+		route.Put("/custom-fields/{entity}/{record}", customfieldvalues.Update)
 
 		route.Get("/settings", settings.Index)
 		route.Get("/settings/profile", profile.Edit)
@@ -121,9 +128,16 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/settings/branding/code", brandingcode.Edit)
 		route.Put("/settings/branding/code", brandingcode.Update)
 
+		route.Get("/settings/custom-fields", customfields.Index)
+		route.Post("/settings/custom-fields", customfields.Store)
+		route.Put("/settings/custom-fields/order", customfieldorders.Update)
+		route.Put("/settings/custom-fields/{field}", customfields.Update)
+		route.Delete("/settings/custom-fields/{field}", customfields.Destroy)
+
 		route.Get("/settings/email", email.Edit)
 		route.Put("/settings/email", email.Update)
 		route.Post("/settings/email/test", emailtests.Store)
+
 		route.Get("/settings/storage", storage.Edit)
 		route.Put("/settings/storage", storage.Update)
 		route.Post("/settings/storage/test", storagetests.Store)

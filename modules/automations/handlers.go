@@ -3,6 +3,7 @@ package automations
 import (
 	"context"
 	"fmt"
+	"html/template"
 	"net/http"
 	"strings"
 
@@ -17,6 +18,7 @@ import (
 	"tradehall/core"
 	"tradehall/core/access"
 	"tradehall/core/catalog"
+	"tradehall/core/markdown"
 	"tradehall/core/models"
 	"tradehall/modules/agents"
 )
@@ -540,7 +542,9 @@ func showDraft(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 		if err == nil {
-			summary := map[string]any{"id": run.ID, "status": run.Status, "output": run.Output, "error": run.Error}
+			summary := map[string]any{
+				"id": run.ID, "status": run.Status, "output": run.Output, "output_html": run.OutputHTML(), "error": run.Error,
+			}
 			agentRun = &summary
 		}
 	}
@@ -566,8 +570,18 @@ func showDraft(r *web.Request) *web.Response {
 		"trigger_label": label,
 		"live":          live,
 		"agent_run":     agentRun,
+		"summary_html":  summaryHTML(draft),
 		"ai":            agents.Configured(r),
 	})
+}
+
+func summaryHTML(draft Draft) *template.HTML {
+	if draft.Summary == nil {
+		return nil
+	}
+	html := markdown.HTML(*draft.Summary)
+
+	return &html
 }
 
 type Decision struct {
@@ -654,7 +668,7 @@ func exampleEvent(ctx context.Context, key string) (Event, error) {
 	if !ok {
 		kind = catalog.Kind{Key: key}
 	}
-	payload, err := payloadOf(ctx, key, nil, kind.Example, date.Now(ctx))
+	payload, err := payloadOf(ctx, key, nil, kind.Example, date.Now(ctx), false)
 
 	return Event{Key: key, Payload: db.NewJSON(payload)}, err
 }

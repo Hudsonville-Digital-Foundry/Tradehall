@@ -1,12 +1,13 @@
 import { Link, router, useForm, usePage } from '@inertiajs/react';
 import { useState, type FormEvent } from 'react';
 
+import { type CustomFieldPanel, PortalCustomFields } from '@/components/CustomFields';
 import { Button, Field, PageHeader, Panel, inputClass } from '@/components/ui';
+import Markdown from '@/components/Markdown';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDate, formatDateTime, formatMoney } from '@/lib/format';
 import type { SharedProps } from '@/types';
 
-import Document from '../../../../../../contracts/resources/js/pages/Contracts/Document';
 import SignatureFields from '../../../../../../contracts/resources/js/pages/Contracts/SignatureFields';
 import type { Contract } from '../../../../../../contracts/resources/js/pages/Contracts/types';
 import PricingTable from '../PricingTable';
@@ -14,6 +15,7 @@ import StatusBadge from '../StatusBadge';
 import type { Proposal, ProposalLine } from '../types';
 
 interface Props {
+    custom_fields: CustomFieldPanel;
     proposal: Proposal;
     lines: ProposalLine[];
     body_html: string;
@@ -44,10 +46,11 @@ export default function PortalProposal(props: Props) {
                 description={`${proposal.number} from ${brand.name} · Valid until ${formatDate(proposal.expires_on)}`}
                 actions={<StatusBadge proposal={proposal} today={today} />}
             />
+            <PortalCustomFields panel={props.custom_fields} className="mb-6" />
             <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
                 <div className="min-w-0 space-y-6">
                     <Panel>
-                        <Document html={body_html} />
+                        <Markdown html={body_html} />
                     </Panel>
                     {lines.length > 0 && (
                         <Panel
@@ -77,7 +80,7 @@ export default function PortalProposal(props: Props) {
                             }
                         >
                             <div className="lg:max-h-96 lg:overflow-y-auto lg:pr-2">
-                                <Document html={contract_html} />
+                                <Markdown html={contract_html} />
                             </div>
                         </Panel>
                     )}

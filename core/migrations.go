@@ -12,6 +12,7 @@ var migrations = []db.Migration{
 	{Name: "2026_12_03_000000_create_activities_table", Run: createActivitiesTable},
 	{Name: "2026_12_03_100000_create_settings_table", Run: createSettingsTable},
 	{Name: "2026_12_06_000000_add_two_factor_columns", Run: addTwoFactorColumns},
+	{Name: "2026_12_06_600000_create_custom_fields_tables", Run: createCustomFieldsTables},
 	{Name: "2026_12_06_900000_create_pins_table", Run: createPinsTable},
 }
 
@@ -127,5 +128,38 @@ func createPinsTable(ctx context.Context) error {
 		table.Timestamps()
 
 		table.Unique("user_id", "href")
+	})
+}
+
+func createCustomFieldsTables(ctx context.Context) error {
+	err := schema.Create(ctx, "custom_fields", func(table *schema.Blueprint) {
+		table.ID()
+		table.String("entity")
+		table.String("key")
+		table.String("label")
+		table.String("type")
+		table.JSONB("options").Nullable()
+		table.Text("help").Nullable()
+		table.Boolean("required").Default(false)
+		table.Boolean("show_in_list").Default(false)
+		table.Boolean("visible_to_client").Default(false)
+		table.Integer("position").Default(0)
+		table.Timestamps()
+
+		table.Unique("entity", "key")
+	})
+	if err != nil {
+		return err
+	}
+
+	return schema.Create(ctx, "custom_field_values", func(table *schema.Blueprint) {
+		table.ID()
+		table.ForeignID("field_id").References("custom_fields").CascadeOnDelete()
+		table.BigInteger("record_id")
+		table.JSONB("value")
+		table.Timestamps()
+
+		table.Unique("field_id", "record_id")
+		table.Index("record_id")
 	})
 }
