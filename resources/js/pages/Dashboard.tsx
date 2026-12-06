@@ -44,14 +44,28 @@ interface Props {
     activity: RecentActivity[];
     update: { version: string; name: string } | null;
     backup_problem: string | null;
+    update_problem: string;
+    can_install: boolean;
 }
 
-export default function Dashboard({ widgets, clients, activity, update, backup_problem }: Props) {
+export default function Dashboard({
+    widgets,
+    clients,
+    activity,
+    update,
+    backup_problem,
+    update_problem,
+    can_install,
+}: Props) {
     const { auth } = usePage<SharedProps>().props;
     const stats = widgets.filter((widget): widget is Stat => widget.kind === 'stat');
     const lists = widgets.filter((widget): widget is List => widget.kind === 'list');
     const firstName = auth.user?.name.split(' ')[0] ?? '';
-    const today = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+    const today = new Date().toLocaleDateString('en-US', {
+        weekday: 'long',
+        month: 'long',
+        day: 'numeric',
+    });
 
     return (
         <AppLayout title="Dashboard">
@@ -69,11 +83,20 @@ export default function Dashboard({ widgets, clients, activity, update, backup_p
                 </div>
             )}
 
+            {update_problem && (
+                <div className="mb-6 flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-foreground">
+                    <span>{update_problem}.</span>
+                    <Link href="/settings/updates" className="font-medium underline">
+                        See what happened
+                    </Link>
+                </div>
+            )}
+
             {update && (
                 <div className="mb-6 flex flex-wrap items-center justify-between gap-2 rounded-md border border-info/30 bg-info/10 px-4 py-3 text-sm text-foreground">
                     <span>Tradehall {update.version} is available.</span>
                     <Link href="/settings/updates" className="font-medium underline">
-                        See what's new and how to update
+                        {can_install ? "See what's new and update" : "See what's new and how to update"}
                     </Link>
                 </div>
             )}

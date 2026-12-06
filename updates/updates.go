@@ -1,8 +1,9 @@
 // Package updates knows which version of Tradehall is running, and whether a newer release is out.
 //
 // The updates:check command reads the release list from GitHub at most once a day and stores what
-// it found under the updates.status setting. Nothing is downloaded or installed: the settings page
-// and dashboard tell owners a release exists and how to update their kind of install.
+// it found under the updates.status setting. The settings page and dashboard tell owners a release
+// exists. Installs made by deploy/install.sh, and hosting platforms with a deploy hook, can then
+// install it with one click or automatically (updater.go); others show the steps to update.
 package updates
 
 import (
@@ -55,6 +56,14 @@ type Config struct {
 	// Install is compose, kubernetes, hosted (a platform such as Render or Fly.io), or other.
 	// Left empty, Tradehall works it out.
 	Install string
+	// UpdaterDir is the folder shared with the host's updater (TRADEHALL_UPDATER_DIR), which
+	// deploy/compose.yml mounts. See updater.go.
+	UpdaterDir string
+	// DeployHook is a hosting platform's deploy hook URL (TRADEHALL_DEPLOY_HOOK), called with
+	// DeployHookMethod and DeployHookToken as a bearer token when it needs one.
+	DeployHook       string
+	DeployHookMethod string
+	DeployHookToken  string
 }
 
 // Updates is the package that schedules release checks and holds their settings.
@@ -76,6 +85,11 @@ func (u *Updates) Register(app *laravel.Registrar) error {
 		Channel:    env.String("TRADEHALL_UPDATE_CHANNEL", "stable"),
 		Token:      env.String("TRADEHALL_UPDATE_TOKEN", ""),
 		Install:    env.String("TRADEHALL_INSTALL", ""),
+		UpdaterDir: env.String("TRADEHALL_UPDATER_DIR", ""),
+
+		DeployHook:       env.String("TRADEHALL_DEPLOY_HOOK", ""),
+		DeployHookMethod: strings.ToUpper(env.String("TRADEHALL_DEPLOY_HOOK_METHOD", "POST")),
+		DeployHookToken:  env.String("TRADEHALL_DEPLOY_HOOK_TOKEN", ""),
 	}
 
 	app.Services(u)
@@ -299,6 +313,23 @@ func (c *checkCommand) Flags(flags *flag.FlagSet) {
 }
 
 func (c *checkCommand) Run(ctx context.Context, out *console.Console) error {
+	if err := c.check(ctx, out); err != nil {
+		return err
+	}
+
+	version, err := AutoUpdateIfDue(ctx)
+	if version != "" {
+		if err != nil {
+			out.Warn(fmt.Sprintf("Couldn't start the automatic update to %s: %s", version, err))
+			return nil
+		}
+		out.Info(fmt.Sprintf("Started the automatic update to Tradehall %s.", version))
+	}
+
+	return err
+}
+
+func (c *checkCommand) check(ctx context.Context, out *console.Console) error {
 	if !Settings(ctx).Check {
 		out.Info("Update checks are turned off (TRADEHALL_UPDATE_CHECK=false).")
 		return nil

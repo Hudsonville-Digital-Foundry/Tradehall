@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"tradehall/handlers/autoupdates"
 	"tradehall/handlers/backups"
 	"tradehall/handlers/backupschedules"
 	"tradehall/handlers/branding"
@@ -45,6 +46,8 @@ import (
 	"tradehall/handlers/twofactorchallenges"
 	"tradehall/handlers/twofactorconfirmations"
 	"tradehall/handlers/updatechecks"
+	"tradehall/handlers/updateprogress"
+	"tradehall/handlers/updateruns"
 	"tradehall/handlers/updates"
 	"tradehall/handlers/userdeactivations"
 	"tradehall/handlers/userinvitations"
@@ -150,6 +153,9 @@ func Web(route *routing.Router, cfg *config.Config) {
 
 		route.Get("/settings/updates", updates.Show).Name("settings.updates")
 		route.Post("/settings/updates/check", updatechecks.Store)
+		route.Post("/settings/updates/run", updateruns.Store)
+		route.Get("/settings/updates/progress", updateprogress.Show)
+		route.Put("/settings/updates/auto", autoupdates.Update)
 	})
 
 	route.Fallback(func(*web.Request) *web.Response {

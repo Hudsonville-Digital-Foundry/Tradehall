@@ -13,7 +13,7 @@ Every push to main still publishes the edge image as `main` and `sha-<short>`.
 
 ## How installs hear about it
 
-`updates:check` runs hourly from the scheduler and asks GitHub at most once a day (`updates/updates.go`). It stores the newest release on the install's channel under the `updates.status` setting. Staff holding `system.updates` see a banner on the dashboard and the release notes under Settings > About and updates, with update steps for how that copy was installed. Nothing is downloaded or installed automatically.
+`updates:check` runs hourly from the scheduler and asks GitHub at most once a day (`updates/updates.go`). It stores the newest release on the install's channel under the `updates.status` setting. Staff holding `system.updates` see a banner on the dashboard and the release notes under Settings > About and updates. Servers set up by `deploy/install.sh`, and hosting platforms with a deploy hook, install it from there with one click or automatically; other installs get update steps for how they were installed. See `updating.md`.
 
 The running version is `updates.Version`; the image workflows pass the commit and the build kind (`release` or `edge`) as build args, which the Dockerfile links into the binary with `-ldflags -X`. A binary built from a git checkout without them still reports its commit from Go's embedded build info. Anything else, including `docker compose up` from a checkout, reports itself as a custom build.
 

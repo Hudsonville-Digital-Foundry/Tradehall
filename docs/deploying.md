@@ -4,12 +4,12 @@ Tradehall is single-tenant: each business runs its own copy with its own Postgre
 
 | Option | Good for | Updates |
 | --- | --- | --- |
-| [One-line install on a server](#one-line-install-on-a-server) | Most people: a small VPS you control | Run the script again |
-| [Render](#render) | No server to look after | Redeploy |
+| [One-line install on a server](#one-line-install-on-a-server) | Most people: a small VPS you control | One click, or automatic (see `updating.md`) |
+| [Render](#render) | No server to look after | One click with a deploy hook, or redeploy |
 | [DigitalOcean App Platform](#digitalocean-app-platform) | Already on DigitalOcean | Redeploy |
 | [Fly.io](#flyio) | Command line people | `fly deploy` |
 | [Railway](#railway) | Fast trials | Redeploy |
-| [Coolify](#coolify) / [Dokploy](#dokploy) | Your own self-hosted PaaS | Redeploy |
+| [Coolify](#coolify) / [Dokploy](#dokploy) | Your own self-hosted PaaS | One click with a deploy hook, or redeploy |
 | [Docker Compose by hand](#docker-compose-by-hand) | Full control | `docker compose pull && docker compose up -d` |
 | Kubernetes | Homelabs and clusters | GitOps (see `docs/releasing.md`) |
 
@@ -41,7 +41,7 @@ On a fresh Ubuntu or Debian server (1 GB of memory is enough), point your domain
 curl -fsSL https://raw.githubusercontent.com/Hudsonville-Digital-Foundry/Tradehall/main/deploy/install.sh | sudo sh
 ```
 
-The script installs Docker if it's missing (it asks first), writes `/opt/tradehall/compose.yml` and `/opt/tradehall/.env` with a generated app key and database password, and starts Postgres, the app, a worker, the scheduler, and Caddy, which gets a certificate for your domain. Leave the domain empty to try it on `http://<server address>:8000` first. Run the script again to update; it keeps `.env` and the data. Settings such as `TRADEHALL_DOMAIN` and `TRADEHALL_VERSION` are listed at the top of `deploy/install.sh`.
+The script installs Docker if it's missing (it asks first), writes `/opt/tradehall/compose.yml` and `/opt/tradehall/.env` with a generated app key and database password, and starts Postgres, the app, a worker, the scheduler, and Caddy, which gets a certificate for your domain. Leave the domain empty to try it on `http://<server address>:8000` first. It also installs `update.sh` and a systemd unit, so owners can install new releases from Settings > About and updates, with a backup first and an automatic rollback if the new version doesn't start (see `updating.md`). Running the script again still updates too; it keeps `.env` and the data. Settings such as `TRADEHALL_DOMAIN` and `TRADEHALL_VERSION` are listed at the top of `deploy/install.sh`.
 
 While the image is private, sign in as you install:
 
@@ -55,7 +55,7 @@ Back up the `postgres` volume (`docker compose exec postgres pg_dump -U tradehal
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Hudsonville-Digital-Foundry/Tradehall)
 
-The button reads `render.yaml`: a starter web service (paid, because free services sleep) running the image with `TRADEHALL_ALL_IN_ONE=true`, and a basic Postgres database. Render generates `APP_KEY` and asks for the optional email, Stripe, and Claude settings (leave them empty to fill in later). Updates: Manual Deploy, then Deploy latest reference, which pulls `:latest` again.
+The button reads `render.yaml`: a starter web service (paid, because free services sleep) running the image with `TRADEHALL_ALL_IN_ONE=true`, and a basic Postgres database. Render generates `APP_KEY` and asks for the optional email, Stripe, and Claude settings (leave them empty to fill in later). Updates: Manual Deploy, then Deploy latest reference, which pulls `:latest` again, or set `TRADEHALL_DEPLOY_HOOK` to the service's deploy hook to update from Tradehall's settings page (see `updating.md`).
 
 ## DigitalOcean App Platform
 

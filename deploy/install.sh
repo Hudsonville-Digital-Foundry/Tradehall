@@ -7,19 +7,23 @@
 #   TRADEHALL_DOMAIN   serve on this domain over HTTPS (its DNS must point here); asked if not set
 #   TRADEHALL_DIR      where the compose file, .env, and nothing else live (default /opt/tradehall)
 #   TRADEHALL_VERSION  image tag: latest (default), a release such as 0.3.1, or main for edge builds
+#   TRADEHALL_IMAGE    image without its tag (default ghcr.io/hudsonville-digital-foundry/tradehall)
 #   TRADEHALL_REF      git ref to download deploy/compose.yml from (default main), or skip to
 #                      use the compose.yml already in TRADEHALL_DIR
 #   GHCR_USER, GHCR_TOKEN  sign in to ghcr.io first, while the image is private
 #   APP_PORT           port for plain HTTP when there's no domain (default 8000)
 #   TRADEHALL_YES=1    don't ask before installing Docker
+#   TRADEHALL_UPDATER=off  don't install the updater (update.sh and its systemd units)
 #
-# Running it again keeps .env and the data, pulls the newest image for TRADEHALL_VERSION, and
-# restarts Tradehall, so it doubles as the update command.
+# It also installs update.sh, which lets owners install new releases from Settings > About and
+# updates (see docs/updating.md). Running this script again keeps .env and the data, pulls the
+# newest image for TRADEHALL_VERSION, restarts Tradehall, and updates update.sh.
 set -eu
 
 dir=${TRADEHALL_DIR:-/opt/tradehall}
 ref=${TRADEHALL_REF:-main}
-compose_url="https://raw.githubusercontent.com/Hudsonville-Digital-Foundry/Tradehall/$ref/deploy/compose.yml"
+raw="https://raw.githubusercontent.com/Hudsonville-Digital-Foundry/Tradehall/$ref"
+compose_url="$raw/deploy/compose.yml"
 
 say() { printf '\033[1m%s\033[0m\n' "$*"; }
 fail() { printf 'Error: %s\n' "$*" >&2; exit 1; }
@@ -61,6 +65,17 @@ else
     mv compose.yml.new compose.yml
 fi
 
+if [ "${TRADEHALL_UPDATER:-on}" != "off" ] && [ "$ref" != "skip" ]; then
+    if curl -fsSL "$raw/deploy/update.sh" -o update.sh.new && sh -n update.sh.new; then
+        chmod 755 update.sh.new
+        mv update.sh.new update.sh
+    else
+        rm -f update.sh.new
+        say "Couldn't download update.sh, so updates from the settings page are off. See docs/updating.md."
+    fi
+fi
+mkdir -p updater
+
 if [ ! -f .env ]; then
     domain=${TRADEHALL_DOMAIN:-}
     if [ -z "$domain" ]; then
@@ -71,6 +86,7 @@ if [ ! -f .env ]; then
     {
         echo "# Written by deploy/install.sh. Tradehall's settings are listed in .env.example in the repository."
         echo "TRADEHALL_VERSION=${TRADEHALL_VERSION:-latest}"
+        [ -z "${TRADEHALL_IMAGE:-}" ] || echo "TRADEHALL_IMAGE=$TRADEHALL_IMAGE"
         echo "APP_ENV=production"
         echo "APP_DEBUG=false"
         echo "APP_KEY=base64:$(random 32)"
@@ -117,6 +133,42 @@ if [ -n "${GHCR_TOKEN:-}" ]; then
     printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "${GHCR_USER:-token}" --password-stdin
 fi
 
+# Tradehall asks for an update by writing updater/request.json; systemd (or cron) runs update.sh.
+if [ "${TRADEHALL_UPDATER:-on}" != "off" ] && [ -x update.sh ]; then
+    if [ -d /run/systemd/system ] && command -v systemctl > /dev/null; then
+        cat > /etc/systemd/system/tradehall-update.service <<EOF
+[Unit]
+Description=Install the Tradehall update asked for in $dir/updater/request.json
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=$dir/update.sh --pending
+TimeoutStartSec=45min
+EOF
+        cat > /etc/systemd/system/tradehall-update.path <<EOF
+[Unit]
+Description=Watch for Tradehall update requests
+
+[Path]
+PathExists=$dir/updater/request.json
+Unit=tradehall-update.service
+
+[Install]
+WantedBy=multi-user.target
+EOF
+        systemctl daemon-reload
+        systemctl enable --now tradehall-update.path > /dev/null
+        ./update.sh --register systemd
+    elif [ -d /etc/cron.d ]; then
+        echo "* * * * * root $dir/update.sh --pending --quiet > /dev/null 2>&1" > /etc/cron.d/tradehall-update
+        ./update.sh --register cron
+    else
+        say "Neither systemd nor cron is here, so updates from the settings page are off. Run $dir/update.sh <version> to update."
+    fi
+fi
+
 say "Starting Tradehall..."
 docker compose pull --ignore-pull-failures
 docker compose up -d --wait
@@ -132,5 +184,5 @@ Next steps:
   2. Set up email in Settings > Email (any SMTP server, such as SendGrid).
   3. Back up the postgres volume and $dir/.env.
 
-To update later, run this script again, or: cd $dir && docker compose pull && docker compose up -d
+To update later, use Settings > About and updates, or run: sudo $dir/update.sh <version>
 EOF

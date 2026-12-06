@@ -35,12 +35,18 @@ func Show(r *web.Request) *web.Response {
 	}
 
 	var update *updates.Release
+	var updateProblem string
+	canInstall := false
 	if canSeeUpdates, err := user.Can(r, access.Updates); err != nil {
 		return web.Fail(err)
 	} else if canSeeUpdates {
 		if update, err = updates.Available(r); err != nil {
 			return web.Fail(err)
 		}
+		if updateProblem, err = updates.Problem(r); err != nil {
+			return web.Fail(err)
+		}
+		canInstall = updates.Method(r) != ""
 	}
 
 	var backupProblem *string
@@ -75,6 +81,8 @@ func Show(r *web.Request) *web.Response {
 		"activity":       activity,
 		"update":         update,
 		"backup_problem": backupProblem,
+		"update_problem": updateProblem,
+		"can_install":    canInstall,
 	})
 }
 

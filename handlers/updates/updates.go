@@ -21,6 +21,19 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	progress, err := updates.CurrentProgress(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	hookRun, err := updates.LastHookRun(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	auto, err := updates.CurrentAutoUpdate(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
 	return inertia.Render("Settings/Updates", inertia.Props{
 		"running":          updates.Current(),
 		"install":          updates.Install(r),
@@ -31,5 +44,10 @@ func Show(r *web.Request) *web.Response {
 		"available":        status.Latest != nil && status.Latest.IsNewer(),
 		"min_upgrade_from": updates.MinUpgradeFrom,
 		"modules":          core.RegistryFrom(r).Manifests(),
+		"method":           updates.Method(r),
+		"updater":          updates.Updater(r),
+		"progress":         progress,
+		"hook_run":         hookRun,
+		"auto":             auto,
 	})
 }
