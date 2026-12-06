@@ -1,5 +1,6 @@
 import { Link, router } from '@inertiajs/react';
 
+import { type CustomFieldPanel, CustomFieldsPanel } from '@/components/CustomFields';
 import { Button, ButtonLink, PageHeader, Panel } from '@/components/ui';
 import Markdown from '@/components/Markdown';
 import AppLayout from '@/layouts/AppLayout';
@@ -12,6 +13,7 @@ import StatusBadge from './StatusBadge';
 import type { Proposal, ProposalLine } from './types';
 
 interface Props {
+    custom_fields: CustomFieldPanel;
     proposal: Proposal;
     lines: ProposalLine[];
     body_html: string;
@@ -20,7 +22,15 @@ interface Props {
     today: string;
 }
 
-export default function ProposalShow({ proposal, lines, body_html, contract, can_manage, today }: Props) {
+export default function ProposalShow({
+    custom_fields,
+    proposal,
+    lines,
+    body_html,
+    contract,
+    can_manage,
+    today,
+}: Props) {
     const remove = () => {
         if (confirm(`Delete draft ${proposal.number}?`)) {
             router.delete(`/proposals/${proposal.id}`);
@@ -68,6 +78,7 @@ export default function ProposalShow({ proposal, lines, body_html, contract, can
                     </>
                 }
             />
+            <CustomFieldsPanel panel={custom_fields} className="mb-6" />
             <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
                 <div className="min-w-0 space-y-6">
                     <Panel>

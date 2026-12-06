@@ -1,5 +1,6 @@
 import { Link, router } from '@inertiajs/react';
 
+import { type CustomFieldPanel, CustomFieldsPanel } from '@/components/CustomFields';
 import { Button, ButtonLink, PageHeader, Panel } from '@/components/ui';
 import Markdown from '@/components/Markdown';
 import AppLayout from '@/layouts/AppLayout';
@@ -10,6 +11,7 @@ import StatusBadge from './StatusBadge';
 import type { Contract } from './types';
 
 interface Props {
+    custom_fields: CustomFieldPanel;
     contract: Contract;
     body_html: string;
     sent_by: string;
@@ -17,7 +19,7 @@ interface Props {
     can_manage: boolean;
 }
 
-export default function ContractShow({ contract, body_html, sent_by, intact, can_manage }: Props) {
+export default function ContractShow({ custom_fields, contract, body_html, sent_by, intact, can_manage }: Props) {
     const remove = () => {
         if (confirm(`Delete draft ${contract.number}?`)) {
             router.delete(`/contracts/${contract.id}`);
@@ -71,6 +73,7 @@ export default function ContractShow({ contract, body_html, sent_by, intact, can
                     </>
                 }
             />
+            <CustomFieldsPanel panel={custom_fields} className="mb-6" />
             <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
                 <Panel>
                     <Markdown html={body_html} />

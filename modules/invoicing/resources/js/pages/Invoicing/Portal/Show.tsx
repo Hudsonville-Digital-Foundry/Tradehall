@@ -1,5 +1,6 @@
 import { router } from '@inertiajs/react';
 
+import { type CustomFieldPanel, PortalCustomFields } from '@/components/CustomFields';
 import { Button, PageHeader, Panel } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDate } from '@/lib/format';
@@ -17,10 +18,12 @@ export default function PortalInvoice({
     invoice,
     lines,
     actions,
+    custom_fields,
 }: {
     invoice: Invoice;
     lines: InvoiceLine[];
     actions: Action[];
+    custom_fields?: CustomFieldPanel;
 }) {
     return (
         <AppLayout title={invoice.number}>
@@ -45,6 +48,7 @@ export default function PortalInvoice({
                     </>
                 }
             />
+            <PortalCustomFields panel={custom_fields} className="mb-6" />
             <Panel title="Line items" actions={<StatusBadge invoice={invoice} />}>
                 <LinesTable invoice={invoice} lines={lines} />
                 {invoice.notes && (

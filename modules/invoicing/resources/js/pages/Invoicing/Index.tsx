@@ -1,5 +1,6 @@
 import { Link } from '@inertiajs/react';
 
+import { CustomFieldFilters, type CustomFieldList, listColumns } from '@/components/CustomFields';
 import { ButtonLink, Cell, PageHeader, Panel, Table } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDate, formatMoney } from '@/lib/format';
@@ -8,6 +9,7 @@ import StatusBadge from './StatusBadge';
 import { type Invoice, isOverdue } from './types';
 
 interface Props {
+    custom_fields: CustomFieldList;
     invoices: Invoice[];
     monthly_revenue: string;
     can_create: boolean;
@@ -22,7 +24,8 @@ function Stat({ label, value }: { label: string; value: string }) {
     );
 }
 
-export default function InvoicesIndex({ invoices, monthly_revenue, can_create }: Props) {
+export default function InvoicesIndex({ custom_fields, invoices, monthly_revenue, can_create }: Props) {
+    const columns = listColumns(custom_fields);
     const open = invoices.filter((invoice) => invoice.status === 'open');
     const outstanding = open.reduce((sum, invoice) => sum + Number(invoice.total), 0);
     const overdue = open.filter(isOverdue);
@@ -38,9 +41,10 @@ export default function InvoicesIndex({ invoices, monthly_revenue, can_create }:
                 <Stat label="Outstanding" value={formatMoney(outstanding)} />
                 <Stat label="Overdue" value={`${overdue.length} invoice${overdue.length === 1 ? '' : 's'}`} />
             </div>
+            <CustomFieldFilters list={custom_fields} />
             <Panel>
                 <Table
-                    headers={['Number', 'Client', 'Issued', 'Due', 'Status', 'Total']}
+                    headers={['Number', 'Client', 'Issued', 'Due', 'Status', 'Total', ...columns.headers]}
                     hideOnPhones={[3, 4]}
                     empty="No invoices yet."
                 >
@@ -61,6 +65,7 @@ export default function InvoicesIndex({ invoices, monthly_revenue, can_create }:
                                 <StatusBadge invoice={invoice} />
                             </Cell>
                             <Cell className="text-right">{formatMoney(invoice.total)}</Cell>
+                            {columns.cells(invoice.id)}
                         </tr>
                     ))}
                 </Table>

@@ -1,6 +1,7 @@
 import { Link, router, useForm, usePage } from '@inertiajs/react';
 import { useState, type FormEvent } from 'react';
 
+import { type CustomFieldPanel, PortalCustomFields } from '@/components/CustomFields';
 import { Button, Field, PageHeader, Panel, inputClass } from '@/components/ui';
 import Markdown from '@/components/Markdown';
 import AppLayout from '@/layouts/AppLayout';
@@ -14,6 +15,7 @@ import StatusBadge from '../StatusBadge';
 import type { Proposal, ProposalLine } from '../types';
 
 interface Props {
+    custom_fields: CustomFieldPanel;
     proposal: Proposal;
     lines: ProposalLine[];
     body_html: string;
@@ -44,6 +46,7 @@ export default function PortalProposal(props: Props) {
                 description={`${proposal.number} from ${brand.name} · Valid until ${formatDate(proposal.expires_on)}`}
                 actions={<StatusBadge proposal={proposal} today={today} />}
             />
+            <PortalCustomFields panel={props.custom_fields} className="mb-6" />
             <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
                 <div className="min-w-0 space-y-6">
                     <Panel>
