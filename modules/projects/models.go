@@ -23,8 +23,12 @@ type Project struct {
 	Description *string       `json:"description"`
 	Status      ProjectStatus `json:"status" db:",default"`
 	DueOn       *date.Date    `json:"due_on"`
-	CreatedAt   time.Time     `json:"created_at"`
-	UpdatedAt   time.Time     `json:"updated_at"`
+	// PortalVisible, PortalTasks, and PortalMilestones say what the client sees in the portal.
+	PortalVisible    bool      `json:"portal_visible" db:",default"`
+	PortalTasks      bool      `json:"portal_tasks" db:",default"`
+	PortalMilestones bool      `json:"portal_milestones" db:",default"`
+	CreatedAt        time.Time `json:"created_at"`
+	UpdatedAt        time.Time `json:"updated_at"`
 
 	Client *models.Client `json:"client,omitzero" model:"belongs_to"`
 }

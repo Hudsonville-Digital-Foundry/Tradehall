@@ -1,0 +1,95 @@
+{
+ "name": "New project request",
+ "summary": "Clients start it from the portal, and submitting it creates the project.",
+ "description": "Tell us about a new project and we'll get back to you with next steps.",
+ "clients_can_start": true,
+ "creates": "project",
+ "questions": [
+  {
+   "key": "project_name",
+   "label": "Project name",
+   "type": "text",
+   "options": [],
+   "rows": null,
+   "help": "A short name we can both use, like \"Second floor Wi-Fi\".",
+   "required": true,
+   "maps_to": "record.name"
+  },
+  {
+   "key": "what_do_you_need",
+   "label": "What do you need?",
+   "type": "long_text",
+   "options": [],
+   "rows": null,
+   "help": "Describe the problem or the goal, who it affects, and anything you've already tried.",
+   "required": true,
+   "maps_to": "record.description"
+  },
+  {
+   "key": "is_there_a_date_it_needs_to_be",
+   "label": "Is there a date it needs to be done by?",
+   "type": "date",
+   "options": [],
+   "rows": null,
+   "help": "",
+   "required": false,
+   "maps_to": "record.due_on"
+  },
+  {
+   "key": "budget",
+   "label": "Budget",
+   "type": "select",
+   "options": [
+    "Under $1,000",
+    "$1,000 to $5,000",
+    "$5,000 to $15,000",
+    "Over $15,000",
+    "Not sure"
+   ],
+   "rows": null,
+   "help": "",
+   "required": false,
+   "maps_to": ""
+  },
+  {
+   "key": "where_is_the_work",
+   "label": "Where is the work?",
+   "type": "text",
+   "options": [],
+   "rows": null,
+   "help": "The site address, or \"remote\".",
+   "required": false,
+   "maps_to": ""
+  },
+  {
+   "key": "best_person_to_contact_about_it",
+   "label": "Best person to contact about it",
+   "type": "text",
+   "options": [],
+   "rows": null,
+   "help": "",
+   "required": false,
+   "maps_to": ""
+  },
+  {
+   "key": "photos_floor_plans_or_documents",
+   "label": "Photos, floor plans, or documents",
+   "type": "file",
+   "options": [],
+   "rows": null,
+   "help": "Anything that helps us understand the space or the problem.",
+   "required": false,
+   "maps_to": ""
+  },
+  {
+   "key": "anything_else_we_should_know",
+   "label": "Anything else we should know?",
+   "type": "long_text",
+   "options": [],
+   "rows": null,
+   "help": "",
+   "required": false,
+   "maps_to": ""
+  }
+ ]
+}

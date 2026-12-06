@@ -36,7 +36,7 @@ func TestTheStaffSidebarIsGroupedAndOrdered(t *testing.T) {
 	if labels[0] != "Dashboard" || labels[len(labels)-1] != "Settings" {
 		t.Errorf("the sidebar reads %v", labels)
 	}
-	if want := "[Dashboard Clients Tickets Projects Chat Proposals Quotes Contracts]"; fmt.Sprint(labels[:8]) != want {
+	if want := "[Dashboard Clients Tickets Projects Forms Chat Proposals Quotes]"; fmt.Sprint(labels[:8]) != want {
 		t.Errorf("the sidebar starts %v, want %v", labels[:8], want)
 	}
 	for _, item := range items {

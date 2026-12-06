@@ -1,0 +1,8 @@
+{{template "mail::layout" .}}
+
+{{define "content"}}
+<h1>{{.Client}} sent their answers</h1>
+<p>{{.Person}} submitted "{{.Title}}".{{if .Created}} It started a new {{.Created}}.{{end}}</p>
+
+{{template "mail::button" (dict "Label" "Read the answers" "URL" .URL)}}
+{{end}}
