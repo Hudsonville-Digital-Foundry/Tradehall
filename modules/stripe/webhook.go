@@ -66,7 +66,9 @@ func handleEvent(ctx context.Context, event Object) error {
 	switch kind := event.String("type"); kind {
 	case "invoice.paid":
 		err = settleStripeInvoice(ctx, object)
-	case "invoice.payment_failed", "invoice.voided", "invoice.marked_uncollectible":
+	case "invoice.voided":
+		err = voidStripeInvoice(ctx, object)
+	case "invoice.payment_failed", "invoice.marked_uncollectible":
 		err = recordStripeInvoiceEvent(ctx, kind, object)
 	case "credit_note.created":
 		err = recordCreditNote(ctx, object)

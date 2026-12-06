@@ -52,6 +52,7 @@ func fakeStripe(c *laraveltest.Client, invoices httpclienttest.Answer) *httpclie
 			"total": 20450, "total_excluding_tax": 19000,
 		})).
 		Respond("api.stripe.com/v1/invoices/in_1/pay", httpclienttest.JSON(map[string]string{"id": "in_1", "status": "paid"})).
+		Respond("api.stripe.com/v1/invoices/in_1/void", httpclienttest.JSON(map[string]string{"id": "in_1", "status": "void"})).
 		Respond("api.stripe.com/v1/invoices", invoices)
 }
 
@@ -155,6 +156,32 @@ func TestPaymentsRecordedInTradehallStopStripeReminders(t *testing.T) {
 		return sentTo("/invoices/in_1/pay")(req) && req.Data()["paid_out_of_band"] == "true"
 	})
 	c.AssertDatabaseHas("stripe_invoices", db.Values{"stripe_id": "in_1", "status": stripe.PaidOnStripe})
+}
+
+func TestVoidingAnInvoiceVoidsItOnStripe(t *testing.T) {
+	c := tests.New(t, withStripe)
+	api := fakeStripe(c, nil)
+	invoice := issue(t, c, tests.Client(c))
+
+	c.ActingAs(tests.Owner(c)).PostJSON(fmt.Sprintf("/invoices/%d/void", invoice.ID), map[string]any{"reason": "Duplicate"})
+
+	api.AssertSent(sentTo("/invoices/in_1/void"))
+	c.AssertDatabaseHas("stripe_invoices", db.Values{"stripe_id": "in_1", "status": stripe.Void})
+	c.AssertDatabaseHas("invoices", db.Values{"id": invoice.ID, "status": invoicing.Void})
+}
+
+func TestAnInvoiceVoidedInStripeIsVoidedInTradehall(t *testing.T) {
+	c := tests.New(t, withStripe)
+	api := fakeStripe(c, nil)
+	invoice := issue(t, c, tests.Client(c))
+
+	sendWebhook(c, map[string]any{
+		"id": "evt_3", "type": "invoice.voided",
+		"data": map[string]any{"object": map[string]any{"id": "in_1", "object": "invoice", "status": "void"}},
+	}, webhookSecret)
+
+	c.AssertDatabaseHas("invoices", db.Values{"id": invoice.ID, "status": invoicing.Void, "void_reason": "Voided in Stripe"})
+	api.AssertNotSent(sentTo("/invoices/in_1/void"))
 }
 
 func TestAnInvoiceStripeRefusesIsFlaggedAndRetriedWhenPaid(t *testing.T) {

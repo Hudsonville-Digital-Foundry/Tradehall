@@ -48,6 +48,12 @@ export default function PortalInvoice({
             <Panel title="Line items" actions={<StatusBadge invoice={invoice} />}>
                 <LinesTable invoice={invoice} lines={lines} />
                 {invoice.notes && <p className="mt-4 text-sm whitespace-pre-line text-stone-600">{invoice.notes}</p>}
+                {invoice.status === 'void' && (
+                    <p className="mt-4 text-sm text-stone-600">
+                        Voided {invoice.voided_at && formatDate(invoice.voided_at)}
+                        {invoice.void_reason && `: ${invoice.void_reason}`}
+                    </p>
+                )}
             </Panel>
         </AppLayout>
     );

@@ -51,10 +51,19 @@ The Stripe module never writes invoicing's tables. Invoicing exports two small p
 - Autopay no longer makes its own PaymentIntent. Stripe charges the invoice, retries declines, and emails the receipt.
 - Tradehall's own invoice and receipt emails go out only while Stripe isn't set up.
 
+## Voiding
+
+Staff void an open invoice from its page (or an agent with `invoicing_void_invoice`), with a reason the client sees. The invoice keeps its number, any billable work it billed goes back to unbilled for the next invoice, and `invoicing.InvoiceVoided` fires. The Stripe module then voids the Stripe invoice, which closes its payment page and stops reminders, or deletes it if it was still a draft. Voiding an invoice in the Stripe Dashboard fires `invoice.voided`, which voids it in Tradehall too. A paid invoice can't be voided; refund it in Stripe and issue a credit note instead.
+
+## Quotes
+
+Quotes live in Tradehall, in the invoicing module. Staff send one from Quotes (or an agent with `invoicing_send_quote`), and the client gets an email with a link to accept or decline it in the portal before it expires. Accepting issues a Tradehall invoice with the same lines, due the quote's number of days later, and that invoice flows to Stripe like any other. The quote has a printable page like an invoice.
+
+Stripe Quotes were left out on purpose. Accepting one creates the invoice in Stripe, which would make Stripe the source of that invoice, and Stripe has no page where a client accepts a quote: someone marks it accepted in the Dashboard. Every Stripe Quote line also needs a Stripe Product. All Stripe would add is its PDF, which the print page covers.
+
 ## Later
 
-- **Quotes.** Stripe Quotes turn into Stripe invoices when accepted, which would make Stripe the source of an invoice. Tradehall needs its own quote record that issues a Tradehall invoice on acceptance first; the PDF and acceptance page can then come from Stripe.
-- **Void and uncollectible.** Tradehall invoices have no void status yet, so these webhook events only add a note to the client's timeline for staff. Adding the status is an invoicing change.
+- **Uncollectible.** Marking an invoice uncollectible in Stripe only adds a note to the client's timeline for staff.
 - **Tax on Tradehall's side.** Tax is whatever Stripe calculated at finalization. Totals and MRR in Tradehall still exclude tax.
 - **Client addresses.** Clients have no address in Tradehall, so Stripe Tax relies on the address kept in Stripe.
 - **Invoice numbers.** Stripe invoices carry the Tradehall number, and Stripe refuses a number its account already used. Two Tradehall installations sharing one Stripe account would collide, so give each its own account. A refusal shows on the client's timeline for staff.

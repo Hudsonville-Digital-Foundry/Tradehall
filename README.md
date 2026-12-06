@@ -7,7 +7,7 @@ This branch is a proof of concept built on [Laravel for Go](https://laravel.com/
 ## What's in it
 
 - **Core** (`core/`): users, clients, roles and permissions, billing intake, the client activity timeline, the staff dashboard that modules add stats and lists to, and the module contract.
-- **Invoicing** (`modules/invoicing`): invoices with line items, recorded payments, recurring invoices, a printable invoice page, email to clients when an invoice is issued or paid, and invoicing other modules' unbilled work.
+- **Invoicing** (`modules/invoicing`): invoices with line items, recorded payments, voiding, recurring invoices, quotes clients accept in the portal (accepting issues the invoice), a printable invoice and quote page, email to clients when an invoice is issued or paid, and invoicing other modules' unbilled work.
 - **Support** (`modules/support`): tickets with threaded replies, internal notes, status, priority, and assignee. Replies email the other side.
 - **Projects** (`modules/projects`): client projects with a task board and fixed-fee milestones. Completing a milestone bills it, and paying that invoice marks it paid.
 - **Stripe** (`modules/stripe`): hands collecting invoices to Stripe Invoicing. Stripe emails each invoice, renders its PDF, sends overdue reminders, adds sales tax with Stripe Tax, and takes card or ACH bank payments on its hosted page. Clients save cards in Stripe's customer portal and can turn on autopay so Stripe charges new invoices to their saved card. Card and bank data never touch Tradehall. See [docs/stripe.md](docs/stripe.md).

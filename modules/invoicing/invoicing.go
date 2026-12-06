@@ -47,12 +47,19 @@ func (*Invoicing) Register(app *laravel.Registrar) error {
 		db.Migration{Name: "2026_12_02_100000_create_invoicing_tables", Run: createInvoicingTables},
 		db.Migration{Name: "2026_12_03_100000_create_recurring_invoices_tables", Run: createRecurringInvoicesTables},
 		db.Migration{Name: "2026_12_06_100000_add_invoice_documents", Run: addInvoiceDocuments},
+		db.Migration{Name: "2026_12_06_110000_add_invoice_voiding", Run: addInvoiceVoiding},
+		db.Migration{Name: "2026_12_06_120000_create_quotes_tables", Run: createQuotesTables},
 	)
 	app.Listeners(
 		laravel.Listen(recordIssued),
 		laravel.Listen(emailIssued),
 		laravel.Listen(recordPaid),
 		laravel.Listen(emailReceipt),
+		laravel.Listen(recordVoided),
+		laravel.Listen(emailQuote),
+		laravel.Listen(recordQuoteSent),
+		laravel.Listen(recordQuoteAccepted),
+		laravel.Listen(recordQuoteDeclined),
 	)
 	app.Commands(&recurCommand{})
 	app.Schedule(func(ctx context.Context, s *schedule.Schedule) {
@@ -67,12 +74,25 @@ func (*Invoicing) Register(app *laravel.Registrar) error {
 			route.Get("/invoices/{invoice}", show)
 			route.Get("/invoices/{invoice}/print", printable)
 			route.Post("/invoices/{invoice}/payment", storePayment)
+			route.Post("/invoices/{invoice}/void", storeVoid)
 
 			route.Get("/clients/{client}/invoices", clientIndex)
 			route.Post("/clients/{client}/invoices", clientStore)
 			route.Get("/clients/{client}/recurring/create", createRecurring)
 			route.Post("/clients/{client}/recurring", storeRecurring)
 			route.Delete("/recurring/{recurring_invoice}", destroyRecurring)
+
+			route.Get("/quotes", quoteIndex)
+			route.Get("/quotes/create", quoteCreate)
+			route.Post("/quotes", quoteStore)
+			route.Get("/quotes/{quote}", quoteShow)
+			route.Get("/quotes/{quote}/print", quotePrintable)
+			route.Post("/quotes/{quote}/withdraw", quoteWithdraw)
+
+			route.Get("/portal/quotes", portalQuoteIndex)
+			route.Get("/portal/quotes/{quote}", portalQuoteShow)
+			route.Post("/portal/quotes/{quote}/accept", portalQuoteAccept)
+			route.Post("/portal/quotes/{quote}/decline", portalQuoteDecline)
 
 			route.Get("/portal/invoices", portalIndex)
 			route.Get("/portal/invoices/{invoice}", portalShow)
@@ -87,7 +107,7 @@ func (*Invoicing) Manifest() core.Manifest {
 		ID:          "invoicing",
 		Name:        "Invoicing",
 		Version:     "0.1.0",
-		Description: "Invoices, payments, and billing for other modules' work.",
+		Description: "Quotes, invoices, payments, and billing for other modules' work.",
 	}
 }
 
@@ -99,11 +119,14 @@ func (*Invoicing) Permissions() []core.Permission {
 }
 
 func (*Invoicing) Navigation() []core.NavItem {
-	return []core.NavItem{{Label: "Invoices", Href: "/invoices", Permission: viewInvoices}}
+	return []core.NavItem{
+		{Label: "Invoices", Href: "/invoices", Permission: viewInvoices},
+		{Label: "Quotes", Href: "/quotes", Permission: viewInvoices},
+	}
 }
 
 func (*Invoicing) PortalNavigation() []core.NavItem {
-	return []core.NavItem{{Label: "Invoices", Href: "/portal/invoices"}}
+	return []core.NavItem{{Label: "Invoices", Href: "/portal/invoices"}, {Label: "Quotes", Href: "/portal/quotes"}}
 }
 
 func (*Invoicing) ClientTabs() []core.ClientTab {
@@ -192,5 +215,12 @@ func addInvoiceDocuments(ctx context.Context) error {
 	return schema.Alter(ctx, "invoices", func(table *schema.Blueprint) {
 		table.Decimal("tax", 12, 2).Default(0)
 		table.Text("pdf_url").Nullable()
+	})
+}
+
+func addInvoiceVoiding(ctx context.Context) error {
+	return schema.Alter(ctx, "invoices", func(table *schema.Blueprint) {
+		table.Timestamp("voided_at").Nullable()
+		table.String("void_reason").Nullable()
 	})
 }

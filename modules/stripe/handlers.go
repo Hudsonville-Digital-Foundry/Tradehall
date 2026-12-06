@@ -53,8 +53,8 @@ func storePayment(r *web.Request) *web.Response {
 		return failed
 	}
 
-	if invoice.IsPaid() {
-		inertia.Flash(r, "toast", "This invoice is already paid.")
+	if !invoice.IsOpen() {
+		inertia.Flash(r, "toast", "This invoice is "+string(invoice.Status)+".")
 		return inertia.Location(portalInvoicePath(invoice))
 	}
 

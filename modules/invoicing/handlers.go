@@ -1,6 +1,7 @@
 package invoicing
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -162,12 +163,29 @@ func linesOf(r *web.Request, invoice Invoice) ([]InvoiceLine, error) {
 	return model.Query[InvoiceLine]().WhereEq("invoice_id", invoice.ID).OrderBy("id").Get(r)
 }
 
+// printPage is the standalone page for printing an invoice or a quote.
 type printPage struct {
 	Business string
-	Paid     bool
-	Invoice  Invoice
+	Kind     string
+	Number   string
+	Dates    []printDate
+	Badge    string
 	Client   models.Client
-	Lines    []InvoiceLine
+	Lines    []printLine
+	Total    numeric.Decimal
+	Notes    *string
+}
+
+type printDate struct {
+	Label string
+	Value date.Date
+}
+
+type printLine struct {
+	Description string
+	Quantity    numeric.Decimal
+	UnitPrice   numeric.Decimal
+	Amount      numeric.Decimal
 }
 
 // printable is a standalone page for printing or saving as PDF, for staff and the invoice's own
@@ -196,13 +214,26 @@ func printable(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return web.View("invoicing::print", printPage{
+	page := printPage{
 		Business: config.From(r).App.Name,
-		Paid:     invoice.IsPaid(),
-		Invoice:  invoice,
+		Kind:     "Invoice",
+		Number:   invoice.Number,
+		Dates:    []printDate{{"Issued", invoice.IssuedOn}, {"Due", invoice.DueOn}},
 		Client:   client,
-		Lines:    lines,
-	})
+		Total:    invoice.Total,
+		Notes:    invoice.Notes,
+	}
+	switch invoice.Status {
+	case Paid:
+		page.Badge = "Paid"
+	case Void:
+		page.Badge = "Void"
+	}
+	for _, line := range lines {
+		page.Lines = append(page.Lines, printLine{line.Description, line.Quantity, line.UnitPrice, line.Amount})
+	}
+
+	return web.View("invoicing::print", page)
 }
 
 // storePayment records that an invoice was paid in full outside Tradehall, such as by check.
@@ -215,11 +246,52 @@ func storePayment(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if invoice.Status == Void {
+		return web.Fail(&web.Error{Status: http.StatusConflict, Message: "A void invoice can't be paid."})
+	}
 	if err := MarkPaid(r, &invoice); err != nil {
 		return web.Fail(err)
 	}
 
 	inertia.Flash(r, "toast", invoice.Number+" marked paid.")
+
+	return web.Redirect(invoicePath(invoice))
+}
+
+type VoidInput struct {
+	Reason *string `json:"reason"`
+}
+
+func (f *VoidInput) Rules() validation.Rules {
+	return validation.For(f, rule.Field(&f.Reason, rule.Max(255)))
+}
+
+// storeVoid voids an open invoice issued by mistake.
+func storeVoid(r *web.Request) *web.Response {
+	if err := access.Authorize(r, models.CurrentUser(r), manageInvoices); err != nil {
+		return web.Fail(err)
+	}
+
+	invoice, err := model.FromRoute[Invoice](r, "invoice")
+	if err != nil {
+		return web.Fail(err)
+	}
+	input, err := r.Validate[VoidInput]()
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	reason := ""
+	if input.Reason != nil {
+		reason = strings.TrimSpace(*input.Reason)
+	}
+	if err := VoidInvoice(r, &invoice, reason); errors.Is(err, ErrNotOpen) {
+		return web.Fail(&web.Error{Status: http.StatusConflict, Message: "Only an open invoice can be voided."})
+	} else if err != nil {
+		return web.Fail(err)
+	}
+
+	inertia.Flash(r, "toast", invoice.Number+" voided.")
 
 	return web.Redirect(invoicePath(invoice))
 }
@@ -445,7 +517,7 @@ func portalShow(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	actions := []core.Link{}
-	if !invoice.IsPaid() {
+	if invoice.IsOpen() {
 		actions = core.RegistryFrom(r).InvoiceActionsFor(invoice.ID)
 	}
 

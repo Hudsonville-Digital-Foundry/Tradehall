@@ -122,6 +122,22 @@ func emailReceipt(ctx context.Context, e InvoicePaid) error {
 	})
 }
 
+func recordVoided(ctx context.Context, e InvoiceVoided) error {
+	description := fmt.Sprintf("Invoice %s voided", e.Invoice.Number)
+	if e.Invoice.VoidReason != nil {
+		description += ": " + *e.Invoice.VoidReason
+	}
+	_, err := activity.Record(ctx, activity.Entry{
+		ClientID:        e.Invoice.ClientID,
+		Module:          "invoicing",
+		Description:     description,
+		URL:             invoicePath(e.Invoice),
+		VisibleToClient: true,
+	})
+
+	return err
+}
+
 func invoicePath(invoice Invoice) string {
 	return fmt.Sprintf("/invoices/%d", invoice.ID)
 }

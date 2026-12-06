@@ -50,3 +50,13 @@ func MarkBilled(ctx context.Context, ids []int64, reference string) error {
 
 	return err
 }
+
+// Release returns the items billed under reference to unbilled, such as when their invoice is
+// voided, so the next invoice picks them up again.
+func Release(ctx context.Context, reference string) error {
+	_, err := model.Query[models.BillableItem]().
+		WhereEq("billed_reference", reference).
+		Update(ctx, db.Values{"billed_at": nil, "billed_reference": nil})
+
+	return err
+}

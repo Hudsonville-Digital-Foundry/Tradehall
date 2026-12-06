@@ -119,7 +119,7 @@ func Sync(ctx context.Context, invoice invoicing.Invoice) (SyncedInvoice, error)
 	case err == nil:
 	case !db.IsNotFound(err):
 		return synced, err
-	case invoice.IsPaid():
+	case !invoice.IsOpen():
 		return synced, nil
 	default:
 		if synced, err = createDraft(ctx, invoice); err != nil {
@@ -127,7 +127,7 @@ func Sync(ctx context.Context, invoice invoicing.Invoice) (SyncedInvoice, error)
 		}
 	}
 
-	if invoice.IsPaid() {
+	if !invoice.IsOpen() {
 		return synced, nil
 	}
 
@@ -359,8 +359,59 @@ func settleStripeInvoice(ctx context.Context, object Object) error {
 	return err
 }
 
+// voidStripeInvoice voids the Tradehall invoice when its Stripe invoice is voided in the Stripe
+// Dashboard.
+func voidStripeInvoice(ctx context.Context, object Object) error {
+	synced, err := syncedFor(ctx, object.String("id"))
+	if synced == nil || err != nil || synced.Status == Void {
+		return err
+	}
+
+	// Mark the link first, so the InvoiceVoided listener doesn't void it on Stripe again.
+	if err := model.Update(ctx, synced, db.Values{"status": Void}); err != nil {
+		return err
+	}
+
+	invoice, err := model.Find[invoicing.Invoice](ctx, synced.InvoiceID)
+	if err != nil || !invoice.IsOpen() {
+		return err
+	}
+
+	return invoicing.VoidInvoice(ctx, &invoice, "Voided in Stripe")
+}
+
+// voidOnStripe voids the Stripe invoice when staff void the invoice in Tradehall, so its hosted
+// page stops taking payments and Stripe stops sending reminders. A draft that never went out is
+// deleted.
+func voidOnStripe(ctx context.Context, e invoicing.InvoiceVoided) error {
+	if !settingsReady(ctx) {
+		return nil
+	}
+
+	synced, err := model.Query[SyncedInvoice]().WhereEq("invoice_id", e.Invoice.ID).First(ctx)
+	if db.IsNotFound(err) {
+		return nil
+	} else if err != nil {
+		return err
+	}
+
+	switch synced.Status {
+	case Draft:
+		_, err = del(ctx, "/invoices/"+synced.StripeID)
+	case Open:
+		_, err = post(ctx, "/invoices/"+synced.StripeID+"/void", url.Values{}, fmt.Sprintf("tradehall-invoice-%d-void", e.Invoice.ID))
+	default:
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+
+	return model.Update(ctx, &synced, db.Values{"status": Void})
+}
+
 // recordStripeInvoiceEvent notes on the client's timeline what happened to a Stripe invoice that
-// Tradehall doesn't track itself: a failed autopay charge, a void, or a write-off.
+// Tradehall doesn't track itself: a failed autopay charge or a write-off.
 func recordStripeInvoiceEvent(ctx context.Context, kind string, object Object) error {
 	synced, err := syncedFor(ctx, object.String("id"))
 	if synced == nil || err != nil {
@@ -377,9 +428,6 @@ func recordStripeInvoiceEvent(ctx context.Context, kind string, object Object) e
 	case "invoice.payment_failed":
 		entry.Description = fmt.Sprintf("Automatic payment for %s failed. Stripe will try again, or you can pay it online.", invoice.Number)
 		entry.VisibleToClient = true
-	case "invoice.voided":
-		entry.Description = invoice.Number + " was voided in Stripe"
-		err = model.Update(ctx, synced, db.Values{"status": Void})
 	case "invoice.marked_uncollectible":
 		entry.Description = invoice.Number + " was marked uncollectible in Stripe"
 		err = model.Update(ctx, synced, db.Values{"status": Uncollectible})

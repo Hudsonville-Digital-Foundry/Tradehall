@@ -2,7 +2,7 @@ export interface Invoice {
     id: number;
     client_id: number;
     number: string;
-    status: 'open' | 'paid';
+    status: 'open' | 'paid' | 'void';
     issued_on: string;
     due_on: string;
     notes: string | null;
@@ -10,6 +10,8 @@ export interface Invoice {
     paid_at: string | null;
     tax: string;
     pdf_url: string | null;
+    voided_at: string | null;
+    void_reason: string | null;
     client?: { id: number; name: string };
 }
 

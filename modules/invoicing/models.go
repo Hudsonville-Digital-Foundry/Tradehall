@@ -14,6 +14,9 @@ type Status string
 const (
 	Open Status = "open"
 	Paid Status = "paid"
+	// Void is an invoice withdrawn before it was paid, such as one issued by mistake. It stays on
+	// record with its number, and its billable work goes back to unbilled.
+	Void Status = "void"
 )
 
 type Invoice struct {
@@ -28,6 +31,8 @@ type Invoice struct {
 	PaidAt             *time.Time      `json:"paid_at"`
 	Tax                numeric.Decimal `json:"tax" db:",default"`
 	PDFURL             *string         `json:"pdf_url" db:"pdf_url"`
+	VoidedAt           *time.Time      `json:"voided_at"`
+	VoidReason         *string         `json:"void_reason"`
 	RecurringInvoiceID *int64          `json:"recurring_invoice_id"`
 	CreatedAt          time.Time       `json:"created_at"`
 	UpdatedAt          time.Time       `json:"updated_at"`
@@ -38,6 +43,10 @@ type Invoice struct {
 
 func (i Invoice) IsPaid() bool {
 	return i.Status == Paid
+}
+
+func (i Invoice) IsOpen() bool {
+	return i.Status == Open
 }
 
 // AmountDue is the total with any tax a payment provider added.
@@ -117,5 +126,10 @@ type InvoiceIssued struct {
 
 // InvoicePaid is dispatched once an invoice is paid in full.
 type InvoicePaid struct {
+	Invoice Invoice
+}
+
+// InvoiceVoided is dispatched once an open invoice is voided.
+type InvoiceVoided struct {
 	Invoice Invoice
 }
