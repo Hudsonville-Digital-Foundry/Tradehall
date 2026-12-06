@@ -2,10 +2,10 @@ import { router, useForm, usePage } from '@inertiajs/react';
 import { useState, type FormEvent } from 'react';
 
 import { Button, Field, PageHeader, Panel, inputClass } from '@/components/ui';
+import Markdown from '@/components/Markdown';
 import AppLayout from '@/layouts/AppLayout';
 import type { SharedProps } from '@/types';
 
-import Document from '../Document';
 import SignatureFields from '../SignatureFields';
 import SigningRecord from '../SigningRecord';
 import StatusBadge from '../StatusBadge';
@@ -46,7 +46,7 @@ export default function PortalContract({ contract, body_html, signer }: Props) {
             />
             <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
                 <Panel>
-                    <Document html={body_html} />
+                    <Markdown html={body_html} />
                 </Panel>
                 <div className="space-y-6">
                     {contract.status === 'sent' ? (

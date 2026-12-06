@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/httpclienttest"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
+	"go.laravel.com/webtest"
 
 	"tradehall/core/models"
 	"tradehall/modules/agents"
@@ -275,4 +276,37 @@ func deref(s *string) string {
 		return ""
 	}
 	return *s
+}
+
+func TestARunShowsTheAgentsMarkdownAsSafeHTML(t *testing.T) {
+	c := tests.New(t, withClaude)
+	agent := agentWith(t, c, []string{"support.tickets.view"}, []agents.AgentTool{{Name: "support_get_ticket"}}, nil, nil)
+	answer := "## Overdue\n\n**3 invoices**\n\n| Client | Amount |\n|---|---|\n| Bakery | $850 |\n\n" +
+		"<script>alert(1)</script> [pay](javascript:alert(1))"
+	httpclienttest.New(c).Respond(claudeAPI, httpclienttest.AnswerFunc(func(req *httpclienttest.Request) httpclienttest.Answer {
+		if len(sentMessages(req)) == 1 {
+			return toolUse(map[string]any{"name": "support_get_ticket", "input": map[string]any{"ticket_id": 1}})
+		}
+		return finished(answer)
+	}))
+	owner := tests.Owner(c)
+
+	c.ActingAs(owner).PostJSON(fmt.Sprintf("/agents/%d/runs", agent.ID), map[string]string{"input": "Check invoices."}).
+		AssertRedirectContains("/agent-runs/")
+	run, err := model.Query[agents.AgentRun]().WhereEq("agent_id", agent.ID).First(c.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	tests.Page(c.ActingAs(owner).Get(fmt.Sprintf("/agent-runs/%d", run.ID)).AssertOK(), "Agents/Run").
+		AssertInertiaMatches(func(props *webtest.JSON) {
+			props.Where("output_html", func(html string) bool {
+				return strings.Contains(html, "<h2>Overdue</h2>") && strings.Contains(html, "<strong>3 invoices</strong>") &&
+					strings.Contains(html, "<table>") && !strings.Contains(html, "<script") && !strings.Contains(html, "javascript:")
+			})
+			// The final answer shows once, as the summary, so the steps are the tool call and its result.
+			props.Count("steps", 2)
+			props.Equals("steps.0.type", "tool_use")
+			props.Equals("steps.1.type", "tool_result")
+		})
 }

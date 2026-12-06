@@ -1,10 +1,10 @@
 import { Link, router } from '@inertiajs/react';
 
 import { Button, ButtonLink, PageHeader, Panel } from '@/components/ui';
+import Markdown from '@/components/Markdown';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDate, formatDateTime } from '@/lib/format';
 
-import Document from '../../../../../contracts/resources/js/pages/Contracts/Document';
 import ContractStatus from '../../../../../contracts/resources/js/pages/Contracts/StatusBadge';
 import type { Contract } from '../../../../../contracts/resources/js/pages/Contracts/types';
 import PricingTable from './PricingTable';
@@ -71,7 +71,7 @@ export default function ProposalShow({ proposal, lines, body_html, contract, can
             <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
                 <div className="min-w-0 space-y-6">
                     <Panel>
-                        <Document html={body_html} />
+                        <Markdown html={body_html} />
                     </Panel>
                     {lines.length > 0 && (
                         <Panel title="Pricing" description={`Invoice due ${proposal.due_days} days after acceptance.`}>

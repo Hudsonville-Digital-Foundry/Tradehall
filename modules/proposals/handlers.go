@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/web"
 
 	"tradehall/core/access"
+	"tradehall/core/markdown"
 	"tradehall/core/models"
 	"tradehall/modules/contracts"
 	"tradehall/modules/invoicing"
@@ -241,7 +242,7 @@ func show(r *web.Request) *web.Response {
 	return inertia.Render("Proposals/Show", inertia.Props{
 		"proposal":   proposal,
 		"lines":      lines,
-		"body_html":  contracts.HTML(proposal.Body),
+		"body_html":  markdown.HTML(proposal.Body),
 		"contract":   contract,
 		"can_manage": canManage,
 		"today":      date.Today(r),

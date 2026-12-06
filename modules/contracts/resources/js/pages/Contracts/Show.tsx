@@ -1,10 +1,10 @@
 import { Link, router } from '@inertiajs/react';
 
 import { Button, ButtonLink, PageHeader, Panel } from '@/components/ui';
+import Markdown from '@/components/Markdown';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDateTime } from '@/lib/format';
 
-import Document from './Document';
 import SigningRecord from './SigningRecord';
 import StatusBadge from './StatusBadge';
 import type { Contract } from './types';
@@ -73,7 +73,7 @@ export default function ContractShow({ contract, body_html, sent_by, intact, can
             />
             <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
                 <Panel>
-                    <Document html={body_html} />
+                    <Markdown html={body_html} />
                 </Panel>
                 <div className="space-y-6">
                     <Panel title="Status" actions={<StatusBadge status={contract.status} />}>
