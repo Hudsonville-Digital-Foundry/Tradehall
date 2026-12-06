@@ -9,6 +9,7 @@ package core
 import (
 	laravel "go.laravel.com"
 
+	"tradehall/core/catalog"
 	"tradehall/core/dashboard"
 	"tradehall/core/signals"
 	"tradehall/core/tools"
@@ -36,6 +37,8 @@ type Module interface {
 	Tools() []tools.Tool
 	// Signals are moments the module announces, which agents can be set to act on.
 	Signals() []signals.Kind
+	// Events are the catalog events the module publishes, which automations can run on.
+	Events() []catalog.Kind
 	// Dashboard is the module's stats and lists for the staff dashboard.
 	Dashboard() []dashboard.Source
 	// Settings are pages under Settings: the user's own preferences under Account, and controls
@@ -53,6 +56,7 @@ func (Defaults) ClientTabs() []ClientTab         { return nil }
 func (Defaults) InvoiceActions() []InvoiceAction { return nil }
 func (Defaults) Tools() []tools.Tool             { return nil }
 func (Defaults) Signals() []signals.Kind         { return nil }
+func (Defaults) Events() []catalog.Kind          { return nil }
 func (Defaults) Dashboard() []dashboard.Source   { return nil }
 func (Defaults) Settings() []SettingsSection     { return nil }
 

@@ -1,0 +1,10 @@
+{{template "mail::layout" .}}
+
+{{define "content"}}
+<h1>Automation paused</h1>
+<p>Tradehall paused <strong>{{.Name}}</strong> so it stops failing.</p>
+<p>{{.Reason}}</p>
+<p>Check its run log, fix the script or roll back to a version that worked, then resume it.</p>
+
+{{template "mail::button" (dict "Label" "Open the automation" "URL" .URL)}}
+{{end}}
