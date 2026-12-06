@@ -71,7 +71,7 @@ if [ "${TRADEHALL_UPDATER:-on}" != "off" ] && [ "$ref" != "skip" ]; then
         mv update.sh.new update.sh
     else
         rm -f update.sh.new
-        say "Couldn't download update.sh, so updates from the settings page are off. See docs/updating.md."
+        say "Couldn't download update.sh, so updates from the settings page are off. See https://tradehall.hudsonvilledigital.com/docs/updating/"
     fi
 fi
 mkdir -p updater
@@ -108,7 +108,7 @@ if [ ! -f .env ]; then
             echo "APP_PORT=${APP_PORT:-8000}"
         fi
         echo
-        echo "# Email. Set it up in Settings > Email, or here (see docs/sending-email.md)."
+        echo "# Email. Set it up in Settings > Email, or here (see https://tradehall.hudsonvilledigital.com/docs/sending-email/)."
         echo "# Until then, emails only go to the log."
         echo "MAIL_MAILER="
         echo "MAIL_FROM_ADDRESS=hello@example.com"
