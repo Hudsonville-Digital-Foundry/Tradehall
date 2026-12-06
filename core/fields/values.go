@@ -218,6 +218,13 @@ func same(a, b any) bool {
 	return errA == nil && errB == nil && bytes.Equal(left, right)
 }
 
+// Clean checks one raw value against a field that need not be stored, such as a question on an
+// intake form, and returns the value to keep or a problem to show the user. A nil value with no
+// problem means the field is empty.
+func Clean(ctx context.Context, field Field, raw any) (any, string, error) {
+	return clean(ctx, field, raw)
+}
+
 // clean turns raw input into the value stored for a field, or a problem to show the user. A nil
 // value with no problem means the field is empty.
 func clean(ctx context.Context, field Field, raw any) (any, string, error) {

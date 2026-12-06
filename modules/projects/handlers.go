@@ -14,6 +14,7 @@ import (
 	"tradehall/core/access"
 	"tradehall/core/fields"
 	"tradehall/core/models"
+	"tradehall/modules/forms"
 )
 
 type CreateQuery struct {
@@ -178,8 +179,18 @@ func show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	comments, err := discussion(r, project.ID, true)
+	if err != nil {
+		return web.Fail(err)
+	}
+	requests, err := forms.ForRecord(r, "project", project.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
 
 	return inertia.Render("Projects/Show", inertia.Props{
+		"comments":      comments,
+		"form_requests": requests,
 		"project":       project,
 		"client":        client,
 		"tasks":         tasks,
@@ -332,7 +343,12 @@ func portalIndex(r *web.Request) *web.Response {
 		return web.Abort(http.StatusNotFound)
 	}
 
-	projects, err := model.Query[Project]().WhereEq("client_id", *user.ClientID).OrderBy("status").OrderByDesc("id").Get(r)
+	projects, err := model.Query[Project]().
+		WhereEq("client_id", *user.ClientID).
+		WhereEq("portal_visible", true).
+		OrderBy("status").
+		OrderByDesc("id").
+		Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -340,21 +356,35 @@ func portalIndex(r *web.Request) *web.Response {
 	return inertia.Render("Projects/Portal/Index", inertia.Props{"projects": projects})
 }
 
-// portalShow is what the client sees of a project: its visible tasks and its milestones.
+// portalShow is what the client sees of a project: the parts staff share, the tasks that aren't
+// internal, and the discussion without internal notes.
 func portalShow(r *web.Request) *web.Response {
-	project, err := model.FromRoute[Project](r, "project")
-	if err != nil {
-		return web.Fail(err)
-	}
-	if !models.CurrentUser(r).BelongsToClient(project.ClientID) {
-		return web.Abort(http.StatusNotFound)
+	project, failed := portalProject(r, models.CurrentUser(r))
+	if failed != nil {
+		return failed
 	}
 
-	tasks, err := model.Query[Task]().WhereEq("project_id", project.ID).WhereEq("visible_to_client", true).OrderBy("id").Get(r)
+	tasks := []Task{}
+	if project.PortalTasks {
+		found, err := model.Query[Task]().WhereEq("project_id", project.ID).WhereEq("visible_to_client", true).OrderBy("id").Get(r)
+		if err != nil {
+			return web.Fail(err)
+		}
+		tasks = found
+	}
+	milestones := []Milestone{}
+	if project.PortalMilestones {
+		found, err := model.Query[Milestone]().WhereEq("project_id", project.ID).OrderBy("id").Get(r)
+		if err != nil {
+			return web.Fail(err)
+		}
+		milestones = found
+	}
+	comments, err := discussion(r, project.ID, false)
 	if err != nil {
 		return web.Fail(err)
 	}
-	milestones, err := model.Query[Milestone]().WhereEq("project_id", project.ID).OrderBy("id").Get(r)
+	requests, err := forms.ForRecord(r, "project", project.ID)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -366,6 +396,8 @@ func portalShow(r *web.Request) *web.Response {
 
 	return inertia.Render("Projects/Portal/Show", inertia.Props{
 		"project":       project,
+		"comments":      comments,
+		"form_requests": requests,
 		"tasks":         tasks,
 		"milestones":    milestones,
 		"custom_fields": customFields,

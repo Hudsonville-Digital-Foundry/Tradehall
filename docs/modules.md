@@ -167,6 +167,10 @@ Make `Key` the record's name in your catalog payloads (`{"ticket": ticket}`), so
 
 The `custom_fields_*` tools already cover every registered record type, so a module writes no field tools of its own.
 
+## Intake forms
+
+A request from the forms module can be attached to a module's record, fill the record's own fields from answers, and create a record when a client submits a form, such as a new project request. Implement `FormTargets() []forms.Target` (from `tradehall/modules/forms`) and return the record's `Kind`, which should match its custom fields entity, the own `Fields` answers may fill, and `Choices`, `Find`, `Apply`, and `Create` functions that use your module's own code. `Apply` and `Create` run inside the submission's transaction. List a record's forms on its pages with `forms.ForRecord(ctx, kind, id)`. `modules/projects/intake.go` is the example.
+
 ## Signals for agents
 
 A signal is a moment agents can act on, such as `support.ticket_opened`. List the ones a module sends in `Signals()` so the agent form offers them, and send them with `signals.Send(ctx, key, clientID, summary, data)`, usually from a listener of the module's own event. The summary becomes the agent's task, so write it in plain language with the client's own words, and put record IDs in `data`. Don't signal for actions staff or agents took, or an agent can trigger itself.
@@ -182,6 +186,8 @@ Modules talk to each other through events, never through each other's tables. A 
 | Contracts | `contracts.ContractSent`, `contracts.ContractSigned`, `contracts.ContractDeclined` |
 | Agents | `agents.RunFinished`, `agents.ActionsRequested` (a chat run paused for approval), `agents.ActionDecided` |
 | Proposals | `proposals.ProposalSent`, `proposals.ProposalAccepted` (with the signed contract and the issued invoice), `proposals.ProposalDeclined` |
+| Projects | `projects.CommentPosted` (internal notes included; check `Comment.Internal`) |
+| Forms | `forms.RequestSent`, `forms.FormSubmitted` (with `Created` when the submission made its record) |
 
 To react to another module's event, import its package and register a listener in `Register`. Projects does this to mark milestones paid when their invoice is paid:
 

@@ -1,0 +1,11 @@
+{{template "mail::layout" .}}
+
+{{define "content"}}
+<h1>{{.Author}} posted on {{.Project}}</h1>
+{{if .Body}}{{template "mail::panel" (render "body" .)}}{{end}}
+{{if .Files}}<p>{{if eq .Files 1}}1 file is{{else}}{{.Files}} files are{{end}} attached in the portal.</p>{{end}}
+
+{{template "mail::button" (dict "Label" "View the project" "URL" .URL)}}
+{{end}}
+
+{{define "body"}}{{.Body}}{{end}}

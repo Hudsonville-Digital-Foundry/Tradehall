@@ -41,6 +41,7 @@ export default defineConfig({
                         'docs/email-to-ticket',
                         'docs/proposals-and-contracts',
                         'docs/custom-fields',
+                        'docs/intake-forms',
                         'docs/automations',
                         'docs/ai-and-mcp',
                         'docs/chat',
