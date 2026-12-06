@@ -12,6 +12,8 @@ import { TableHead, TableHeader, TableRoot } from './table';
 export { Badge, badgeVariants } from './badge';
 export { Button, ButtonLink, buttonVariants } from './button';
 export { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from './card';
+export { Dialog } from './dialog';
+export { Kbd, Skeleton } from './skeleton';
 export { Checkbox, Input, Label, Select, Textarea, inputClass } from './input';
 export { TableBody, TableCell, TableHead, TableHeader, TableRoot, TableRow } from './table';
 

@@ -1,21 +1,16 @@
 import { router } from '@inertiajs/react';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { ClipboardPaste, Copy } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 
 import BrandingTabs from '@/components/BrandingTabs';
-import { Badge, Button, Field, Input, Label, Panel, Select, Textarea } from '@/components/ui';
+import ThemePasteDialog, { looksLikeTheme, PASTE_HANDOFF_KEY } from '@/components/ThemePasteDialog';
+import ThemePreview from '@/components/ThemePreview';
+import { Badge, Button, Field, Input, Kbd, Label, Panel, Select } from '@/components/ui';
 import SettingsLayout from '@/layouts/SettingsLayout';
-import {
-    contrast,
-    fontStylesheet,
-    lighten,
-    parseThemeCss,
-    previewStyle,
-    readableOn,
-    toHex,
-    type Font,
-    type Theme,
-    type Tokens,
-} from '@/lib/theme';
+import { contrast, lighten, readableOn, themeCss, toHex, type Font, type Theme, type Tokens } from '@/lib/theme';
+import { isMacPlatform } from '@/lib/shortcuts';
+import { toast } from '@/lib/toast';
+import { useUnsavedChanges } from '@/lib/unsaved';
 import { cn } from '@/lib/utils';
 
 interface Preset {
@@ -111,19 +106,44 @@ export default function ThemeEditor({
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [saving, setSaving] = useState(false);
     const dirty = useMemo(() => JSON.stringify(theme) !== JSON.stringify(saved), [theme, saved]);
+    const leave = useUnsavedChanges(dirty);
+    const [isMac, setIsMac] = useState(false);
+    useEffect(() => setIsMac(isMacPlatform()), []);
+    const [paste, setPaste] = useState<{ open: boolean; text: string }>({ open: false, text: '' });
 
-    useFontStylesheet(fontStylesheet(fonts, [theme.font_sans, theme.font_heading]));
+    // A theme pasted anywhere on the page, outside a field, opens the paste preview. So does one
+    // the custom code page found and sent here.
+    useEffect(() => {
+        const handedOver = sessionStorage.getItem(PASTE_HANDOFF_KEY);
+        if (handedOver) {
+            sessionStorage.removeItem(PASTE_HANDOFF_KEY);
+            setPaste({ open: true, text: handedOver });
+        }
+
+        const onPaste = (event: ClipboardEvent) => {
+            const target = event.target as HTMLElement | null;
+            if (target?.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]')) return;
+            const text = event.clipboardData?.getData('text/plain') ?? '';
+            if (!looksLikeTheme(text)) return;
+            event.preventDefault();
+            setPaste({ open: true, text });
+        };
+        document.addEventListener('paste', onPaste);
+
+        return () => document.removeEventListener('paste', onPaste);
+    }, []);
 
     const update = (changes: Partial<Theme>) =>
         setTheme((current) => ({ ...current, ...changes, preset: changes.preset ?? 'custom' }));
     const setToken = (token: string, value: string) =>
         setTheme((current) => ({ ...current, preset: 'custom', [mode]: { ...current[mode], [token]: value } }));
 
-    const save = () => {
+    const save = (next: Theme = theme) => {
         setSaving(true);
+        leave();
         router.put(
             '/settings/branding/theme',
-            { ...theme },
+            { ...next },
             {
                 onError: (failures) => setErrors(failures),
                 onFinish: () => setSaving(false),
@@ -140,6 +160,22 @@ export default function ThemeEditor({
 
             <div className="grid gap-6 pb-24 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:pb-0">
                 <div className="space-y-6">
+                    <Panel
+                        title="Paste a theme"
+                        description="Bring in a theme from tweakcn or ui.shadcn.com. Its colours land in the editor below, ready to tweak."
+                    >
+                        <div className="flex flex-wrap items-center gap-3">
+                            <Button onClick={() => setPaste({ open: true, text: '' })}>
+                                <ClipboardPaste aria-hidden />
+                                Paste a theme
+                            </Button>
+                            <span className="text-xs text-muted-foreground">
+                                Or press <Kbd>{isMac ? '⌘' : 'Ctrl'}</Kbd> <Kbd>V</Kbd> anywhere on this page with a
+                                theme copied.
+                            </span>
+                        </div>
+                    </Panel>
+
                     <Panel title="Start from a preset">
                         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                             {presets.map((preset) => (
@@ -278,7 +314,24 @@ export default function ThemeEditor({
                     <Panel
                         title="Colours"
                         description="Every shadcn/ui colour token. Accepts hex, rgb, hsl, or oklch."
-                        actions={<ModeSwitch mode={mode} onChange={setMode} />}
+                        actions={
+                            <div className="flex items-center gap-1">
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    title="Copy this theme as CSS"
+                                    onClick={() =>
+                                        navigator.clipboard
+                                            .writeText(themeCss(theme, tokens, fonts))
+                                            .then(() => toast('Theme copied as CSS.', { tone: 'info' }))
+                                    }
+                                >
+                                    <Copy aria-hidden />
+                                    <span className="sr-only sm:not-sr-only">Copy CSS</span>
+                                </Button>
+                                <ModeSwitch mode={mode} onChange={setMode} />
+                            </div>
+                        }
                     >
                         {(errors.light || errors.dark) && (
                             <p className="mb-4 text-sm text-destructive">{errors.light ?? errors.dark}</p>
@@ -319,19 +372,6 @@ export default function ThemeEditor({
                             ))}
                         </div>
                     </Panel>
-
-                    <ImportCss
-                        tokens={tokens}
-                        onImport={(light, dark, radius) =>
-                            setTheme((current) => ({
-                                ...current,
-                                preset: 'custom',
-                                light: { ...current.light, ...light },
-                                dark: { ...current.dark, ...dark },
-                                radius: radius ?? current.radius,
-                            }))
-                        }
-                    />
                 </div>
 
                 <div className="order-first lg:order-last">
@@ -340,7 +380,7 @@ export default function ThemeEditor({
                             <h2 className="text-sm font-semibold">Live preview</h2>
                             <ModeSwitch mode={mode} onChange={setMode} />
                         </div>
-                        <Preview theme={theme} fonts={fonts} mode={mode} />
+                        <ThemePreview theme={theme} fonts={fonts} mode={mode} />
                         <ContrastReport tokens={theme[mode]} />
                     </div>
                 </div>
@@ -348,7 +388,8 @@ export default function ThemeEditor({
 
             <div className="fixed inset-x-0 bottom-0 z-20 flex flex-wrap items-center justify-end gap-2 border-t bg-background/95 px-4 py-3 backdrop-blur md:left-56 lg:static lg:mt-6 lg:justify-start lg:border-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
                 {dirty && (
-                    <span className="mr-auto text-xs text-muted-foreground lg:order-last lg:mr-0 lg:ml-2">
+                    <span className="mr-auto flex animate-fade-in items-center gap-1.5 text-xs text-muted-foreground lg:order-last lg:mr-0 lg:ml-2">
+                        <span className="size-1.5 rounded-full bg-warning" aria-hidden />
                         Unsaved changes
                     </span>
                 )}
@@ -360,6 +401,7 @@ export default function ThemeEditor({
                                 'Go back to the default Tradehall theme? Your colours and fonts will be replaced.',
                             )
                         ) {
+                            leave();
                             router.delete('/settings/branding/theme');
                         }
                     }}
@@ -369,23 +411,28 @@ export default function ThemeEditor({
                 <Button variant="outline" disabled={!dirty} onClick={() => setTheme(saved)}>
                     Undo changes
                 </Button>
-                <Button onClick={save} disabled={saving || !dirty}>
+                <Button onClick={() => save()} disabled={saving || !dirty}>
                     {saving ? 'Saving…' : 'Save theme'}
                 </Button>
             </div>
+            <ThemePasteDialog
+                open={paste.open}
+                initial={paste.text}
+                current={theme}
+                fonts={fonts}
+                onClose={() => setPaste({ open: false, text: '' })}
+                onApply={(next, andSave) => {
+                    setTheme(next);
+                    setPaste({ open: false, text: '' });
+                    if (andSave) {
+                        save(next);
+                    } else {
+                        toast('Theme applied. Check it over, then save.', { tone: 'info' });
+                    }
+                }}
+            />
         </SettingsLayout>
     );
-}
-
-function useFontStylesheet(href: string | null) {
-    useEffect(() => {
-        if (!href || document.querySelector(`link[href="${href}"]`)) return;
-
-        const link = document.createElement('link');
-        link.rel = 'stylesheet';
-        link.href = href;
-        document.head.appendChild(link);
-    }, [href]);
 }
 
 function ModeSwitch({ mode, onChange }: { mode: Mode; onChange: (mode: Mode) => void }) {
@@ -473,70 +520,6 @@ function ColorInput({ token, value, onChange }: { token: string; value: string; 
     );
 }
 
-function ImportCss({
-    tokens,
-    onImport,
-}: {
-    tokens: string[];
-    onImport: (light: Tokens, dark: Tokens, radius?: number) => void;
-}) {
-    const [css, setCss] = useState('');
-    const [message, setMessage] = useState<string | null>(null);
-
-    return (
-        <Panel
-            title="Import a shadcn theme"
-            description={
-                <>
-                    Paste the CSS from{' '}
-                    <a
-                        href="https://ui.shadcn.com/themes"
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-primary underline"
-                    >
-                        ui.shadcn.com/themes
-                    </a>{' '}
-                    or{' '}
-                    <a href="https://tweakcn.com" target="_blank" rel="noreferrer" className="text-primary underline">
-                        tweakcn
-                    </a>
-                    , with its :root and .dark blocks.
-                </>
-            }
-        >
-            <Textarea
-                rows={5}
-                value={css}
-                onChange={(event) => setCss(event.target.value)}
-                placeholder={':root {\n  --primary: oklch(0.21 0.006 285.885);\n  ...\n}\n.dark { ... }'}
-                className="font-mono text-xs"
-                spellCheck={false}
-            />
-            <div className="mt-3 flex flex-wrap items-center gap-3">
-                <Button
-                    variant="outline"
-                    disabled={!css.trim()}
-                    onClick={() => {
-                        const parsed = parseThemeCss(css, tokens);
-                        if (parsed.found === 0) {
-                            setMessage('No theme colours found. Paste the :root { ... } and .dark { ... } blocks.');
-
-                            return;
-                        }
-                        onImport(parsed.light, parsed.dark, parsed.radius);
-                        setMessage(`Imported ${parsed.found} colours. Check the preview, then save.`);
-                        setCss('');
-                    }}
-                >
-                    Import
-                </Button>
-                {message && <span className="text-sm text-muted-foreground">{message}</span>}
-            </div>
-        </Panel>
-    );
-}
-
 function ContrastReport({ tokens }: { tokens: Tokens }) {
     const results = checks.map((check) => ({
         ...check,
@@ -573,76 +556,5 @@ function ContrastReport({ tokens }: { tokens: Tokens }) {
                 Aim for 4.5:1 or more so text is easy to read.
             </p>
         </details>
-    );
-}
-
-/** A small staff page drawn with the theme being edited, without changing the rest of this page. */
-function Preview({ theme, fonts, mode }: { theme: Theme; fonts: Font[]; mode: Mode }) {
-    return (
-        <div
-            className={cn('overflow-hidden rounded-lg border shadow-sm', mode === 'dark' && 'dark')}
-            style={previewStyle(theme, fonts, mode)}
-            aria-label={`Preview in ${mode} mode`}
-        >
-            <div className="flex min-h-[26rem] bg-background text-foreground">
-                <div className="hidden w-28 shrink-0 flex-col gap-1 border-r border-sidebar-border bg-sidebar p-2 text-xs text-sidebar-foreground min-[420px]:flex">
-                    <div className="mb-2 px-2 py-1 font-semibold">Your business</div>
-                    <div className="rounded-md bg-sidebar-accent px-2 py-1.5 font-medium text-sidebar-accent-foreground">
-                        Dashboard
-                    </div>
-                    <div className="rounded-md px-2 py-1.5">Clients</div>
-                    <div className="rounded-md px-2 py-1.5">Invoices</div>
-                    <div className="rounded-md px-2 py-1.5">Support</div>
-                </div>
-                <div className="min-w-0 flex-1 space-y-3 p-3">
-                    <div>
-                        <h1 className="text-lg font-semibold tracking-tight">Invoices</h1>
-                        <p className="text-xs text-muted-foreground">Everything you've billed this month.</p>
-                    </div>
-                    <div className="rounded-lg border bg-card p-3 text-card-foreground shadow-xs">
-                        <div className="flex items-center justify-between gap-2">
-                            <h2 className="text-sm font-semibold">INV-1042</h2>
-                            <Badge tone="good">Paid</Badge>
-                        </div>
-                        <p className="mt-1 text-xs text-muted-foreground">
-                            Acme Dental · <a className="text-primary hover:underline">View invoice</a>
-                        </p>
-                        <div className="mt-3 flex flex-wrap gap-2">
-                            <PreviewButton>Send</PreviewButton>
-                            <PreviewButton variant="outline">Print</PreviewButton>
-                            <PreviewButton variant="secondary">Duplicate</PreviewButton>
-                        </div>
-                    </div>
-                    <div className="rounded-lg border bg-card p-3 shadow-xs">
-                        <Field label="Client email">
-                            <Input readOnly value="office@acme.test" />
-                        </Field>
-                        <div className="mt-3 flex flex-wrap gap-1.5">
-                            <Badge tone="warn">Overdue</Badge>
-                            <Badge tone="bad">Failed</Badge>
-                            <Badge variant="info">Draft</Badge>
-                            <Badge tone="neutral">Recurring</Badge>
-                        </div>
-                    </div>
-                    <div className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
-                        Card declined. Ask the client to update it.
-                    </div>
-                </div>
-            </div>
-        </div>
-    );
-}
-
-function PreviewButton({
-    variant = 'default',
-    children,
-}: {
-    variant?: 'default' | 'outline' | 'secondary';
-    children: ReactNode;
-}) {
-    return (
-        <Button size="sm" variant={variant} tabIndex={-1}>
-            {children}
-        </Button>
     );
 }

@@ -126,6 +126,13 @@ func (*Invoicing) Permissions() []core.Permission {
 	}
 }
 
+func (*Invoicing) QuickActions() []core.QuickAction {
+	return []core.QuickAction{
+		{Key: "invoices.create", Label: "New invoice", Href: "/invoices/create", Icon: "receipt", Permission: manageInvoices},
+		{Key: "quotes.create", Label: "New quote", Href: "/quotes/create", Icon: "file-text", Permission: manageInvoices},
+	}
+}
+
 func (*Invoicing) Navigation() []core.NavItem {
 	return []core.NavItem{
 		{Label: "Invoices", Href: "/invoices", Group: core.NavSales, Icon: "receipt", Order: 40, Permission: viewInvoices},

@@ -12,6 +12,7 @@ import (
 	"tradehall/core/branding"
 	"tradehall/core/models"
 	"tradehall/handlers/pins"
+	"tradehall/handlers/shortcuts"
 )
 
 type sharedUser struct {
@@ -33,6 +34,8 @@ func share(r *web.Request) (inertia.Props, error) {
 		"auth.user":         nil,
 		"navigation":        []core.NavItem{},
 		"pins":              []models.Pin{},
+		"quick_actions":     []core.QuickAction{},
+		"shortcuts":         nil,
 		"client_tabs":       []core.Link{},
 		"settings_sections": []core.SettingsSection{},
 		"status":            r.Session().Get("status"),
@@ -55,6 +58,12 @@ func share(r *web.Request) (inertia.Props, error) {
 		return registry.NavigationFor(ctx, user)
 	})
 	if props["pins"], err = pins.For(r, user); err != nil {
+		return nil, err
+	}
+	if props["quick_actions"], err = registry.QuickActionsFor(r, user); err != nil {
+		return nil, err
+	}
+	if props["shortcuts"], err = shortcuts.For(r, user); err != nil {
 		return nil, err
 	}
 

@@ -42,6 +42,7 @@ export default defineConfig({
                         'docs/proposals-and-contracts',
                         'docs/custom-fields',
                         'docs/intake-forms',
+                        'docs/themes-and-shortcuts',
                         'docs/automations',
                         'docs/ai-and-mcp',
                         'docs/chat',

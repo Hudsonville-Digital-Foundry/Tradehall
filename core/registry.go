@@ -152,6 +152,20 @@ func (r *Registry) NavigationFor(ctx context.Context, user *models.User) ([]NavI
 	return shown, nil
 }
 
+// QuickActionsFor returns the quick actions the user may take, core's first. Only staff have them.
+func (r *Registry) QuickActionsFor(ctx context.Context, user *models.User) ([]QuickAction, error) {
+	if !user.IsStaff() {
+		return []QuickAction{}, nil
+	}
+
+	actions := coreQuickActions()
+	for _, module := range r.modules {
+		actions = append(actions, module.QuickActions()...)
+	}
+
+	return permitted(ctx, user, actions, func(action QuickAction) string { return action.Permission })
+}
+
 // Search runs every search source the user may use, core's first, and returns what they found.
 // Only staff search. A source that fails is logged and left out.
 func (r *Registry) Search(ctx context.Context, user *models.User, query string) ([]search.Result, error) {

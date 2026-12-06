@@ -105,6 +105,10 @@ func (*Contracts) Permissions() []core.Permission {
 	}
 }
 
+func (*Contracts) QuickActions() []core.QuickAction {
+	return []core.QuickAction{{Key: "contracts.create", Label: "New contract", Href: "/contracts/create", Icon: "signature", Permission: manageContracts}}
+}
+
 func (*Contracts) Navigation() []core.NavItem {
 	return []core.NavItem{{Label: "Contracts", Href: "/contracts", Group: core.NavSales, Icon: "signature", Order: 30, Permission: viewContracts}}
 }

@@ -114,6 +114,10 @@ func (*Forms) Permissions() []core.Permission {
 	}
 }
 
+func (*Forms) QuickActions() []core.QuickAction {
+	return []core.QuickAction{{Key: "forms.create", Label: "New form", Href: "/forms/create", Icon: "clipboard-list", Permission: manageForms}}
+}
+
 func (*Forms) Navigation() []core.NavItem {
 	return []core.NavItem{{Label: "Forms", Href: "/forms", Group: core.NavWork, Icon: "clipboard-list", Order: 35, Permission: viewRequests}}
 }

@@ -21,6 +21,21 @@ export interface Pin {
     href: string;
 }
 
+export interface QuickAction {
+    /** Stable id for keyboard shortcuts, such as "invoices.create". */
+    key: string;
+    label: string;
+    href: string;
+    icon: string;
+}
+
+export interface ShortcutSettings {
+    /** Actions whose keys the user changed; "" turns one off. */
+    bindings: Record<string, string>;
+    /** Turns off shortcuts without Ctrl or ⌘. */
+    disabled: boolean;
+}
+
 export interface SearchResult {
     kind: string;
     title: string;
@@ -60,6 +75,10 @@ export interface SharedProps {
     navigation: NavItem[];
     /** The pages the user pinned, oldest first. */
     pins: Pin[];
+    /** What staff can start from the palette or a shortcut, such as a new invoice. */
+    quick_actions: QuickAction[];
+    /** The user's changes to the default keyboard shortcuts, null when signed out. */
+    shortcuts: ShortcutSettings | null;
     status: string | null;
     /** The owner's markup slots, sent only to clients and guests. */
     custom_html?: { portal_header: string; portal_footer: string; login_footer: string } | null;

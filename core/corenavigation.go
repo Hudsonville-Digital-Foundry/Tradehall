@@ -25,6 +25,10 @@ func coreNavigation(user *models.User) []NavItem {
 	}
 }
 
+func coreQuickActions() []QuickAction {
+	return []QuickAction{{Key: "clients.create", Label: "New client", Href: "/clients/create", Icon: "users", Permission: "clients.manage"}}
+}
+
 func coreSearch() []search.Source {
 	return []search.Source{{Permission: "clients.view", Find: findClients}}
 }

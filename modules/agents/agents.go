@@ -143,6 +143,10 @@ func (*Agents) Permissions() []core.Permission {
 	return []core.Permission{{Key: Permission, Label: "Set up agents and approve their actions"}}
 }
 
+func (*Agents) QuickActions() []core.QuickAction {
+	return []core.QuickAction{{Key: "agents.create", Label: "New agent", Href: "/agents/create", Icon: "bot", Permission: Permission}}
+}
+
 func (*Agents) Navigation() []core.NavItem {
 	return []core.NavItem{{Label: "Agents", Href: "/agents", Group: core.NavAutomation, Icon: "bot", Order: 10, Permission: Permission}}
 }

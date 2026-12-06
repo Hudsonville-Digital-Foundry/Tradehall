@@ -39,9 +39,11 @@ import (
 	"tradehall/handlers/sessions"
 	"tradehall/handlers/settings"
 	"tradehall/handlers/setup"
+	"tradehall/handlers/shortcuts"
 	"tradehall/handlers/storage"
 	"tradehall/handlers/storagecopies"
 	"tradehall/handlers/storagetests"
+	"tradehall/handlers/themeimports"
 	"tradehall/handlers/twofactor"
 	"tradehall/handlers/twofactorchallenges"
 	"tradehall/handlers/twofactorconfirmations"
@@ -101,6 +103,10 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/settings/two-factor/confirmation", twofactorconfirmations.Store)
 		route.Post("/settings/two-factor/recovery-codes", recoverycodes.Store)
 
+		route.Get("/settings/shortcuts", shortcuts.Edit)
+		route.Put("/settings/shortcuts", shortcuts.Update)
+		route.Delete("/settings/shortcuts", shortcuts.Destroy)
+
 		route.Get("/settings/users", users.Index)
 		route.Get("/settings/users/create", users.Create)
 		route.Post("/settings/users", users.Store)
@@ -128,6 +134,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/settings/branding/theme", brandingthemes.Edit)
 		route.Put("/settings/branding/theme", brandingthemes.Update)
 		route.Delete("/settings/branding/theme", brandingthemes.Destroy)
+		route.Post("/settings/branding/theme/import", themeimports.Store)
 		route.Get("/settings/branding/code", brandingcode.Edit)
 		route.Put("/settings/branding/code", brandingcode.Update)
 

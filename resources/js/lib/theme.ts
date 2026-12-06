@@ -17,36 +17,45 @@ export interface Font {
     bunny: string;
 }
 
-/** Parses the CSS that ui.shadcn.com/themes and tweakcn export: :root and .dark blocks of variables. */
-export function parseThemeCss(
-    css: string,
-    tokens: string[],
-): { light: Tokens; dark: Tokens; radius?: number; found: number } {
-    const light: Tokens = {};
-    const dark: Tokens = {};
-    let radius: number | undefined;
-    let found = 0;
+/** A theme the server read from pasted CSS, JSON, or a tweakcn link (core/branding/paste.go). */
+export interface PastedTheme {
+    name: string;
+    light: Tokens;
+    dark: Tokens;
+    radius: number | null;
+    font_sans: string;
+    font_heading: string;
+    found: number;
+    derived: string[];
+    missing: string[];
+    skipped: string[];
+}
 
-    for (const block of css.matchAll(/(:root|\.dark)\s*\{([^}]*)\}/g)) {
-        const target = block[1] === '.dark' ? dark : light;
+/** The current theme with everything the paste set laid over it. */
+export function applyPasted(current: Theme, pasted: PastedTheme): Theme {
+    return {
+        ...current,
+        preset: 'custom',
+        light: { ...current.light, ...pasted.light },
+        dark: { ...current.dark, ...pasted.dark },
+        radius: pasted.radius ?? current.radius,
+        font_sans: pasted.font_sans || current.font_sans,
+        font_heading: pasted.font_heading || pasted.font_sans || current.font_heading,
+    };
+}
 
-        for (const declaration of block[2].matchAll(/--([\w-]+)\s*:\s*([^;]+);?/g)) {
-            const [, name, raw] = declaration;
-            const value = raw.trim();
+/** The theme as shadcn-style CSS, to copy into another project or keep as a backup. */
+export function themeCss(theme: Theme, tokens: string[], fonts: Font[]): string {
+    const block = (selector: string, values: Tokens, extra: string[] = []) =>
+        `${selector} {\n${[
+            ...extra,
+            ...tokens.filter((token) => values[token]).map((token) => `--${token}: ${values[token]};`),
+        ]
+            .map((line) => `  ${line}`)
+            .join('\n')}\n}`;
+    const sans = fonts.find((font) => font.key === theme.font_sans)?.family;
 
-            if (name === 'radius') {
-                const amount = parseFloat(value);
-                if (!Number.isNaN(amount)) radius = value.endsWith('px') ? amount / 16 : amount;
-                continue;
-            }
-            if (!tokens.includes(name)) continue;
-
-            target[name] = /^[\d.]+\s+[\d.]+%\s+[\d.]+%$/.test(value) ? `hsl(${value})` : value;
-            found++;
-        }
-    }
-
-    return { light, dark, radius, found };
+    return `${block(':root', theme.light, [`--radius: ${theme.radius}rem;`, ...(sans ? [`--font-sans: ${sans};`] : [])])}\n\n${block('.dark', theme.dark)}\n`;
 }
 
 /** The colour as sRGB channels from 0 to 255, for any colour the browser understands. */
