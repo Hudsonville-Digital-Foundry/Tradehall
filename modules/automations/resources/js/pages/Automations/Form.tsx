@@ -123,15 +123,15 @@ export default function AutomationForm({ automation, role_id, roles, triggers, s
                 <div className="space-y-6">
                     {trigger && (
                         <Panel title="The event it gets">
-                            <p className="mb-2 text-sm text-stone-600">{trigger.description}</p>
-                            <pre className="overflow-x-auto rounded bg-stone-100 p-2 text-xs">{trigger.example}</pre>
+                            <p className="mb-2 text-sm text-muted-foreground">{trigger.description}</p>
+                            <pre className="overflow-x-auto rounded bg-muted p-2 text-xs">{trigger.example}</pre>
                         </Panel>
                     )}
                     <Panel title="Script reference">
-                        <pre className="text-xs whitespace-pre-wrap text-stone-700">{guide}</pre>
+                        <pre className="text-xs whitespace-pre-wrap text-foreground">{guide}</pre>
                     </Panel>
                     <Panel title="Secrets">
-                        <p className="text-sm text-stone-600">
+                        <p className="text-sm text-muted-foreground">
                             {secrets.length > 0 ? secrets.join(', ') : 'None yet.'} Add them under Settings, Automation
                             secrets.
                         </p>

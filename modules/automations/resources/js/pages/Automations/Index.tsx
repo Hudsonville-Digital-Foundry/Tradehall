@@ -31,7 +31,7 @@ export default function AutomationsIndex({ automations, drafts, runs, roles, tri
                                 <tr key={automation.id}>
                                     <Cell>
                                         <Link
-                                            className="text-amber-800 hover:underline"
+                                            className="text-primary hover:underline"
                                             href={`/automations/${automation.id}`}
                                         >
                                             {automation.name}
@@ -57,7 +57,7 @@ export default function AutomationsIndex({ automations, drafts, runs, roles, tri
                                 <tr key={run.id}>
                                     <Cell>
                                         <Link
-                                            className="text-amber-800 hover:underline"
+                                            className="text-primary hover:underline"
                                             href={`/automation-runs/${run.id}`}
                                         >
                                             #{run.id}
@@ -100,7 +100,7 @@ export default function AutomationsIndex({ automations, drafts, runs, roles, tri
                                     <Button type="submit" disabled={processing || !ai}>
                                         Draft it
                                     </Button>
-                                    <p className="text-xs text-stone-500">
+                                    <p className="text-xs text-muted-foreground">
                                         {ai
                                             ? 'An agent writes the script and tests it on recent events. Nothing goes live until you approve it.'
                                             : 'Set ANTHROPIC_API_KEY to have an agent draft automations.'}
@@ -115,7 +115,7 @@ export default function AutomationsIndex({ automations, drafts, runs, roles, tri
                                 {drafts.map((draft) => (
                                     <li key={draft.id} className="flex items-center justify-between gap-2">
                                         <Link
-                                            className="text-amber-800 hover:underline"
+                                            className="text-primary hover:underline"
                                             href={`/automation-drafts/${draft.id}`}
                                         >
                                             {draft.name ?? `Draft #${draft.id}`}
