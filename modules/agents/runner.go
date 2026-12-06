@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"math"
 	"time"
@@ -109,7 +110,11 @@ func (j RunAgent) Handle(ctx context.Context) error {
 		return err
 	}
 
-	return Execute(ctx, &run)
+	if err := Execute(ctx, &run); err != nil {
+		return errors.Join(err, failRun(ctx, run.ID, err))
+	}
+
+	return nil
 }
 
 // toolsFor returns the tools an agent may use: those its settings list that its account's role

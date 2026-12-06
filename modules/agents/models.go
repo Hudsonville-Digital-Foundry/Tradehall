@@ -66,6 +66,8 @@ const (
 	Running   RunStatus = "running"
 	Completed RunStatus = "completed"
 	RunFailed RunStatus = "failed"
+	// Cancelled runs were stopped by a person before they started.
+	Cancelled RunStatus = "cancelled"
 )
 
 type AgentRun struct {

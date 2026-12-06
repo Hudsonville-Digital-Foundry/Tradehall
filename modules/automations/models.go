@@ -99,6 +99,8 @@ const (
 	Failed    RunStatus = "failed"
 	// Skipped runs hit the automation's rate limit and did nothing.
 	Skipped RunStatus = "skipped"
+	// Cancelled runs were stopped by a person before they started.
+	Cancelled RunStatus = "cancelled"
 )
 
 // Run is one run of an automation: for real on an event, or a dry run that records what the script

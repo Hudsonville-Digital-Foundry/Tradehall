@@ -54,6 +54,10 @@ func (*Timesheets) ClientTabs() []core.ClientTab {
 - **Activity.** Record what happened to a client with `activity.Record`. Staff see every entry on the client page; set `VisibleToClient` for entries the client should see on their portal home.
 - **Config.** Read environment variables in `Register` with `app.Env().String`, `.Int`, or `.Bool`, and return an error there for a bad value so the app fails at start.
 
+## Background runs
+
+A module whose work runs in the background, such as automation or agent runs, offers it to the monitoring page with `Runs()`, returning a `runs.Source` from `tradehall/core/runs`. `List` and `Counts` read the module's own table; `Retry` and `Cancel` change it through the module's own functions, and each run says whether it `CanRetry` (only when running it again can't repeat something it already did) and `CanCancel`. List the queue jobs that carry the runs in `JobNames`, so the queue page sends people to the run instead of deleting its job. Queued jobs and scheduled tasks show on the page without any of this.
+
 ## Settings
 
 A module adds pages under Settings with `Settings()`. Put the user's own preferences in the account group and business-wide controls in the business group, guarded by a permission. Account sections without a permission show to client contacts too, unless you set `StaffOnly`. MCP's AI connections page is the example.

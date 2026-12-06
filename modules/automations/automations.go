@@ -33,6 +33,7 @@ import (
 
 	"tradehall/core"
 	"tradehall/core/dashboard"
+	"tradehall/core/runs"
 	"tradehall/core/tools"
 )
 
@@ -146,6 +147,10 @@ func (*Automations) Settings() []core.SettingsSection {
 		Group:       core.Business,
 		Permission:  Permission,
 	}}
+}
+
+func (*Automations) Runs() []runs.Source {
+	return runSources()
 }
 
 func (*Automations) Tools() []tools.Tool {
