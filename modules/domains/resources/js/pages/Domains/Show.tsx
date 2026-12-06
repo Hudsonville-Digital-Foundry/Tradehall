@@ -361,7 +361,7 @@ export default function DomainShow({
                                         >
                                             <Input
                                                 inputMode="decimal"
-                                                placeholder={formatMoney(billing.default_price)}
+                                                placeholder={`Default ${formatMoney(billing.default_price)}`}
                                                 value={form.data.renewal_price}
                                                 onChange={(event) => form.setData('renewal_price', event.target.value)}
                                             />
