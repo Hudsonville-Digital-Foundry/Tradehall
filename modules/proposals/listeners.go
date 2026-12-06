@@ -47,7 +47,7 @@ func emailSent(ctx context.Context, e ProposalSent) error {
 		Business:  brand.Name,
 		Number:    e.Proposal.Number,
 		Title:     e.Proposal.Title,
-		Total:     e.Proposal.Total.String(),
+		Total:     e.Proposal.Total.Round(2).String(),
 		Priced:    e.Proposal.QuoteID != nil,
 		Contract:  e.Proposal.ContractID != nil,
 		ExpiresOn: e.Proposal.ExpiresOn.Format("January 2, 2006"),

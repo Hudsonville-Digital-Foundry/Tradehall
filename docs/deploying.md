@@ -1,6 +1,6 @@
 # Deploying Tradehall
 
-Tradehall is single-tenant: each business runs its own copy with its own Postgres database. Every option below runs the published image, `ghcr.io/hudsonville-digital-foundry/tradehall`, so installs report themselves as official builds and hear about new releases.
+Tradehall is single-tenant: each business runs its own copy with its own Postgres database, or a SQLite file on a small server (see `sqlite.md`). Every option below runs the published image, `ghcr.io/hudsonville-digital-foundry/tradehall`, so installs report themselves as official builds and hear about new releases.
 
 | Option | Good for | Updates |
 | --- | --- | --- |
@@ -35,13 +35,13 @@ Set up email in **Settings > Email** once you've signed in. It sends through any
 
 ## One-line install on a server
 
-On a fresh Ubuntu or Debian server (1 GB of memory is enough), point your domain's DNS at the server, then:
+On a fresh Ubuntu or Debian server (2 GB of memory with PostgreSQL, 1 GB with SQLite), point your domain's DNS at the server, then:
 
 ```shell
 curl -fsSL https://raw.githubusercontent.com/Hudsonville-Digital-Foundry/Tradehall/main/deploy/install.sh | sudo sh
 ```
 
-The script installs Docker if it's missing (it asks first), writes `/opt/tradehall/compose.yml` and `/opt/tradehall/.env` with a generated app key and database password, and starts Postgres, the app, a worker, the scheduler, and Caddy, which gets a certificate for your domain. Leave the domain empty to try it on `http://<server address>:8000` first. It also installs `update.sh` and a systemd unit, so owners can install new releases from Settings > About and updates, with a backup first and an automatic rollback if the new version doesn't start (see `updating.md`). Running the script again still updates too; it keeps `.env` and the data. Settings such as `TRADEHALL_DOMAIN` and `TRADEHALL_VERSION` are listed at the top of `deploy/install.sh`.
+The script installs Docker if it's missing (it asks first), writes `/opt/tradehall/compose.yml` and `/opt/tradehall/.env` with a generated app key and database password, and starts Postgres, the app, a worker, the scheduler, and Caddy, which gets a certificate for your domain. It asks which database to use first: PostgreSQL (the default) or SQLite, which needs no database server (`TRADEHALL_DATABASE=postgres|sqlite` answers ahead; see `sqlite.md`). Leave the domain empty to try it on `http://<server address>:8000` first. It also installs `update.sh` and a systemd unit, so owners can install new releases from Settings > About and updates, with a backup first and an automatic rollback if the new version doesn't start (see `updating.md`). Running the script again still updates too; it keeps `.env` and the data. Settings such as `TRADEHALL_DOMAIN` and `TRADEHALL_VERSION` are listed at the top of `deploy/install.sh`.
 
 While the image is private, sign in as you install:
 
@@ -49,7 +49,7 @@ While the image is private, sign in as you install:
 curl -fsSL .../install.sh | sudo GHCR_USER=you GHCR_TOKEN=ghp_... sh
 ```
 
-Back up the `postgres` volume (`docker compose exec postgres pg_dump -U tradehall tradehall > backup.sql`) and `/opt/tradehall/.env`.
+Choose where backups go in Settings > Backups (see `backups-and-storage.md`), and keep a copy of `/opt/tradehall/.env` somewhere safe.
 
 ## Render
 
@@ -109,4 +109,4 @@ Create a Compose service from `deploy/dokploy/docker-compose.yml`, or import it 
 
 ## Docker Compose by hand
 
-`deploy/compose.yml` is what the install script uses. Copy it to a server, write a `.env` next to it with at least `APP_KEY`, `APP_URL`, and `POSTGRES_PASSWORD` (and `TRADEHALL_DOMAIN` plus `COMPOSE_PROFILES=https` to have Caddy serve HTTPS), then `docker compose up -d`. The `docker-compose.yml` at the root of the repository is for trying Tradehall locally; it builds from source and seeds demo data.
+`deploy/compose.yml` is what the install script uses with PostgreSQL, and `deploy/compose.sqlite.yml` with SQLite (`.env` then needs `TRADEHALL_DATABASE=sqlite` and no `POSTGRES_PASSWORD`). Copy it to a server, write a `.env` next to it with at least `APP_KEY`, `APP_URL`, and `POSTGRES_PASSWORD` (and `TRADEHALL_DOMAIN` plus `COMPOSE_PROFILES=https` to have Caddy serve HTTPS), then `docker compose up -d`. The `docker-compose.yml` at the root of the repository is for trying Tradehall locally; it builds from source and seeds demo data.

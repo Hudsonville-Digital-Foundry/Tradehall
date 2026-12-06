@@ -5,6 +5,8 @@
 #
 # Settings, all optional (pass them to sh, e.g. `| sudo TRADEHALL_DOMAIN=portal.example.com sh`):
 #   TRADEHALL_DOMAIN   serve on this domain over HTTPS (its DNS must point here); asked if not set
+#   TRADEHALL_DATABASE postgres (default) or sqlite; asked on a new install if not set. SQLite needs
+#                      no database server, so it fits a 1 GB server (see docs/sqlite.md)
 #   TRADEHALL_DIR      where the compose file, .env, and nothing else live (default /opt/tradehall)
 #   TRADEHALL_VERSION  image tag: latest (default), a release such as 0.3.1, or main for edge builds
 #   TRADEHALL_IMAGE    image without its tag (default ghcr.io/hudsonville-digital-foundry/tradehall)
@@ -23,7 +25,6 @@ set -eu
 dir=${TRADEHALL_DIR:-/opt/tradehall}
 ref=${TRADEHALL_REF:-main}
 raw="https://raw.githubusercontent.com/Hudsonville-Digital-Foundry/Tradehall/$ref"
-compose_url="$raw/deploy/compose.yml"
 
 say() { printf '\033[1m%s\033[0m\n' "$*"; }
 fail() { printf 'Error: %s\n' "$*" >&2; exit 1; }
@@ -56,12 +57,31 @@ docker compose version > /dev/null 2>&1 || fail "Docker's compose plugin is miss
 mkdir -p "$dir"
 cd "$dir"
 
+# The database is chosen once, on a new install, and .env remembers it.
+if [ -f .env ]; then
+    database=$(sed -n 's/^TRADEHALL_DATABASE=//p' .env | tail -1)
+    database=${database:-postgres}
+else
+    database=${TRADEHALL_DATABASE:-}
+    if [ -z "$database" ]; then
+        ask "Database: PostgreSQL, or SQLite for a small server with no database server to run? [postgres/sqlite] (postgres) "
+        database=${answer:-postgres}
+    fi
+fi
+database=$(printf "%s" "$database" | tr "[:upper:]" "[:lower:]")
+case "$database" in
+    postgres | postgresql | pg) database=postgres compose_file=compose.yml ;;
+    sqlite) compose_file=compose.sqlite.yml ;;
+    *) fail "TRADEHALL_DATABASE must be postgres or sqlite, not $database." ;;
+esac
+compose_url="$raw/deploy/$compose_file"
+
 if [ "$ref" = "skip" ]; then
     [ -f compose.yml ] || fail "TRADEHALL_REF=skip needs $dir/compose.yml in place already."
 else
     say "Downloading the compose file..."
     curl -fsSL "$compose_url" -o compose.yml.new ||
-        fail "couldn't download $compose_url. While the repository is private, copy deploy/compose.yml to $dir/compose.yml by hand and run this with TRADEHALL_REF=skip."
+        fail "couldn't download $compose_url. While the repository is private, copy deploy/$compose_file to $dir/compose.yml by hand and run this with TRADEHALL_REF=skip."
     mv compose.yml.new compose.yml
 fi
 
@@ -90,7 +110,8 @@ if [ ! -f .env ]; then
         echo "APP_ENV=production"
         echo "APP_DEBUG=false"
         echo "APP_KEY=base64:$(random 32)"
-        echo "POSTGRES_PASSWORD=$(random 24 | tr -d '/+=')"
+        echo "TRADEHALL_DATABASE=$database"
+        [ "$database" = sqlite ] || echo "POSTGRES_PASSWORD=$(random 24 | tr -d '/+=')"
         # The first visit to /setup creates the owner account. Demo data would add a public demo login.
         echo "SEED_DEMO_DATA=false"
         if [ -n "$domain" ]; then
@@ -182,7 +203,7 @@ Next steps:
   1. Open $url/setup to create the owner account. It asks for a setup token, which is in the log:
        cd $dir && docker compose logs app | grep 'Finish setup'
   2. Set up email in Settings > Email (any SMTP server, such as SendGrid).
-  3. Back up the postgres volume and $dir/.env.
+  3. Choose where backups go in Settings > Backups, and keep a copy of $dir/.env somewhere safe.
 
 To update later, use Settings > About and updates, or run: sudo $dir/update.sh <version>
 EOF

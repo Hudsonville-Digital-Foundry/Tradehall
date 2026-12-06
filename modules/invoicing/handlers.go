@@ -236,7 +236,7 @@ func printable(r *web.Request) *web.Response {
 		Number:   invoice.Number,
 		Dates:    []printDate{{"Issued", invoice.IssuedOn}, {"Due", invoice.DueOn}},
 		Client:   client,
-		Total:    invoice.Total,
+		Total:    invoice.Total.Round(2),
 		Notes:    invoice.Notes,
 	}
 	switch invoice.Status {
@@ -246,7 +246,7 @@ func printable(r *web.Request) *web.Response {
 		page.Badge = "Void"
 	}
 	for _, line := range lines {
-		page.Lines = append(page.Lines, printLine{line.Description, line.Quantity, line.UnitPrice, line.Amount})
+		page.Lines = append(page.Lines, printLine{line.Description, line.Quantity, line.UnitPrice.Round(2), line.Amount.Round(2)})
 	}
 
 	return web.View("invoicing::print", page)

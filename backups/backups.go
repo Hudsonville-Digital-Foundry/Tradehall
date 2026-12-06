@@ -1,6 +1,7 @@
 // Package backups makes and restores copies of the database.
 //
-// A backup is a pg_dump of the whole database in PostgreSQL's custom format, written to the
+// A backup is a pg_dump of the whole database in PostgreSQL's custom format (or, on SQLite, a
+// gzipped copy of the database file; see sqlite.go), written to the
 // storage volume or the bucket (see core/files). The scheduler runs backup:run every hour, and it
 // backs up when the schedule on Settings > Backups says one is due, then deletes the oldest
 // backups beyond the number to keep. Restoring is a console command, backup:restore, because it
@@ -38,7 +39,7 @@ const (
 	scheduleKey = "backups.schedule"
 	lockName    = "backups.running"
 	lockFor     = 3 * time.Hour
-	extension   = ".dump"
+	extension   = ".dump" // PostgreSQL's; SQLite backups end in sqliteExtension
 	filePrefix  = "tradehall-"
 	timeLayout  = "2006-01-02-150405"
 )
@@ -307,9 +308,13 @@ func write(ctx context.Context, run *Run) (string, int64, error) {
 		return "", 0, err
 	}
 
-	name := filePrefix + run.StartedAt.UTC().Format(timeLayout) + "-v" + updates.Version + extension
+	ext := extension
+	if sqliteDatabase(ctx) {
+		ext = sqliteExtension
+	}
+	name := filePrefix + run.StartedAt.UTC().Format(timeLayout) + "-v" + updates.Version + ext
 	if run.Trigger == BeforeRestore {
-		name = filePrefix + run.StartedAt.UTC().Format(timeLayout) + "-before-restore" + extension
+		name = filePrefix + run.StartedAt.UTC().Format(timeLayout) + "-before-restore" + ext
 	}
 
 	counter := &countingWriter{}
@@ -352,6 +357,29 @@ func finish(ctx context.Context, run *Run, name string, size int64, failure erro
 	}
 
 	return failure
+}
+
+// sqliteDatabase reports whether the app's database is SQLite, which backs up with its own tools.
+func sqliteDatabase(ctx context.Context) bool {
+	return db.From(ctx).Dialect() == db.SQLite
+}
+
+// dump writes a backup of the whole database to w.
+func dump(ctx context.Context, w io.Writer) error {
+	if sqliteDatabase(ctx) {
+		return dumpSQLite(ctx, w)
+	}
+
+	return dumpPostgres(ctx, w)
+}
+
+// restore replaces the whole database with the backup at file, leaving it as it was on failure.
+func restore(ctx context.Context, file string) error {
+	if sqliteDatabase(ctx) {
+		return restoreSQLite(ctx, file)
+	}
+
+	return restorePostgres(ctx, file)
 }
 
 // Backup is one backup file.
@@ -406,6 +434,9 @@ func parseName(name string) (Backup, bool) {
 		return Backup{}, false
 	}
 	rest, ok = strings.CutSuffix(rest, extension)
+	if !ok {
+		rest, ok = strings.CutSuffix(rest, sqliteExtension)
+	}
 	if !ok || len(rest) < len(timeLayout) {
 		return Backup{}, false
 	}

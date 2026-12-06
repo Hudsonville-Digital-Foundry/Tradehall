@@ -16,11 +16,11 @@ import (
 // TestBackupRunDumpsTheDatabase runs the real pg_dump, so it needs PostgreSQL's client tools at
 // the server's version or newer. CI installs them.
 func TestBackupRunDumpsTheDatabase(t *testing.T) {
+	c := tests.New(t, laraveltest.FakeDisk(files.BackupsDisk))
+	tests.SkipOnSQLite(c, "a backup copies the database file")
 	if _, err := exec.LookPath("pg_dump"); err != nil {
 		t.Skip("pg_dump isn't installed")
 	}
-
-	c := tests.New(t, laraveltest.FakeDisk(files.BackupsDisk))
 
 	c.Command("backup:run").AssertSuccessful().AssertErrorOutputContains("Backed up the database to tradehall-")
 

@@ -148,7 +148,10 @@ update() {
     fi
     # The compose file and this updater come from the same release, when the repository is public.
     rm -f "$state/compose.yml.next" "$state/update.sh.next"
-    curl -fsSL --max-time 30 "$raw/v$to/deploy/compose.yml" -o "$state/compose.yml.next" 2> /dev/null ||
+    # A SQLite install (TRADEHALL_DATABASE=sqlite in .env) runs the release's compose.sqlite.yml.
+    compose_file=compose.yml
+    [ "$(sed -n 's/^TRADEHALL_DATABASE=//p' .env | tail -1)" = sqlite ] && compose_file=compose.sqlite.yml
+    curl -fsSL --max-time 30 "$raw/v$to/deploy/$compose_file" -o "$state/compose.yml.next" 2> /dev/null ||
         { rm -f "$state/compose.yml.next"; log "Keeping the current compose file (couldn't download the release's)."; }
     curl -fsSL --max-time 30 "$raw/v$to/deploy/update.sh" -o "$state/update.sh.next" 2> /dev/null ||
         rm -f "$state/update.sh.next"

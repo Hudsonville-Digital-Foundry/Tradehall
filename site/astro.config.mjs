@@ -27,6 +27,7 @@ export default defineConfig({
                         { label: 'Introduction', slug: 'docs' },
                         'docs/running-locally',
                         'docs/deploying',
+                        'docs/sqlite',
                         'docs/updating',
                         'docs/backups-and-storage',
                         'docs/license',

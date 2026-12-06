@@ -86,7 +86,7 @@ func emailIssued(ctx context.Context, e InvoiceIssued) error {
 	return mail.To(recipients...).Queue(ctx, IssuedMail{
 		Business: config.From(ctx).App.Name,
 		Number:   e.Invoice.Number,
-		Total:    e.Invoice.Total.String(),
+		Total:    e.Invoice.Total.Round(2).String(),
 		DueOn:    e.Invoice.DueOn.String(),
 		URL:      portalURL(ctx, e.Invoice),
 	})
@@ -117,7 +117,7 @@ func emailReceipt(ctx context.Context, e InvoicePaid) error {
 	return mail.To(recipients...).Queue(ctx, ReceiptMail{
 		Business: config.From(ctx).App.Name,
 		Number:   e.Invoice.Number,
-		Total:    e.Invoice.Total.String(),
+		Total:    e.Invoice.Total.Round(2).String(),
 		URL:      portalURL(ctx, e.Invoice),
 	})
 }
