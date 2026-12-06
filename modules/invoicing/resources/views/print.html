@@ -66,6 +66,8 @@
             </tbody>
             <tfoot>
                 <tr><td colspan="3" class="num">Total</td><td class="num">${{.Total}}</td></tr>
+                {{with .Paid}}<tr><td colspan="3" class="num">Paid</td><td class="num">${{.}}</td></tr>{{end}}
+                {{with .Balance}}<tr><td colspan="3" class="num">Balance due</td><td class="num">${{.}}</td></tr>{{end}}
             </tfoot>
         </table>
 

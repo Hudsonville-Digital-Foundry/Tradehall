@@ -150,7 +150,7 @@ func TestPaymentsRecordedInTradehallStopStripeReminders(t *testing.T) {
 	api := fakeStripe(c, nil)
 	invoice := issue(t, c, tests.Client(c))
 
-	c.ActingAs(tests.Owner(c)).Post(fmt.Sprintf("/invoices/%d/payment", invoice.ID), nil)
+	c.ActingAs(tests.Owner(c)).PostJSON(fmt.Sprintf("/invoices/%d/payments", invoice.ID), map[string]any{"method": "check"})
 
 	api.AssertSent(func(req *httpclienttest.Request) bool {
 		return sentTo("/invoices/in_1/pay")(req) && req.Data()["paid_out_of_band"] == "true"

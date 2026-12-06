@@ -26,7 +26,7 @@ Stripe owns collecting the money once an invoice exists:
 3. A client with autopay on gets a `charge_automatically` invoice against their newest saved card, and Stripe charges it and retries declines. Everyone else gets a `send_invoice` invoice, and Stripe emails it.
 4. The hosted page URL, the PDF URL, and any Stripe Tax amount come back to invoicing through `invoicing.AttachDocument` (see below). The portal's "Pay online" button opens the hosted page, and "Download PDF" opens Stripe's PDF.
 5. Stripe's `invoice.paid` webhook marks the Tradehall invoice paid with `invoicing.MarkPaid`, which fires `InvoicePaid` as before, so projects still marks milestones paid.
-6. When staff record a payment in Tradehall instead (a check, cash), the Stripe module marks the Stripe invoice paid out of band so Stripe stops sending reminders.
+6. When staff record a payment in Tradehall instead (a check, cash, an ACH or bank transfer), the payment that clears the balance makes the Stripe module mark the Stripe invoice paid out of band, so Stripe stops sending reminders. A partial payment changes nothing on Stripe: the Stripe invoice keeps asking for the full amount until the rest is paid, and recording the rest closes it.
 
 Every Stripe call carries an idempotency key built from the Tradehall invoice ID, and the module remembers how far each sync got, so a retried job picks up where it stopped. An invoice issued before Stripe was set up syncs the first time a client presses "Pay online".
 

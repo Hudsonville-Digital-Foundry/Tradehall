@@ -143,8 +143,75 @@ func VoidInvoice(ctx context.Context, invoice *Invoice, reason string) error {
 	})
 }
 
-// MarkPaid records that the invoice is paid. Paying an invoice twice changes nothing, so payment
-// providers may call this from both their return page and their webhook.
+// ErrNotPayable is returned when a payment is recorded against an invoice that is paid or void.
+var ErrNotPayable = errors.New("only an open invoice can take a payment")
+
+// ErrOverpaid is returned when a payment is more than the invoice's balance.
+var ErrOverpaid = errors.New("the payment is more than the balance")
+
+// PaymentDraft is a payment received outside Tradehall, such as a mailed check.
+type PaymentDraft struct {
+	Amount       numeric.Decimal
+	Method       Method
+	Reference    *string
+	PaidOn       date.Date
+	Memo         *string
+	RecordedByID *int64
+}
+
+// RecordPayment applies a payment to an open invoice. A payment less than the balance leaves the
+// invoice open with the rest still owed; the payment that clears the balance marks it paid.
+func RecordPayment(ctx context.Context, invoice *Invoice, draft PaymentDraft) (Payment, error) {
+	if !invoice.IsOpen() {
+		return Payment{}, ErrNotPayable
+	}
+	if draft.Amount.Sign() <= 0 {
+		return Payment{}, errors.New("a payment must be more than zero")
+	}
+	if draft.Amount.Cmp(invoice.Balance()) > 0 {
+		return Payment{}, ErrOverpaid
+	}
+
+	payment := Payment{
+		InvoiceID:    invoice.ID,
+		Amount:       draft.Amount,
+		Method:       draft.Method,
+		Reference:    draft.Reference,
+		PaidOn:       draft.PaidOn,
+		Memo:         draft.Memo,
+		RecordedByID: draft.RecordedByID,
+	}
+
+	err := db.Transaction(ctx, func(ctx context.Context) error {
+		if err := model.Create(ctx, &payment); err != nil {
+			return err
+		}
+
+		values := db.Values{"amount_paid": invoice.AmountPaid.Add(draft.Amount)}
+		settled := draft.Amount.Equal(invoice.Balance())
+		if settled {
+			values["status"], values["paid_at"] = Paid, date.Now(ctx)
+		}
+		if err := model.Update(ctx, invoice, values); err != nil {
+			return err
+		}
+
+		if err := event.Dispatch(ctx, PaymentRecorded{Invoice: *invoice, Payment: payment}); err != nil {
+			return err
+		}
+		if settled {
+			return event.Dispatch(ctx, InvoicePaid{Invoice: *invoice})
+		}
+
+		return nil
+	})
+
+	return payment, err
+}
+
+// MarkPaid records that a payment provider collected the rest of the invoice online. Paying an
+// invoice twice changes nothing, so payment providers may call this from both their return page
+// and their webhook.
 func MarkPaid(ctx context.Context, invoice *Invoice) error {
 	if invoice.IsPaid() {
 		return nil
@@ -153,12 +220,22 @@ func MarkPaid(ctx context.Context, invoice *Invoice) error {
 		return errors.New("a void invoice can't be paid")
 	}
 
-	err := model.Update(ctx, invoice, db.Values{"status": Paid, "paid_at": date.Now(ctx)})
-	if err != nil {
-		return err
+	if invoice.Balance().Sign() <= 0 {
+		if err := model.Update(ctx, invoice, db.Values{"status": Paid, "paid_at": date.Now(ctx)}); err != nil {
+			return err
+		}
+
+		return event.Dispatch(ctx, InvoicePaid{Invoice: *invoice})
 	}
 
-	return event.Dispatch(ctx, InvoicePaid{Invoice: *invoice})
+	_, err := RecordPayment(ctx, invoice, PaymentDraft{Amount: invoice.Balance(), Method: Online, PaidOn: date.Today(ctx)})
+
+	return err
+}
+
+// PaymentsOf lists an invoice's payments, oldest first.
+func PaymentsOf(ctx context.Context, invoice Invoice) ([]Payment, error) {
+	return model.Query[Payment]().WhereEq("invoice_id", invoice.ID).OrderBy("paid_on").OrderBy("id").Get(ctx)
 }
 
 func nextNumber(ctx context.Context) (string, error) {

@@ -118,7 +118,7 @@ func TestAnAutomationEmailsTheOwnerWhenAnInvoiceIsPaid(t *testing.T) {
 	client := tests.Client(c)
 	invoice := issue(t, c, client)
 
-	c.ActingAs(owner).PostJSON(fmt.Sprintf("/invoices/%d/payment", invoice.ID), map[string]any{})
+	c.ActingAs(owner).PostJSON(fmt.Sprintf("/invoices/%d/payments", invoice.ID), map[string]any{"method": "check"})
 
 	mail.AssertQueued(func(m automations.MessageMail, queued lmail.QueuedEmail) bool {
 		return m.Subject == "Paid: "+invoice.Number && m.Text == client.Name+" paid."

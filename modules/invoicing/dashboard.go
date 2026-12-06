@@ -21,7 +21,7 @@ func loadDashboard(ctx context.Context, _ *models.User) ([]dashboard.Widget, err
 	if err != nil {
 		return nil, err
 	}
-	paid, err := model.Query[Invoice]().WhereEq("status", Paid).Where("paid_at", ">=", date.FirstOfMonth(now)).Get(ctx)
+	collected, err := model.Query[Payment]().Where("paid_on", ">=", date.Of(date.FirstOfMonth(now))).Sum[numeric.Decimal](ctx, "amount")
 	if err != nil {
 		return nil, err
 	}
@@ -30,17 +30,14 @@ func loadDashboard(ctx context.Context, _ *models.User) ([]dashboard.Widget, err
 		return nil, err
 	}
 
-	outstanding, overdueTotal, collected := numeric.FromInt(0), numeric.FromInt(0), numeric.FromInt(0)
+	outstanding, overdueTotal := numeric.FromInt(0), numeric.FromInt(0)
 	overdue := []Invoice{}
 	for _, invoice := range open {
-		outstanding = outstanding.Add(invoice.Total)
+		outstanding = outstanding.Add(invoice.Balance())
 		if invoice.DueOn.Before(today) {
 			overdue = append(overdue, invoice)
-			overdueTotal = overdueTotal.Add(invoice.Total)
+			overdueTotal = overdueTotal.Add(invoice.Balance())
 		}
-	}
-	for _, invoice := range paid {
-		collected = collected.Add(invoice.Total)
 	}
 
 	detail := plural(len(open), "open invoice")
@@ -51,7 +48,7 @@ func loadDashboard(ctx context.Context, _ *models.User) ([]dashboard.Widget, err
 	items := []dashboard.Item{}
 	for _, invoice := range overdue[:min(len(overdue), 5)] {
 		items = append(items, dashboard.NewItem(
-			invoice.Number+" · "+money(invoice.Total),
+			invoice.Number+" · "+money(invoice.Balance()),
 			invoice.Client.Name,
 			invoicePath(invoice),
 		).WithBadge(fmt.Sprintf("%dd late", invoice.DueOn.DaysUntil(today)), dashboard.Attention))

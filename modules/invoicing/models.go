@@ -30,6 +30,7 @@ type Invoice struct {
 	Total              numeric.Decimal `json:"total" db:",default"`
 	PaidAt             *time.Time      `json:"paid_at"`
 	Tax                numeric.Decimal `json:"tax" db:",default"`
+	AmountPaid         numeric.Decimal `json:"amount_paid" db:",default"`
 	PDFURL             *string         `json:"pdf_url" db:"pdf_url"`
 	VoidedAt           *time.Time      `json:"voided_at"`
 	VoidReason         *string         `json:"void_reason"`
@@ -53,6 +54,60 @@ func (i Invoice) IsOpen() bool {
 func (i Invoice) AmountDue() numeric.Decimal {
 	return i.Total.Add(i.Tax)
 }
+
+// Balance is what is still owed after the payments recorded so far.
+func (i Invoice) Balance() numeric.Decimal {
+	return i.AmountDue().Sub(i.AmountPaid)
+}
+
+// PartlyPaid is an open invoice with at least one payment recorded against it.
+func (i Invoice) PartlyPaid() bool {
+	return i.IsOpen() && i.AmountPaid.Sign() > 0
+}
+
+type Method string
+
+const (
+	Check        Method = "check"
+	Cash         Method = "cash"
+	BankTransfer Method = "bank_transfer"
+	OtherMethod  Method = "other"
+	// Online is a payment a payment provider collected, such as a card or ACH payment on Stripe's
+	// hosted invoice page.
+	Online Method = "online"
+)
+
+func (m Method) Label() string {
+	switch m {
+	case Check:
+		return "Check"
+	case Cash:
+		return "Cash"
+	case BankTransfer:
+		return "ACH or bank transfer"
+	case Online:
+		return "Online"
+	default:
+		return "Other"
+	}
+}
+
+// Payment is money received against an invoice. An invoice may take several, such as a deposit
+// and then the rest. Memo is for staff only and never shown to the client.
+type Payment struct {
+	ID           int64           `json:"id"`
+	InvoiceID    int64           `json:"invoice_id"`
+	Amount       numeric.Decimal `json:"amount"`
+	Method       Method          `json:"method"`
+	Reference    *string         `json:"reference"`
+	PaidOn       date.Date       `json:"paid_on"`
+	Memo         *string         `json:"memo"`
+	RecordedByID *int64          `json:"recorded_by_id"`
+	CreatedAt    time.Time       `json:"created_at"`
+	UpdatedAt    time.Time       `json:"updated_at"`
+}
+
+func (Payment) TableName() string { return "invoice_payments" }
 
 type InvoiceLine struct {
 	ID             int64           `json:"id"`
@@ -122,6 +177,12 @@ func (l RecurringInvoiceLine) Amount() numeric.Decimal {
 // InvoiceIssued is dispatched once an invoice exists. Other modules may listen for it.
 type InvoiceIssued struct {
 	Invoice Invoice
+}
+
+// PaymentRecorded is dispatched for every payment, partial or final. Invoice reflects the payment.
+type PaymentRecorded struct {
+	Invoice Invoice
+	Payment Payment
 }
 
 // InvoicePaid is dispatched once an invoice is paid in full.

@@ -146,7 +146,7 @@ func TestVoidingAnInvoiceReleasesItsWork(t *testing.T) {
 	}
 
 	// A void invoice can't be paid, online or by hand.
-	c.ActingAs(tests.Owner(c)).Post(fmt.Sprintf("/invoices/%d/payment", invoice.ID), nil).AssertStatus(409)
+	c.ActingAs(tests.Owner(c)).PostJSON(fmt.Sprintf("/invoices/%d/payments", invoice.ID), map[string]any{"method": "check"}).AssertStatus(409)
 	c.AssertDatabaseHas("invoices", db.Values{"id": invoice.ID, "status": invoicing.Void})
 	tests.Page(c.ActingAs(contact).Get(fmt.Sprintf("/portal/invoices/%d", invoice.ID)).AssertOK(), "Invoicing/Portal/Show").
 		AssertInertiaMatches(func(props *webtest.JSON) { props.Count("actions", 0) })

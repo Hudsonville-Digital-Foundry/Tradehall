@@ -74,8 +74,9 @@ func demo(ctx context.Context) error {
 		return err
 	}
 
-	// A bakery invoice that has gone overdue, and a CPA invoice paid this month.
-	_, err = invoicing.Issue(ctx, invoicing.Draft{
+	// A bakery invoice that has gone overdue with part of it paid in cash, and a CPA invoice paid by
+	// two checks this month.
+	overdue, err := invoicing.Issue(ctx, invoicing.Draft{
 		ClientID: bakery.ID,
 		IssuedOn: today.AddDays(-45),
 		DueOn:    today.AddDays(-15),
@@ -93,7 +94,15 @@ func demo(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if err := invoicing.MarkPaid(ctx, &paid); err != nil {
+	if err := recordPayment(ctx, &overdue, &owner, invoicing.PaymentDraft{Amount: decimal("100.00"), Method: invoicing.Cash, PaidOn: today.AddDays(-10)}); err != nil {
+		return err
+	}
+	first, second := "1047", "1052"
+	deposit := "Dropped off at the office with a note about the second check"
+	if err := recordPayment(ctx, &paid, &owner, invoicing.PaymentDraft{Amount: decimal("200.00"), Method: invoicing.Check, Reference: &first, Memo: &deposit, PaidOn: today.AddDays(-6)}); err != nil {
+		return err
+	}
+	if err := recordPayment(ctx, &paid, &owner, invoicing.PaymentDraft{Amount: paid.Balance(), Method: invoicing.Check, Reference: &second, PaidOn: today.AddDays(-1)}); err != nil {
 		return err
 	}
 
@@ -459,4 +468,11 @@ func text(value string) *string {
 
 func decimal(value string) numeric.Decimal {
 	return numeric.MustParse(value)
+}
+
+func recordPayment(ctx context.Context, invoice *invoicing.Invoice, by *models.User, draft invoicing.PaymentDraft) error {
+	draft.RecordedByID = &by.ID
+	_, err := invoicing.RecordPayment(ctx, invoice, draft)
+
+	return err
 }
