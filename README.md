@@ -10,7 +10,7 @@ This branch is a proof of concept built on [Laravel for Go](https://laravel.com/
 - **Invoicing** (`modules/invoicing`): invoices with line items, recorded payments, recurring invoices, a printable invoice page, email to clients when an invoice is issued or paid, and invoicing other modules' unbilled work.
 - **Support** (`modules/support`): tickets with threaded replies, internal notes, status, priority, and assignee. Replies email the other side.
 - **Projects** (`modules/projects`): client projects with a task board and fixed-fee milestones. Completing a milestone bills it, and paying that invoice marks it paid.
-- **Stripe** (`modules/stripe`): clients pay invoices on Stripe's hosted Checkout page, save cards, manage them in Stripe's hosted customer portal, and can turn on autopay so new invoices charge their saved card. Card data never touches Tradehall.
+- **Stripe** (`modules/stripe`): hands collecting invoices to Stripe Invoicing. Stripe emails each invoice, renders its PDF, sends overdue reminders, adds sales tax with Stripe Tax, and takes card or ACH bank payments on its hosted page. Clients save cards in Stripe's customer portal and can turn on autopay so Stripe charges new invoices to their saved card. Card and bank data never touch Tradehall. See [docs/stripe.md](docs/stripe.md).
 - **Timesheets** (`modules/timesheets`): a small sample module that logs hours on a client and sends them to billing. It exists to prove a module can plug in without touching core or invoicing.
 - **MCP** (`modules/mcp`): an MCP server at `/mcp`, so Claude or any other MCP client can work in Tradehall as a staff member, with that person's permissions. Clients that support OAuth (such as a Claude custom connector) connect with just the address; others use a personal token from AI connections.
 - **Agents** (`modules/agents`): AI agents that run on the Claude API with the same tools. Each has instructions, a set of tools, and triggers: by hand, a signal such as a client opening a ticket, or a public intake address for a website form. An agent works as its own staff account, so its role caps what it can do, and tools that change things can wait for a person to approve them. Presets cover support triage, website intake, and a back-office assistant.
@@ -43,7 +43,7 @@ go run .                    # http://127.0.0.1:8000
 
 `npm run dev` runs the server and a queue worker under air (rebuilding on Go changes) alongside Vite.
 
-To try Stripe, put test-mode keys in `STRIPE_SECRET` and `STRIPE_WEBHOOK_SECRET`, run `stripe listen --forward-to 127.0.0.1:8000/stripe/webhook`, and turn on the customer portal in the Stripe dashboard (Settings, Billing, Customer portal) so clients can manage cards.
+To try Stripe, put test-mode keys in `STRIPE_SECRET` and `STRIPE_WEBHOOK_SECRET`, run `stripe listen --forward-to 127.0.0.1:8000/stripe/webhook`, and turn on the customer portal in the Stripe dashboard (Settings, Billing, Customer portal) so clients can manage cards. [docs/stripe.md](docs/stripe.md) lists the invoice settings to turn on.
 
 To connect Claude, open Settings, then AI connections, copy the MCP address, and add it in Claude as a custom connector. Claude registers itself and shows Tradehall's consent screen. MCP clients need to reach the server, so for claude.ai the app has to be on a public HTTPS address. For Claude Code, make a personal token and run `claude mcp add --transport http tradehall https://your-host/mcp --header "Authorization: Bearer <token>"`.
 

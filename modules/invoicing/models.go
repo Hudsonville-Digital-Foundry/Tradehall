@@ -26,6 +26,8 @@ type Invoice struct {
 	Notes              *string         `json:"notes"`
 	Total              numeric.Decimal `json:"total" db:",default"`
 	PaidAt             *time.Time      `json:"paid_at"`
+	Tax                numeric.Decimal `json:"tax" db:",default"`
+	PDFURL             *string         `json:"pdf_url" db:"pdf_url"`
 	RecurringInvoiceID *int64          `json:"recurring_invoice_id"`
 	CreatedAt          time.Time       `json:"created_at"`
 	UpdatedAt          time.Time       `json:"updated_at"`
@@ -36,6 +38,11 @@ type Invoice struct {
 
 func (i Invoice) IsPaid() bool {
 	return i.Status == Paid
+}
+
+// AmountDue is the total with any tax a payment provider added.
+func (i Invoice) AmountDue() numeric.Decimal {
+	return i.Total.Add(i.Tax)
 }
 
 type InvoiceLine struct {

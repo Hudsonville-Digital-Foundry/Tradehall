@@ -16,7 +16,20 @@ export default function LinesTable({ invoice, lines }: { invoice: Invoice; lines
                     </tr>
                 ))}
             </Table>
-            <div className="mt-4 flex justify-end text-base font-semibold">Total {formatMoney(invoice.total)}</div>
+            {Number(invoice.tax) > 0 ? (
+                <dl className="mt-4 ml-auto grid w-fit grid-cols-[auto_auto] gap-x-6 gap-y-1 text-right text-sm">
+                    <dt className="text-stone-600">Subtotal</dt>
+                    <dd>{formatMoney(invoice.total)}</dd>
+                    <dt className="text-stone-600">Tax</dt>
+                    <dd>{formatMoney(invoice.tax)}</dd>
+                    <dt className="text-base font-semibold">Amount due</dt>
+                    <dd className="text-base font-semibold">
+                        {formatMoney((Number(invoice.total) + Number(invoice.tax)).toFixed(2))}
+                    </dd>
+                </dl>
+            ) : (
+                <div className="mt-4 flex justify-end text-base font-semibold">Total {formatMoney(invoice.total)}</div>
+            )}
         </>
     );
 }

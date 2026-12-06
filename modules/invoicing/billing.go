@@ -132,3 +132,20 @@ func nextNumber(ctx context.Context) (string, error) {
 
 	return fmt.Sprintf("INV-%05d", issued+1), err
 }
+
+// Document is what a payment provider produced for an invoice: a PDF to link to in place of
+// Tradehall's print page, and the tax it calculated on top of the total.
+type Document struct {
+	PDFURL string
+	Tax    numeric.Decimal
+}
+
+// AttachDocument stores a provider's document for the invoice.
+func AttachDocument(ctx context.Context, invoice *Invoice, document Document) error {
+	values := db.Values{"tax": document.Tax}
+	if document.PDFURL != "" {
+		values["pdf_url"] = document.PDFURL
+	}
+
+	return model.Update(ctx, invoice, values)
+}

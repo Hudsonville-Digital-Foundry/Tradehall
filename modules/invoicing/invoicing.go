@@ -46,6 +46,7 @@ func (*Invoicing) Register(app *laravel.Registrar) error {
 	app.Migrations(
 		db.Migration{Name: "2026_12_02_100000_create_invoicing_tables", Run: createInvoicingTables},
 		db.Migration{Name: "2026_12_03_100000_create_recurring_invoices_tables", Run: createRecurringInvoicesTables},
+		db.Migration{Name: "2026_12_06_100000_add_invoice_documents", Run: addInvoiceDocuments},
 	)
 	app.Listeners(
 		laravel.Listen(recordIssued),
@@ -182,5 +183,14 @@ func createRecurringInvoicesTables(ctx context.Context) error {
 
 	return schema.Alter(ctx, "invoices", func(table *schema.Blueprint) {
 		table.ForeignID("recurring_invoice_id").Nullable().Constrained().NullOnDelete()
+	})
+}
+
+// addInvoiceDocuments stores what a payment provider produced for an invoice: its PDF and the tax
+// it calculated.
+func addInvoiceDocuments(ctx context.Context) error {
+	return schema.Alter(ctx, "invoices", func(table *schema.Blueprint) {
+		table.Decimal("tax", 12, 2).Default(0)
+		table.Text("pdf_url").Nullable()
 	})
 }

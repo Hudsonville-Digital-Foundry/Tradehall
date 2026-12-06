@@ -6,7 +6,7 @@ import { formatDate } from '@/lib/format';
 
 import LinesTable from '../LinesTable';
 import StatusBadge from '../StatusBadge';
-import type { Invoice, InvoiceLine } from '../types';
+import { documentLink, type Invoice, type InvoiceLine } from '../types';
 
 interface Action {
     label: string;
@@ -35,12 +35,12 @@ export default function PortalInvoice({
                             </Button>
                         ))}
                         <a
-                            href={`/invoices/${invoice.id}/print`}
+                            href={documentLink(invoice).href}
                             target="_blank"
                             rel="noreferrer"
                             className="rounded-md border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50"
                         >
-                            Print or download
+                            {documentLink(invoice).label}
                         </a>
                     </>
                 }

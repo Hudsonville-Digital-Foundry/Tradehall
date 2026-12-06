@@ -4,8 +4,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"strconv"
-	"strings"
 
 	"encoding/json/v2"
 
@@ -47,8 +45,9 @@ func portalInvoicePath(invoice invoicing.Invoice) string {
 	return fmt.Sprintf("/portal/invoices/%d", invoice.ID)
 }
 
-// storeCheckout sends the client to Stripe's hosted Checkout page for the invoice.
-func storeCheckout(r *web.Request) *web.Response {
+// storePayment sends the client to Stripe's hosted page for the invoice, where they pay by card or
+// bank. An invoice issued before Stripe was set up, or whose sync hasn't run yet, syncs first.
+func storePayment(r *web.Request) *web.Response {
 	invoice, failed := portalInvoice(r)
 	if failed != nil {
 		return failed
@@ -59,49 +58,16 @@ func storeCheckout(r *web.Request) *web.Response {
 		return inertia.Location(portalInvoicePath(invoice))
 	}
 
-	checkoutURL, err := startCheckout(r, invoice)
+	synced, err := Sync(r, invoice)
 	if err != nil {
-		return web.Fail(err)
+		return web.Fail(asBadGateway(err))
+	}
+	if synced.HostedURL == nil {
+		inertia.Flash(r, "toast", "This invoice can't be paid online right now.")
+		return inertia.Location(portalInvoicePath(invoice))
 	}
 
-	return inertia.Location(checkoutURL)
-}
-
-type Returned struct {
-	SessionID *string `json:"session_id"`
-}
-
-// showCheckout is where Stripe sends the client back after paying. It settles the payment right
-// away instead of waiting for the webhook, which settles it too if this page is never reached.
-func showCheckout(r *web.Request) *web.Response {
-	invoice, failed := portalInvoice(r)
-	if failed != nil {
-		return failed
-	}
-
-	returned, err := r.Query[Returned]()
-	if err != nil {
-		return web.Fail(err)
-	}
-
-	if returned.SessionID != nil && strings.HasPrefix(*returned.SessionID, "cs_") {
-		session, err := get(r, "/checkout/sessions/"+*returned.SessionID, map[string][]string{"expand[]": {"payment_intent"}})
-		if err != nil {
-			return web.Fail(asBadGateway(err))
-		}
-
-		if session.String("metadata", "tradehall_invoice_id") == strconv.FormatInt(invoice.ID, 10) {
-			settled, err := settleCheckout(r, session)
-			if err != nil {
-				return web.Fail(err)
-			}
-			if settled != nil {
-				inertia.Flash(r, "toast", "Thank you. Your payment went through.")
-			}
-		}
-	}
-
-	return web.Redirect(portalInvoicePath(invoice))
+	return inertia.Location(*synced.HostedURL)
 }
 
 // showBilling is the portal's billing page: saved cards and the autopay setting.
