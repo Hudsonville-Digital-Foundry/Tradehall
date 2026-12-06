@@ -80,6 +80,7 @@ func (s *Support) Register(app *laravel.Registrar) error {
 	app.Migrations(
 		db.Migration{Name: "2026_12_02_200000_create_support_tables", Run: createSupportTables},
 		db.Migration{Name: "2026_12_06_100000_create_inbound_emails_table", Run: createInboundEmailsTable},
+		db.Migration{Name: "2026_12_06_210000_create_ticket_attachments_table", Run: createTicketAttachmentsTable},
 	)
 
 	app.Commands(&fetchMailCommand{})
@@ -108,6 +109,7 @@ func (s *Support) Register(app *laravel.Registrar) error {
 			route.Get("/tickets/{ticket}", show)
 			route.Patch("/tickets/{ticket}", update)
 			route.Post("/tickets/{ticket}/replies", storeReply)
+			route.Get("/tickets/{ticket}/attachments/{attachment}", showAttachment)
 
 			route.Get("/clients/{client}/tickets", clientIndex)
 			route.Get("/support/inbound-email", inboundIndex)
@@ -117,6 +119,7 @@ func (s *Support) Register(app *laravel.Registrar) error {
 			route.Post("/portal/tickets", portalStore)
 			route.Get("/portal/tickets/{ticket}", portalShow)
 			route.Post("/portal/tickets/{ticket}/replies", portalReply)
+			route.Get("/portal/tickets/{ticket}/attachments/{attachment}", portalAttachment)
 		})
 	})
 

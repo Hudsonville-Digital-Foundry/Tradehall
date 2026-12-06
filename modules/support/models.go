@@ -68,7 +68,8 @@ type TicketReply struct {
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 
-	User *models.User `json:"user,omitzero" model:"belongs_to"`
+	User        *models.User       `json:"user,omitzero" model:"belongs_to"`
+	Attachments []TicketAttachment `json:"attachments,omitzero" model:"has_many"`
 }
 
 // TicketOpened is dispatched when anyone opens a ticket. Other modules may listen for it.

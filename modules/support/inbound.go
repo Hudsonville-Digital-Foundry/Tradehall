@@ -126,8 +126,12 @@ func deliver(ctx context.Context, config InboundConfig, email Email, record *Inb
 	}
 
 	body := StripQuoted(email.Text)
-	if len(email.Attachments) > 0 {
-		body = strings.TrimSpace(body + "\n\n[Attachments weren't imported: " + strings.Join(email.Attachments, ", ") + "]")
+	attachments, skipped := importable(email.Attachments)
+	if len(skipped) > 0 {
+		body = strings.TrimSpace(body + "\n\n[Attachments weren't imported: " + strings.Join(skipped, ", ") + "]")
+	}
+	if body == "" && len(attachments) > 0 {
+		body = "(Sent attachments without a message.)"
 	}
 	if body == "" {
 		return Rejected, "The email had no new text.", nil
@@ -138,7 +142,7 @@ func deliver(ctx context.Context, config InboundConfig, email Email, record *Inb
 		return "", "", err
 	}
 	if tokened {
-		return replyByToken(ctx, email, body, ticketID, userID, record)
+		return replyByToken(ctx, email, body, attachments, ticketID, userID, record)
 	}
 
 	sender, err := senderOf(ctx, email.From.Address)
@@ -165,7 +169,7 @@ func deliver(ctx context.Context, config InboundConfig, email Email, record *Inb
 			return "", "", err
 		}
 		if err == nil && sender.BelongsToClient(ticket.ClientID) {
-			if _, err := Reply(ctx, &ticket, sender, body, false); err != nil {
+			if _, err := Reply(ctx, &ticket, sender, body, false, attachments...); err != nil {
 				return "", "", err
 			}
 			record.TicketID = &ticket.ID
@@ -178,7 +182,7 @@ func deliver(ctx context.Context, config InboundConfig, email Email, record *Inb
 	if subject == "" {
 		subject = "(no subject)"
 	}
-	ticket, err := OpenTicket(ctx, *sender.ClientID, sender, truncate(subject, 255), body, Normal)
+	ticket, err := OpenTicket(ctx, *sender.ClientID, sender, truncate(subject, 255), body, Normal, attachments...)
 	if err != nil {
 		return "", "", err
 	}
@@ -187,7 +191,7 @@ func deliver(ctx context.Context, config InboundConfig, email Email, record *Inb
 	return Opened, "", acknowledge(ctx, ticket, sender)
 }
 
-func replyByToken(ctx context.Context, email Email, body string, ticketID, userID int64, record *InboundEmail) (Outcome, string, error) {
+func replyByToken(ctx context.Context, email Email, body string, attachments []NewAttachment, ticketID, userID int64, record *InboundEmail) (Outcome, string, error) {
 	ticket, err := model.Find[Ticket](ctx, ticketID)
 	if db.IsNotFound(err) {
 		return Rejected, "The ticket this replies to was deleted.", nil
@@ -226,7 +230,7 @@ func replyByToken(ctx context.Context, email Email, body string, ticketID, userI
 		return Rejected, "The sender no longer works at the ticket's client.", nil
 	}
 
-	if _, err := Reply(ctx, &ticket, &author, body, false); err != nil {
+	if _, err := Reply(ctx, &ticket, &author, body, false, attachments...); err != nil {
 		return "", "", err
 	}
 
@@ -336,4 +340,24 @@ func send(ctx context.Context, ticketID, userID int64, to mail.Recipient, m tick
 	}
 
 	return mail.To(to).Queue(ctx, mailable)
+}
+
+// importable splits an email's files into those that go on the reply and the names of the rest:
+// files past the per-reply limit, too large, or empty because the provider didn't send them.
+func importable(all []NewAttachment) ([]NewAttachment, []string) {
+	var keep []NewAttachment
+	var skipped []string
+	for _, a := range all {
+		if len(keep) < maxAttachments && len(a.Data) > 0 && len(a.Data) <= maxAttachmentKB*1024 {
+			keep = append(keep, a)
+			continue
+		}
+		name := a.Name
+		if name == "" {
+			name = "unnamed file"
+		}
+		skipped = append(skipped, name)
+	}
+
+	return keep, skipped
 }

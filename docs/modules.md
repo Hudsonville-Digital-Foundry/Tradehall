@@ -52,6 +52,7 @@ func (*Timesheets) ClientTabs() []core.ClientTab {
 - **Tables.** Register migrations in `Register` with `app.Migrations(db.Migration{Name: ..., Run: ...})`, written with the schema builder. Name them with a timestamp after core's `2026_12_02_000000` so they run after the tables they reference. A model's field whose name has an initialism other than `ID`, such as `RedirectURIs`, needs an explicit `db:"redirect_uris"` tag.
 - **Billing.** Never write to invoicing's tables. Hand billable work to `billing.Record` from `tradehall/core/billing`, and invoicing will pick it up. The `Source` you pass shows on the client's Invoices tab.
 - **Activity.** Record what happened to a client with `activity.Record`. Staff see every entry on the client page; set `VisibleToClient` for entries the client should see on their portal home.
+- **Files.** Store uploads with `files.Uploads(ctx)` from `tradehall/core/files`, under a folder named for your module, and keep the path in your table. It writes to the storage volume or the bucket, whichever the owner chose, and finds files from before a switch. Serve them through a handler that checks access, with `disk.Download`. `modules/support/attachments.go` is the example.
 - **Config.** Read environment variables in `Register` with `app.Env().String`, `.Int`, or `.Bool`, and return an error there for a bad value so the app fails at start.
 
 ## Settings

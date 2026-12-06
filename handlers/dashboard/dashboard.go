@@ -5,6 +5,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
+	"tradehall/backups"
 	"tradehall/core"
 	"tradehall/core/access"
 	"tradehall/core/models"
@@ -42,6 +43,19 @@ func Show(r *web.Request) *web.Response {
 		}
 	}
 
+	var backupProblem *string
+	if canSeeBackups, err := user.Can(r, access.Storage); err != nil {
+		return web.Fail(err)
+	} else if canSeeBackups {
+		health, err := backups.CurrentHealth(r)
+		if err != nil {
+			return web.Fail(err)
+		}
+		if health.Problem != "" {
+			backupProblem = &health.Problem
+		}
+	}
+
 	clients := 0
 	activity := []recentActivity{}
 	if canViewClients, err := user.Can(r, "clients.view"); err != nil {
@@ -56,11 +70,12 @@ func Show(r *web.Request) *web.Response {
 	}
 
 	return inertia.Render("Dashboard", inertia.Props{
-		"widgets":  widgets,
-		"clients":  clients,
-		"activity": activity,
-		"modules":  registry.Manifests(),
-		"update":   update,
+		"widgets":        widgets,
+		"clients":        clients,
+		"activity":       activity,
+		"modules":        registry.Manifests(),
+		"update":         update,
+		"backup_problem": backupProblem,
 	})
 }
 

@@ -9,6 +9,8 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"tradehall/handlers/backups"
+	"tradehall/handlers/backupschedules"
 	"tradehall/handlers/branding"
 	"tradehall/handlers/brandingcode"
 	"tradehall/handlers/brandingfavicons"
@@ -28,6 +30,9 @@ import (
 	"tradehall/handlers/sessions"
 	"tradehall/handlers/settings"
 	"tradehall/handlers/setup"
+	"tradehall/handlers/storage"
+	"tradehall/handlers/storagecopies"
+	"tradehall/handlers/storagetests"
 	"tradehall/handlers/twofactor"
 	"tradehall/handlers/twofactorchallenges"
 	"tradehall/handlers/twofactorconfirmations"
@@ -108,6 +113,16 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Delete("/settings/branding/theme", brandingthemes.Destroy)
 		route.Get("/settings/branding/code", brandingcode.Edit)
 		route.Put("/settings/branding/code", brandingcode.Update)
+
+		route.Get("/settings/storage", storage.Edit)
+		route.Put("/settings/storage", storage.Update)
+		route.Post("/settings/storage/test", storagetests.Store)
+		route.Post("/settings/storage/copy", storagecopies.Store)
+		route.Get("/settings/backups", backups.Index)
+		route.Post("/settings/backups", backups.Store)
+		route.Put("/settings/backups/schedule", backupschedules.Update)
+		route.Get("/settings/backups/{location}/{name}", backups.Show)
+		route.Delete("/settings/backups/{location}/{name}", backups.Destroy)
 
 		route.Get("/settings/updates", updates.Show).Name("settings.updates")
 		route.Post("/settings/updates/check", updatechecks.Store)

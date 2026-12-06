@@ -35,18 +35,23 @@ func (f *TicketChanges) Rules() validation.Rules {
 }
 
 type StaffReply struct {
-	Body     string `json:"body"`
-	Internal bool   `json:"internal"`
+	Body        string        `json:"body"`
+	Internal    bool          `json:"internal"`
+	Attachments []*web.Upload `json:"attachments"`
 }
 
 func (f *StaffReply) Rules() validation.Rules {
-	return validation.For(f, rule.Field(&f.Body, rule.Required, rule.Max(20000)))
+	return validation.For(f,
+		rule.Field(&f.Body, rule.Required, rule.Max(20000)),
+		rule.Field(&f.Attachments, rule.Max(maxAttachments), rule.Each(rule.Max(maxAttachmentKB))),
+	)
 }
 
 type NewTicket struct {
-	Subject  string   `json:"subject"`
-	Body     string   `json:"body"`
-	Priority Priority `json:"priority"`
+	Subject     string        `json:"subject"`
+	Body        string        `json:"body"`
+	Priority    Priority      `json:"priority"`
+	Attachments []*web.Upload `json:"attachments"`
 }
 
 func (f *NewTicket) Rules() validation.Rules {
@@ -54,15 +59,20 @@ func (f *NewTicket) Rules() validation.Rules {
 		rule.Field(&f.Subject, rule.Required, rule.Max(255)),
 		rule.Field(&f.Body, rule.Required, rule.Max(20000)),
 		rule.Field(&f.Priority, rule.Required, rule.In(priorities...)),
+		rule.Field(&f.Attachments, rule.Max(maxAttachments), rule.Each(rule.Max(maxAttachmentKB))),
 	)
 }
 
 type ClientReply struct {
-	Body string `json:"body"`
+	Body        string        `json:"body"`
+	Attachments []*web.Upload `json:"attachments"`
 }
 
 func (f *ClientReply) Rules() validation.Rules {
-	return validation.For(f, rule.Field(&f.Body, rule.Required, rule.Max(20000)))
+	return validation.For(f,
+		rule.Field(&f.Body, rule.Required, rule.Max(20000)),
+		rule.Field(&f.Attachments, rule.Max(maxAttachments), rule.Each(rule.Max(maxAttachmentKB))),
+	)
 }
 
 func index(r *web.Request) *web.Response {
@@ -105,7 +115,7 @@ func show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	replies, err := model.Query[TicketReply]().With("user").WhereEq("ticket_id", ticket.ID).OrderBy("id").Get(r)
+	replies, err := model.Query[TicketReply]().With("user", "attachments").WhereEq("ticket_id", ticket.ID).OrderBy("id").Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -180,7 +190,11 @@ func storeReply(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	if _, err := Reply(r, &ticket, user, input.Body, input.Internal); err != nil {
+	attachments, err := fromUploads(input.Attachments)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if _, err := Reply(r, &ticket, user, input.Body, input.Internal, attachments...); err != nil {
 		return web.Fail(err)
 	}
 
@@ -238,7 +252,11 @@ func portalStore(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	ticket, err := OpenTicket(r, *user.ClientID, user, input.Subject, input.Body, input.Priority)
+	attachments, err := fromUploads(input.Attachments)
+	if err != nil {
+		return web.Fail(err)
+	}
+	ticket, err := OpenTicket(r, *user.ClientID, user, input.Subject, input.Body, input.Priority, attachments...)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -270,7 +288,7 @@ func portalShow(r *web.Request) *web.Response {
 	}
 
 	replies, err := model.Query[TicketReply]().
-		With("user").
+		With("user", "attachments").
 		WhereEq("ticket_id", ticket.ID).
 		WhereEq("internal", false).
 		OrderBy("id").
@@ -293,7 +311,11 @@ func portalReply(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if _, err := Reply(r, &ticket, user, input.Body, false); err != nil {
+	attachments, err := fromUploads(input.Attachments)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if _, err := Reply(r, &ticket, user, input.Body, false, attachments...); err != nil {
 		return web.Fail(err)
 	}
 

@@ -20,6 +20,14 @@ export interface Reply {
     internal: boolean;
     created_at: string;
     user: { id: number; name: string; client_id: number | null };
+    attachments?: Attachment[];
+}
+
+export interface Attachment {
+    id: number;
+    name: string;
+    content_type: string;
+    size: number;
 }
 
 export const statusLabels: Record<Status, string> = {

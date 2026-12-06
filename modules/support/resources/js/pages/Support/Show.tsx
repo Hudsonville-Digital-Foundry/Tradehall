@@ -6,7 +6,7 @@ import { titleCase } from '@/lib/format';
 import type { Client, UserSummary } from '@/types';
 
 import { PriorityBadge, StatusBadge } from './Badges';
-import Thread from './Thread';
+import Thread, { AttachmentsField } from './Thread';
 import { type Reply, type Ticket, priorities, statusLabels } from './types';
 
 interface Props {
@@ -36,7 +36,7 @@ export default function TicketsShow({ ticket, client, replies, staff, can_manage
             />
             <div className="grid gap-6 lg:grid-cols-[1fr_18rem]">
                 <div className="space-y-6">
-                    <Thread replies={replies} />
+                    <Thread replies={replies} attachmentsUrl={`/tickets/${ticket.id}/attachments/`} />
                     {can_manage && (
                         <Panel title="Reply">
                             <Form
@@ -50,7 +50,8 @@ export default function TicketsShow({ ticket, client, replies, staff, can_manage
                                         <Field label="Message" error={errors.body}>
                                             <textarea name="body" rows={5} className={inputClass} />
                                         </Field>
-                                        <div className="flex items-center justify-between">
+                                        <AttachmentsField errors={errors} />
+                                        <div className="flex flex-wrap items-center justify-between gap-3">
                                             <label className="flex items-center gap-2 text-sm text-muted-foreground">
                                                 <input type="checkbox" name="internal" value="true" /> Internal note
                                                 (staff only)

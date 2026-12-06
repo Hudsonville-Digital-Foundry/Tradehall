@@ -4,6 +4,7 @@ import { Button, Field, PageHeader, Panel, inputClass } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { titleCase } from '@/lib/format';
 
+import { AttachmentsField } from '../Thread';
 import { priorities } from '../types';
 
 export default function PortalCreateTicket() {
@@ -20,6 +21,7 @@ export default function PortalCreateTicket() {
                             <Field label="Details" error={errors.body}>
                                 <textarea name="body" rows={6} className={inputClass} />
                             </Field>
+                            <AttachmentsField errors={errors} />
                             <Field label="How urgent is it?" error={errors.priority}>
                                 <select name="priority" defaultValue="normal" className={inputClass}>
                                     {priorities.map((priority) => (

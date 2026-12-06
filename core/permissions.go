@@ -13,6 +13,7 @@ func corePermissions() []Permission {
 		{Key: access.Branding, Label: "Change the business name, logo, favicon, theme, and email look"},
 		{Key: access.BrandingCode, Label: "Add custom HTML, CSS, and JavaScript to pages (runs in every visitor's browser, so grant only to owners)"},
 		{Key: access.Updates, Label: "See which version is running and when a new one is out"},
+		{Key: access.Storage, Label: "Set up file storage and database backups, and download backups (they hold every record, so grant only to owners)"},
 	}
 }
 
@@ -43,6 +44,16 @@ func coreSettings() []SettingsSection {
 			Label: "Custom code", Href: "/settings/branding/code",
 			Description: "Your own HTML, CSS, and scripts on the portal and login pages.",
 			Group:       Business, Permission: access.BrandingCode, StaffOnly: true,
+		},
+		{
+			Label: "File storage", Href: "/settings/storage",
+			Description: "Keep uploads in the storage volume or an S3-compatible bucket.",
+			Group:       Business, Permission: access.Storage, StaffOnly: true,
+		},
+		{
+			Label: "Backups", Href: "/settings/backups",
+			Description: "Scheduled database backups, how many to keep, and how to restore one.",
+			Group:       Business, Permission: access.Storage, StaffOnly: true,
 		},
 		{
 			Label: "About and updates", Href: "/settings/updates",
