@@ -83,6 +83,14 @@ Demo logins (password `password` for all of them):
 | `tech@tradehall.test` | Technician: tickets, time, projects, read-only invoices |
 | `client@tradehall.test` | Portal contact at Lakeshore Insurance Agency |
 
+## The website and docs
+
+`site/` is the marketing and docs site, built with [Astro](https://astro.build) and [Starlight](https://starlight.astro.build) and published to GitHub Pages by `.github/workflows/site.yml`. The docs pages are the Markdown files in `docs/`, copied in at build time, so edit them there; each file's first `# Heading` is its page title. Add a new doc to the sidebar in `site/astro.config.mjs`.
+
+```shell
+cd site && npm install && npm run dev   # http://localhost:4321
+```
+
 ## Checks
 
 ```shell

@@ -1,0 +1,348 @@
+---
+import Phone from '../components/Phone.astro';
+import Shot from '../components/Shot.astro';
+import Marketing from '../layouts/Marketing.astro';
+import { repo, url } from '../site';
+
+import aiConnections from '../assets/shots/ai-connections.webp';
+import automationDraft from '../assets/shots/automation-draft.webp';
+import dashboard from '../assets/shots/dashboard.webp';
+import monitoring from '../assets/shots/monitoring.webp';
+import payOnline from '../assets/shots/pay-online.webp';
+import phoneProposal from '../assets/shots/phone-proposal.webp';
+import phoneDashboard from '../assets/shots/phone-dashboard.webp';
+import phonePortalDark from '../assets/shots/phone-portal-dark.webp';
+import phoneSign from '../assets/shots/phone-sign.webp';
+import phoneTicket from '../assets/shots/phone-ticket.webp';
+import projectBoard from '../assets/shots/project-board.webp';
+import proposal from '../assets/shots/proposal.webp';
+import supportAgent from '../assets/shots/support-agent.webp';
+import themeDark from '../assets/shots/theme-dark.webp';
+
+const features = [
+    {
+        id: 'proposals',
+        kicker: 'Proposals and contracts',
+        title: 'Win the work on one page',
+        body: 'Send the scope, the price, and the contract together. The client accepts with a typed-name signature, which signs the contract and issues the first invoice in the same step.',
+        points: [
+            'Know when a proposal was opened, and follow up from the dashboard',
+            'Contracts from templates, locked once sent',
+            'A signing record with the name, time, IP address, and a SHA-256 fingerprint of the text',
+        ],
+        image: proposal,
+        alt: 'A proposal in the client portal with the scope, pricing table, and an accept and sign panel',
+        doc: 'docs/proposals-and-contracts/',
+    },
+    {
+        id: 'invoicing',
+        kicker: 'Invoicing on Stripe',
+        title: 'Get paid without chasing',
+        body: 'Issue invoices, recurring plans, and quotes in Tradehall. Stripe Invoicing emails them, takes card and ACH bank payments, sends overdue reminders, and adds sales tax with Stripe Tax.',
+        points: [
+            'Clients save a card and turn on autopay from the portal',
+            'Logged hours and finished milestones become invoice lines',
+            'Card and bank details stay with Stripe and never reach your server',
+        ],
+        image: payOnline,
+        alt: 'An invoice in the client portal with a Pay online button',
+        doc: 'docs/stripe/',
+    },
+    {
+        id: 'support',
+        kicker: 'Support',
+        title: 'Every client conversation in one place',
+        body: 'Tickets with threaded replies, internal notes, priority, and an assignee. Clients open and answer tickets from the portal or straight from their email, and your team can answer from their inbox too.',
+        points: [
+            'Signed reply addresses, so a reply lands on the right ticket as the right person',
+            'Quoted text and signatures trimmed from email replies',
+            'An email log that shows what became of every message',
+        ],
+        image: supportAgent,
+        alt: 'The support triage agent page with its instructions, tools, and triggers',
+        phone: phoneTicket,
+        phoneAlt: 'A support ticket on a phone',
+        doc: 'docs/email-to-ticket/',
+    },
+    {
+        id: 'projects',
+        kicker: 'Projects and time',
+        title: 'Plan the job and bill it when it ships',
+        body: 'Give each client project a task board and fixed-fee milestones. Completing a milestone bills it, and paying that invoice marks it paid. Timesheets send hours to billing the same way.',
+        points: ['Tasks with assignees and due dates', 'Staff-only tasks the client never sees', "Your hours and the team's for the week on the dashboard"],
+        image: projectBoard,
+        alt: 'A project task board with to do, in progress, and done columns',
+    },
+    {
+        id: 'automations',
+        kicker: 'Automations',
+        title: 'Describe a rule and approve it',
+        body: 'Say what should happen, such as "when a client signs up, add them to Mailchimp." An agent writes the rule, Tradehall replays it on recent events with nothing sent, and a person approves it before it runs.',
+        points: [
+            'Rules are short JavaScript functions you can read and edit',
+            'Sandboxed, with named secrets the script never sees',
+            'Every run logged, every version one click from a rollback',
+        ],
+        image: automationDraft,
+        alt: 'An AI-drafted automation showing what was asked, what it does, a dry run, and the script',
+        doc: 'docs/automations/',
+    },
+    {
+        id: 'ai',
+        kicker: 'Claude agents and MCP',
+        title: 'AI that works inside your permissions',
+        body: 'Connect Claude to Tradehall as yourself, or give an agent its own staff account to triage new tickets and answer website forms. Each one can only do what its role allows.',
+        points: [
+            'An MCP server at /mcp, with OAuth for Claude connectors',
+            'Agents triggered by hand, by events, or by an intake address',
+            'Actions that change things can wait for a person to approve them',
+        ],
+        image: aiConnections,
+        alt: 'The AI connections page with the MCP address and personal tokens',
+        doc: 'docs/ai-and-mcp/',
+    },
+    {
+        id: 'brand',
+        kicker: 'White labeling',
+        title: 'Your name on every screen',
+        body: 'Set your business name, logo, fonts, colours, and corner radius in a live theme editor, for light and dark mode. The portal, the staff app, and every email follow it.',
+        points: ['A readability check on every colour pair', 'Custom code for analytics or chat widgets', 'Emails carry your logo, name, and colour'],
+        image: themeDark,
+        alt: 'The theme editor with a dark blue theme and a live preview',
+        phone: phonePortalDark,
+        phoneAlt: 'The client portal in a custom dark theme on a phone',
+    },
+    {
+        id: 'monitoring',
+        kicker: 'Monitoring',
+        title: 'Know the background work is running',
+        body: 'See the queue, scheduled tasks, automation runs, and agent runs in one place. Retry a failed job, and get an email when something keeps failing.',
+        points: ['/health and /metrics endpoints for your uptime tools', 'A history of every run, filterable by status', 'Update notices when a new release is out'],
+        image: monitoring,
+        alt: 'The monitoring overview with queue, failures, scheduler status, and recent activity',
+    },
+];
+
+const deployTargets = ['Any Linux server', 'Render', 'DigitalOcean', 'Fly.io', 'Railway', 'Coolify', 'Dokploy', 'Docker Compose', 'Kubernetes'];
+
+const install =
+    'curl -fsSL https://raw.githubusercontent.com/Hudsonville-Digital-Foundry/Tradehall/main/deploy/install.sh | sudo sh';
+---
+
+<Marketing
+    title="Tradehall: the portal for service businesses"
+    description="Clients, invoicing on Stripe, support, proposals, contracts, and projects in one self-hosted portal under your own brand. Source available, with no per-seat fees."
+>
+    <section class="hero">
+        <div class="wrap hero-grid">
+            <div class="hero-copy">
+                <p class="eyebrow">Source available and self-hosted</p>
+                <h1>The back office for service businesses that bill every month.</h1>
+                <p class="lede">
+                    Tradehall keeps clients, invoices, support tickets, proposals, and projects in one place, with a
+                    client portal under your own name. Run it on your own server and add your whole team, with no
+                    per-seat fees.
+                </p>
+                <div class="actions">
+                    <a class="button" href={url('docs/deploying/')}>Install Tradehall</a>
+                    <a class="button ghost" href={url('docs/running-locally/')}>Try the demo</a>
+                </div>
+                <p class="fine">Runs on Go and PostgreSQL. Works with Stripe and Claude.</p>
+            </div>
+            <div class="hero-art">
+                <Shot src={dashboard} alt="The Tradehall staff dashboard with tickets, outstanding invoices, proposals, and recent activity" eager />
+                <Phone src={phoneProposal} alt="A proposal in the client portal on a phone" class="hero-phone" eager />
+            </div>
+        </div>
+    </section>
+
+    <section class="audience">
+        <div class="wrap">
+            <p>
+                Made for teams of 1 to 25 who do recurring work for clients: IT providers, bookkeepers, agencies,
+                cleaning and maintenance crews, and consultants.
+            </p>
+        </div>
+    </section>
+
+    <section id="features" class="features">
+        <div class="wrap">
+            <header class="section-head">
+                <p class="eyebrow">Features</p>
+                <h2>From the first proposal to the paid invoice</h2>
+                <p>One login for your team, one portal for each client, and every module sharing the same clients, people, and billing.</p>
+            </header>
+
+            {
+                features.map((f, i) => (
+                    <article id={f.id} class:list={['feature', { flip: i % 2 === 1 }]}>
+                        <div class="feature-copy">
+                            <p class="kicker">{f.kicker}</p>
+                            <h3>{f.title}</h3>
+                            <p>{f.body}</p>
+                            <ul>
+                                {f.points.map((p) => (
+                                    <li>{p}</li>
+                                ))}
+                            </ul>
+                            {f.doc && (
+                                <a class="more" href={url(f.doc)}>
+                                    Read how it works
+                                </a>
+                            )}
+                        </div>
+                        <div class:list={['feature-art', { 'with-phone': f.phone }]}>
+                            <Shot src={f.image} alt={f.alt} />
+                            {f.phone && <Phone src={f.phone} alt={f.phoneAlt ?? ''} class="feature-phone" />}
+                        </div>
+                    </article>
+                ))
+            }
+        </div>
+    </section>
+
+    <section class="phones">
+        <div class="wrap">
+            <header class="section-head">
+                <p class="eyebrow">On the go</p>
+                <h2>Built for the phone in your pocket</h2>
+                <p>Staff check the day from the van. Clients sign, pay, and open tickets from wherever they are.</p>
+            </header>
+            <div class="phone-row">
+                <Phone src={phoneDashboard} alt="The staff dashboard on a phone" />
+                <Phone src={phoneSign} alt="Accepting and signing a proposal on a phone" />
+                <Phone src={phoneTicket} alt="A client's support ticket on a phone" />
+            </div>
+        </div>
+    </section>
+
+    <section id="self-host" class="selfhost">
+        <div class="wrap selfhost-grid">
+            <div>
+                <p class="eyebrow">Self-hosting</p>
+                <h2>Yours to run, on your own server</h2>
+                <p>
+                    Each business runs its own copy with its own PostgreSQL database, so your client list and history
+                    stay with you. Install it on a Linux server with one line, or deploy it to a hosting platform in a
+                    few clicks.
+                </p>
+                <ul class="targets">
+                    {deployTargets.map((t) => <li>{t}</li>)}
+                </ul>
+                <a class="button light" href={url('docs/deploying/')}>See every deploy option</a>
+            </div>
+            <div class="terminal" aria-label="Install command">
+                <div class="terminal-bar" aria-hidden="true"><span></span><span></span><span></span></div>
+                <pre><code><span class="prompt">$</span> {install}</code></pre>
+                <p>
+                    The script installs Docker, PostgreSQL, and HTTPS, then starts the app, a queue worker, and the
+                    scheduler. Run it again to update. Tradehall tells you in the app when a new release is out.
+                </p>
+            </div>
+        </div>
+    </section>
+
+    <section class="trust">
+        <div class="wrap">
+            <header class="section-head">
+                <p class="eyebrow">Security</p>
+                <h2>Careful with your clients' data</h2>
+            </header>
+            <div class="cards">
+                <div class="card">
+                    <h3>Two-factor sign-in</h3>
+                    <p>Authenticator apps and recovery codes for everyone, required by role when you want it.</p>
+                </div>
+                <div class="card">
+                    <h3>Roles and permissions</h3>
+                    <p>Decide who sees invoices, who answers tickets, and what each agent may touch.</p>
+                </div>
+                <div class="card">
+                    <h3>Payments stay with Stripe</h3>
+                    <p>Cards and bank accounts are entered on Stripe's pages and never stored in Tradehall.</p>
+                </div>
+                <div class="card">
+                    <h3>Sandboxed automations</h3>
+                    <p>Scripts reach only the domains you allow, with secrets added outside the script.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="split">
+        <div class="wrap split-grid">
+            <div class="panel">
+                <p class="eyebrow">For consultants</p>
+                <h2>Run Tradehall for your clients</h2>
+                <p>
+                    The license lets IT providers, bookkeepers, and other consultants host a separate copy for each
+                    client, with its own database, and charge for it as part of their services.
+                </p>
+                <a class="more" href={url('docs/license/')}>Read the license summary</a>
+            </div>
+            <div class="panel">
+                <p class="eyebrow">For developers</p>
+                <h2>Add what your business needs</h2>
+                <p>
+                    Every feature is a Go module that plugs into core. Write your own to add pages, tables, permissions,
+                    portal tabs, dashboard widgets, and tools that Claude can use.
+                </p>
+                <a class="more" href={url('docs/modules/')}>Write a module</a>
+            </div>
+        </div>
+    </section>
+
+    <section class="faq">
+        <div class="wrap faq-wrap">
+            <header class="section-head">
+                <p class="eyebrow">Questions</p>
+                <h2>Good to know</h2>
+            </header>
+            <details>
+                <summary>Is Tradehall open source?</summary>
+                <p>
+                    Tradehall is source available. You can read, run, and change all of its code under the Elastic
+                    License 2.0. The license doesn't allow offering Tradehall to the public as a hosted service.
+                </p>
+            </details>
+            <details>
+                <summary>What does it cost?</summary>
+                <p>
+                    There's no license fee and no per-seat fee for running Tradehall for your own business. You pay for
+                    your server and Stripe's usual processing fees.
+                </p>
+            </details>
+            <details>
+                <summary>Do I need to be technical?</summary>
+                <p>
+                    The install script and deploy buttons handle the server setup. If you'd rather not run a server, an
+                    IT provider can host a copy for you under the license's consultant permission.
+                </p>
+            </details>
+            <details>
+                <summary>What does it need?</summary>
+                <p>
+                    A Linux server or a hosting platform, PostgreSQL, and a Stripe account to take payments online. The
+                    AI features need an Anthropic API key.
+                </p>
+            </details>
+            <details>
+                <summary>Is it ready for my business?</summary>
+                <p>
+                    Tradehall is in early development, on a framework that is still in beta, so expect changes before
+                    1.0. Follow along on <a href={repo}>GitHub</a>.
+                </p>
+            </details>
+        </div>
+    </section>
+
+    <section class="cta">
+        <div class="wrap">
+            <h2>Bring your clients, invoices, and tickets under one roof.</h2>
+            <div class="actions center">
+                <a class="button" href={url('docs/deploying/')}>Install Tradehall</a>
+                <a class="button ghost" href={url('docs/')}>Read the docs</a>
+            </div>
+        </div>
+    </section>
+</Marketing>

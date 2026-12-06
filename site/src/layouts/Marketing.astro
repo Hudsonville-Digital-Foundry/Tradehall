@@ -1,0 +1,71 @@
+---
+import '@fontsource-variable/instrument-sans';
+import '../styles/marketing.css';
+import { repo, url } from '../site';
+
+interface Props {
+    title: string;
+    description: string;
+}
+
+const { title, description } = Astro.props;
+const canonical = new URL(Astro.url.pathname, Astro.site);
+---
+
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>{title}</title>
+        <meta name="description" content={description} />
+        <link rel="canonical" href={canonical} />
+        <link rel="icon" href={url('favicon.svg')} type="image/svg+xml" />
+        <meta property="og:title" content={title} />
+        <meta property="og:description" content={description} />
+        <meta property="og:type" content="website" />
+        <meta property="og:url" content={canonical} />
+        <meta name="color-scheme" content="light dark" />
+    </head>
+    <body>
+        <a class="skip" href="#main">Skip to content</a>
+        <header class="nav">
+            <div class="wrap nav-inner">
+                <a class="brand" href={url()}>
+                    <svg viewBox="0 0 32 32" aria-hidden="true"
+                        ><rect width="32" height="32" rx="7" fill="#b45309"></rect><path
+                            d="M8 10.5h16M16 10.5V24M10.5 15.5v8.5M21.5 15.5v8.5"
+                            stroke="#fff"
+                            stroke-width="2.6"
+                            stroke-linecap="round"></path></svg
+                    >
+                    Tradehall
+                </a>
+                <nav aria-label="Main">
+                    <a class="hide-sm" href={url('#features')}>Features</a>
+                    <a class="hide-sm" href={url('#self-host')}>Self-hosting</a>
+                    <a href={url('docs/')}>Docs</a>
+                    <a class="hide-sm" href={url('docs/license/')}>License</a>
+                    <a class="button small" href={repo}>GitHub</a>
+                </nav>
+            </div>
+        </header>
+        <main id="main">
+            <slot />
+        </main>
+        <footer class="footer">
+            <div class="wrap footer-inner">
+                <p>
+                    Tradehall is made by Hudsonville Digital Foundry in West Michigan. Source available under the Elastic
+                    License 2.0.
+                </p>
+                <nav aria-label="Footer">
+                    <a href={url('docs/')}>Docs</a>
+                    <a href={url('docs/deploying/')}>Deploying</a>
+                    <a href={url('docs/license/')}>License</a>
+                    <a href={repo}>GitHub</a>
+                </nav>
+            </div>
+        </footer>
+    </body>
+</html>
