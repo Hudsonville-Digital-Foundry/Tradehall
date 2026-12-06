@@ -36,7 +36,7 @@ export default function TicketsShow({ custom_fields, ticket, client, replies, st
                     </>
                 }
             />
-            <div className="grid gap-6 lg:grid-cols-[1fr_18rem]">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_18rem]">
                 <div className="space-y-6">
                     <Thread replies={replies} attachmentsUrl={`/tickets/${ticket.id}/attachments/`} />
                     {can_manage && (

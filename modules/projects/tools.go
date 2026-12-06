@@ -158,7 +158,7 @@ func addTaskTool(ctx context.Context, call tools.Invocation) (any, error) {
 		DueOn:           input.DueOn,
 		VisibleToClient: !input.Internal,
 	}
-	if err := model.Create(ctx, &task); err != nil {
+	if err := AddTask(ctx, &task); err != nil {
 		return nil, err
 	}
 

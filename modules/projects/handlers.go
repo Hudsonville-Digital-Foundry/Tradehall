@@ -138,7 +138,7 @@ func store(r *web.Request) *web.Response {
 	}
 
 	project := Project{ClientID: input.ClientID, Name: input.Name, Description: input.Description, DueOn: input.DueOn}
-	if err := model.Create(r, &project); err != nil {
+	if err := CreateProject(r, &project); err != nil {
 		return web.Fail(err)
 	}
 
@@ -243,7 +243,7 @@ func storeTask(r *web.Request) *web.Response {
 		DueOn:           input.DueOn,
 		VisibleToClient: !input.Internal,
 	}
-	if err := model.Create(r, &task); err != nil {
+	if err := AddTask(r, &task); err != nil {
 		return web.Fail(err)
 	}
 

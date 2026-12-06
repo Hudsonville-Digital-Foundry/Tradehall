@@ -484,6 +484,10 @@ func clientIndex(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	quotes, err := model.Query[Quote]().WhereEq("client_id", client.ID).OrderByDesc("id").Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
 	canManage, err := user.Can(r, manageInvoices)
 	if err != nil {
 		return web.Fail(err)
@@ -494,7 +498,9 @@ func clientIndex(r *web.Request) *web.Response {
 		"invoices":   invoices,
 		"unbilled":   unbilled,
 		"recurring":  recurring,
+		"quotes":     quotes,
 		"can_manage": canManage,
+		"today":      date.Today(r),
 	})
 }
 

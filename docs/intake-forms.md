@@ -66,4 +66,4 @@ Don't use forms for health or other sensitive personal information, such as a me
 
 ## For agents and MCP clients
 
-`forms_list_forms`, `forms_send`, `forms_list_requests`, and `forms_get_request`. Another module offers its records to forms through `FormTargets`; see [Writing a module](modules.md).
+`forms_list`, `forms_send`, `forms_list_requests`, and `forms_get_request`. Another module offers its records to forms through `FormTargets`; see [Writing a module](modules.md).

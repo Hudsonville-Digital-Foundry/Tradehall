@@ -332,6 +332,7 @@ func (r *Registry) ClientTabsFor(ctx context.Context, user *models.User, clientI
 	for _, module := range r.modules {
 		tabs = append(tabs, module.ClientTabs()...)
 	}
+	slices.SortStableFunc(tabs, func(a, b ClientTab) int { return a.Order - b.Order })
 
 	tabs, err := permitted(ctx, user, tabs, func(tab ClientTab) string { return tab.Permission })
 	if err != nil {

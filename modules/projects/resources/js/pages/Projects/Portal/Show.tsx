@@ -61,7 +61,7 @@ export default function PortalProject({
                     </ul>
                 </div>
             )}
-            <div className="grid gap-6 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
                 <div className="space-y-6 lg:col-span-2">
                     {(project.portal_tasks || project.description) && (
                         <Panel title={project.portal_tasks ? `Progress: ${done}%` : 'About this project'}>

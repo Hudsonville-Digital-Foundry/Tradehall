@@ -33,6 +33,16 @@ func (*Support) Events() []catalog.Kind {
 				"reply": map[string]any{"id": 88, "body": "Still offline after a restart."},
 			},
 		},
+		{
+			Key:         "support.ticket_updated",
+			Module:      "support",
+			Label:       "Ticket status, priority, or assignee changed",
+			Description: "Staff or an agent changed a ticket's status, priority, or assignee. changes holds only what changed, each with from and to.",
+			Example: map[string]any{
+				"ticket":  map[string]any{"id": 31, "client_id": 7, "subject": "Printer offline", "status": "closed", "priority": "normal", "assignee_id": 3},
+				"changes": map[string]any{"status": map[string]any{"from": "open", "to": "closed"}},
+			},
+		},
 	}
 }
 

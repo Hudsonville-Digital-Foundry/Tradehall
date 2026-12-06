@@ -40,7 +40,7 @@ func (*Timesheets) Permissions() []core.Permission {
 }
 
 func (*Timesheets) ClientTabs() []core.ClientTab {
-	return []core.ClientTab{{Label: "Time", Path: "/clients/{client}/time", Permission: "timesheets.time.log"}}
+	return []core.ClientTab{{Label: "Time", Path: "/clients/{client}/time", Order: 60, Permission: "timesheets.time.log"}}
 }
 ```
 
@@ -121,6 +121,7 @@ func (*Timesheets) Tools() []tools.Tool {
 }
 ```
 
+- Name a tool `<module>_<verb>` when it acts on the module's own record (`contracts_send`, `domains_list`), and `<module>_<verb>_<noun>` for anything else (`invoicing_send_quote`, `contracts_list_templates`). Owners save tool names on agents and in scripts, so a rename needs an entry in `tools.Renamed`, which a migration applies to saved agents and scripts.
 - `Run` gets a context and an `Invocation` with the calling `User` and the JSON arguments. Read them with `tools.Input[T](call)`.
 - Return a value that encodes as JSON, or an error from `tools.InvalidInput`, `tools.NotFound`, or `tools.Denied`. The error reaches the model as a tool error it can read and correct, so write messages for it: "due_on can't be in the past."
 - The registry checks `Permission` before `Run`, and only staff ever get tools. Check record-level rules inside `Run`, as a handler would.

@@ -42,12 +42,12 @@ export default function AutomationForm({ automation, role_id, roles, triggers, s
     };
 
     return (
-        <AppLayout title={automation ? `Edit ${automation.name}` : 'Write an automation'}>
+        <AppLayout title={automation ? `Edit ${automation.name}` : 'New automation'}>
             <PageHeader
-                title={automation ? `Edit ${automation.name}` : 'Write an automation'}
+                title={automation ? `Edit ${automation.name}` : 'New automation'}
                 description="Saving a change to the script, trigger, or domains makes a new version and puts it live."
             />
-            <form onSubmit={submit} className="grid gap-6 lg:grid-cols-3">
+            <form onSubmit={submit} className="grid grid-cols-1 gap-6 lg:grid-cols-3">
                 <div className="space-y-6 lg:col-span-2">
                     <Panel>
                         <div className="space-y-4">

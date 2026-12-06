@@ -28,7 +28,7 @@ export default function FormsIndex({ forms, requests, status, can_manage }: Prop
                 description="Intake forms clients fill in from the portal. Send one from a client's Forms tab or a project."
                 actions={can_manage && <ButtonLink href="/forms/create">New form</ButtonLink>}
             />
-            <div className="grid gap-6 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
                 <div className="lg:col-span-2">
                     <Panel
                         title="Sent forms"

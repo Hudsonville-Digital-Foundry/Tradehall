@@ -30,7 +30,7 @@ export default function ClientTime({ client, entries, today, hourly_rate }: Prop
                         action={`/clients/${client.id}/time`}
                         method="post"
                         resetOnSuccess={['hours', 'description']}
-                        className="grid gap-3 md:grid-cols-[10rem_7rem_1fr_auto] md:items-end"
+                        className="grid grid-cols-1 gap-3 md:grid-cols-[10rem_7rem_1fr_auto] md:items-end"
                     >
                         {({ errors, processing }) => (
                             <>

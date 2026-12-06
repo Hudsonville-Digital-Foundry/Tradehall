@@ -92,7 +92,7 @@ export default function AgentForm({ agent, role_id, roles, tools, signals, prese
             <form onSubmit={submit} className="space-y-6">
                 {!agent && (
                     <Panel title="Start from">
-                        <div className="grid gap-3 md:grid-cols-3">
+                        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                             {presets.map((preset) => (
                                 <button
                                     type="button"
@@ -109,7 +109,7 @@ export default function AgentForm({ agent, role_id, roles, tools, signals, prese
                 )}
 
                 <Panel title="Agent">
-                    <div className="grid gap-4 md:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                         <Field label="Name" error={errors.name}>
                             <input
                                 value={data.name}

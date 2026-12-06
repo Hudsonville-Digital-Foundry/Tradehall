@@ -9,6 +9,7 @@ import automationEditor from '../assets/shots/automation-editor.webp';
 import chat from '../assets/shots/chat.webp';
 import clientFields from '../assets/shots/client-fields.webp';
 import dashboard from '../assets/shots/dashboard.webp';
+import domains from '../assets/shots/domains.webp';
 import invoice from '../assets/shots/invoice.webp';
 import monitoring from '../assets/shots/monitoring.webp';
 import phoneChat from '../assets/shots/phone-chat.webp';
@@ -43,12 +44,12 @@ const features = [
         body: 'Issue invoices, recurring plans, and quotes in Tradehall. Stripe Invoicing emails them, takes card and ACH bank payments, sends overdue reminders, and adds sales tax with Stripe Tax.',
         points: [
             'Clients save a card and turn on autopay from the portal',
-            'Logged hours and finished milestones become invoice lines',
-            'Card and bank details stay with Stripe and never reach your server',
+            'Record checks, cash, and bank transfers, including partial payments',
+            'Logged hours, finished milestones, and domain renewals become invoice lines',
         ],
         image: invoice,
         alt: 'An invoice in the client portal with its line items',
-        doc: 'docs/stripe/',
+        doc: 'docs/invoices-and-payments/',
     },
     {
         id: 'support',
@@ -64,16 +65,35 @@ const features = [
         alt: 'A ticket in the staff app with the client message, a reply box, and status, priority, and assignee',
         phone: phoneTicket,
         phoneAlt: 'A support ticket on a phone',
-        doc: 'docs/email-to-ticket/',
+        doc: 'docs/support-tickets/',
     },
     {
         id: 'projects',
         kicker: 'Projects and time',
         title: 'Plan the job and bill it when it ships',
         body: 'Give each client project a task board and fixed-fee milestones. Completing a milestone bills it, and paying that invoice marks it paid. Timesheets send hours to billing the same way.',
-        points: ['Tasks with assignees and due dates', 'Staff-only tasks the client never sees', "Your hours and the team's for the week on the dashboard"],
+        points: [
+            'A discussion and shared files with the client on every project',
+            'Intake forms the client fills in from the portal, saved as they go',
+            "Your hours and the team's for the week on the dashboard",
+        ],
         image: projectBoard,
         alt: 'A project task board with to do, in progress, and done columns',
+        doc: 'docs/projects-and-time/',
+    },
+    {
+        id: 'domains',
+        kicker: 'Domains',
+        title: 'Never let a client domain lapse',
+        body: "Connect your Cloudflare accounts and Tradehall keeps every client's domains in sync: expiry dates, auto-renew, nameservers, and DNS. It flags a domain that won't renew on its own before it runs out, and can bill each renewal on the client's next invoice.",
+        points: [
+            'Clients see their own domains in the portal, with only the sections you choose',
+            'Reminders at the thresholds you pick, on the dashboard and for your automations and agents',
+            'Read-only Cloudflare tokens, stored encrypted',
+        ],
+        image: domains,
+        alt: 'The domains list with expiry dates, renewal status, and the client each domain belongs to',
+        doc: 'docs/domains/',
     },
     {
         id: 'chat',
@@ -156,7 +176,7 @@ const features = [
         ],
         image: monitoring,
         alt: 'The monitoring overview with queue, failures, scheduler status, and recent activity including a backup',
-        doc: 'docs/backups-and-storage/',
+        doc: 'docs/monitoring/',
     },
 ];
 

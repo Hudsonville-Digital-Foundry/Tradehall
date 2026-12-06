@@ -53,6 +53,8 @@ func fakeStripe(c *laraveltest.Client, invoices httpclienttest.Answer) *httpclie
 		})).
 		Respond("api.stripe.com/v1/invoices/in_1/pay", httpclienttest.JSON(map[string]string{"id": "in_1", "status": "paid"})).
 		Respond("api.stripe.com/v1/invoices/in_1/void", httpclienttest.JSON(map[string]string{"id": "in_1", "status": "void"})).
+		Respond("api.stripe.com/v1/payment_records/report_payment", httpclienttest.JSON(map[string]string{"id": "pr_1"})).
+		Respond("api.stripe.com/v1/invoices/in_1/attach_payment", httpclienttest.JSON(map[string]string{"id": "in_1", "status": "open"})).
 		Respond("api.stripe.com/v1/invoices", invoices)
 }
 

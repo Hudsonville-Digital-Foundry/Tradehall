@@ -69,6 +69,14 @@ func (*Invoicing) Events() []catalog.Kind {
 			Example:     map[string]any{"invoice": paid},
 		},
 		{
+			Key:    "invoicing.invoice_overdue",
+			Module: "invoicing",
+			Label:  "Invoice overdue",
+			Description: "An open invoice reached one of the overdue reminder days in Settings > Invoicing (1, 7, 14, " +
+				"and 30 days late by default). It fires once per reminder day, even while Stripe sends the emails.",
+			Example: map[string]any{"invoice": invoice, "days_overdue": 7},
+		},
+		{
 			Key:         "invoicing.invoice_voided",
 			Module:      "invoicing",
 			Label:       "Invoice voided",
@@ -125,4 +133,10 @@ func publishQuoteAccepted(ctx context.Context, e QuoteAccepted) error {
 
 func publishQuoteDeclined(ctx context.Context, e QuoteDeclined) error {
 	return catalog.Publish(ctx, "invoicing.quote_declined", &e.Quote.ClientID, map[string]any{"quote": e.Quote})
+}
+
+func publishOverdue(ctx context.Context, e InvoiceOverdue) error {
+	return catalog.Publish(ctx, "invoicing.invoice_overdue", &e.Invoice.ClientID, map[string]any{
+		"invoice": e.Invoice, "days_overdue": e.DaysOverdue,
+	})
 }

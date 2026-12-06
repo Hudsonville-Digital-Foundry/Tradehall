@@ -85,7 +85,7 @@ function SendForm({ client, forms, records }: Pick<Props, 'client' | 'forms' | '
                     e.preventDefault();
                     form.post('/form-requests');
                 }}
-                className="grid gap-3 md:grid-cols-2"
+                className="grid grid-cols-1 gap-3 md:grid-cols-2"
             >
                 <Field label="Form" error={errors.form_id}>
                     <select

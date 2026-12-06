@@ -1,4 +1,5 @@
 import { router } from '@inertiajs/react';
+import { statusLabel } from '@/lib/format';
 
 import { Badge, Button } from '@/components/ui';
 
@@ -37,7 +38,7 @@ export default function ActionList({ actions, showAgent = false }: { actions: Ag
                                 </Button>
                             </div>
                         ) : (
-                            <Badge tone={tone[action.status]}>{action.status}</Badge>
+                            <Badge tone={tone[action.status]}>{statusLabel(action.status)}</Badge>
                         )}
                     </div>
                     <pre className="overflow-x-auto rounded bg-muted p-2 text-xs whitespace-pre-wrap text-foreground">

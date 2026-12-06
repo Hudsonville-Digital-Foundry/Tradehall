@@ -8,7 +8,7 @@ func exampleDomain(extra map[string]any) map[string]any {
 		"registered_on": "2021-03-14", "expires_on": "2027-03-14", "auto_renew": false, "locked": true,
 		"privacy_mode": "redaction", "zone_status": "active", "name_servers": []string{"ada.ns.cloudflare.com", "bob.ns.cloudflare.com"},
 		"original_registrar": nil, "ssl_mode": "strict", "dnssec": "active", "dns_record_count": 12,
-		"account_name": "McNees Media", "registrant": "Whitfield Insurance LLC", "portal_visible": true,
+		"account_name": "Main account", "registrant": "Whitfield Insurance LLC", "portal_visible": true,
 		"missing_since": nil, "url": "/domains/4",
 	}
 	for key, value := range extra {

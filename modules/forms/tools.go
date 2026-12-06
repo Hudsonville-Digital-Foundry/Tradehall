@@ -15,7 +15,7 @@ import (
 func allTools() []tools.Tool {
 	return []tools.Tool{
 		{
-			Name: "forms_list_forms", Module: "forms", Title: "List intake forms",
+			Name: "forms_list", Module: "forms", Title: "List intake forms",
 			Description: "List the intake forms staff built, with their questions. Send one with forms_send.",
 			Schema:      map[string]any{"type": "object", "properties": map[string]any{}},
 			Permission:  viewRequests, Effect: tools.Read, Run: listFormsTool,

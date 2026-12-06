@@ -2,7 +2,7 @@ import { Link } from '@inertiajs/react';
 
 import { Badge, PageHeader, Panel } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
-import { formatDateTime } from '@/lib/format';
+import { formatDateTime, statusLabel } from '@/lib/format';
 
 import { Calls, Logs } from './Calls';
 import { type Run, runTone } from './types';
@@ -20,9 +20,9 @@ export default function AutomationRun({ run }: { run: Run }) {
                         , version {run.version?.number}, {formatDateTime(run.created_at)}
                     </>
                 }
-                actions={<Badge tone={runTone[run.status]}>{run.status}</Badge>}
+                actions={<Badge tone={runTone[run.status]}>{statusLabel(run.status)}</Badge>}
             />
-            <div className="grid gap-6 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
                 <div className="space-y-6 lg:col-span-2">
                     {run.error && (
                         <p className="rounded-lg bg-destructive/10 px-4 py-3 text-sm text-destructive">{run.error}</p>

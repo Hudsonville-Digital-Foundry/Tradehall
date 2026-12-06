@@ -26,14 +26,14 @@ func allTools() []tools.Tool {
 
 	return []tools.Tool{
 		{
-			Name: "contracts_list_contracts", Module: "contracts", Title: "List contracts",
+			Name: "contracts_list", Module: "contracts", Title: "List contracts",
 			Description: "List contracts, newest first, with their status: draft (not sent yet), sent (waiting on the " +
 				"client's signature), signed, declined, or withdrawn.",
 			Schema:     object(map[string]any{"client_id": id, "status": map[string]any{"type": "string", "enum": []string{"draft", "sent", "signed", "declined", "withdrawn"}}}),
 			Permission: viewContracts, Effect: tools.Read, Run: listTool,
 		},
 		{
-			Name: "contracts_get_contract", Module: "contracts", Title: "Get a contract",
+			Name: "contracts_get", Module: "contracts", Title: "Get a contract",
 			Description: "One contract with its full Markdown text and, once signed, the signing record: the name the " +
 				"signer typed, when, their IP address, and the SHA-256 of the text they signed.",
 			Schema:     object(map[string]any{"contract_id": id}, "contract_id"),
@@ -47,9 +47,9 @@ func allTools() []tools.Tool {
 			Permission: manageContracts, Effect: tools.Read, Run: listTemplatesTool,
 		},
 		{
-			Name: "contracts_draft_contract", Module: "contracts", Title: "Draft a contract",
+			Name: "contracts_draft", Module: "contracts", Title: "Draft a contract",
 			Description: "Save a draft contract for a client, from a template or from Markdown you write. A draft isn't " +
-				"sent: staff review it first, or send it with contracts_send_contract.",
+				"sent: staff review it first, or send it with contracts_send.",
 			Schema: object(map[string]any{
 				"client_id":   id,
 				"title":       map[string]any{"type": "string"},
@@ -59,7 +59,7 @@ func allTools() []tools.Tool {
 			Permission: manageContracts, Effect: tools.Write, Run: draftTool,
 		},
 		{
-			Name: "contracts_send_contract", Module: "contracts", Title: "Send a contract for signature",
+			Name: "contracts_send", Module: "contracts", Title: "Send a contract for signature",
 			Description: "Send a draft contract to the client, who is emailed a link to sign it in the portal. Its text " +
 				"can't change after this, so confirm it first.",
 			Schema:     object(map[string]any{"contract_id": id}, "contract_id"),

@@ -48,6 +48,7 @@ const shots = [
     { name: 'automation-editor', user: 'owner', path: '/automations/create' },
     { name: 'agent', user: 'owner', path: '/agents', open: '/agents/' },
     { name: 'monitoring', user: 'owner', path: '/monitoring' },
+    { name: 'domains', user: 'owner', path: '/domains' },
     { name: 'theme-dark', user: 'owner', path: '/settings/branding/theme', theme: 'dark' },
     { name: 'phone-dashboard', user: 'owner', path: '/', device: 'phone' },
     { name: 'phone-proposal', user: 'client', path: '/portal/proposals', open: '/portal/proposals/', device: 'phone' },

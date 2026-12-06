@@ -21,7 +21,7 @@ func allTools() []tools.Tool {
 
 	return []tools.Tool{
 		{
-			Name: "proposals_list_proposals", Module: "proposals", Title: "List proposals",
+			Name: "proposals_list", Module: "proposals", Title: "List proposals",
 			Description: "List proposals, newest first, with their status: draft, sent (waiting on the client), " +
 				"accepted, declined, or withdrawn. A sent proposal past expires_on can no longer be accepted.",
 			Schema: map[string]any{"type": "object", "properties": map[string]any{
@@ -31,17 +31,17 @@ func allTools() []tools.Tool {
 			Permission: viewProposals, Effect: tools.Read, Run: listTool,
 		},
 		{
-			Name: "proposals_get_proposal", Module: "proposals", Title: "Get a proposal",
+			Name: "proposals_get", Module: "proposals", Title: "Get a proposal",
 			Description: "One proposal with its Markdown text, pricing lines, and, once accepted, who accepted it and " +
 				"the invoice it issued.",
 			Schema:     map[string]any{"type": "object", "properties": map[string]any{"proposal_id": id}, "required": []string{"proposal_id"}},
 			Permission: viewProposals, Effect: tools.Read, Run: getTool,
 		},
 		{
-			Name: "proposals_draft_proposal", Module: "proposals", Title: "Draft a proposal",
+			Name: "proposals_draft", Module: "proposals", Title: "Draft a proposal",
 			Description: "Save a draft proposal for a client: a Markdown scope, optional pricing lines, and an optional " +
-				"contract (a draft or sent contract for the same client, from contracts_list_contracts). Nothing " +
-				"is sent; staff review it, or send it with proposals_send_proposal. Accepting it issues an invoice " +
+				"contract (a draft or sent contract for the same client, from contracts_list). Nothing " +
+				"is sent; staff review it, or send it with proposals_send. Accepting it issues an invoice " +
 				"for the lines, due due_days later.",
 			Schema: map[string]any{
 				"type": "object",
@@ -70,7 +70,7 @@ func allTools() []tools.Tool {
 			Permission: manageProposals, Effect: tools.Write, Run: draftTool,
 		},
 		{
-			Name: "proposals_send_proposal", Module: "proposals", Title: "Send a proposal",
+			Name: "proposals_send", Module: "proposals", Title: "Send a proposal",
 			Description: "Send a draft proposal to the client, who is emailed a link to accept it in the portal. Its " +
 				"contract goes with it. Confirm the text and amounts first.",
 			Schema:     map[string]any{"type": "object", "properties": map[string]any{"proposal_id": id}, "required": []string{"proposal_id"}},

@@ -47,7 +47,7 @@ export default function PortalProposal(props: Props) {
                 actions={<StatusBadge proposal={proposal} today={today} />}
             />
             <PortalCustomFields panel={props.custom_fields} className="mb-6" />
-            <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_22rem]">
                 <div className="min-w-0 space-y-6">
                     <Panel>
                         <Markdown html={body_html} />

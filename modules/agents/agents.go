@@ -27,6 +27,7 @@ import (
 	"tradehall/core/dashboard"
 	"tradehall/core/models"
 	"tradehall/core/runs"
+	"tradehall/core/tools"
 )
 
 // Permission lets a staff member set up agents and approve their actions.
@@ -101,6 +102,7 @@ func (a *Agents) Register(app *laravel.Registrar) error {
 	app.Migrations(
 		db.Migration{Name: "2026_12_04_100000_create_agents_tables", Run: createAgentsTables},
 		db.Migration{Name: "2026_12_06_800000_add_pending_results_to_agent_runs", Run: addPendingResults},
+		db.Migration{Name: "2026_12_07_300000_rename_agent_tools", Run: renameAgentTools},
 	)
 	app.Listeners(laravel.Listen(startAgents))
 	app.Jobs(RunAgent{})
@@ -216,6 +218,29 @@ func createAgentsTables(ctx context.Context) error {
 
 		table.Index("status", "created_at")
 	})
+}
+
+// renameAgentTools moves agents' saved tools to the names tools took in 0.2.0.
+func renameAgentTools(ctx context.Context) error {
+	agents, err := model.Query[Agent]().Get(ctx)
+	if err != nil {
+		return err
+	}
+	for _, agent := range agents {
+		chosen, changed := agent.Tools.V, false
+		for i, tool := range chosen {
+			if name, ok := tools.Renamed[tool.Name]; ok {
+				chosen[i].Name, changed = name, true
+			}
+		}
+		if changed {
+			if err := model.Update(ctx, &agent, db.Values{"tools": db.NewJSON(chosen)}); err != nil {
+				return err
+			}
+		}
+	}
+
+	return nil
 }
 
 func addPendingResults(ctx context.Context) error {

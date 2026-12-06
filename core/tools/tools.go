@@ -132,3 +132,18 @@ func ClientIDSchema() map[string]any {
 		"required":   []string{"client_id"},
 	}
 }
+
+// Renamed maps tool names from before 0.2.0 to their names now, so migrations can update the
+// tools saved on agents and the names automation scripts call. Every tool is named
+// <module>_<verb> for the module's own record, or <module>_<verb>_<noun> for another one.
+var Renamed = map[string]string{
+	"contracts_draft_contract": "contracts_draft",
+	"contracts_get_contract":   "contracts_get",
+	"contracts_list_contracts": "contracts_list",
+	"contracts_send_contract":  "contracts_send",
+	"proposals_draft_proposal": "proposals_draft",
+	"proposals_get_proposal":   "proposals_get",
+	"proposals_list_proposals": "proposals_list",
+	"proposals_send_proposal":  "proposals_send",
+	"forms_list_forms":         "forms_list",
+}

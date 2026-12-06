@@ -17,7 +17,7 @@ export default function ClientsShow({
 }) {
     return (
         <ClientLayout client={client}>
-            <div className="grid gap-6 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
                 <Panel title="Details">
                     <dl className="space-y-2 text-sm">
                         <div>

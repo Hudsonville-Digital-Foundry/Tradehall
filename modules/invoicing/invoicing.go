@@ -21,6 +21,7 @@ import (
 	"tradehall/core"
 	"tradehall/core/dashboard"
 	"tradehall/core/fields"
+	"tradehall/core/signals"
 	"tradehall/core/tools"
 )
 
@@ -55,6 +56,7 @@ func (*Invoicing) Register(app *laravel.Registrar) error {
 		db.Migration{Name: "2026_12_06_120000_create_quotes_tables", Run: createQuotesTables},
 		db.Migration{Name: "2026_12_06_130000_add_quote_answer_url", Run: addQuoteAnswerURL},
 		db.Migration{Name: "2026_12_07_210000_create_invoice_payments_table", Run: createInvoicePaymentsTable},
+		db.Migration{Name: "2026_12_07_300200_create_invoice_reminders_table", Run: createInvoiceRemindersTable},
 	)
 	app.Listeners(
 		laravel.Listen(recordIssued),
@@ -74,10 +76,16 @@ func (*Invoicing) Register(app *laravel.Registrar) error {
 		laravel.Listen(publishQuoteSent),
 		laravel.Listen(publishQuoteAccepted),
 		laravel.Listen(publishQuoteDeclined),
+		laravel.Listen(publishOverdue),
+		laravel.Listen(signalPaid),
+		laravel.Listen(signalOverdue),
+		laravel.Listen(signalQuoteAccepted),
+		laravel.Listen(signalQuoteDeclined),
 	)
-	app.Commands(&recurCommand{})
+	app.Commands(&recurCommand{}, &remindCommand{})
 	app.Schedule(func(ctx context.Context, s *schedule.Schedule) {
 		s.Command("invoicing:recur").DailyAt("06:00").WithoutOverlapping()
+		s.Command("invoicing:remind").DailyAt("14:00").WithoutOverlapping()
 	})
 
 	app.Web(func(route *routing.Router, _ *config.Config) {
@@ -110,6 +118,9 @@ func (*Invoicing) Register(app *laravel.Registrar) error {
 
 			route.Get("/portal/invoices", portalIndex)
 			route.Get("/portal/invoices/{invoice}", portalShow)
+
+			route.Get("/settings/invoicing", editSettings)
+			route.Put("/settings/invoicing", updateSettings)
 		})
 	})
 
@@ -129,6 +140,25 @@ func (*Invoicing) Permissions() []core.Permission {
 	return []core.Permission{
 		{Key: viewInvoices, Label: "View invoices"},
 		{Key: manageInvoices, Label: "Create invoices and record payments"},
+	}
+}
+
+func (*Invoicing) Settings() []core.SettingsSection {
+	return []core.SettingsSection{{
+		Label:       "Invoicing",
+		Href:        "/settings/invoicing",
+		Description: "Reminders for invoices coming due and overdue.",
+		Group:       core.Business,
+		Permission:  manageInvoices,
+	}}
+}
+
+func (*Invoicing) Signals() []signals.Kind {
+	return []signals.Kind{
+		{Key: "invoicing.invoice_paid", Label: "An invoice is paid in full"},
+		{Key: "invoicing.invoice_overdue", Label: "An invoice reaches an overdue reminder"},
+		{Key: "invoicing.quote_accepted", Label: "A client accepts a quote"},
+		{Key: "invoicing.quote_declined", Label: "A client declines a quote"},
 	}
 }
 
@@ -154,7 +184,7 @@ func (*Invoicing) PortalNavigation() []core.NavItem {
 }
 
 func (*Invoicing) ClientTabs() []core.ClientTab {
-	return []core.ClientTab{{Label: "Invoices", Path: "/clients/{client}/invoices", Permission: viewInvoices}}
+	return []core.ClientTab{{Label: "Invoices", Path: "/clients/{client}/invoices", Order: 40, Permission: viewInvoices}}
 }
 
 func (*Invoicing) Dashboard() []dashboard.Source {

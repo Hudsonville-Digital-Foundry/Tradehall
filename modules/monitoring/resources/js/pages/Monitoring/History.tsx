@@ -30,7 +30,7 @@ export default function History({ runs, filters, statuses, sources, can_manage }
                 title="History"
                 description="The latest 100 runs, newest first."
                 actions={
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                         <Select
                             aria-label="Source"
                             value={filters.source}

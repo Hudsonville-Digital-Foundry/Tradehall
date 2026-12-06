@@ -72,4 +72,9 @@ jobs:
               run: |
                   prerelease=""
                   case "$GITHUB_REF_NAME" in *-*) prerelease="--prerelease" ;; esac
-                  gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes $prerelease
+                  # The version's section of docs/changelog.md opens the notes, so owners read it in
+                  # Settings > About and updates. GitHub's list of merged pull requests follows it.
+                  version="${GITHUB_REF_NAME#v}"
+                  awk -v v="$version" '$0 == "## " v {found=1; next} found && /^## / {exit} found' docs/changelog.md |
+                      sed -E 's#\]\(([a-z0-9-]+)\.md\)#](https://tradehall.hudsonvilledigital.com/docs/\1/)#g' > notes.md
+                  gh release create "$GITHUB_REF_NAME" --verify-tag --notes-file notes.md --generate-notes $prerelease

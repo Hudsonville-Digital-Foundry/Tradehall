@@ -1,4 +1,5 @@
 import { Form, Link } from '@inertiajs/react';
+import { statusLabel } from '@/lib/format';
 
 import { Badge, Button, ButtonLink, Cell, Field, PageHeader, Panel, Table, inputClass } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
@@ -35,7 +36,7 @@ export default function AgentShow({ agent, role, tools, runs, intake_url, config
                     </ButtonLink>
                 }
             />
-            <div className="grid gap-6 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
                 <div className="space-y-6 lg:col-span-2">
                     <Panel title="Run it now">
                         <Form action={`/agents/${agent.id}/runs`} method="post" className="space-y-3">
@@ -72,7 +73,7 @@ export default function AgentShow({ agent, role, tools, runs, intake_url, config
                                     <Cell>{run.signal_key ?? run.trigger}</Cell>
                                     <Cell>{(run.input_tokens + run.output_tokens).toLocaleString()}</Cell>
                                     <Cell>
-                                        <Badge tone={runTone[run.status]}>{run.status}</Badge>
+                                        <Badge tone={runTone[run.status]}>{statusLabel(run.status)}</Badge>
                                     </Cell>
                                 </tr>
                             ))}
