@@ -1,0 +1,43 @@
+# Dokploy template for Tradehall, with template.toml next to it. See docs/deploying.md.
+services:
+    tradehall:
+        image: ghcr.io/hudsonville-digital-foundry/tradehall:latest
+        restart: unless-stopped
+        environment:
+            APP_URL: ${APP_URL}
+            APP_KEY: ${APP_KEY}
+            DATABASE_URL: postgres://tradehall:${POSTGRES_PASSWORD}@postgres:5432/tradehall
+            TRADEHALL_ALL_IN_ONE: 'true'
+            TRADEHALL_INSTALL: compose
+            TRUSTED_PROXIES: '*'
+            SESSION_SECURE_COOKIE: ${SESSION_SECURE_COOKIE:-false}
+            SEED_DEMO_DATA: 'false'
+            MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-}
+            RESEND_API_KEY: ${RESEND_API_KEY:-}
+            STRIPE_SECRET: ${STRIPE_SECRET:-}
+            STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+            ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+        volumes:
+            - tradehall-storage:/app/storage
+        depends_on:
+            postgres:
+                condition: service_healthy
+
+    postgres:
+        image: postgres:17-alpine
+        restart: unless-stopped
+        environment:
+            POSTGRES_USER: tradehall
+            POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+            POSTGRES_DB: tradehall
+        volumes:
+            - tradehall-postgres:/var/lib/postgresql/data
+        healthcheck:
+            test: ['CMD', 'pg_isready', '-U', 'tradehall']
+            interval: 5s
+            timeout: 5s
+            retries: 20
+
+volumes:
+    tradehall-storage:
+    tradehall-postgres:

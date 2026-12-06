@@ -1,0 +1,50 @@
+# DigitalOcean App Platform template for Tradehall, used by the Deploy to DigitalOcean button:
+# https://cloud.digitalocean.com/apps/new?repo=https://github.com/Hudsonville-Digital-Foundry/Tradehall/tree/main
+# One service runs the server, queue worker, and scheduler together, with a dev Postgres database.
+# Fill in APP_KEY when asked: any random string of 40 or more characters, such as the output of
+# `openssl rand -base64 48`. See docs/deploying.md.
+spec:
+    name: tradehall
+    services:
+        - name: web
+          image:
+              registry_type: GHCR
+              registry: hudsonville-digital-foundry
+              repository: tradehall
+              tag: latest
+          http_port: 8000
+          instance_count: 1
+          instance_size_slug: apps-s-1vcpu-1gb
+          health_check:
+              http_path: /up
+              initial_delay_seconds: 20
+          envs:
+              - key: APP_KEY
+                type: SECRET
+                scope: RUN_TIME
+              - key: APP_URL
+                value: ${APP_URL}
+                scope: RUN_TIME
+              - key: DATABASE_URL
+                value: ${db.DATABASE_URL}
+                scope: RUN_TIME
+              - key: TRADEHALL_ALL_IN_ONE
+                value: 'true'
+                scope: RUN_TIME
+              - key: TRADEHALL_INSTALL
+                value: hosted
+                scope: RUN_TIME
+              - key: TRUSTED_PROXIES
+                value: '*'
+                scope: RUN_TIME
+              - key: SESSION_SECURE_COOKIE
+                value: 'true'
+                scope: RUN_TIME
+              - key: SEED_DEMO_DATA
+                value: 'false'
+                scope: RUN_TIME
+    databases:
+        - name: db
+          engine: PG
+          version: '17'
+          production: false

@@ -1,0 +1,26 @@
+# Dokploy fills these when the template is deployed. Redeploying the template from scratch makes new
+# values, so keep APP_KEY and POSTGRES_PASSWORD once Tradehall holds real data.
+[variables]
+main_domain = "${domain}"
+app_key = "${base64:48}"
+postgres_password = "${password:32}"
+
+[config]
+env = [
+    # Dokploy's generated domain is plain HTTP. With your own domain and HTTPS on, change APP_URL
+    # to https:// and set SESSION_SECURE_COOKIE=true.
+    "APP_URL=http://${main_domain}",
+    "APP_KEY=${app_key}",
+    "POSTGRES_PASSWORD=${postgres_password}",
+    "SESSION_SECURE_COOKIE=false",
+    "MAIL_FROM_ADDRESS=",
+    "RESEND_API_KEY=",
+    "STRIPE_SECRET=",
+    "STRIPE_WEBHOOK_SECRET=",
+    "ANTHROPIC_API_KEY=",
+]
+
+[[config.domains]]
+serviceName = "tradehall"
+port = 8000
+host = "${main_domain}"

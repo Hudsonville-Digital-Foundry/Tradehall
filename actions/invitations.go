@@ -15,6 +15,7 @@ import (
 	"go.laravel.com/urls"
 
 	"tradehall/core/branding"
+	"tradehall/core/catalog"
 	"tradehall/core/models"
 	"tradehall/mails"
 )
@@ -90,7 +91,16 @@ func AcceptInvitation(ctx context.Context, user *models.User, token, hashedPassw
 		return err
 	}
 
-	return cache.Forget(ctx, latestInvitationKey(user.ID))
+	if err := cache.Forget(ctx, latestInvitationKey(user.ID)); err != nil {
+		return err
+	}
+	if user.IsStaff() {
+		return nil
+	}
+
+	return catalog.Publish(ctx, "core.contact_joined", user.ClientID, map[string]any{
+		"contact": map[string]any{"id": user.ID, "name": user.Name, "email": user.Email},
+	})
 }
 
 func invitationKey(token string) string {

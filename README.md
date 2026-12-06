@@ -14,10 +14,26 @@ This branch is a proof of concept built on [Laravel for Go](https://laravel.com/
 - **Timesheets** (`modules/timesheets`): a small sample module that logs hours on a client and sends them to billing. It exists to prove a module can plug in without touching core or invoicing.
 - **MCP** (`modules/mcp`): an MCP server at `/mcp`, so Claude or any other MCP client can work in Tradehall as a staff member, with that person's permissions. Clients that support OAuth (such as a Claude custom connector) connect with just the address; others use a personal token from AI connections.
 - **Agents** (`modules/agents`): AI agents that run on the Claude API with the same tools. Each has instructions, a set of tools, and triggers: by hand, a signal such as a client opening a ticket, or a public intake address for a website form. An agent works as its own staff account, so its role caps what it can do, and tools that change things can wait for a person to approve them. Presets cover support triage, website intake, and a back-office assistant.
+- **Automations** (`modules/automations`): business rules written in JavaScript that run when an event in the catalog fires, such as a client being added or an invoice being paid. A script runs sandboxed on the queue worker as the automation's own staff account, and can call Tradehall's tools, send email, and call HTTPS APIs on the domains it allows, using named secrets it never sees. Versions roll back in one click, every run is logged, and an automation that keeps failing pauses itself and emails the owner. Owners who don't write code describe the rule instead: an agent drafts it, Tradehall replays it on recent events with nothing sent, and a person approves it. Tune with `AUTOMATIONS_TIMEOUT_SECONDS` (10), `AUTOMATIONS_MEMORY_MB` (64), `AUTOMATIONS_RUNS_PER_MINUTE` (30), `AUTOMATIONS_PAUSE_AFTER` (5), and `AUTOMATIONS_KEEP_DAYS` (90); set `GOMEMLIMIT` on the worker as the hard memory cap.
 - **Settings**: everyone manages their own profile and password (with forgot-password emails). Admins invite staff and client contacts by email, deactivate accounts, edit roles and their permissions, and set the business name, logo, accent colour, and support contacts the portal shows. Modules add their own settings pages.
 - **Client portal**: client contacts log in to see recent activity, their invoices and projects, and to open or reply to tickets.
 
 Read [docs/modules.md](docs/modules.md) before writing a module.
+
+## Deploying it
+
+Tradehall is self-hosted: each business runs its own copy. On a Linux server, one line installs it with Docker, Postgres, and HTTPS:
+
+```shell
+curl -fsSL https://raw.githubusercontent.com/Hudsonville-Digital-Foundry/Tradehall/main/deploy/install.sh | sudo sh
+```
+
+Or deploy it to a hosting platform:
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Hudsonville-Digital-Foundry/Tradehall)
+[![Deploy to DigitalOcean](https://www.deploytodo.com/do-btn-blue.svg)](https://cloud.digitalocean.com/apps/new?repo=https://github.com/Hudsonville-Digital-Foundry/Tradehall/tree/main)
+
+[docs/deploying.md](docs/deploying.md) covers those, Fly.io, Railway, Coolify, Dokploy, and Compose by hand. The buttons and the script need the repository and its image to be public first.
 
 ## Running it locally
 

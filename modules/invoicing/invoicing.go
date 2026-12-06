@@ -60,6 +60,12 @@ func (*Invoicing) Register(app *laravel.Registrar) error {
 		laravel.Listen(recordQuoteSent),
 		laravel.Listen(recordQuoteAccepted),
 		laravel.Listen(recordQuoteDeclined),
+		laravel.Listen(publishIssued),
+		laravel.Listen(publishPaid),
+		laravel.Listen(publishVoided),
+		laravel.Listen(publishQuoteSent),
+		laravel.Listen(publishQuoteAccepted),
+		laravel.Listen(publishQuoteDeclined),
 	)
 	app.Commands(&recurCommand{})
 	app.Schedule(func(ctx context.Context, s *schedule.Schedule) {

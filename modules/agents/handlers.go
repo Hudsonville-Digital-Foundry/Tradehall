@@ -11,7 +11,6 @@ import (
 	"strings"
 
 	"go.laravel.com/db"
-	"go.laravel.com/hash"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/str"
@@ -189,15 +188,6 @@ func store(r *web.Request) *web.Response {
 		return invalid
 	}
 
-	account := models.User{
-		Name:   form.Name,
-		Email:  "agent-" + strings.ToLower(str.Random(16)) + "@agents.tradehall.invalid",
-		RoleID: &form.RoleID,
-	}
-	if account.Password, err = hash.Make(r, str.Random(48)); err != nil {
-		return web.Fail(err)
-	}
-
 	agent := Agent{
 		Name:         form.Name,
 		Description:  form.description(),
@@ -213,15 +203,7 @@ func store(r *web.Request) *web.Response {
 		agent.IntakeKey = &key
 	}
 
-	err = db.Transaction(r, func(tx context.Context) error {
-		if err := model.Create(tx, &account); err != nil {
-			return err
-		}
-		agent.UserID = account.ID
-
-		return model.Create(tx, &agent)
-	})
-	if err != nil {
+	if err := Create(r, &agent, form.RoleID); err != nil {
 		return web.Fail(err)
 	}
 

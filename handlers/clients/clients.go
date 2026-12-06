@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"tradehall/core"
 	"tradehall/core/access"
 	"tradehall/core/activity"
 	"tradehall/core/models"
@@ -64,7 +65,7 @@ func Store(r *web.Request) *web.Response {
 	}
 
 	client := models.Client{Name: form.Name, Email: form.Email, Phone: form.Phone, Notes: form.Notes}
-	if err := model.Create(r, &client); err != nil {
+	if err := core.CreateClient(r, &client); err != nil {
 		return web.Fail(err)
 	}
 

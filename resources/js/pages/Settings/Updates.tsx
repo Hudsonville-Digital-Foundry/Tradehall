@@ -16,7 +16,7 @@ interface Release {
 
 interface Props {
     running: { version: string; commit: string; build: 'release' | 'edge' | 'custom' };
-    install: 'compose' | 'kubernetes' | 'other';
+    install: 'compose' | 'kubernetes' | 'hosted' | 'other';
     image: string;
     checks_enabled: boolean;
     channel: string;
@@ -34,6 +34,7 @@ const builds = {
 const installs = {
     compose: 'Docker Compose',
     kubernetes: 'Kubernetes',
+    hosted: 'Hosting platform',
     other: 'Other',
 };
 
@@ -193,6 +194,16 @@ function Steps({
             <p>
                 Set the image on the Tradehall deployment to <Code>{`${image}:${version}`}</Code>. If Flux or Argo CD
                 manages the cluster, make that change in Git, or let Renovate open the pull request for you.
+            </p>
+        );
+    }
+
+    if (install === 'hosted') {
+        return (
+            <p>
+                In your hosting platform's dashboard, set the Tradehall service's image to{' '}
+                <Code>{`${image}:${version}`}</Code> and deploy it. A service on <Code>{`${image}:latest`}</Code> only
+                needs a redeploy, which pulls the new release.
             </p>
         );
     }
