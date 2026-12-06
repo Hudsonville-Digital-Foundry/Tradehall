@@ -11,10 +11,13 @@ import (
 	"go.laravel.com/numeric"
 	"go.laravel.com/str"
 
+	"tradehall/core/branding"
 	"tradehall/core/models"
 	"tradehall/modules/agents"
+	"tradehall/modules/contracts"
 	"tradehall/modules/invoicing"
 	"tradehall/modules/projects"
+	"tradehall/modules/proposals"
 	"tradehall/modules/support"
 	"tradehall/modules/timesheets"
 )
@@ -33,6 +36,8 @@ func demo(ctx context.Context) error {
 		"invoicing.invoices.view",
 		"projects.projects.view",
 		"projects.projects.manage",
+		"proposals.proposals.view",
+		"contracts.contracts.view",
 	)
 
 	owner := s.user(models.User{Name: "Olivia Owner", Email: "owner@tradehall.test", RoleID: &ownerRole.ID})
@@ -130,6 +135,9 @@ func demo(ctx context.Context) error {
 	if err := seedProject(ctx, today, bakery, &owner, &technician); err != nil {
 		return err
 	}
+	if err := seedProposals(ctx, today, agency, cpa, &owner, &partner); err != nil {
+		return err
+	}
 
 	agentRole := s.role("Support agent",
 		"clients.view",
@@ -138,6 +146,8 @@ func demo(ctx context.Context) error {
 		"support.tickets.manage",
 		"invoicing.invoices.view",
 		"projects.projects.view",
+		"proposals.proposals.view",
+		"contracts.contracts.view",
 	)
 	if s.err != nil {
 		return s.err
@@ -193,6 +203,93 @@ func seedProject(ctx context.Context, today date.Date, client models.Client, own
 	return model.Create(ctx, &projects.Milestone{
 		ProjectID: project.ID, Name: "Network installed", Amount: decimal("1200.00"), DueOn: inDays(14),
 	})
+}
+
+const managedServicesTemplate = `This agreement is between {business} and {client}, starting {date}.
+
+## Services
+
+{business} looks after {client}'s computers, network, and accounts as its IT department:
+
+- Monitoring, updates, and patching for every covered workstation
+- Help by ticket, email, or phone during business hours
+- A Tech Checkup each quarter
+
+## Fees and payment
+
+Monthly fees are invoiced on the first of the month and due in 15 days. Project work is quoted separately.
+
+## Term
+
+Month to month. Either side may end it with 30 days' written notice.
+
+## Data
+
+{client} owns its data. When the agreement ends, {business} hands over every password and admin account.`
+
+// seedProposals adds a contract template, a contract the CPA signed, and a proposal waiting on the
+// insurance agency.
+func seedProposals(ctx context.Context, today date.Date, agency, cpa models.Client, owner, partner *models.User) error {
+	brand, err := branding.Current(ctx)
+	if err != nil {
+		return err
+	}
+	template := contracts.Template{Name: "Managed services agreement", Body: managedServicesTemplate}
+	if err := model.Create(ctx, &template); err != nil {
+		return err
+	}
+
+	signed, err := contracts.CreateDraft(ctx, cpa.ID, "Managed services agreement",
+		contracts.Fill(template.Body, cpa, brand.Name, today.AddDays(-30)))
+	if err != nil {
+		return err
+	}
+	if err := contracts.Send(ctx, &signed, owner, false); err != nil {
+		return err
+	}
+	signature := contracts.Signature{User: partner, Name: partner.Name, IP: "203.0.113.24", UserAgent: "Mozilla/5.0 (Macintosh)"}
+	if err := contracts.Sign(ctx, &signed, signature); err != nil {
+		return err
+	}
+
+	agreement, err := contracts.CreateDraft(ctx, agency.ID, "Managed services agreement",
+		contracts.Fill(template.Body, agency, brand.Name, today))
+	if err != nil {
+		return err
+	}
+
+	var proposal proposals.Proposal
+	err = proposals.Save(ctx, &proposal, proposals.Content{
+		ClientID: agency.ID,
+		Title:    "Office network refresh and managed IT",
+		Body: `## Where you are
+
+Your office runs on a consumer router and two Wi-Fi extenders, and the front desk loses its connection most afternoons. Backups run to a USB drive nobody checks.
+
+## What we'll do
+
+1. Replace the router and extenders with a business gateway, a switch, and three ceiling access points.
+2. Split guest Wi-Fi from the office network.
+3. Set up nightly cloud backups for the shared drive, tested every month.
+4. Take over day-to-day IT under the managed services agreement below.
+
+## Timeline
+
+Two visits over one week, after hours, so nobody loses a working day.`,
+		ExpiresOn:  today.AddDays(21),
+		DueDays:    15,
+		ContractID: &agreement.ID,
+		Lines: []invoicing.Line{
+			{Description: "Gateway, switch, and three access points", Quantity: decimal("1"), UnitPrice: decimal("1850.00")},
+			{Description: "Installation and configuration (hours)", Quantity: decimal("8"), UnitPrice: decimal("95.00")},
+			{Description: "Backup setup and first restore test", Quantity: decimal("1"), UnitPrice: decimal("250.00")},
+		},
+	})
+	if err != nil {
+		return err
+	}
+
+	return proposals.Send(ctx, &proposal, owner)
 }
 
 // agentFromPreset adds an agent that stays idle until ANTHROPIC_API_KEY is set.

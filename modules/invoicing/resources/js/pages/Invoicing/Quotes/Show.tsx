@@ -55,6 +55,11 @@ export default function QuotesShow({ quote, client, lines, can_manage, today }: 
             <Panel title="Line items" actions={<QuoteBadge quote={quote} today={today} />}>
                 <LinesTable invoice={quote} lines={lines} />
                 {quote.notes && <p className="mt-4 text-sm whitespace-pre-line text-muted-foreground">{quote.notes}</p>}
+                {quote.answer_url && (
+                    <p className="mt-4 text-sm text-muted-foreground">
+                        This quote prices a proposal, so the client accepts or declines it there.
+                    </p>
+                )}
                 <p className="mt-4 text-sm text-muted-foreground">
                     {quote.status === 'sent'
                         ? `Once accepted, the invoice is due ${quote.due_days} days after it's issued.`

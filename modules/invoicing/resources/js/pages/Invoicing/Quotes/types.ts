@@ -10,6 +10,7 @@ export interface Quote {
     total: string;
     answered_at: string | null;
     invoice_id: number | null;
+    answer_url: string | null;
     client?: { id: number; name: string };
 }
 

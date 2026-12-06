@@ -1,0 +1,8 @@
+{{template "mail::layout" .}}
+
+{{define "content"}}
+<h1>{{.Title}} is signed</h1>
+<p>{{.Signer}} signed contract {{.Number}} with {{.Business}} on {{.SignedAt}}. Keep this email for your records. The link below opens the signed contract and its signing record, which you can print or save as a PDF.</p>
+
+{{template "mail::button" (dict "Label" "View signed contract" "URL" .URL)}}
+{{end}}
