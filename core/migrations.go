@@ -15,6 +15,7 @@ var migrations = []db.Migration{
 	{Name: "2026_12_06_600000_create_custom_fields_tables", Run: createCustomFieldsTables},
 	{Name: "2026_12_06_900000_create_pins_table", Run: createPinsTable},
 	{Name: "2026_12_07_000000_create_user_preferences_table", Run: createUserPreferencesTable},
+	{Name: "2026_12_07_100000_create_sent_emails_table", Run: createSentEmailsTable},
 }
 
 func createCoreTables(ctx context.Context) error {
@@ -141,6 +142,30 @@ func createUserPreferencesTable(ctx context.Context) error {
 		table.Timestamps()
 
 		table.Unique("user_id", "key")
+	})
+}
+
+func createSentEmailsTable(ctx context.Context) error {
+	return schema.Create(ctx, "sent_emails", func(table *schema.Blueprint) {
+		table.ID()
+		table.String("message_id").Unique()
+		table.String("mailer")
+		table.String("status")
+		table.Text("error").Nullable()
+		table.String("mailable")
+		table.String("from_address")
+		table.Text("to_addresses")
+		table.Text("cc_addresses")
+		table.Text("bcc_addresses")
+		table.Text("reply_to")
+		table.Text("subject")
+		table.LongText("html").Nullable()
+		table.LongText("text").Nullable()
+		table.JSONB("attachments")
+		table.Boolean("private").Default(false)
+		table.Timestamps()
+
+		table.Index("created_at")
 	})
 }
 

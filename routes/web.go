@@ -36,6 +36,7 @@ import (
 	"tradehall/handlers/roles"
 	"tradehall/handlers/roletwofactors"
 	"tradehall/handlers/search"
+	"tradehall/handlers/sentemails"
 	"tradehall/handlers/sessions"
 	"tradehall/handlers/settings"
 	"tradehall/handlers/setup"
@@ -150,6 +151,9 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/settings/email", email.Edit)
 		route.Put("/settings/email", email.Update)
 		route.Post("/settings/email/test", emailtests.Store)
+		route.Get("/settings/sent-email", sentemails.Index)
+		route.Get("/settings/sent-email/{email}", sentemails.Show)
+		route.Get("/settings/sent-email/{email}/html", sentemails.Body)
 
 		route.Get("/settings/storage", storage.Edit)
 		route.Put("/settings/storage", storage.Update)

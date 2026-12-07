@@ -1,0 +1,51 @@
+# A public Tradehall demo on one small server: SQLite, the server, worker, and scheduler in one
+# container, and Caddy for HTTPS. See docs/demo.md. Keep it apart from any real install: its own
+# server, its own .env, and never a key or address that real clients use.
+#
+# On the server, next to this file, write .env:
+#
+#   TRADEHALL_DOMAIN=demo.example.com
+#   APP_KEY=<any random string longer than 32 characters>
+#   TRADEHALL_DEMO_ANTHROPIC_KEY=<a Claude API key with a spend limit, used only here>
+#
+# then run: docker compose up -d
+
+services:
+    app:
+        image: ${TRADEHALL_IMAGE:-ghcr.io/hudsonville-digital-foundry/tradehall}:${TRADEHALL_VERSION:-latest}
+        restart: unless-stopped
+        env_file: .env
+        command: all
+        environment:
+            APP_ENV: production
+            APP_DEBUG: 'false'
+            APP_URL: https://${TRADEHALL_DOMAIN}
+            TRUSTED_PROXIES: 172.16.0.0/12
+            DATABASE_URL: sqlite:///app/storage/database/tradehall.sqlite
+            TRADEHALL_DEMO: 'true'
+            TRADEHALL_INSTALL: compose
+            TRADEHALL_UPDATE_CHECK: 'false'
+            MAIL_MAILER: log
+            # Kept empty on purpose: the demo refuses to start with any of them set.
+            ANTHROPIC_API_KEY: ''
+            STRIPE_SECRET: ''
+            STRIPE_WEBHOOK_SECRET: ''
+        volumes:
+            - storage:/app/storage
+
+    caddy:
+        image: caddy:2-alpine
+        restart: unless-stopped
+        command: caddy reverse-proxy --from ${TRADEHALL_DOMAIN} --to app:8000
+        ports:
+            - '80:80'
+            - '443:443'
+            - '443:443/udp'
+        volumes:
+            - caddy:/data
+        depends_on:
+            - app
+
+volumes:
+    storage:
+    caddy:

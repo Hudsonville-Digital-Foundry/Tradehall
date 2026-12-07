@@ -23,6 +23,7 @@ import (
 	"tradehall/database/migrations"
 	"tradehall/database/schema"
 	"tradehall/database/seeders"
+	"tradehall/demo"
 	"tradehall/resources"
 	"tradehall/routes"
 	"tradehall/updates"
@@ -50,6 +51,8 @@ func Options() laravel.Options {
 				ErrorPage:      "Error",
 				EncryptHistory: true,
 			})
+			// After Inertia, so its refusals redirect the way Inertia forms expect.
+			m.Web.Append(demo.Guard{})
 		},
 		Views: resources.Views,
 		ViewFuncs: func(ctx context.Context) template.FuncMap {
@@ -63,9 +66,11 @@ func Options() laravel.Options {
 		Schema:     schema.Dumps,
 		Seeders:    seeders.All,
 
+		HTTP: demo.HTTP,
+
 		Commands: commands.All,
 		Schedule: commands.Schedule,
-		Packages: append([]laravel.Package{trustedProxies{}, updates.New(allMigrations), files.New(), mailers.New()}, modules()...),
+		Packages: append([]laravel.Package{trustedProxies{}, updates.New(allMigrations), demo.New(allMigrations), files.New(), mailers.New()}, modules()...),
 	}
 }
 

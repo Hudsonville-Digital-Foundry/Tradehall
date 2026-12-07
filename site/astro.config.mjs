@@ -30,6 +30,7 @@ export default defineConfig({
                         'docs/sqlite',
                         'docs/updating',
                         'docs/backups-and-storage',
+                        'docs/demo',
                         'docs/license',
                     ],
                 },

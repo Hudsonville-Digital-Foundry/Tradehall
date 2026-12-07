@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import AppearanceToggle from '@/components/AppearanceToggle';
 import CommandPalette, { openCommandPalette } from '@/components/CommandPalette';
 import CustomHtml from '@/components/CustomHtml';
+import DemoBanner from '@/components/DemoBanner';
 import { ShortcutHelp, ShortcutPending, useKeyboardShortcuts } from '@/components/KeyboardShortcuts';
 import Toaster from '@/components/Toaster';
 import WelcomeTour from '@/components/WelcomeTour';
@@ -260,6 +261,7 @@ export default function AppLayout({ title, children }: { title: string; children
             </aside>
 
             <main className="flex min-w-0 flex-1 flex-col px-4 pt-6 pb-[calc(5rem+env(safe-area-inset-bottom))] md:px-8 md:py-8">
+                <DemoBanner className="mb-6" />
                 <CustomHtml slot="portal_header" className="mb-6" />
                 {backTo && (
                     <Link

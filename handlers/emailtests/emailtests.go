@@ -47,7 +47,7 @@ func Store(r *web.Request) *web.Response {
 	if current.FromEnv {
 		err = mail.To(to).Send(r, mail.Message{Subject: test.Subject, Text: test.Text})
 	} else {
-		err = s.Transport().Send(r, test)
+		err = s.Send(r, test)
 	}
 	if err != nil {
 		var errs validation.Errors
