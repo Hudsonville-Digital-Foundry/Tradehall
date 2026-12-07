@@ -87,7 +87,7 @@ func TestSentEmailKeepsEveryEmailAndPreviewsIt(t *testing.T) {
 	clerk := tests.StaffWith(c, "clients.view")
 	c.ActingAs(clerk).Get("/settings/sent-email").AssertForbidden()
 	c.ActingAs(clerk).Get(show).AssertForbidden()
-	c.ActingAs(clerk).Get(show+"/html").AssertForbidden()
+	c.ActingAs(clerk).Get(show + "/html").AssertForbidden()
 	c.ActingAs(tests.StaffWith(c, access.Email)).Get(show).AssertOK()
 }
 
