@@ -9,18 +9,34 @@ import (
 	"strings"
 
 	"github.com/gabriel-vasile/mimetype"
+	"go.laravel.com/auth"
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
 	"tradehall/core/files"
 )
 
+const uploadsOff = "Uploads are switched off in this demo."
+
+// uploadsOff reports whether visitors may upload nothing at all.
+func (c Config) uploadsOff() bool {
+	return c.UploadFiles <= 0 || c.UploadsPerHour <= 0
+}
+
 // uploadTypes are the files a demo keeps: pictures, PDFs, and plain text, which the moderator can
 // read.
 var uploadTypes = []string{"image/png", "image/jpeg", "image/gif", "image/webp", "application/pdf", "text/plain", "text/csv"}
 
 // checkUpload runs before every upload is written. It's the one place every module's files pass.
+// It checks only what a signed-in visitor saves: the demo data's own files are written by the
+// seeders, with nobody signed in.
 func (d *Demo) checkUpload(ctx context.Context, _ string, contents []byte) error {
+	if auth.ID(ctx) == "" {
+		return nil
+	}
+	if d.config.uploadsOff() {
+		return uploadRefused(uploadsOff)
+	}
 	if int64(len(contents)) > d.config.UploadBytes {
 		return uploadRefused(fmt.Sprintf("Files in the demo can be at most %d KB.", d.config.UploadBytes>>10))
 	}
@@ -30,9 +46,6 @@ func (d *Demo) checkUpload(ctx context.Context, _ string, contents []byte) error
 		return uploadRefused("The demo takes pictures (PNG, JPEG, GIF, WebP), PDFs, and plain text files.")
 	}
 
-	if d.config.UploadFiles == 0 {
-		return uploadRefused("Uploads are switched off in this demo.")
-	}
 	kept, err := uploadCount(ctx)
 	if err != nil {
 		return err
