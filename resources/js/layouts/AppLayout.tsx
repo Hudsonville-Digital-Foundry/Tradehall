@@ -276,6 +276,8 @@ export default function AppLayout({ title, children }: { title: string; children
                     {children}
                 </div>
                 <CustomHtml slot="portal_footer" className="mt-10" />
+                {/* Room for the welcome tour's card, so the bottom of the page can scroll above it. */}
+                <div aria-hidden className="shrink-0" style={{ height: 'var(--tour-inset, 0px)' }} />
             </main>
 
             {tabs.length > 0 && (
