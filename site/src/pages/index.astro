@@ -10,10 +10,12 @@ import chat from '../assets/shots/chat.webp';
 import clientFields from '../assets/shots/client-fields.webp';
 import dashboard from '../assets/shots/dashboard.webp';
 import domains from '../assets/shots/domains.webp';
+import intakeForm from '../assets/shots/intake-form.webp';
 import invoice from '../assets/shots/invoice.webp';
 import monitoring from '../assets/shots/monitoring.webp';
 import phoneChat from '../assets/shots/phone-chat.webp';
 import phoneDashboard from '../assets/shots/phone-dashboard.webp';
+import phoneIntakeForm from '../assets/shots/phone-intake-form.webp';
 import phonePortalDark from '../assets/shots/phone-portal-dark.webp';
 import phoneProposal from '../assets/shots/phone-proposal.webp';
 import phoneTicket from '../assets/shots/phone-ticket.webp';
@@ -48,7 +50,7 @@ const features = [
             'Logged hours, finished milestones, and domain renewals become invoice lines',
         ],
         image: invoice,
-        alt: 'An invoice in the client portal with its line items',
+        alt: 'An overdue invoice in the staff app with a partial cash payment, the balance due, and a record payment button',
         doc: 'docs/invoices-and-payments/',
     },
     {
@@ -74,12 +76,28 @@ const features = [
         body: 'Give each client project a task board and fixed-fee milestones. Completing a milestone bills it, and paying that invoice marks it paid. Timesheets send hours to billing the same way.',
         points: [
             'A discussion and shared files with the client on every project',
-            'Intake forms the client fills in from the portal, saved as they go',
+            'Tasks and milestones the client can follow from the portal, or kept staff only',
             "Your hours and the team's for the week on the dashboard",
         ],
         image: projectBoard,
         alt: 'A project task board with to do, in progress, and done columns',
         doc: 'docs/projects-and-time/',
+    },
+    {
+        id: 'forms',
+        kicker: 'Intake forms',
+        title: 'Gather what you need before the work starts',
+        body: 'Build a questionnaire once and send it from a client or a project. The client fills it in from the portal, saves as they go, and sends it when it is done. Answers can fill in client fields and project details for you.',
+        points: [
+            'Text, choices, dates, file uploads, and tables with a row per person',
+            'Request forms clients can start on their own, which open a new project',
+            'A dashboard count of forms still waiting on clients',
+        ],
+        image: intakeForm,
+        alt: 'A website discovery questionnaire in the client portal, part filled in, with send and save buttons',
+        phone: phoneIntakeForm,
+        phoneAlt: 'The same questionnaire on a phone',
+        doc: 'docs/intake-forms/',
     },
     {
         id: 'domains',
@@ -158,11 +176,16 @@ const features = [
         kicker: 'White labeling',
         title: 'Your name on every screen',
         body: 'Set your business name, logo, fonts, colours, and corner radius in a live theme editor, for light and dark mode. The portal, the staff app, and every email follow it.',
-        points: ['A readability check on every colour pair', 'Custom code for analytics or chat widgets', 'Emails carry your logo, name, and colour'],
+        points: [
+            'Paste a theme from tweakcn or shadcn/ui and edit it like your own',
+            'A readability check on every colour pair',
+            'Emails carry your logo, name, and colour',
+        ],
         image: themeDark,
         alt: 'The theme editor in dark mode with theme presets, colour settings, and a live preview',
         phone: phonePortalDark,
         phoneAlt: 'The client portal in a custom dark theme on a phone',
+        doc: 'docs/themes-and-shortcuts/',
     },
     {
         id: 'monitoring',
