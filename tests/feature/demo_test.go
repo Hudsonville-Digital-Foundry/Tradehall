@@ -168,6 +168,25 @@ func TestTheDemoChecksEveryUpload(t *testing.T) {
 	c.AssertDatabaseMissing("project_comments", db.Values{"body": "A big scan."})
 }
 
+func TestADemoWithoutModerationCanSwitchUploadsOff(t *testing.T) {
+	c := tests.New(t, laraveltest.Env(map[string]string{
+		"TRADEHALL_DEMO": "true", "TRADEHALL_DEMO_MODERATION": "off", "TRADEHALL_DEMO_UPLOAD_FILES": "0",
+	}), laraveltest.FakeDisk(files.UploadsDisk))
+	claude := httpclienttest.New(c).PreventStrayRequests()
+	_, contact, project := clientProject(t, c)
+	path := fmt.Sprintf("/portal/projects/%d/comments", project.ID)
+
+	c.ActingAs(contact).From(path).Upload(path, url.Values{"body": {"Here's the floor plan."}},
+		webtest.File{Field: "files[]", Name: "floor-plan.pdf", Content: pdf},
+	).AssertRedirectBackWithErrors("demo")
+	c.AssertDatabaseMissing("project_comments", db.Values{"body": "Here's the floor plan."})
+
+	// Text still saves, unchecked.
+	c.ActingAs(contact).From(path).Post(path, url.Values{"body": {"See you Thursday."}}).AssertRedirect(fmt.Sprintf("/portal/projects/%d", project.ID))
+	c.AssertDatabaseHas("project_comments", db.Values{"body": "See you Thursday."})
+	claude.AssertNothingSent()
+}
+
 func TestTheDemoReachesNoOtherService(t *testing.T) {
 	c := tests.New(t, withDemo())
 
