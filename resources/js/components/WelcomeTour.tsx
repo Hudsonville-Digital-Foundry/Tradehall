@@ -1,9 +1,9 @@
-import { Compass, Lightbulb, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, Compass, Lightbulb, X } from 'lucide-react';
 import { useEffect, useId, useRef, type KeyboardEvent } from 'react';
 
 import { Button } from '@/components/ui';
 import { toast } from '@/lib/toast';
-import { dismissTour, finishTour, goToStep, openTour, useTour, visitStep } from '@/lib/tour';
+import { dismissTour, finishTour, goToStep, minimizeTour, openTour, useTour, visitStep } from '@/lib/tour';
 import { cn } from '@/lib/utils';
 
 /**
@@ -12,8 +12,9 @@ import { cn } from '@/lib/utils';
  * Take the tour in the sidebar or the command palette picks up there.
  */
 export default function WelcomeTour({ path, hasTabBar }: { path: string; hasTabBar: boolean }) {
-    const { open, steps, index } = useTour();
+    const { open, steps, index, minimized } = useTour();
     const heading = useRef<HTMLHeadingElement>(null);
+    const card = useRef<HTMLDivElement>(null);
     const titleId = useId();
     const step = steps[index];
 
@@ -21,6 +22,32 @@ export default function WelcomeTour({ path, hasTabBar }: { path: string; hasTabB
     useEffect(() => {
         if (open) heading.current?.focus({ preventScroll: true });
     }, [open, index]);
+
+    // The corner card sits over the bottom of the page, so the layout adds that much room below
+    // the page (--tour-inset), and everything on it can still be scrolled into view.
+    const floating = open && index > 0;
+    useEffect(() => {
+        const root = document.documentElement;
+        const element = card.current;
+        if (!floating || !element) {
+            root.style.removeProperty('--tour-inset');
+            return;
+        }
+        const measure = () => {
+            const covered = Math.max(0, window.innerHeight - element.getBoundingClientRect().top);
+            root.style.setProperty('--tour-inset', `${Math.ceil(covered)}px`);
+        };
+        measure();
+        const observer = new ResizeObserver(measure);
+        observer.observe(element);
+        window.addEventListener('resize', measure);
+
+        return () => {
+            observer.disconnect();
+            window.removeEventListener('resize', measure);
+            root.style.removeProperty('--tour-inset');
+        };
+    }, [floating, minimized, index]);
 
     if (!open || !step) return null;
 
@@ -82,32 +109,87 @@ export default function WelcomeTour({ path, hasTabBar }: { path: string; hasTabB
         );
     }
 
+    const position = cn(
+        'fixed z-40 md:inset-x-auto md:right-6 md:bottom-6',
+        hasTabBar
+            ? 'bottom-[calc(4.75rem+env(safe-area-inset-bottom))]'
+            : 'bottom-[calc(1rem+env(safe-area-inset-bottom))]',
+    );
+
+    if (minimized) {
+        return (
+            <div
+                ref={card}
+                role="region"
+                aria-label="Welcome tour"
+                className={cn(
+                    position,
+                    'right-3 flex animate-pop-in items-center gap-1 rounded-full border bg-popover py-1 pr-1 pl-3 text-sm text-popover-foreground shadow-lg',
+                )}
+            >
+                <button
+                    type="button"
+                    onClick={() => minimizeTour(false)}
+                    className="flex items-center gap-2 py-1 font-medium"
+                    aria-label={`Show the tour, step ${index} of ${steps.length - 1}: ${step.title}`}
+                >
+                    <Compass className="size-4 text-primary" aria-hidden />
+                    <span>
+                        Tour{' '}
+                        <span className="text-muted-foreground">
+                            · {index} of {steps.length - 1}
+                        </span>
+                    </span>
+                    <ChevronUp className="size-4 text-muted-foreground" aria-hidden />
+                </button>
+                <button
+                    type="button"
+                    onClick={close}
+                    className="rounded-full p-1.5 text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+                    aria-label="Close the tour"
+                >
+                    <X className="size-4" aria-hidden />
+                </button>
+            </div>
+        );
+    }
+
     return (
         <div
+            ref={card}
             role="dialog"
             aria-modal="false"
             aria-labelledby={titleId}
             onKeyDown={onKeyDown}
             className={cn(
-                'fixed inset-x-3 z-40 animate-slide-up rounded-xl border bg-popover text-popover-foreground shadow-2xl md:inset-x-auto md:right-6 md:bottom-6 md:w-96 md:animate-pop-in',
-                hasTabBar
-                    ? 'bottom-[calc(4.75rem+env(safe-area-inset-bottom))]'
-                    : 'bottom-[calc(1rem+env(safe-area-inset-bottom))]',
+                position,
+                'inset-x-3 animate-slide-up rounded-xl border bg-popover text-popover-foreground shadow-2xl md:w-96 md:animate-pop-in',
             )}
         >
             <div className="flex items-center justify-between gap-3 px-5 pt-4">
                 <span className="text-xs font-medium text-muted-foreground" aria-live="polite">
                     Step {index} of {steps.length - 1}
                 </span>
-                <button
-                    type="button"
-                    onClick={close}
-                    className="-mr-2 rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-accent-foreground"
-                    aria-label="Close the tour"
-                    title="Close the tour (you can pick it up later)"
-                >
-                    <X className="size-4" aria-hidden />
-                </button>
+                <div className="-mr-2 flex">
+                    <button
+                        type="button"
+                        onClick={() => minimizeTour(true)}
+                        className="rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+                        aria-label="Shrink the tour"
+                        title="Shrink the tour to a small bar"
+                    >
+                        <ChevronDown className="size-4" aria-hidden />
+                    </button>
+                    <button
+                        type="button"
+                        onClick={close}
+                        className="rounded-md p-1.5 text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+                        aria-label="Close the tour"
+                        title="Close the tour (you can pick it up later)"
+                    >
+                        <X className="size-4" aria-hidden />
+                    </button>
+                </div>
             </div>
             <div className="mx-5 mt-2 h-1 overflow-hidden rounded-full bg-muted" aria-hidden>
                 <div

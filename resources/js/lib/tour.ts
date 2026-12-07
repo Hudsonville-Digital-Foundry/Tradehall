@@ -16,6 +16,8 @@ export interface TourState {
     steps: TourStep[];
     index: number;
     loading: boolean;
+    /** Shrunk to a small bar, so it covers less of the page. */
+    minimized: boolean;
 }
 
 interface Owner {
@@ -23,7 +25,7 @@ interface Owner {
     perBrowser: boolean;
 }
 
-let state: TourState = { open: false, steps: [], index: 0, loading: false };
+let state: TourState = { open: false, steps: [], index: 0, loading: false, minimized: false };
 let owner: Owner | null = null;
 /** The step a closed tour stopped at, from the server or this browser. */
 let savedStep = '';
@@ -115,7 +117,7 @@ export async function openTour({ resume = true, visit = true }: { resume?: boole
 
     const stoppedAt = steps.findIndex((step) => step.key === savedStep);
     const index = resume && stoppedAt >= 0 && stoppedAt < steps.length - 1 ? stoppedAt : 0;
-    set({ open: true, index });
+    set({ open: true, index, minimized: false });
     save({ status: 'open', step: steps[index].key });
     if (visit) visitStep(steps[index]);
 }
@@ -147,4 +149,9 @@ export function tourIsPaused(): boolean {
 
 export function visitStep(step: TourStep) {
     if (step.href && window.location.pathname !== step.href) router.visit(step.href);
+}
+
+/** Shrinks the card to a small bar, or opens it again. Lasts until the tour closes. */
+export function minimizeTour(minimized: boolean) {
+    set({ minimized });
 }
