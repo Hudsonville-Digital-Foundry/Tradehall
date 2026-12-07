@@ -4,6 +4,8 @@ Tradehall is a management portal for service businesses: clients, invoicing, and
 
 Website and docs: https://tradehall.hudsonvilledigital.com
 
+Try it in your browser: https://demo.tradehall.hudsonvilledigital.com (shared, starts over every hour; see [docs/try-the-demo.md](docs/try-the-demo.md))
+
 This branch is a proof of concept built on [Laravel for Go](https://laravel.com/go) 0.2 (`go.laravel.com`), which is in beta, ported from the Laravel for Rust version on `main` to compare the two. Expect the framework's API to change before 1.0.
 
 ## What's in it
