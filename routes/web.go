@@ -44,6 +44,7 @@ import (
 	"tradehall/handlers/storagecopies"
 	"tradehall/handlers/storagetests"
 	"tradehall/handlers/themeimports"
+	"tradehall/handlers/tour"
 	"tradehall/handlers/twofactor"
 	"tradehall/handlers/twofactorchallenges"
 	"tradehall/handlers/twofactorconfirmations"
@@ -83,6 +84,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/search", search.Index)
 		route.Post("/pins", pins.Store)
 		route.Delete("/pins/{pin}", pins.Destroy)
+		route.Get("/tour", tour.Show)
+		route.Put("/tour", tour.Update)
 
 		route.Get("/clients", clients.Index)
 		route.Get("/clients/create", clients.Create)

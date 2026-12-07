@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/react';
-import { Clock, CornerDownLeft, Keyboard, Plus, Search, SunMoon } from 'lucide-react';
+import { Clock, Compass, CornerDownLeft, Keyboard, Plus, Search, SunMoon } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 
 import { ShortcutKeys } from '@/components/KeyboardShortcuts';
@@ -8,6 +8,7 @@ import { toggleAppearance } from '@/lib/appearance';
 import { navIcon } from '@/lib/icons';
 import { recentItems, type RecentItem } from '@/lib/recent';
 import { openShortcutHelp } from '@/lib/shortcuts';
+import { openTour, tourIsPaused } from '@/lib/tour';
 import { cn } from '@/lib/utils';
 import type { NavItem, QuickAction, SearchResult } from '@/types';
 
@@ -138,6 +139,15 @@ export default function CommandPalette({
                 run: openShortcutHelp,
                 icon: Keyboard,
                 binding: bindings?.get('help'),
+            },
+            {
+                key: 'action:tour',
+                section: 'Actions',
+                title: tourIsPaused() ? 'Resume the tour' : 'Take the tour',
+                detail: 'Welcome tour',
+                run: () => void openTour(),
+                icon: Compass,
+                binding: bindings?.get('tour'),
             },
         ].filter((entry) => matches(entry.title));
         const pages: Entry[] = navigation

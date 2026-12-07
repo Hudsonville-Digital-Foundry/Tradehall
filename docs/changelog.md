@@ -2,6 +2,12 @@
 
 What changed in each release, for the people running Tradehall. Each section opens that release's notes on GitHub and under Settings > About and updates.
 
+## Unreleased
+
+### New
+
+- **Welcome tour.** Everyone gets a short tour on their first sign-in: staff see a stop for each page in their sidebar, and client contacts a tour of the portal. Close it at any point and pick it up from Take the tour at the bottom of the sidebar or with Ctrl+K. See [Themes and keyboard shortcuts](themes-and-shortcuts.md#the-welcome-tour).
+
 ## 0.2.0
 
 ### New

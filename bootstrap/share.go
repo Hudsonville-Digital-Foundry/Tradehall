@@ -13,6 +13,7 @@ import (
 	"tradehall/core/models"
 	"tradehall/handlers/pins"
 	"tradehall/handlers/shortcuts"
+	"tradehall/handlers/tour"
 )
 
 type sharedUser struct {
@@ -36,6 +37,7 @@ func share(r *web.Request) (inertia.Props, error) {
 		"pins":              []models.Pin{},
 		"quick_actions":     []core.QuickAction{},
 		"shortcuts":         nil,
+		"tour":              nil,
 		"client_tabs":       []core.Link{},
 		"settings_sections": []core.SettingsSection{},
 		"status":            r.Session().Get("status"),
@@ -64,6 +66,9 @@ func share(r *web.Request) (inertia.Props, error) {
 		return nil, err
 	}
 	if props["shortcuts"], err = shortcuts.For(r, user); err != nil {
+		return nil, err
+	}
+	if props["tour"], err = tour.For(r, user); err != nil {
 		return nil, err
 	}
 
