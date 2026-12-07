@@ -90,6 +90,7 @@ export function shortcutActions(
             inFields: true,
         },
         { id: 'appearance', label: 'Switch light and dark', group: 'General', defaultBinding: 'shift+d' },
+        { id: 'tour', label: 'Take the welcome tour', group: 'General', defaultBinding: '' },
     ];
 
     return [

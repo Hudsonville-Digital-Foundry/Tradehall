@@ -38,3 +38,10 @@ Shortcuts without Ctrl or ⌘ never fire while you type in a field. If they get 
 ## Quick actions and recent items
 
 With nothing typed, the search palette lists the records you opened lately on this device, then quick actions such as **New invoice**, then pages. A module offers quick actions from `QuickActions()` (see [Writing a module](modules.md)).
+
+## The welcome tour
+
+Each person gets a short tour the first time they sign in. Staff get a stop on every page in their sidebar, so the tour follows their role and the modules installed; a technician who can't see invoices isn't shown them. Client contacts get a tour of the portal. The tour moves from page to page, outlines the page's entry in the sidebar, and suggests one thing to try there.
+
+Closing the tour keeps the place. Take the tour at the bottom of the sidebar, or Take the tour in Ctrl+K, picks it up there, or starts over once it's finished. You can also give it a keyboard shortcut under Settings > Keyboard shortcuts. Tradehall remembers each person's progress on the server, so the tour opens once per person on any device. A public demo (`TRADEHALL_DEMO=true`) shares its accounts between visitors, so there each browser keeps its own progress instead.
+

@@ -3,6 +3,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 
 import { Dialog, Kbd } from '@/components/ui';
 import { toggleAppearance } from '@/lib/appearance';
+import { openTour } from '@/lib/tour';
 import {
     bindingKeys,
     hasCommandModifier,
@@ -47,6 +48,7 @@ export function useKeyboardShortcuts({
         if (id === 'palette') return openPalette();
         if (id === 'help') return openHelp();
         if (id === 'appearance') return toggleAppearance();
+        if (id === 'tour') return void openTour();
         if (id === 'search') {
             const field = document.querySelector<HTMLInputElement>(
                 'main [data-page-search], main input[type="search"]',

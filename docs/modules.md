@@ -78,6 +78,10 @@ Staff open the command palette with Ctrl+K or ⌘K, or the search button in the 
 
 Quick actions start something new from the palette or a keyboard shortcut. Return `core.QuickAction`s from `QuickActions()` with a stable `Key` such as `invoices.create` (users' custom shortcuts are saved against it), a `Label` ("New invoice"), the `Href` of the page that starts it, an `Icon` from `resources/js/lib/icons.ts`, and the `Permission` needed to see it. Every quick action gets a shortcut users can set in Settings > Keyboard shortcuts ([Themes and keyboard shortcuts](themes-and-shortcuts.md)).
 
+## Welcome tour
+
+New staff get a tour on their first sign-in, with a stop on each page in their sidebar. Return `core.TourStep`s from `Tour()` for the module's staff pages and from `PortalTour()` for its portal pages: a `Key` prefixed with the module's ID (`support.tickets`), a `Title`, a `Body` of two or three plain sentences on what the page is for, an optional `Try` with one thing to do there, and the `Href` of the sidebar entry. The tour shows a step only to people who have that entry in their sidebar, in sidebar order, so permissions and a `NavItem`'s `Check` apply on their own. `modules/support/tour.go` is the example.
+
 ## Background runs
 
 A module whose work runs in the background, such as automation or agent runs, offers it to the monitoring page with `Runs()`, returning a `runs.Source` from `tradehall/core/runs`. `List` and `Counts` read the module's own table; `Retry` and `Cancel` change it through the module's own functions, and each run says whether it `CanRetry` (only when running it again can't repeat something it already did) and `CanCancel`. List the queue jobs that carry the runs in `JobNames`, so the queue page sends people to the run instead of deleting its job. Queued jobs and scheduled tasks show on the page without any of this.

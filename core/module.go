@@ -59,6 +59,11 @@ type Module interface {
 	// QuickActions are things staff can start from the command palette or a keyboard shortcut,
 	// such as writing a new invoice.
 	QuickActions() []QuickAction
+	// Tour is the module's stops on the welcome tour new staff get on their first sign-in, one for
+	// each of its sidebar pages. A stop shows only to people who have its page in their sidebar.
+	Tour() []TourStep
+	// PortalTour is the module's stops on the client portal's welcome tour.
+	PortalTour() []TourStep
 }
 
 // Defaults gives a module every optional method, returning nothing.
@@ -78,6 +83,8 @@ func (Defaults) Runs() []runs.Source             { return nil }
 func (Defaults) Search() []search.Source         { return nil }
 func (Defaults) CustomFields() []fields.Entity   { return nil }
 func (Defaults) QuickActions() []QuickAction     { return nil }
+func (Defaults) Tour() []TourStep                { return nil }
+func (Defaults) PortalTour() []TourStep          { return nil }
 
 type Manifest struct {
 	ID          string `json:"id"`
