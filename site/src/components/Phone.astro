@@ -13,5 +13,7 @@ const { src, alt, class: className, eager = false } = Astro.props;
 ---
 
 <figure class:list={['phone', className]}>
-    <Image src={src} alt={alt} widths={[320, 640]} sizes="260px" loading={eager ? 'eager' : 'lazy'} />
+    <div class="phone-body">
+        <Image src={src} alt={alt} widths={[320, 640]} sizes="260px" loading={eager ? 'eager' : 'lazy'} />
+    </div>
 </figure>

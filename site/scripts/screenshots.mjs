@@ -26,13 +26,15 @@ const users = {
 
 const devices = {
     desktop: { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2, width: 1600, height: 1000 },
+    // An iPhone 15 screen (393 x 852 points). The page gets the part between the status bar and the
+    // home indicator, and phoneScreen() adds those, so the shot looks like a screenshot from the phone.
     phone: {
-        viewport: { width: 393, height: 659 },
+        viewport: { width: 393, height: 852 - 54 - 34 },
         deviceScaleFactor: 3,
         isMobile: true,
         hasTouch: true,
         width: 640,
-        height: 1072,
+        height: 1387,
     },
 };
 
@@ -60,6 +62,51 @@ const shots = [
     { name: 'phone-portal-dark', user: 'client', path: '/portal', device: 'phone', theme: 'dark' },
 ];
 
+// Adds an iOS status bar and home indicator around a phone shot, coloured to match the page's
+// header and tab bar, with the time and icons in whichever of black or white reads on them.
+async function phoneScreen(png) {
+    const scale = 3;
+    const top = 54 * scale;
+    const bottom = 34 * scale;
+    const { data, info } = await sharp(png).raw().toBuffer({ resolveWithObject: true });
+    const pixel = (x, y) => {
+        const i = (y * info.width + x) * info.channels;
+        return [data[i], data[i + 1], data[i + 2]];
+    };
+    const css = ([r, g, b]) => `rgb(${r},${g},${b})`;
+    const ink = ([r, g, b]) => (0.2126 * r + 0.7152 * g + 0.0722 * b > 140 ? '#000' : '#fff');
+    const head = pixel(4, 4);
+    const foot = pixel(4, info.height - 4);
+    const width = info.width;
+    const height = info.height + top + bottom;
+    const fg = ink(head);
+    const bar = `
+        <svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 393 ${height / scale}">
+            <rect width="393" height="54" fill="${css(head)}"/>
+            <rect y="${height / scale - 34}" width="393" height="34" fill="${css(foot)}"/>
+            <text x="64" y="37" text-anchor="middle" font-family="Inter, Helvetica, Arial, sans-serif" font-size="17" font-weight="600" fill="${fg}">9:41</text>
+            <rect x="133.5" y="11" width="126" height="37" rx="18.5" fill="#000"/>
+            <g fill="${fg}">
+                <rect x="290" y="27" width="3" height="5" rx="1"/>
+                <rect x="295" y="25" width="3" height="7" rx="1"/>
+                <rect x="300" y="22.5" width="3" height="9.5" rx="1"/>
+                <rect x="305" y="20" width="3" height="12" rx="1"/>
+                <path d="M321 32.5 l-2.6-2.6 a3.7 3.7 0 0 1 5.2 0 z M315.6 27.1 l1.5 1.5 a5.6 5.6 0 0 1 7.8 0 l1.5-1.5 a7.7 7.7 0 0 0-10.8 0 z M312.8 24.3 l1.5 1.5 a9.6 9.6 0 0 1 13.4 0 l1.5-1.5 a11.7 11.7 0 0 0-16.4 0 z"/>
+                <rect x="336" y="21" width="24" height="12" rx="3.5" fill="none" stroke="${fg}" stroke-opacity="0.4"/>
+                <rect x="338" y="23" width="18" height="8" rx="2"/>
+                <path d="M361.5 25 a2 2 0 0 1 0 4 z" fill-opacity="0.4"/>
+            </g>
+            <rect x="129.5" y="${height / scale - 13}" width="134" height="5" rx="2.5" fill="${ink(foot)}"/>
+        </svg>`;
+    return sharp({ create: { width, height, channels: 3, background: '#000' } })
+        .composite([
+            { input: png, top, left: 0 },
+            { input: Buffer.from(bar), top: 0, left: 0 },
+        ])
+        .png()
+        .toBuffer();
+}
+
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
 await mkdir(out, { recursive: true });
 
@@ -72,6 +119,18 @@ async function storageFor(user) {
         await page.fill('input[name="email"]', users[user]);
         await page.fill('input[name="password"]', 'password');
         await Promise.all([page.waitForURL((url) => !url.pathname.startsWith('/login')), page.click('button[type="submit"]')]);
+        // The welcome tour opens on first sign-in. Closing it is saved for the account, as the app does.
+        // Wait first: the page saves the tour as open when it shows it.
+        await page.waitForLoadState('networkidle');
+        const closed = await page.evaluate(async () => {
+            const res = await fetch('/tour', {
+                method: 'PUT',
+                headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+                body: JSON.stringify({ status: 'dismissed', step: 'welcome' }),
+            });
+            return res.status;
+        });
+        if (closed >= 400) throw new Error(`closing the welcome tour for ${user} answered ${closed}`);
         sessions.set(user, await context.storageState());
         await context.close();
     }
@@ -102,7 +161,7 @@ for (const shot of shots.filter((s) => !only.length || only.includes(s.name))) {
         // Chat opens scrolled to the newest message, which cuts off the page header.
         await page.evaluate(() => window.scrollTo(0, 0));
         await page.waitForTimeout(300);
-        const png = await page.screenshot();
+        const png = shot.device === 'phone' ? await phoneScreen(await page.screenshot()) : await page.screenshot();
         await sharp(png)
             .resize({ width: device.width })
             .extract({ left: 0, top: 0, width: device.width, height: device.height })
