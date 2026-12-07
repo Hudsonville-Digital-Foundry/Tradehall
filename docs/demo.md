@@ -26,9 +26,9 @@ The demo refuses to start when `ANTHROPIC_API_KEY`, `STRIPE_SECRET`, `STRIPE_WEB
 | `TRADEHALL_DEMO_RESET_HOURS` | `1` | Hours between resets, counted from midnight UTC. |
 | `TRADEHALL_DEMO_WRITES_PER_MINUTE` | `20` | Saves a minute for each IP address. |
 | `TRADEHALL_DEMO_WRITES_PER_HOUR` | `200` | Saves an hour for each IP address. |
-| `TRADEHALL_DEMO_UPLOADS_PER_HOUR` | `10` | Forms with files an hour for each IP address. |
+| `TRADEHALL_DEMO_UPLOADS_PER_HOUR` | `10` | Forms with files an hour for each IP address. `0` switches uploads off too. |
 | `TRADEHALL_DEMO_UPLOAD_KB` | `2048` | Largest file, in KB. |
-| `TRADEHALL_DEMO_UPLOAD_FILES` | `200` | Files kept until the next reset. `0` switches uploads off. |
+| `TRADEHALL_DEMO_UPLOAD_FILES` | `200` | Files kept until the next reset. `0` switches uploads off: forms with files are refused before they reach the app. The demo data's own files are still seeded. |
 
 Give the moderator a key of its own with a monthly spend limit set in the Claude Console, so a busy day can't run up a surprise bill.
 

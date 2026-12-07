@@ -128,6 +128,9 @@ func (Guard) Handle(r *web.Request, next web.Next) *web.Response {
 		return refuseLimited(r, err, "You're saving faster than the demo allows. Try again in %s.")
 	}
 	if strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") {
+		if config.uploadsOff() {
+			return refuse(r, "", uploadsOff)
+		}
 		if _, err := rate.Attempt(r, "demo:uploads:"+r.IP(), rate.PerHour(config.UploadsPerHour)); err != nil {
 			return refuseLimited(r, err, "You've uploaded as much as the demo allows for now. Try again in %s.")
 		}

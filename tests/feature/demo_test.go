@@ -212,7 +212,8 @@ func TestTheDemoTellsPagesWhenItResets(t *testing.T) {
 }
 
 func TestADemoResetStartsOverWithTheDemoData(t *testing.T) {
-	c := tests.OnFile(t, withDemo("TRADEHALL_DEMO_MODERATION", "off"), laraveltest.FakeDisk(files.UploadsDisk))
+	// With uploads off, so the demo data's own files must still be written.
+	c := tests.OnFile(t, withDemo("TRADEHALL_DEMO_MODERATION", "off", "TRADEHALL_DEMO_UPLOAD_FILES", "0"), laraveltest.FakeDisk(files.UploadsDisk))
 	c.Command("migrate --force").AssertSuccessful()
 
 	_, _, ticket := openTicket(t, c)
