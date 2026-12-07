@@ -37,12 +37,14 @@ const devices = {
 };
 
 // open: the shot is taken on the first page linked from path whose address is open followed by an id.
+// link: with open, take the linked page whose link text contains this instead of the first one.
 const shots = [
     { name: 'dashboard', user: 'owner', path: '/' },
     { name: 'proposal', user: 'client', path: '/portal/proposals', open: '/portal/proposals/' },
-    { name: 'invoice', user: 'client', path: '/portal/invoices', open: '/portal/invoices/' },
+    { name: 'invoice', user: 'owner', path: '/invoices', open: '/invoices/', link: 'INV-00002' },
     { name: 'ticket', user: 'owner', path: '/tickets', open: '/tickets/' },
-    { name: 'project-board', user: 'owner', path: '/projects', open: '/projects/' },
+    { name: 'project-board', user: 'owner', path: '/projects', open: '/projects/', link: 'Point-of-sale' },
+    { name: 'intake-form', user: 'client', path: '/portal/forms', open: '/portal/forms/', link: 'Website discovery' },
     { name: 'chat', user: 'owner', path: '/chat', open: '/chat/' },
     { name: 'client-fields', user: 'owner', path: '/clients', open: '/clients/' },
     { name: 'automation-editor', user: 'owner', path: '/automations/create' },
@@ -53,6 +55,7 @@ const shots = [
     { name: 'phone-dashboard', user: 'owner', path: '/', device: 'phone' },
     { name: 'phone-proposal', user: 'client', path: '/portal/proposals', open: '/portal/proposals/', device: 'phone' },
     { name: 'phone-ticket', user: 'client', path: '/portal/tickets', open: '/portal/tickets/', device: 'phone' },
+    { name: 'phone-intake-form', user: 'client', path: '/portal/forms', open: '/portal/forms/', link: 'Website discovery', device: 'phone' },
     { name: 'phone-chat', user: 'tech', path: '/chat', open: '/chat/', device: 'phone' },
     { name: 'phone-portal-dark', user: 'client', path: '/portal', device: 'phone', theme: 'dark' },
 ];
@@ -89,11 +92,15 @@ for (const shot of shots.filter((s) => !only.length || only.includes(s.name))) {
         await page.goto(base + shot.path, { waitUntil: 'networkidle' });
         if (shot.open) {
             const pattern = new RegExp(`^${shot.open}\\d+$`);
-            const hrefs = await page.locator(`a[href^="${shot.open}"]`).evaluateAll((links) => links.map((a) => a.getAttribute('href')));
-            const href = hrefs.find((h) => pattern.test(h));
-            if (!href) throw new Error(`no link to ${shot.open}<id> on ${shot.path}`);
+            const links = await page
+                .locator(`a[href^="${shot.open}"]`)
+                .evaluateAll((links) => links.map((a) => ({ href: a.getAttribute('href'), text: a.textContent })));
+            const href = links.find((l) => pattern.test(l.href) && (!shot.link || l.text.includes(shot.link)))?.href;
+            if (!href) throw new Error(`no link to ${shot.open}<id>${shot.link ? ` saying ${shot.link}` : ''} on ${shot.path}`);
             await page.goto(base + href, { waitUntil: 'networkidle' });
         }
+        // Chat opens scrolled to the newest message, which cuts off the page header.
+        await page.evaluate(() => window.scrollTo(0, 0));
         await page.waitForTimeout(300);
         const png = await page.screenshot();
         await sharp(png)
