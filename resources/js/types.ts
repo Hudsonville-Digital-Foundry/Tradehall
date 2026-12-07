@@ -36,6 +36,23 @@ export interface ShortcutSettings {
     disabled: boolean;
 }
 
+/** A stop on the welcome tour, from handlers/tour. */
+export interface TourStep {
+    key: string;
+    title: string;
+    body: string;
+    /** One thing to try on the page. */
+    try?: string;
+    /** The page the step shows on; none for steps that fit any page. */
+    href?: string;
+}
+
+/** How far someone got with the tour. An empty status means they never saw it. */
+export interface TourProgress {
+    status: '' | 'open' | 'dismissed' | 'done';
+    step: string;
+}
+
 export interface SearchResult {
     kind: string;
     title: string;
@@ -79,10 +96,21 @@ export interface SharedProps {
     quick_actions: QuickAction[];
     /** The user's changes to the default keyboard shortcuts, null when signed out. */
     shortcuts: ShortcutSettings | null;
+    /** How far the user got with the welcome tour, null when signed out. */
+    tour: TourProgress | null;
     status: string | null;
+    /** Set on a public demo install: when it starts over and the accounts to try. */
+    demo?: Demo | null;
     /** The owner's markup slots, sent only to clients and guests. */
     custom_html?: { portal_header: string; portal_footer: string; login_footer: string } | null;
     [key: string]: unknown;
+}
+
+export interface Demo {
+    next_reset_at: string;
+    reset_hours: number;
+    logins: { label: string; email: string }[];
+    password: string;
 }
 
 export interface Client {

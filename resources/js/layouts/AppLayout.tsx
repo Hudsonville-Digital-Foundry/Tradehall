@@ -1,15 +1,18 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { ChevronLeft, Ellipsis, Pin, PinOff, Search, X } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { ChevronLeft, Compass, Ellipsis, Pin, PinOff, Search, X } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import AppearanceToggle from '@/components/AppearanceToggle';
 import CommandPalette, { openCommandPalette } from '@/components/CommandPalette';
 import CustomHtml from '@/components/CustomHtml';
+import DemoBanner from '@/components/DemoBanner';
 import { ShortcutHelp, ShortcutPending, useKeyboardShortcuts } from '@/components/KeyboardShortcuts';
 import Toaster from '@/components/Toaster';
+import WelcomeTour from '@/components/WelcomeTour';
 import { navIcon } from '@/lib/icons';
 import { rememberRecent } from '@/lib/recent';
 import { bindingLabel, isMacPlatform } from '@/lib/shortcuts';
+import { openTour, startTourFor, tourIsPaused, useTour } from '@/lib/tour';
 import { cn } from '@/lib/utils';
 import type { NavItem, Pin as PinRecord, SharedProps } from '@/types';
 
@@ -34,6 +37,18 @@ export default function AppLayout({ title, children }: { title: string; children
     const [isMac, setIsMac] = useState(false);
 
     useEffect(() => setIsMac(isMacPlatform()), []);
+
+    // The welcome tour opens on a person's first page after signing in. A demo's accounts are
+    // shared, so there each browser keeps its own progress.
+    const tour = useTour();
+    const tourProgress = page.props.tour ?? null;
+    const perBrowser = Boolean(page.props.demo);
+    useEffect(() => {
+        if (auth.user) startTourFor(auth.user.id, tourProgress, perBrowser);
+        // Only who is signed in matters; later pages carry progress this tab already knows.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [auth.user?.id, perBrowser]);
+    const tourHref = tour.open && tour.index > 0 ? tour.steps[tour.index]?.href : undefined;
 
     const shortcuts = useKeyboardShortcuts({
         navigation,
@@ -124,6 +139,7 @@ export default function AppLayout({ title, children }: { title: string; children
             active={item.href === activeHref}
             pin={pinFor(item.href)}
             pinnable={item.href !== home?.href}
+            highlight={item.href === tourHref}
         />
     );
 
@@ -162,6 +178,17 @@ export default function AppLayout({ title, children }: { title: string; children
                 <div className="border-t border-sidebar-border px-5 py-4 text-sm">
                     <div className="font-medium">{auth.user.name}</div>
                     <div className="truncate text-xs opacity-70">{auth.user.email}</div>
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setMenuOpen(false);
+                            void openTour();
+                        }}
+                        className="mt-3 -ml-1 flex items-center gap-2 rounded px-1 py-1 text-xs opacity-70 hover:opacity-100"
+                    >
+                        <Compass className="size-3.5" aria-hidden />
+                        {tourIsPaused() ? 'Resume the tour' : 'Take the tour'}
+                    </button>
                     <div className="mt-3 flex items-center justify-between gap-2">
                         <button
                             className="py-1 text-xs opacity-70 hover:opacity-100"
@@ -234,6 +261,7 @@ export default function AppLayout({ title, children }: { title: string; children
             </aside>
 
             <main className="flex min-w-0 flex-1 flex-col px-4 pt-6 pb-[calc(5rem+env(safe-area-inset-bottom))] md:px-8 md:py-8">
+                <DemoBanner className="mb-6" />
                 <CustomHtml slot="portal_header" className="mb-6" />
                 {backTo && (
                     <Link
@@ -257,7 +285,12 @@ export default function AppLayout({ title, children }: { title: string; children
                     style={{ gridTemplateColumns: `repeat(${tabs.length + 1}, minmax(0, 1fr))` }}
                 >
                     {tabs.map((item) => (
-                        <TabLink key={item.href} item={item} active={item.href === activeHref} />
+                        <TabLink
+                            key={item.href}
+                            item={item}
+                            active={item.href === activeHref}
+                            highlight={item.href === tourHref}
+                        />
                     ))}
                     <button
                         type="button"
@@ -296,6 +329,7 @@ export default function AppLayout({ title, children }: { title: string; children
                 disabled={page.props.shortcuts?.disabled ?? false}
             />
             <ShortcutPending step={shortcuts.waitingFor} />
+            <WelcomeTour path={path} hasTabBar={tabs.length > 0} />
             <Toaster />
         </div>
     );
@@ -317,13 +351,21 @@ function NavLink({
     active,
     pin,
     pinnable,
+    highlight = false,
 }: {
     item: NavItem;
     active: boolean;
     pin: PinRecord | undefined;
     pinnable: boolean;
+    /** The welcome tour is showing this page. */
+    highlight?: boolean;
 }) {
     const Icon = navIcon(item.icon);
+    const row = useRef<HTMLDivElement>(null);
+    // Bring the page the tour is showing into view in a long sidebar.
+    useEffect(() => {
+        if (highlight) row.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }, [highlight]);
     // The sidebar changes at once; the server's answer replaces the guess when it arrives.
     const togglePin = () =>
         pin
@@ -348,11 +390,13 @@ function NavLink({
 
     return (
         <div
+            ref={row}
             className={cn(
                 'group flex items-center rounded-md transition-colors',
                 active
                     ? 'bg-sidebar-accent font-medium text-sidebar-accent-foreground'
                     : 'hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground',
+                highlight && 'ring-2 ring-sidebar-primary',
             )}
         >
             <Link
@@ -393,7 +437,7 @@ function UnreadDot() {
     return <span className="absolute -top-0.5 -right-1 size-2 rounded-full bg-primary" aria-hidden />;
 }
 
-function TabLink({ item, active }: { item: NavItem; active: boolean }) {
+function TabLink({ item, active, highlight = false }: { item: NavItem; active: boolean; highlight?: boolean }) {
     const Icon = navIcon(item.icon);
 
     return (
@@ -403,6 +447,7 @@ function TabLink({ item, active }: { item: NavItem; active: boolean }) {
             className={cn(
                 'flex min-w-0 flex-col items-center gap-0.5 px-1 pt-2 pb-1.5 text-[11px]',
                 active ? 'text-sidebar-primary' : 'opacity-75',
+                highlight && 'rounded-md opacity-100 ring-2 ring-sidebar-primary ring-inset',
             )}
         >
             <span className="relative">

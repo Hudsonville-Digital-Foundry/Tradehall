@@ -4,6 +4,7 @@ package tests
 
 import (
 	"fmt"
+	"path/filepath"
 	"testing"
 
 	"go.laravel.com/db"
@@ -16,36 +17,45 @@ import (
 	"tradehall/core/models"
 )
 
-func New(t testing.TB, with ...laraveltest.Option) *laraveltest.Client {
-	with = append([]laraveltest.Option{
-		laraveltest.Env(map[string]string{
-			"APP_NAME":                "Tradehall",
-			"APP_ENV":                 "testing",
-			"APP_DEBUG":               "true",
-			"BCRYPT_ROUNDS":           "4",
-			"BROADCAST_CONNECTION":    "discard",
-			"CACHE_STORE":             "memory",
-			"FEATURE_STORE":           "memory",
-			"INERTIA_SSR":             "false",
-			"MAIL_MAILER":             "log",
-			"OTEL_SDK_DISABLED":       "true",
-			"QUEUE_CONNECTION":        "sync",
-			"SEARCH_ENGINE":           "database",
-			"SESSION_DRIVER":          "memory",
-			"SMS_SENDER":              "log",
-			"WORKFLOW_STORE":          "memory",
-			"ANTHROPIC_API_KEY":       "",
-			"STRIPE_SECRET":           "",
-			"STRIPE_WEBHOOK_SECRET":   "",
-			"SUPPORT_NOTIFY_ADDRESS":  "",
-			"SUPPORT_INBOUND_ADDRESS": "",
-			"SUPPORT_INBOUND_TOKEN":   "",
-			"SUPPORT_IMAP_HOST":       "",
-			"TRADEHALL_UPDATE_CHECK":  "false",
-		}),
-		laraveltest.RefreshDatabase,
-	}, with...)
+var testEnv = map[string]string{
+	"APP_NAME":                "Tradehall",
+	"APP_ENV":                 "testing",
+	"APP_DEBUG":               "true",
+	"BCRYPT_ROUNDS":           "4",
+	"BROADCAST_CONNECTION":    "discard",
+	"CACHE_STORE":             "memory",
+	"FEATURE_STORE":           "memory",
+	"INERTIA_SSR":             "false",
+	"MAIL_MAILER":             "log",
+	"OTEL_SDK_DISABLED":       "true",
+	"QUEUE_CONNECTION":        "sync",
+	"SEARCH_ENGINE":           "database",
+	"SESSION_DRIVER":          "memory",
+	"SMS_SENDER":              "log",
+	"WORKFLOW_STORE":          "memory",
+	"ANTHROPIC_API_KEY":       "",
+	"STRIPE_SECRET":           "",
+	"STRIPE_WEBHOOK_SECRET":   "",
+	"SUPPORT_NOTIFY_ADDRESS":  "",
+	"SUPPORT_INBOUND_ADDRESS": "",
+	"SUPPORT_INBOUND_TOKEN":   "",
+	"SUPPORT_IMAP_HOST":       "",
+	"TRADEHALL_UPDATE_CHECK":  "false",
+}
 
+func New(t testing.TB, with ...laraveltest.Option) *laraveltest.Client {
+	return build(t, append([]laraveltest.Option{laraveltest.Env(testEnv), laraveltest.RefreshDatabase}, with...))
+}
+
+// OnFile builds the app on an empty SQLite file of its own, outside a test transaction, for code
+// that drops and creates tables. Migrate it first with c.Command("migrate --force").
+func OnFile(t testing.TB, with ...laraveltest.Option) *laraveltest.Client {
+	file := laraveltest.Env(map[string]string{"DATABASE_URL": "sqlite:" + filepath.Join(t.TempDir(), "test.sqlite")})
+
+	return build(t, append([]laraveltest.Option{laraveltest.Env(testEnv), file}, with...))
+}
+
+func build(t testing.TB, with []laraveltest.Option) *laraveltest.Client {
 	client := laraveltest.New(t, bootstrap.Options(), with...)
 	testOf[client] = t
 	t.Cleanup(func() { delete(testOf, client); delete(counter, client) })

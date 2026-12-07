@@ -36,6 +36,7 @@ import (
 	"tradehall/handlers/roles"
 	"tradehall/handlers/roletwofactors"
 	"tradehall/handlers/search"
+	"tradehall/handlers/sentemails"
 	"tradehall/handlers/sessions"
 	"tradehall/handlers/settings"
 	"tradehall/handlers/setup"
@@ -44,6 +45,7 @@ import (
 	"tradehall/handlers/storagecopies"
 	"tradehall/handlers/storagetests"
 	"tradehall/handlers/themeimports"
+	"tradehall/handlers/tour"
 	"tradehall/handlers/twofactor"
 	"tradehall/handlers/twofactorchallenges"
 	"tradehall/handlers/twofactorconfirmations"
@@ -83,6 +85,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/search", search.Index)
 		route.Post("/pins", pins.Store)
 		route.Delete("/pins/{pin}", pins.Destroy)
+		route.Get("/tour", tour.Show)
+		route.Put("/tour", tour.Update)
 
 		route.Get("/clients", clients.Index)
 		route.Get("/clients/create", clients.Create)
@@ -147,6 +151,9 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/settings/email", email.Edit)
 		route.Put("/settings/email", email.Update)
 		route.Post("/settings/email/test", emailtests.Store)
+		route.Get("/settings/sent-email", sentemails.Index)
+		route.Get("/settings/sent-email/{email}", sentemails.Show)
+		route.Get("/settings/sent-email/{email}/html", sentemails.Body)
 
 		route.Get("/settings/storage", storage.Edit)
 		route.Put("/settings/storage", storage.Update)
