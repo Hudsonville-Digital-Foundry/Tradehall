@@ -22,13 +22,13 @@ The demo refuses to start when `ANTHROPIC_API_KEY`, `STRIPE_SECRET`, `STRIPE_WEB
 | `TRADEHALL_DEMO_ANTHROPIC_KEY` | | The Claude API key the moderator uses. Required unless moderation is off. |
 | `TRADEHALL_DEMO_MODERATION_MODEL` | `claude-haiku-5-5` | The model that reads submissions. Haiku is fast and costs about a thirtieth of Opus per check; set `claude-opus-5-5` for stricter reading. |
 | `TRADEHALL_DEMO_MODERATION_DAILY` | `1000` | Checks a day across all visitors, which caps the bill. Repeated text is answered from memory and doesn't count. |
-| `TRADEHALL_DEMO_MODERATION` | | `off` skips moderation, for trying a demo on your own computer. |
+| `TRADEHALL_DEMO_MODERATION` | | `off` skips moderation and needs no Claude key. Visitors' text then shows as typed until the next reset, so pair it with `TRADEHALL_DEMO_UPLOAD_FILES=0` on a public demo. |
 | `TRADEHALL_DEMO_RESET_HOURS` | `1` | Hours between resets, counted from midnight UTC. |
 | `TRADEHALL_DEMO_WRITES_PER_MINUTE` | `20` | Saves a minute for each IP address. |
 | `TRADEHALL_DEMO_WRITES_PER_HOUR` | `200` | Saves an hour for each IP address. |
 | `TRADEHALL_DEMO_UPLOADS_PER_HOUR` | `10` | Forms with files an hour for each IP address. |
 | `TRADEHALL_DEMO_UPLOAD_KB` | `2048` | Largest file, in KB. |
-| `TRADEHALL_DEMO_UPLOAD_FILES` | `200` | Files kept until the next reset. |
+| `TRADEHALL_DEMO_UPLOAD_FILES` | `200` | Files kept until the next reset. `0` switches uploads off. |
 
 Give the moderator a key of its own with a monthly spend limit set in the Claude Console, so a busy day can't run up a surprise bill.
 

@@ -30,6 +30,9 @@ func (d *Demo) checkUpload(ctx context.Context, _ string, contents []byte) error
 		return uploadRefused("The demo takes pictures (PNG, JPEG, GIF, WebP), PDFs, and plain text files.")
 	}
 
+	if d.config.UploadFiles == 0 {
+		return uploadRefused("Uploads are switched off in this demo.")
+	}
 	kept, err := uploadCount(ctx)
 	if err != nil {
 		return err
