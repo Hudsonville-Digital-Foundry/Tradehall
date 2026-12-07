@@ -87,7 +87,7 @@ func (d *Demo) Register(app *laravel.Registrar) error {
 		Enabled:         env.Bool("TRADEHALL_DEMO", false),
 		ResetHours:      env.Int("TRADEHALL_DEMO_RESET_HOURS", 1),
 		ModerationKey:   env.String("TRADEHALL_DEMO_ANTHROPIC_KEY", ""),
-		ModerationModel: env.String("TRADEHALL_DEMO_MODERATION_MODEL", "claude-opus-5-5"),
+		ModerationModel: env.String("TRADEHALL_DEMO_MODERATION_MODEL", "claude-haiku-5-5"),
 		ModerationOff:   strings.EqualFold(env.String("TRADEHALL_DEMO_MODERATION", ""), "off"),
 		ModerationDaily: env.Int("TRADEHALL_DEMO_MODERATION_DAILY", 1000),
 		WritesPerMinute: env.Int("TRADEHALL_DEMO_WRITES_PER_MINUTE", 20),

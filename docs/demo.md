@@ -20,7 +20,7 @@ The demo refuses to start when `ANTHROPIC_API_KEY`, `STRIPE_SECRET`, `STRIPE_WEB
 | --- | --- | --- |
 | `TRADEHALL_DEMO` | `false` | Turns demo mode on. |
 | `TRADEHALL_DEMO_ANTHROPIC_KEY` | | The Claude API key the moderator uses. Required unless moderation is off. |
-| `TRADEHALL_DEMO_MODERATION_MODEL` | `claude-opus-5-5` | The model that reads submissions. |
+| `TRADEHALL_DEMO_MODERATION_MODEL` | `claude-haiku-5-5` | The model that reads submissions. Haiku is fast and costs about a thirtieth of Opus per check; set `claude-opus-5-5` for stricter reading. |
 | `TRADEHALL_DEMO_MODERATION_DAILY` | `1000` | Checks a day across all visitors, which caps the bill. Repeated text is answered from memory and doesn't count. |
 | `TRADEHALL_DEMO_MODERATION` | | `off` skips moderation, for trying a demo on your own computer. |
 | `TRADEHALL_DEMO_RESET_HOURS` | `1` | Hours between resets, counted from midnight UTC. |

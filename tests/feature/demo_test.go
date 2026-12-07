@@ -40,7 +40,7 @@ func verdict(allowed bool, field, reason string) httpclienttest.Response {
 	text, _ := json.Marshal(demo.Verdict{Allowed: allowed, Field: field, Reason: reason})
 
 	return httpclienttest.JSON(map[string]any{
-		"id": "msg_1", "type": "message", "role": "assistant", "model": "claude-opus-5-5",
+		"id": "msg_1", "type": "message", "role": "assistant", "model": "claude-haiku-5-5",
 		"content":     []map[string]string{{"type": "text", "text": string(text)}},
 		"stop_reason": "end_turn",
 		"usage":       map[string]int{"input_tokens": 400, "output_tokens": 30},
@@ -66,7 +66,10 @@ func TestTheDemoModeratesTextBeforeItIsSaved(t *testing.T) {
 		sent := string(req.Body)
 		return req.Header.Get("x-api-key") == "sk-ant-demo" &&
 			strings.Contains(sent, "Cheap pills at example.biz") &&
-			strings.Contains(sent, `"json_schema"`)
+			strings.Contains(sent, `"json_schema"`) &&
+			// Haiku takes no server-side fallbacks, so the request mustn't ask for them.
+			strings.Contains(sent, `"model":"claude-haiku-5-5"`) && !strings.Contains(sent, "fallbacks") &&
+			req.Header.Get("anthropic-beta") == ""
 	})
 
 	c.ActingAs(contact).Post("/portal/tickets", url.Values{
