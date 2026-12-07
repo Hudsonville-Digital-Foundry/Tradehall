@@ -66,53 +66,57 @@ var clientsStep = TourStep{
 // business's name in handlers/tour.
 func coreTour(user *models.User) (first, last []TourStep) {
 	if !user.IsStaff() {
-		return []TourStep{{
-				Key:   "welcome",
-				Title: "Welcome",
-				Body: "This is your client portal. Home shows what's open with us right now and what changed " +
-					"recently. This short tour shows you around; it takes about a minute.",
-				Href: "/portal",
-			}}, []TourStep{
-				{
-					Key:   "settings",
-					Title: "Your settings",
-					Body:  "Change your name, email address, and password here, and turn on two-step sign-in to keep your account safe.",
-					Href:  "/settings",
-				},
-				{
-					Key:   "done",
-					Title: "That's the tour",
-					Body:  "You can take it again any time from Take the tour at the bottom of the menu.",
-				},
-			}
+		return []TourStep{portalWelcome}, []TourStep{portalSettings, portalDone}
 	}
 
-	return []TourStep{{
-			Key:   "welcome",
-			Title: "Welcome",
-			Body: "This short tour stops at each part of the app you can use and takes about two minutes. " +
-				"You can close it whenever you like and pick it up later from Take the tour at the bottom of the sidebar, or from search.",
-			Try:  "The dashboard you're on shows what needs you today, such as open tickets and unpaid invoices.",
-			Href: "/",
-		}}, []TourStep{
-			{
-				Key:   "search",
-				Title: "Search and shortcuts",
-				Body: "Press Ctrl+K, or ⌘K on a Mac, anywhere to find a client, ticket, or invoice, jump to a page, or start something new. " +
-					"Press ? to see every keyboard shortcut. Pin the pages you use most to the top of the sidebar.",
-				Try: "Press Ctrl+K or ⌘K and type part of a client's name.",
-			},
-			{
-				Key:   "settings",
-				Title: "Settings",
-				Body: "Your profile, password, two-step sign-in, and keyboard shortcuts live here, along with the business settings your role allows: " +
-					"users and roles, branding and theme, email, and each module's options.",
-				Href: "/settings",
-			},
-			{
-				Key:   "done",
-				Title: "You're all set",
-				Body:  "That's the tour. Take it again any time from Take the tour at the bottom of the sidebar, or search for it with Ctrl+K.",
-			},
-		}
+	return []TourStep{staffWelcome}, []TourStep{staffSearch, staffSettings, staffDone}
 }
+
+var (
+	staffWelcome = TourStep{
+		Key:   "welcome",
+		Title: "Welcome",
+		Body: "This short tour stops at each part of the app you can use and takes about two minutes. " +
+			"You can close it whenever you like and pick it up later from Take the tour at the bottom of the sidebar, or from search.",
+		Try:  "The dashboard you're on shows what needs you today, such as open tickets and unpaid invoices.",
+		Href: "/",
+	}
+	staffSearch = TourStep{
+		Key:   "search",
+		Title: "Search and shortcuts",
+		Body: "Press Ctrl+K, or ⌘K on a Mac, anywhere to find a client, ticket, or invoice, jump to a page, or start something new. " +
+			"Press ? to see every keyboard shortcut. Pin the pages you use most to the top of the sidebar.",
+		Try: "Press Ctrl+K or ⌘K and type part of a client's name.",
+	}
+	staffSettings = TourStep{
+		Key:   "settings",
+		Title: "Settings",
+		Body: "Your profile, password, two-step sign-in, and keyboard shortcuts live here, along with the business settings your role allows: " +
+			"users and roles, branding and theme, email, and each module's options.",
+		Href: "/settings",
+	}
+	staffDone = TourStep{
+		Key:   "done",
+		Title: "You're all set",
+		Body:  "That's the tour. Take it again any time from Take the tour at the bottom of the sidebar, or search for it with Ctrl+K.",
+	}
+
+	portalWelcome = TourStep{
+		Key:   "welcome",
+		Title: "Welcome",
+		Body: "This is your client portal. Home shows what's open with us right now and what changed " +
+			"recently. This short tour shows you around; it takes about a minute.",
+		Href: "/portal",
+	}
+	portalSettings = TourStep{
+		Key:   "settings",
+		Title: "Your settings",
+		Body:  "Change your name, email address, and password here, and turn on two-step sign-in to keep your account safe.",
+		Href:  "/settings",
+	}
+	portalDone = TourStep{
+		Key:   "done",
+		Title: "That's the tour",
+		Body:  "You can take it again any time from Take the tour at the bottom of the menu.",
+	}
+)
