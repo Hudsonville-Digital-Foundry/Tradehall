@@ -191,5 +191,5 @@ func TestTheInvoicesPageCountsOnlyWhatIsStillOwed(t *testing.T) {
 	}).AssertRedirectContains("/invoices/")
 
 	tests.Page(c.ActingAs(owner).Get("/invoices").AssertOK(), "Invoicing/Index").
-		AssertProp("outstanding", "280")
+		AssertProp("outstanding", "280.00")
 }

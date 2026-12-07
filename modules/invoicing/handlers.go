@@ -94,7 +94,7 @@ func index(r *web.Request) *web.Response {
 
 	return inertia.Render("Invoicing/Index", inertia.Props{
 		"invoices":        invoices,
-		"outstanding":     outstanding,
+		"outstanding":     outstanding.Round(2),
 		"custom_fields":   customFields,
 		"monthly_revenue": monthly,
 		"can_create":      canCreate,
