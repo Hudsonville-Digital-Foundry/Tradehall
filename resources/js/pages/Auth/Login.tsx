@@ -5,7 +5,7 @@ import { Button, Field, inputClass } from '@/components/ui';
 import type { SharedProps } from '@/types';
 
 export default function Login() {
-    const { name } = usePage<SharedProps>().props;
+    const { name, demo } = usePage<SharedProps>().props;
 
     return (
         <AuthCard title="Log in" heading={`Log in to ${name}`}>
@@ -37,9 +37,39 @@ export default function Login() {
                         <Button type="submit" disabled={processing} className="w-full">
                             Log in
                         </Button>
+                        {errors.demo && <p className="text-sm text-destructive">{errors.demo}</p>}
                     </>
                 )}
             </Form>
+            {demo && (
+                <div className="mt-6 border-t border-border pt-5">
+                    <p className="text-sm font-medium text-foreground">Try the demo</p>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                        Sign in as anyone below. Other visitors share these accounts, and the demo starts over every{' '}
+                        {demo.reset_hours === 1 ? 'hour' : `${demo.reset_hours} hours`}.
+                    </p>
+                    <div className="mt-3 grid gap-2">
+                        {demo.logins.map((login) => (
+                            <Form key={login.email} action="/login" method="post">
+                                {({ processing }) => (
+                                    <>
+                                        <input type="hidden" name="email" value={login.email} />
+                                        <input type="hidden" name="password" value={demo.password} />
+                                        <Button
+                                            type="submit"
+                                            variant="outline"
+                                            disabled={processing}
+                                            className="w-full"
+                                        >
+                                            Sign in as {login.label.toLowerCase()}
+                                        </Button>
+                                    </>
+                                )}
+                            </Form>
+                        ))}
+                    </div>
+                </div>
+            )}
         </AuthCard>
     );
 }

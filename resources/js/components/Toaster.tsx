@@ -52,6 +52,12 @@ export default function Toaster() {
         if (typeof flash === 'string' && flash !== '') show({ message: flash, tone: 'success' });
     }, [page.flash, flash, show]);
 
+    // A public demo explains what it refused under the demo key, whichever form was sent.
+    const refused = (page.props.errors as Record<string, string> | undefined)?.demo;
+    useEffect(() => {
+        if (typeof refused === 'string' && refused !== '') show({ message: refused, tone: 'error' });
+    }, [page.props.errors, refused, show]);
+
     useEffect(() => {
         const onToast = (event: Event) => show((event as CustomEvent<ToastMessage>).detail);
         window.addEventListener('tradehall:toast', onToast);

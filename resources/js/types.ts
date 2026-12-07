@@ -80,9 +80,18 @@ export interface SharedProps {
     /** The user's changes to the default keyboard shortcuts, null when signed out. */
     shortcuts: ShortcutSettings | null;
     status: string | null;
+    /** Set on a public demo install: when it starts over and the accounts to try. */
+    demo?: Demo | null;
     /** The owner's markup slots, sent only to clients and guests. */
     custom_html?: { portal_header: string; portal_footer: string; login_footer: string } | null;
     [key: string]: unknown;
+}
+
+export interface Demo {
+    next_reset_at: string;
+    reset_hours: number;
+    logins: { label: string; email: string }[];
+    password: string;
 }
 
 export interface Client {

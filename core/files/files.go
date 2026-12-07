@@ -254,11 +254,17 @@ func cleanPrefix(prefix string) string {
 	return path.Clean(prefix)
 }
 
+// CheckUpload, when set, sees every new upload before it's written and may refuse it. A public
+// demo sets it to cap and moderate what visitors upload.
+var CheckUpload func(ctx context.Context, p string, contents []byte) error
+
 // A Disk is one location, with the bucket's prefix applied to every path.
 type Disk struct {
 	Location Location
 	disk     *storage.Disk
 	prefix   string
+	// uploads is true for the disk Uploads returns, whose writes CheckUpload sees.
+	uploads bool
 	// fallback is true for uploads in the bucket, which look in the storage volume for files
 	// uploaded before the switch.
 	fallback bool
@@ -272,7 +278,13 @@ func Uploads(ctx context.Context) (*Disk, error) {
 		return nil, err
 	}
 
-	return open(ctx, current, current.Uploads, UploadsDisk, "files")
+	disk, err := open(ctx, current, current.Uploads, UploadsDisk, "files")
+	if err != nil {
+		return nil, err
+	}
+	disk.uploads = true
+
+	return disk, nil
 }
 
 // Backups returns where backups are kept at location.
@@ -364,10 +376,25 @@ func (d *Disk) path(p string) string {
 }
 
 func (d *Disk) Put(ctx context.Context, p string, contents []byte) error {
+	if d.uploads && CheckUpload != nil {
+		if err := CheckUpload(ctx, p, contents); err != nil {
+			return err
+		}
+	}
+
 	return d.disk.Put(ctx, d.path(p), contents)
 }
 
 func (d *Disk) WriteStream(ctx context.Context, p string, r io.Reader) error {
+	if d.uploads && CheckUpload != nil {
+		contents, err := io.ReadAll(r)
+		if err != nil {
+			return err
+		}
+
+		return d.Put(ctx, p, contents)
+	}
+
 	return d.disk.WriteStream(ctx, d.path(p), r)
 }
 

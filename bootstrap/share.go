@@ -5,12 +5,14 @@ import (
 	"strconv"
 	"strings"
 
+	"go.laravel.com/date"
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
 	"tradehall/core"
 	"tradehall/core/branding"
 	"tradehall/core/models"
+	"tradehall/demo"
 	"tradehall/handlers/pins"
 	"tradehall/handlers/shortcuts"
 )
@@ -39,6 +41,7 @@ func share(r *web.Request) (inertia.Props, error) {
 		"client_tabs":       []core.Link{},
 		"settings_sections": []core.SettingsSection{},
 		"status":            r.Session().Get("status"),
+		"demo":              demo.Share(r, date.Now(r)),
 	}
 
 	if props["custom_html"], err = customHTML(r); err != nil {
