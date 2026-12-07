@@ -5,6 +5,9 @@
 // The environment picks a mailer with MAIL_MAILER, as for the framework's own mailers. When
 // MAIL_MAILER is empty or log, Settings > Email picks it instead, through the settings mailer
 // this package registers, which reads the saved settings on every send.
+//
+// Every email these mailers send is kept for Settings > Sent email. In a demo
+// (TRADEHALL_DEMO=true) they hold every email: it's logged and kept, and never delivered.
 package mailers
 
 import (
@@ -20,6 +23,7 @@ import (
 	"go.laravel.com/config"
 	"go.laravel.com/crypt"
 	"go.laravel.com/mail"
+	"go.laravel.com/schedule"
 
 	"tradehall/core/settings"
 )
@@ -65,6 +69,12 @@ func (s Settings) Transport() mail.Transport {
 	}
 }
 
+// Send sends email through these settings' transport, keeping it for Sent email, and holds it
+// in a demo.
+func (s Settings) Send(ctx context.Context, email *mail.Email) error {
+	return deliver(ctx, s.Mailer, s.Transport(), email)
+}
+
 // Check connects and signs in without sending anything, so a typo is caught before it's saved.
 func (s Settings) Check(ctx context.Context) error {
 	switch s.Mailer {
@@ -91,6 +101,7 @@ type stored struct {
 type Mailers struct {
 	mailer string
 	smtp   SMTPSettings
+	hold   bool
 }
 
 func New() *Mailers { return &Mailers{} }
@@ -98,6 +109,9 @@ func New() *Mailers { return &Mailers{} }
 func (m *Mailers) Register(app *laravel.Registrar) error {
 	env := app.Env()
 	m.mailer = strings.ToLower(env.String("MAIL_MAILER", ""))
+	// Read here rather than set by the demo package, so a demo holds email even if that package
+	// is ever left out of the build.
+	m.hold = env.Bool("TRADEHALL_DEMO", false)
 
 	smtp := SMTPFromEnv(env)
 	m.smtp = smtp
@@ -112,10 +126,14 @@ func (m *Mailers) Register(app *laravel.Registrar) error {
 		return errors.New("mailers: MAIL_MAILER is sendgrid, but SENDGRID_API_KEY isn't set")
 	}
 
-	app.Mailer(SMTP, &SMTPTransport{Settings: smtp})
-	app.Mailer(SendGrid, &SendGridTransport{Key: key})
+	app.Mailer(SMTP, recorded{SMTP, &SMTPTransport{Settings: smtp}})
+	app.Mailer(SendGrid, recorded{SendGrid, &SendGridTransport{Key: key}})
 	app.Mailer(FromSettings, settingsTransport{})
 	app.Services(m)
+	app.Commands(&pruneCommand{})
+	app.Schedule(func(ctx context.Context, s *schedule.Schedule) {
+		s.Command("mail:prune-sent").DailyAt("04:30").WithoutOverlapping()
+	})
 
 	return nil
 }
@@ -269,5 +287,5 @@ func (settingsTransport) Send(ctx context.Context, email *mail.Email) error {
 		}
 	}
 
-	return current.Transport().Send(ctx, email)
+	return current.Send(ctx, email)
 }

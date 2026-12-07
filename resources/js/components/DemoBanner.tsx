@@ -35,8 +35,8 @@ export default function DemoBanner({ className = '' }: { className?: string }) {
             <RotateCcw className="mt-0.5 size-4 shrink-0 text-info" aria-hidden />
             <p>
                 <span className="font-medium">Public demo.</span> Other visitors can see what you add, and everything
-                starts over at {at} (in {untilReset(demo.next_reset_at, now)}). Email, payments, and AI agents are
-                switched off.
+                starts over at {at} (in {untilReset(demo.next_reset_at, now)}). Email is never delivered (owners can
+                read it under Settings, Sent email), and payments and AI agents are switched off.
             </p>
         </div>
     );
