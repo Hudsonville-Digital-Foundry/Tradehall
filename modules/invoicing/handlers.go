@@ -85,9 +85,16 @@ func index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	outstanding := numeric.FromInt(0)
+	for _, invoice := range invoices {
+		if invoice.IsOpen() {
+			outstanding = outstanding.Add(invoice.Balance())
+		}
+	}
 
 	return inertia.Render("Invoicing/Index", inertia.Props{
 		"invoices":        invoices,
+		"outstanding":     outstanding,
 		"custom_fields":   customFields,
 		"monthly_revenue": monthly,
 		"can_create":      canCreate,
