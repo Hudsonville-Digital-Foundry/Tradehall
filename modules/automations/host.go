@@ -8,6 +8,7 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
+	"html/template"
 	"net/http"
 	"net/mail"
 	"net/url"
@@ -23,6 +24,7 @@ import (
 
 	"tradehall/core"
 	"tradehall/core/branding"
+	"tradehall/core/markdown"
 	"tradehall/core/models"
 	"tradehall/core/tools"
 )
@@ -479,6 +481,11 @@ type MessageMail struct {
 	Business string
 	Subject  string
 	Text     string
+}
+
+// TextHTML is the message rendered from Markdown for the email.
+func (m MessageMail) TextHTML() template.HTML {
+	return markdown.Note(m.Text)
 }
 
 func (m MessageMail) Build() lmail.Message {

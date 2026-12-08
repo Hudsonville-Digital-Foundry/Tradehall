@@ -1,6 +1,7 @@
 import { Link, router, useForm } from '@inertiajs/react';
 import { useRef, useState } from 'react';
 
+import Markdown from '@/components/Markdown';
 import { Badge, Button, ButtonLink, Field, Input, PageHeader, Panel, Textarea } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDate, statusLabel } from '@/lib/format';
@@ -24,6 +25,8 @@ import {
 interface Props {
     assessment: AssessmentRow;
     summary: string | null;
+    /** The summary rendered from Markdown. */
+    summary_html: string;
     sections: Section[];
     answers: Record<string, Answer>;
     photos: Photo[];
@@ -327,6 +330,7 @@ function Findings({ findings }: { findings: Finding[] }) {
 export default function AssessmentShow({
     assessment,
     summary,
+    summary_html,
     sections,
     answers,
     photos,
@@ -513,9 +517,11 @@ export default function AssessmentShow({
                     )}
                     {assessment.status === 'completed' ? (
                         <Panel title="Summary">
-                            <p className="text-sm whitespace-pre-line text-foreground">
-                                {summary ?? 'No summary written.'}
-                            </p>
+                            {summary_html ? (
+                                <Markdown html={summary_html} />
+                            ) : (
+                                <p className="text-sm text-muted-foreground">No summary written.</p>
+                            )}
                             {can_manage && (
                                 <Button
                                     className="mt-4"

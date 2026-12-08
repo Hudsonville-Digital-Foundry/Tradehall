@@ -1,6 +1,7 @@
 import { Link, router } from '@inertiajs/react';
 import { useState } from 'react';
 
+import Markdown from '@/components/Markdown';
 import { type CustomFieldPanel, CustomFieldsPanel } from '@/components/CustomFields';
 import { Button, PageHeader, Panel } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
@@ -16,6 +17,8 @@ import { documentLink, type Invoice, type InvoiceLine, isPartlyPaid, type Paymen
 interface Props {
     custom_fields: CustomFieldPanel;
     invoice: Invoice;
+    /** The invoice's notes, rendered from Markdown. */
+    notes_html: string;
     client: Client;
     lines: InvoiceLine[];
     payments: Payment[];
@@ -34,6 +37,7 @@ function voidInvoice(invoice: Invoice) {
 export default function InvoicesShow({
     custom_fields,
     invoice,
+    notes_html,
     client,
     lines,
     payments,
@@ -83,9 +87,7 @@ export default function InvoicesShow({
                     lines={lines}
                     paid={isPartlyPaid(invoice) ? { amount: invoice.amount_paid, balance } : undefined}
                 />
-                {invoice.notes && (
-                    <p className="mt-4 text-sm whitespace-pre-line text-muted-foreground">{invoice.notes}</p>
-                )}
+                {notes_html && <Markdown html={notes_html} className="mt-4 text-muted-foreground" />}
                 {invoice.status === 'void' && (
                     <p className="mt-4 text-sm text-muted-foreground">
                         Voided {invoice.voided_at && formatDate(invoice.voided_at)}

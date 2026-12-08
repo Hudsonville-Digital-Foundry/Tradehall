@@ -1,5 +1,6 @@
 import { Link, router } from '@inertiajs/react';
 
+import Markdown from '@/components/Markdown';
 import { type CustomFieldPanel, PortalCustomFields } from '@/components/CustomFields';
 import { Button, PageHeader, Panel } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
@@ -13,6 +14,7 @@ import type { Quote } from '../types';
 interface Props {
     custom_fields: CustomFieldPanel;
     quote: Quote;
+    notes_html: string;
     lines: InvoiceLine[];
     can_answer: boolean;
     today: string;
@@ -21,7 +23,7 @@ interface Props {
 const linkClass =
     'rounded-md border border-input bg-card px-3 py-2 text-sm font-medium text-foreground hover:bg-accent';
 
-export default function PortalQuote({ custom_fields, quote, lines, can_answer, today }: Props) {
+export default function PortalQuote({ custom_fields, quote, notes_html, lines, can_answer, today }: Props) {
     return (
         <AppLayout title={quote.number}>
             <PageHeader
@@ -61,7 +63,7 @@ export default function PortalQuote({ custom_fields, quote, lines, can_answer, t
             <PortalCustomFields panel={custom_fields} className="mb-6" />
             <Panel title="Line items" actions={<QuoteBadge quote={quote} today={today} />}>
                 <LinesTable invoice={quote} lines={lines} />
-                {quote.notes && <p className="mt-4 text-sm whitespace-pre-line text-muted-foreground">{quote.notes}</p>}
+                {notes_html && <Markdown html={notes_html} className="mt-4 text-muted-foreground" />}
                 {can_answer && (
                     <p className="mt-4 text-sm text-muted-foreground">
                         Accepting issues an invoice for this total, due {quote.due_days} days later.

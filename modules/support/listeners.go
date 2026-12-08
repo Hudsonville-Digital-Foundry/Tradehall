@@ -3,6 +3,7 @@ package support
 import (
 	"context"
 	"fmt"
+	"html/template"
 	"strings"
 
 	laravel "go.laravel.com"
@@ -12,6 +13,7 @@ import (
 	"go.laravel.com/urls"
 
 	"tradehall/core/activity"
+	"tradehall/core/markdown"
 	"tradehall/core/models"
 	"tradehall/core/signals"
 )
@@ -45,6 +47,11 @@ type ClientReplyMail struct {
 	Body     string
 	URL      string
 	replyable
+}
+
+// BodyHTML is the reply rendered from Markdown for the email.
+func (m ClientReplyMail) BodyHTML() template.HTML {
+	return markdown.Note(m.Body)
 }
 
 func (m ClientReplyMail) Build() mail.Message {

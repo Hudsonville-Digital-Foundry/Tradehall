@@ -1,6 +1,7 @@
 import { Link, useForm } from '@inertiajs/react';
 import { useState } from 'react';
 
+import Markdown from '@/components/Markdown';
 import { Button, ButtonLink, Cell, Field, Input, PageHeader, Panel, Table } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDate, formatMoney } from '@/lib/format';
@@ -8,7 +9,10 @@ import { formatDate, formatMoney } from '@/lib/format';
 import { type AgreementRow, type Bill, hours, HoursMeter, priceLabel, StatusBadge } from './shared';
 
 interface Props {
-    agreement: AgreementRow & { lines: { id: number; description: string; quantity: string; unit_price: string }[] };
+    agreement: AgreementRow & {
+        notes_html: string;
+        lines: { id: number; description: string; quantity: string; unit_price: string }[];
+    };
     bills: Bill[];
     can_manage: boolean;
     today: string;
@@ -120,8 +124,8 @@ export default function AgreementShow({ agreement, bills, can_manage, today }: P
                             </ul>
                         </div>
                     )}
-                    {agreement.notes && (
-                        <p className="mt-6 text-sm whitespace-pre-line text-muted-foreground">{agreement.notes}</p>
+                    {agreement.notes_html && (
+                        <Markdown html={agreement.notes_html} className="mt-6 text-muted-foreground" />
                     )}
                 </Panel>
                 <Panel title="This month" description="Support time logged and not billed yet.">

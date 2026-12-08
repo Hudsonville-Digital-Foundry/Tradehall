@@ -15,6 +15,7 @@ import (
 	"go.laravel.com/web"
 
 	"tradehall/core/access"
+	"tradehall/core/markdown"
 	"tradehall/core/models"
 )
 
@@ -216,7 +217,7 @@ func show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	row["lines"], row["notes"] = agreement.Lines, agreement.Notes
+	row["lines"], row["notes"], row["notes_html"] = agreement.Lines, agreement.Notes, markdown.NoteOf(agreement.Notes)
 
 	return inertia.Render("Agreements/Show", inertia.Props{
 		"agreement": row, "bills": bills, "can_manage": canManage, "today": date.Today(r),

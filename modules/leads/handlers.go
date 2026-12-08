@@ -14,6 +14,7 @@ import (
 
 	"tradehall/core/access"
 	"tradehall/core/fields"
+	"tradehall/core/markdown"
 	"tradehall/core/models"
 )
 
@@ -187,6 +188,9 @@ func show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	for i, entry := range history {
+		history[i].BodyHTML = markdown.Note(entry.Body)
+	}
 	canManage, err := user.Can(r, manageLeads)
 	if err != nil {
 		return web.Fail(err)
@@ -204,6 +208,7 @@ func show(r *web.Request) *web.Response {
 
 	return inertia.Render("Leads/Show", inertia.Props{
 		"lead":          lead,
+		"notes_html":    markdown.NoteOf(lead.Notes),
 		"history":       history,
 		"clients":       clients,
 		"can_manage":    canManage,

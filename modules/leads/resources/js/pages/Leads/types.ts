@@ -42,6 +42,8 @@ export interface LeadActivity {
     id: number;
     kind: 'created' | 'note' | 'stage' | 'converted';
     body: string;
+    /** The body rendered from Markdown. */
+    body_html?: string;
     from_stage: Stage | null;
     to_stage: Stage | null;
     created_at: string;

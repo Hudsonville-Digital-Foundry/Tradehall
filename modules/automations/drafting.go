@@ -35,7 +35,7 @@ export default async function (event, tradehall) {
 The tradehall object is the only way to reach anything outside the script:
 - tradehall.tools.call(name, args) runs one of Tradehall's tools as the automation's own account and returns its result. The account's role decides which tools work.
 - tradehall.http.fetch(url, {method, headers, json, body, secret}) calls an https:// URL on one of the automation's allowed domains and returns {status, ok, headers, text, json}. secret: "name" sends the named secret as a bearer token; a header value may also contain {{secret:name}}. Scripts never see secret values.
-- tradehall.mail.send({to, subject, text}) queues a plain-text email. to is "client" (the event's client's contacts), "owner" (the business), or an email address.
+- tradehall.mail.send({to, subject, text}) queues an email. text is plain text or Markdown. to is "client" (the event's client's contacts), "owner" (the business), or an email address.
 - tradehall.log(...values) and console.log write to the run log.
 
 Calls return values directly; await is allowed but not needed. A thrown error fails the run. Limits per run: 10 seconds, 10 HTTP calls, 5 emails, 25 tool calls. Keep scripts short and readable: a person reviews every line.`

@@ -3,6 +3,7 @@ package forms
 import (
 	"context"
 	"fmt"
+	"html/template"
 
 	"go.laravel.com/db"
 	"go.laravel.com/mail"
@@ -12,6 +13,7 @@ import (
 	"tradehall/core/activity"
 	"tradehall/core/branding"
 	"tradehall/core/catalog"
+	"tradehall/core/markdown"
 	"tradehall/core/models"
 	"tradehall/core/signals"
 )
@@ -23,6 +25,11 @@ type RequestedMail struct {
 	Message  string
 	DueOn    string
 	URL      string
+}
+
+// MessageHTML is the note to the client rendered from Markdown for the email.
+func (m RequestedMail) MessageHTML() template.HTML {
+	return markdown.Note(m.Message)
 }
 
 func (m RequestedMail) Build() mail.Message {

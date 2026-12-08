@@ -3,6 +3,7 @@ package projects
 import (
 	"context"
 	"fmt"
+	"html/template"
 	"io"
 	"path"
 	"strings"
@@ -17,6 +18,7 @@ import (
 	"go.laravel.com/web"
 
 	"tradehall/core/files"
+	"tradehall/core/markdown"
 	"tradehall/core/models"
 )
 
@@ -29,13 +31,16 @@ const (
 // Comment is a message on a project's discussion, from staff or the client. Internal comments are
 // staff notes the client never sees.
 type Comment struct {
-	ID        int64     `json:"id"`
-	ProjectID int64     `json:"project_id"`
-	UserID    int64     `json:"user_id"`
-	Body      string    `json:"body"`
-	Internal  bool      `json:"internal" db:",default"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	ID        int64  `json:"id"`
+	ProjectID int64  `json:"project_id"`
+	UserID    int64  `json:"user_id"`
+	Body      string `json:"body"`
+	// BodyHTML is a staff member's Body rendered from Markdown. Clients write plain text, often by
+	// email, where a signature's "--" would turn the line above it into a heading. It isn't stored.
+	BodyHTML  template.HTML `json:"body_html,omitzero" db:"-"`
+	Internal  bool          `json:"internal" db:",default"`
+	CreatedAt time.Time     `json:"created_at"`
+	UpdatedAt time.Time     `json:"updated_at"`
 
 	User  *models.User `json:"user,omitzero" model:"belongs_to"`
 	Files []File       `json:"files,omitempty" model:"has_many,foreign_key=comment_id"`
@@ -153,7 +158,14 @@ func discussion(ctx context.Context, projectID int64, staff bool) ([]Comment, er
 		query = query.WhereEq("internal", false)
 	}
 
-	return query.OrderBy("id").Get(ctx)
+	comments, err := query.OrderBy("id").Get(ctx)
+	for i, comment := range comments {
+		if comment.User != nil && comment.User.IsStaff() {
+			comments[i].BodyHTML = markdown.Note(comment.Body)
+		}
+	}
+
+	return comments, err
 }
 
 func readUploads(uploads []*web.Upload) ([]NewFile, error) {

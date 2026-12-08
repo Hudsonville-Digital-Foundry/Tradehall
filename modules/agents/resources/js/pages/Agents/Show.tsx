@@ -1,4 +1,5 @@
 import { Form, Link } from '@inertiajs/react';
+import Markdown from '@/components/Markdown';
 import { statusLabel } from '@/lib/format';
 
 import { Badge, Button, ButtonLink, Cell, Field, PageHeader, Panel, Table, inputClass } from '@/components/ui';
@@ -17,6 +18,8 @@ interface ToolRow {
 
 interface Props {
     agent: Agent;
+    /** The agent's instructions, rendered from Markdown. */
+    instructions_html: string;
     role: string | null;
     tools: ToolRow[];
     runs: AgentRun[];
@@ -24,7 +27,7 @@ interface Props {
     configured: boolean;
 }
 
-export default function AgentShow({ agent, role, tools, runs, intake_url, configured }: Props) {
+export default function AgentShow({ agent, instructions_html, role, tools, runs, intake_url, configured }: Props) {
     return (
         <AppLayout title={agent.name}>
             <PageHeader
@@ -80,7 +83,7 @@ export default function AgentShow({ agent, role, tools, runs, intake_url, config
                         </Table>
                     </Panel>
                     <Panel title="Instructions">
-                        <p className="text-sm whitespace-pre-wrap text-foreground">{agent.instructions}</p>
+                        <Markdown html={instructions_html} />
                     </Panel>
                 </div>
                 <div className="space-y-6">

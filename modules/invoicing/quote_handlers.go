@@ -19,6 +19,7 @@ import (
 	"tradehall/core/access"
 	"tradehall/core/activity"
 	"tradehall/core/fields"
+	"tradehall/core/markdown"
 	"tradehall/core/models"
 )
 
@@ -159,6 +160,7 @@ func quoteShow(r *web.Request) *web.Response {
 
 	return inertia.Render("Invoicing/Quotes/Show", inertia.Props{
 		"quote":         quote,
+		"notes_html":    markdown.NoteOf(quote.Notes),
 		"client":        client,
 		"lines":         lines,
 		"can_manage":    canManage,
@@ -221,7 +223,7 @@ func quotePrintable(r *web.Request) *web.Response {
 		Dates:    []printDate{{"Issued", quote.IssuedOn}, {"Valid until", quote.ExpiresOn}},
 		Client:   client,
 		Total:    quote.Total.Round(2),
-		Notes:    quote.Notes,
+		Notes:    markdown.NoteOf(quote.Notes),
 	}
 	if quote.Status == Accepted {
 		page.Badge = "Accepted"
@@ -280,6 +282,7 @@ func portalQuoteShow(r *web.Request) *web.Response {
 
 	return inertia.Render("Invoicing/Quotes/Portal/Show", inertia.Props{
 		"quote":         quote,
+		"notes_html":    markdown.NoteOf(quote.Notes),
 		"lines":         lines,
 		"can_answer":    quote.AnswerURL == nil && quote.CanBeAnswered(date.Today(r)),
 		"today":         date.Today(r),

@@ -1,6 +1,7 @@
 import { router } from '@inertiajs/react';
 import { Mail, Phone } from 'lucide-react';
 
+import Markdown from '@/components/Markdown';
 import { Badge, Button } from '@/components/ui';
 import type { ClientContact, DeliveryStatus } from '@/types';
 
@@ -104,8 +105,8 @@ export default function ContactList({
                                 <DeliveryNote status={contact.text_status} kind="Texts" />
                             </div>
                         )}
-                        {contact.notes && (
-                            <p className="mt-1 text-sm whitespace-pre-line text-muted-foreground">{contact.notes}</p>
+                        {contact.notes_html && (
+                            <Markdown html={contact.notes_html} className="mt-1 text-muted-foreground" />
                         )}
                     </div>
                     {onEdit && (

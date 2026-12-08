@@ -3,6 +3,7 @@ package leads
 import (
 	"context"
 	"errors"
+	"html/template"
 	"slices"
 	"time"
 
@@ -125,15 +126,17 @@ type Lead struct {
 // Activity is one entry on a lead's history: when it came in, a note, a stage change, or becoming a
 // client.
 type Activity struct {
-	ID        int64     `json:"id"`
-	LeadID    int64     `json:"lead_id"`
-	UserID    *int64    `json:"user_id"`
-	Kind      string    `json:"kind"`
-	Body      string    `json:"body"`
-	FromStage *Stage    `json:"from_stage"`
-	ToStage   *Stage    `json:"to_stage"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	ID     int64  `json:"id"`
+	LeadID int64  `json:"lead_id"`
+	UserID *int64 `json:"user_id"`
+	Kind   string `json:"kind"`
+	Body   string `json:"body"`
+	// BodyHTML is Body rendered from Markdown for the lead's page. It isn't stored.
+	BodyHTML  template.HTML `json:"body_html,omitzero" db:"-"`
+	FromStage *Stage        `json:"from_stage"`
+	ToStage   *Stage        `json:"to_stage"`
+	CreatedAt time.Time     `json:"created_at"`
+	UpdatedAt time.Time     `json:"updated_at"`
 
 	User *models.User `json:"user,omitzero" model:"belongs_to"`
 }

@@ -192,7 +192,13 @@ function MessageItem({
                 )}
             >
                 {message.html ? (
-                    <Markdown html={message.html} />
+                    <Markdown
+                        html={withMentions(message.html, members, message.mine)}
+                        className={cn(
+                            message.mine &&
+                                'text-primary-foreground [&_a]:text-primary-foreground [&_blockquote]:text-primary-foreground/80 [&_code]:bg-primary-foreground/15 [&_pre]:bg-primary-foreground/15',
+                        )}
+                    />
                 ) : (
                     <WithMentions text={message.body} members={members} mine={message.mine} />
                 )}
@@ -202,6 +208,26 @@ function MessageItem({
 }
 
 /** Highlights @mentions of the thread's members. */
+/** Bolds each @mention of a member in server-rendered HTML. Names are escaped the way the server escapes text. */
+function withMentions(html: string, members: Person[], mine: boolean) {
+    const escape = (text: string) =>
+        text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const names = members
+        .map((member) => escape(member.name))
+        .sort((a, b) => b.length - a.length)
+        .map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    if (names.length === 0) return html;
+
+    // Only text between tags, so a name inside a link's address is left alone.
+    const pattern = new RegExp(`(@(?:${names.join('|')}))(?![\\p{L}\\p{N}])`, 'giu');
+    const style = mine ? 'font-semibold' : 'font-semibold text-primary';
+
+    return html.replace(
+        />([^<]+)</g,
+        (_, text: string) => `>${text.replace(pattern, `<span class="${style}">$1</span>`)}<`,
+    );
+}
+
 function WithMentions({ text, members, mine }: { text: string; members: Person[]; mine: boolean }) {
     const pattern = useMemo(() => {
         const names = members

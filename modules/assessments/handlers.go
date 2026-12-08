@@ -17,6 +17,7 @@ import (
 
 	"tradehall/core/access"
 	"tradehall/core/files"
+	"tradehall/core/markdown"
 	"tradehall/core/models"
 	"tradehall/modules/leads"
 	"tradehall/modules/proposals"
@@ -281,7 +282,7 @@ func show(r *web.Request) *web.Response {
 	}
 
 	return inertia.Render("Assessments/Show", inertia.Props{
-		"assessment": summary(assessment, answers), "summary": assessment.Summary, "sections": assessment.Sections.V,
+		"assessment": summary(assessment, answers), "summary": assessment.Summary, "summary_html": markdown.NoteOf(assessment.Summary), "sections": assessment.Sections.V,
 		"answers": byKey, "photos": photos, "findings": Findings(assessment, answers), "lead": lead,
 		"can_manage": canManage, "can_propose": canPropose, "risks": risks, "shared_at": assessment.SharedAt,
 		"proposal": proposal,

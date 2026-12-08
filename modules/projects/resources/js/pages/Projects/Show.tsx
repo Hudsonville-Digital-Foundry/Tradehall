@@ -1,5 +1,6 @@
 import { Form, Link, router, useForm } from '@inertiajs/react';
 
+import Markdown from '@/components/Markdown';
 import { type CustomFieldPanel, CustomFieldsPanel } from '@/components/CustomFields';
 import { Badge, Button, Cell, Field, PageHeader, Panel, Table, inputClass } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
@@ -24,6 +25,8 @@ interface Props {
     form_requests: ProjectFormRequest[];
     custom_fields: CustomFieldPanel;
     project: Project;
+    /** The project's description, rendered from Markdown. */
+    description_html: string;
     client: Client;
     tasks: Task[];
     milestones: Milestone[];
@@ -36,6 +39,7 @@ export default function ProjectsShow({
     form_requests,
     custom_fields,
     project,
+    description_html,
     client,
     tasks,
     milestones,
@@ -78,11 +82,7 @@ export default function ProjectsShow({
             />
             <CustomFieldsPanel panel={custom_fields} className="mb-6" />
 
-            {project.description && (
-                <p className="mb-6 max-w-3xl text-sm whitespace-pre-line text-muted-foreground">
-                    {project.description}
-                </p>
-            )}
+            {description_html && <Markdown html={description_html} className="mb-6 max-w-3xl text-muted-foreground" />}
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                 {columns.map((column) => {
