@@ -1,4 +1,5 @@
 import { Link } from '@inertiajs/react';
+import { statusLabel } from '@/lib/format';
 
 import { Badge, ButtonLink, Cell, PageHeader, Panel, Table } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
@@ -66,7 +67,7 @@ export default function AgentsIndex({ agents, pending, runs, configured }: Props
                                 <Cell>{run.agent?.name}</Cell>
                                 <Cell>{run.signal_key ?? run.trigger}</Cell>
                                 <Cell>
-                                    <Badge tone={runTone[run.status]}>{run.status}</Badge>
+                                    <Badge tone={runTone[run.status]}>{statusLabel(run.status)}</Badge>
                                 </Cell>
                             </tr>
                         ))}

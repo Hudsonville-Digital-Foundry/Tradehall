@@ -11,13 +11,16 @@ import (
 	"go.laravel.com/numeric"
 	"go.laravel.com/str"
 
+	"tradehall/actions"
 	"tradehall/core/branding"
 	"tradehall/core/fields"
 	"tradehall/core/models"
 	"tradehall/modules/agents"
 	"tradehall/modules/chat"
 	"tradehall/modules/contracts"
+	"tradehall/modules/domains"
 	"tradehall/modules/invoicing"
+	"tradehall/modules/leads"
 	"tradehall/modules/projects"
 	"tradehall/modules/proposals"
 	"tradehall/modules/support"
@@ -40,7 +43,10 @@ func demo(ctx context.Context) error {
 		"projects.projects.manage",
 		"proposals.proposals.view",
 		"contracts.contracts.view",
+		"forms.requests.view",
 		"chat.use",
+		"domains.domains.view",
+		"leads.leads.view",
 	)
 
 	owner := s.user(models.User{Name: "Olivia Owner", Email: "owner@tradehall.test", RoleID: &ownerRole.ID})
@@ -52,6 +58,14 @@ func demo(ctx context.Context) error {
 
 	contact := s.user(models.User{Name: "Carla Contact", Email: "client@tradehall.test", ClientID: &agency.ID})
 	partner := s.user(models.User{Name: "Rita Partner", Email: "rita@riverbend.test", ClientID: &cpa.ID})
+	s.client(models.Client{Name: "Lakeshore Insurance, Holland office", Phone: text("616-555-0177"), ParentID: &agency.ID})
+	s.contacts(&contact, &partner)
+	s.contact(models.ClientContact{ClientID: agency.ID, Name: "Dan Whitfield", Title: text("Agency principal"),
+		Email: text("dan@lakeshore.test"), Phone: text("616-555-0143"), IsPrimary: true, Notes: text("Signs off on anything over $500.")})
+	s.contact(models.ClientContact{ClientID: agency.ID, Name: "Priya Shah", Title: text("Office manager"),
+		Email: text("billing@lakeshore.test"), Phone: text("616-555-0144"), IsBilling: true})
+	s.contact(models.ClientContact{ClientID: bakery.ID, Name: "Marco Lopez", Title: text("Owner"),
+		Phone: text("616-555-0190"), IsPrimary: true, Notes: text("Text before 6 AM, calls after 2 PM.")})
 
 	if s.err != nil {
 		return s.err
@@ -73,8 +87,9 @@ func demo(ctx context.Context) error {
 		return err
 	}
 
-	// A bakery invoice that has gone overdue, and a CPA invoice paid this month.
-	_, err = invoicing.Issue(ctx, invoicing.Draft{
+	// A bakery invoice that has gone overdue with part of it paid in cash, and a CPA invoice paid by
+	// two checks this month.
+	overdue, err := invoicing.Issue(ctx, invoicing.Draft{
 		ClientID: bakery.ID,
 		IssuedOn: today.AddDays(-45),
 		DueOn:    today.AddDays(-15),
@@ -92,7 +107,15 @@ func demo(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if err := invoicing.MarkPaid(ctx, &paid); err != nil {
+	if err := recordPayment(ctx, &overdue, &owner, invoicing.PaymentDraft{Amount: decimal("100.00"), Method: invoicing.Cash, PaidOn: today.AddDays(-10)}); err != nil {
+		return err
+	}
+	first, second := "1047", "1052"
+	deposit := "Dropped off at the office with a note about the second check"
+	if err := recordPayment(ctx, &paid, &owner, invoicing.PaymentDraft{Amount: decimal("200.00"), Method: invoicing.Check, Reference: &first, Memo: &deposit, PaidOn: today.AddDays(-6)}); err != nil {
+		return err
+	}
+	if err := recordPayment(ctx, &paid, &owner, invoicing.PaymentDraft{Amount: paid.Balance(), Method: invoicing.Check, Reference: &second, PaidOn: today.AddDays(-1)}); err != nil {
 		return err
 	}
 
@@ -145,7 +168,17 @@ func demo(ctx context.Context) error {
 		return err
 	}
 
+	if err := seedIntake(ctx, today, agency, contact, owner, technician); err != nil {
+		return err
+	}
+
 	if err := seedChat(ctx, &owner, &technician); err != nil {
+		return err
+	}
+	if err := seedDomains(ctx, today, agency, bakery, cpa); err != nil {
+		return err
+	}
+	if err := seedLeads(ctx, today, &owner); err != nil {
 		return err
 	}
 
@@ -454,4 +487,157 @@ func text(value string) *string {
 
 func decimal(value string) numeric.Decimal {
 	return numeric.MustParse(value)
+}
+
+func recordPayment(ctx context.Context, invoice *invoicing.Invoice, by *models.User, draft invoicing.PaymentDraft) error {
+	draft.RecordedByID = &by.ID
+	_, err := invoicing.RecordPayment(ctx, invoice, draft)
+
+	return err
+}
+
+// seedDomains adds domains as a Cloudflare sync would find them, without a connection, so the demo
+// never calls Cloudflare.
+func seedDomains(ctx context.Context, today date.Date, agency, bakery, cpa models.Client) error {
+	cloudflareNS := []string{"ada.ns.cloudflare.com", "bob.ns.cloudflare.com"}
+	records := func(name string, extra ...domains.Record) []domains.Record {
+		return append([]domains.Record{
+			{Type: "A", Name: name, Content: "203.0.113.24", Proxied: true, TTL: 1},
+			{Type: "CNAME", Name: "www." + name, Content: name, Proxied: true, TTL: 1},
+			{Type: "MX", Name: name, Content: "aspmx.l.google.com", TTL: 3600},
+			{Type: "TXT", Name: name, Content: "v=spf1 include:_spf.google.com ~all", TTL: 3600},
+		}, extra...)
+	}
+	day := func(days int) *date.Date {
+		d := today.AddDays(days)
+		return &d
+	}
+	yes, no := true, false
+	account, active, strict, full, on, redaction := "Main account", "active", "strict", "full", "active", "redaction"
+	plan := "Free Website"
+	now := time.Now()
+	all := []domains.Domain{
+		{
+			Name: "lakeshoreinsurance.com", ClientID: &agency.ID, Registrar: domains.Cloudflare, Status: &active,
+			RegisteredOn: day(-1400), ExpiresOn: day(24), AutoRenew: &no, Locked: &yes, PrivacyMode: &redaction,
+			ZoneID: text("023e105f4ecef8ad9ca31a8372d0c353"), ZoneStatus: &active, Plan: &plan, SSLMode: &strict, DNSSEC: &on, Registrant: text("Lakeshore Insurance Agency LLC"),
+			PortalVisible: true, PortalFields: db.NewJSON([]string{domains.ShowRegistration, domains.ShowSecurity, domains.ShowNameservers, domains.ShowDNS}),
+			NameServers: db.NewJSON(cloudflareNS), DNSRecords: db.NewJSON(records("lakeshoreinsurance.com",
+				domains.Record{Type: "CNAME", Name: "portal.lakeshoreinsurance.com", Content: "agency.ezlynx.test", TTL: 1})),
+		},
+		{
+			Name: "lakeshore.insure", ClientID: &agency.ID, Registrar: domains.Cloudflare, Status: &active,
+			RegisteredOn: day(-300), ExpiresOn: day(65), AutoRenew: &yes, Locked: &yes, PrivacyMode: &redaction,
+			ZoneID: text("023e105f4ecef8ad9ca31a8372d0c353"), ZoneStatus: &active, Plan: &plan, SSLMode: &full, DNSSEC: text("disabled"),
+			PortalVisible: true, PortalFields: db.NewJSON([]string{domains.ShowRegistration, domains.ShowNameservers}),
+			NameServers: db.NewJSON(cloudflareNS), DNSRecords: db.NewJSON(records("lakeshore.insure")),
+		},
+		{
+			Name: "mainstreetbakery.com", ClientID: &bakery.ID, Registrar: domains.Cloudflare, Status: &active,
+			RegisteredOn: day(-2100), ExpiresOn: day(9), AutoRenew: &yes, Locked: &yes, PrivacyMode: &redaction,
+			ZoneID: text("023e105f4ecef8ad9ca31a8372d0c353"), ZoneStatus: &active, Plan: &plan, SSLMode: &strict, DNSSEC: &on,
+			PortalVisible: true, PortalFields: db.NewJSON([]string{domains.ShowRegistration, domains.ShowNameservers}),
+			NameServers: db.NewJSON(cloudflareNS), DNSRecords: db.NewJSON(records("mainstreetbakery.com")),
+		},
+		{
+			Name: "riverbendcpa.com", ClientID: &cpa.ID, Registrar: domains.Elsewhere, ExpiresOn: day(140),
+			OriginalRegistrar: text("GoDaddy.com, LLC"), ZoneID: text("9a7806061c88ada191ed06f989cc3dac"), ZoneStatus: &active, Plan: &plan, SSLMode: &full, DNSSEC: text("disabled"),
+			Notes:         text("Registered at GoDaddy under the partners' account. Transfer to Cloudflare at renewal."),
+			PortalVisible: true, PortalFields: db.NewJSON([]string{domains.ShowRegistration, domains.ShowNameservers}),
+			NameServers: db.NewJSON(cloudflareNS), DNSRecords: db.NewJSON(records("riverbendcpa.com")),
+		},
+		{
+			Name: "tradehall-demo.dev", Registrar: domains.Cloudflare, Status: &active,
+			RegisteredOn: day(-40), ExpiresOn: day(325), AutoRenew: &yes, Locked: &yes, PrivacyMode: &redaction,
+			PortalFields: db.NewJSON([]string{domains.ShowRegistration, domains.ShowNameservers}),
+			NameServers:  db.NewJSON([]string{}), DNSRecords: db.NewJSON([]domains.Record{}),
+		},
+	}
+	for _, domain := range all {
+		domain.AccountName = &account
+		domain.SyncedAt = &now
+		if err := model.Create(ctx, &domain); err != nil {
+			return err
+		}
+	}
+
+	err := domains.SaveOptions(ctx, domains.Options{
+		ReminderDays: []int{60, 30, 14, 7, 1}, PortalFields: []string{domains.ShowRegistration, domains.ShowNameservers},
+		BillRenewals: true, RenewalPrice: numeric.FromInt(25), RenewalMarkup: numeric.FromInt(50),
+	})
+	if err != nil {
+		return err
+	}
+	// lakeshore.insure renewed last month, which billed the agency.
+	renewed, err := model.Query[domains.Domain]().WhereEq("name", "lakeshore.insure").First(ctx)
+	if err != nil {
+		return err
+	}
+	cost := numeric.MustParse("70.00")
+	if err := model.Update(ctx, &renewed, db.Values{"renewal_cost": cost}); err != nil {
+		return err
+	}
+	_, err = domains.Renewed(ctx, renewed, day(-300))
+
+	return err
+}
+
+// seedLeads adds two referral partners and leads at each open stage, one due a follow-up today.
+func seedLeads(ctx context.Context, today date.Date, owner *models.User) error {
+	insurance, err := leads.AddPartner(ctx, leads.PartnerForm{Name: "Pat Kowalski", Company: text("Kowalski Insurance"), Kind: "insurance", Email: text("pat@kowalski.test")})
+	if err != nil {
+		return err
+	}
+	accountant, err := leads.AddPartner(ctx, leads.PartnerForm{Name: "Sam Ortiz", Company: text("Ortiz CPA"), Kind: "accounting"})
+	if err != nil {
+		return err
+	}
+
+	due := today
+	later := today.AddDays(5)
+	prospects := []struct {
+		details leads.Details
+		stage   leads.Stage
+		note    string
+	}{
+		{leads.Details{Company: "Harbor Dental", ContactName: text("Dr. Maya Chen"), PartnerID: &insurance.ID, FollowUpOn: &due,
+			Notes: text("Cyber insurance renewal asks for MFA and tested backups. Front desk shares one login.")}, leads.NewLead, ""},
+		{leads.Details{Company: "Grand River Title", ContactName: text("Owen Brooks"), PartnerID: &accountant.ID, FollowUpOn: &later,
+			Notes: text("Wi-Fi drops in the back office; wants someone local.")}, leads.CheckupBooked, "Booked a Tech Checkup for Friday morning."},
+		{leads.Details{Company: "Sunset Physical Therapy", ContactName: text("Lena Park"), Source: leads.Website},
+			leads.ProposalSent, "Sent the findings and a managed plan proposal."},
+	}
+	for _, prospect := range prospects {
+		lead, err := leads.Create(ctx, prospect.details, owner)
+		if err != nil {
+			return err
+		}
+		if prospect.stage == leads.ProposalSent {
+			if err := leads.Move(ctx, &lead, leads.CheckupDone, "", owner); err != nil {
+				return err
+			}
+		}
+		if prospect.stage != leads.NewLead {
+			if err := leads.Move(ctx, &lead, prospect.stage, prospect.note, owner); err != nil {
+				return err
+			}
+		}
+	}
+
+	return nil
+}
+
+func (s *seeding) contact(contact models.ClientContact) {
+	if s.err == nil {
+		s.err = model.Create(s.ctx, &contact)
+	}
+}
+
+// contacts adds the client contact each portal account would get from Settings > Users.
+func (s *seeding) contacts(accounts ...*models.User) {
+	for _, account := range accounts {
+		if s.err == nil {
+			s.err = actions.SyncContact(s.ctx, account)
+		}
+	}
 }

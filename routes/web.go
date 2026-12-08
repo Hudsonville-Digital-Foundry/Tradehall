@@ -17,6 +17,8 @@ import (
 	"tradehall/handlers/brandingfavicons"
 	"tradehall/handlers/brandinglogos"
 	"tradehall/handlers/brandingthemes"
+	"tradehall/handlers/clientcontactinvitations"
+	"tradehall/handlers/clientcontacts"
 	"tradehall/handlers/clientexports"
 	"tradehall/handlers/clients"
 	"tradehall/handlers/customfieldorders"
@@ -24,6 +26,7 @@ import (
 	"tradehall/handlers/customfieldvalues"
 	"tradehall/handlers/dashboard"
 	"tradehall/handlers/email"
+	"tradehall/handlers/emailevents"
 	"tradehall/handlers/emailtests"
 	"tradehall/handlers/forgotpasswords"
 	"tradehall/handlers/invitations"
@@ -36,15 +39,21 @@ import (
 	"tradehall/handlers/roles"
 	"tradehall/handlers/roletwofactors"
 	"tradehall/handlers/search"
+	"tradehall/handlers/sentemails"
 	"tradehall/handlers/sessions"
 	"tradehall/handlers/settings"
 	"tradehall/handlers/setup"
+	"tradehall/handlers/shortcuts"
 	"tradehall/handlers/storage"
 	"tradehall/handlers/storagecopies"
 	"tradehall/handlers/storagetests"
+	"tradehall/handlers/themeimports"
+	"tradehall/handlers/tour"
 	"tradehall/handlers/twofactor"
 	"tradehall/handlers/twofactorchallenges"
+	"tradehall/handlers/twofactorcodes"
 	"tradehall/handlers/twofactorconfirmations"
+	"tradehall/handlers/twofactortexts"
 	"tradehall/handlers/updatechecks"
 	"tradehall/handlers/updateprogress"
 	"tradehall/handlers/updateruns"
@@ -67,6 +76,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/reset-password", resetpasswords.Store)
 		route.Get("/two-factor-challenge", twofactorchallenges.Create)
 		route.Post("/two-factor-challenge", twofactorchallenges.Store)
+		route.Post("/two-factor-challenge/code", twofactorcodes.Store)
 	})
 
 	route.Get("/invitations/{token}", invitations.Show)
@@ -81,12 +91,20 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/search", search.Index)
 		route.Post("/pins", pins.Store)
 		route.Delete("/pins/{pin}", pins.Destroy)
+		route.Get("/tour", tour.Show)
+		route.Put("/tour", tour.Update)
 
 		route.Get("/clients", clients.Index)
 		route.Get("/clients/create", clients.Create)
 		route.Get("/clients/export", clientexports.Show)
 		route.Post("/clients", clients.Store)
 		route.Get("/clients/{client}", clients.Show).Name("clients.show")
+		route.Get("/clients/{client}/edit", clients.Edit)
+		route.Put("/clients/{client}", clients.Update)
+		route.Post("/clients/{client}/contacts", clientcontacts.Store)
+		route.Put("/clients/{client}/contacts/{contact}", clientcontacts.Update)
+		route.Delete("/clients/{client}/contacts/{contact}", clientcontacts.Destroy)
+		route.Post("/clients/{client}/contacts/{contact}/invitation", clientcontactinvitations.Store)
 
 		route.Put("/custom-fields/{entity}/{record}", customfieldvalues.Update)
 
@@ -99,7 +117,12 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/settings/two-factor", twofactor.Store)
 		route.Delete("/settings/two-factor", twofactor.Destroy)
 		route.Post("/settings/two-factor/confirmation", twofactorconfirmations.Store)
+		route.Post("/settings/two-factor/text", twofactortexts.Store)
 		route.Post("/settings/two-factor/recovery-codes", recoverycodes.Store)
+
+		route.Get("/settings/shortcuts", shortcuts.Edit)
+		route.Put("/settings/shortcuts", shortcuts.Update)
+		route.Delete("/settings/shortcuts", shortcuts.Destroy)
 
 		route.Get("/settings/users", users.Index)
 		route.Get("/settings/users/create", users.Create)
@@ -128,6 +151,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/settings/branding/theme", brandingthemes.Edit)
 		route.Put("/settings/branding/theme", brandingthemes.Update)
 		route.Delete("/settings/branding/theme", brandingthemes.Destroy)
+		route.Post("/settings/branding/theme/import", themeimports.Store)
 		route.Get("/settings/branding/code", brandingcode.Edit)
 		route.Put("/settings/branding/code", brandingcode.Update)
 
@@ -140,6 +164,10 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/settings/email", email.Edit)
 		route.Put("/settings/email", email.Update)
 		route.Post("/settings/email/test", emailtests.Store)
+		route.Put("/settings/email/events", emailevents.Update)
+		route.Get("/settings/sent-email", sentemails.Index)
+		route.Get("/settings/sent-email/{email}", sentemails.Show)
+		route.Get("/settings/sent-email/{email}/html", sentemails.Body)
 
 		route.Get("/settings/storage", storage.Edit)
 		route.Put("/settings/storage", storage.Update)

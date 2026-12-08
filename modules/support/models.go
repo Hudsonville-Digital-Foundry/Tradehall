@@ -1,8 +1,10 @@
 package support
 
 import (
+	"html/template"
 	"time"
 
+	"tradehall/core/markdown"
 	"tradehall/core/models"
 )
 
@@ -60,16 +62,30 @@ type Ticket struct {
 }
 
 type TicketReply struct {
-	ID        int64     `json:"id"`
-	TicketID  int64     `json:"ticket_id"`
-	UserID    int64     `json:"user_id"`
-	Body      string    `json:"body"`
-	Internal  bool      `json:"internal" db:",default"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	ID       int64  `json:"id"`
+	TicketID int64  `json:"ticket_id"`
+	UserID   int64  `json:"user_id"`
+	Body     string `json:"body"`
+	// BodyHTML is a staff member's or agent's Body rendered from Markdown. Clients write plain
+	// text, often by email or text message, so theirs stays as written. It isn't stored.
+	BodyHTML  template.HTML `json:"body_html,omitzero" db:"-"`
+	Internal  bool          `json:"internal" db:",default"`
+	CreatedAt time.Time     `json:"created_at"`
+	UpdatedAt time.Time     `json:"updated_at"`
 
 	User        *models.User       `json:"user,omitzero" model:"belongs_to"`
 	Attachments []TicketAttachment `json:"attachments,omitzero" model:"has_many"`
+}
+
+// rendered fills in BodyHTML for the replies staff wrote. Their users must be loaded.
+func rendered(replies []TicketReply) []TicketReply {
+	for i, reply := range replies {
+		if reply.User != nil && reply.User.IsStaff() {
+			replies[i].BodyHTML = markdown.Note(reply.Body)
+		}
+	}
+
+	return replies
 }
 
 // TicketOpened is dispatched when anyone opens a ticket. Other modules may listen for it.

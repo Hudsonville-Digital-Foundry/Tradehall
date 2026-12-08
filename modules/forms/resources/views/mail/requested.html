@@ -1,0 +1,11 @@
+{{template "mail::layout" .}}
+
+{{define "content"}}
+<h1>{{.Title}}</h1>
+<p>{{.Business}} asked you to fill in a form{{if .DueOn}} by {{.DueOn}}{{end}}. You can save your answers and finish later.</p>
+{{if .Message}}{{template "mail::panel" (render "message" .)}}{{end}}
+
+{{template "mail::button" (dict "Label" "Fill in the form" "URL" .URL)}}
+{{end}}
+
+{{define "message"}}{{.MessageHTML}}{{end}}

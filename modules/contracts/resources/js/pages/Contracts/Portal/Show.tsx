@@ -47,7 +47,7 @@ export default function PortalContract({ custom_fields, contract, body_html, sig
                 }
             />
             <PortalCustomFields panel={custom_fields} className="mb-6" />
-            <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_22rem]">
                 <Panel>
                     <Markdown html={body_html} />
                 </Panel>

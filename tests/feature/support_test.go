@@ -7,9 +7,11 @@ import (
 	"testing"
 
 	"go.laravel.com/db"
+	"go.laravel.com/eventtest"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 
+	"tradehall/core/catalog"
 	"tradehall/core/models"
 	"tradehall/modules/support"
 	"tradehall/tests"
@@ -132,4 +134,61 @@ func TestTicketsCanOnlyBeAssignedToStaff(t *testing.T) {
 	if updated.Status != support.StatusClosed || updated.AssigneeID == nil || *updated.AssigneeID != staff.ID {
 		t.Errorf("ticket is %q assigned to %v, want closed and assigned to %d", updated.Status, updated.AssigneeID, staff.ID)
 	}
+}
+
+func TestStaffOpenTicketsForAClient(t *testing.T) {
+	c := tests.New(t)
+	client := tests.Client(c)
+	staff := tests.StaffWith(c, "support.tickets.view", "support.tickets.manage")
+
+	tests.Page(c.ActingAs(staff).Get(fmt.Sprintf("/tickets/create?client=%d", client.ID)).AssertOK(), "Support/Create")
+	c.ActingAs(staff).Post("/tickets", url.Values{
+		"client_id": {strconv.FormatInt(client.ID, 10)},
+		"subject":   {"Printer offline"},
+		"body":      {"Called in: the front desk printer is offline."},
+		"priority":  {"high"},
+	}).AssertRedirectContains("/tickets/")
+
+	ticket, err := model.Query[support.Ticket]().WhereEq("client_id", client.ID).First(c.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ticket.Priority != support.High {
+		t.Errorf("priority is %q, want high", ticket.Priority)
+	}
+	c.AssertDatabaseHas("ticket_replies", db.Values{"ticket_id": ticket.ID, "user_id": staff.ID})
+}
+
+func TestOpeningATicketNeedsTheManagePermission(t *testing.T) {
+	c := tests.New(t)
+	client := tests.Client(c)
+	viewer := tests.StaffWith(c, "support.tickets.view")
+
+	c.ActingAs(viewer).Get("/tickets/create").AssertForbidden()
+	c.ActingAs(viewer).Post("/tickets", url.Values{
+		"client_id": {strconv.FormatInt(client.ID, 10)},
+		"subject":   {"Printer offline"},
+		"body":      {"It is offline."},
+		"priority":  {"normal"},
+	}).AssertForbidden()
+	c.AssertDatabaseMissing("tickets", db.Values{"client_id": client.ID})
+}
+
+func TestChangingATicketPublishesWhatChanged(t *testing.T) {
+	c := tests.New(t)
+	staff := tests.Owner(c)
+	_, _, ticket := openTicket(t, c)
+	events := eventtest.New(c, eventtest.Only(catalog.Event{}))
+	path := fmt.Sprintf("/tickets/%d", ticket.ID)
+
+	c.ActingAs(staff).Patch(path, url.Values{"status": {"open"}, "priority": {"normal"}}).AssertRedirectContains("/")
+	events.AssertNotDispatched(func(e catalog.Event) bool { return e.Key == "support.ticket_updated" })
+
+	c.ActingAs(staff).Patch(path, url.Values{"status": {"closed"}, "priority": {"normal"}}).AssertRedirectContains("/")
+	events.AssertDispatched(func(e catalog.Event) bool {
+		changes, _ := e.Data["changes"].(map[string]any)
+		_, status := changes["status"]
+		_, priority := changes["priority"]
+		return e.Key == "support.ticket_updated" && status && !priority
+	})
 }

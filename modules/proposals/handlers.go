@@ -339,3 +339,30 @@ func attachedContract(r *web.Request, proposal Proposal) (*contracts.Contract, e
 func conflict(message string) *web.Response {
 	return web.Fail(&web.Error{Status: http.StatusConflict, Message: message})
 }
+
+func clientIndex(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+	if err := access.Authorize(r, user, viewProposals); err != nil {
+		return web.Fail(err)
+	}
+
+	client, err := model.FromRoute[models.Client](r, "client")
+	if err != nil {
+		return web.Fail(err)
+	}
+	list, err := model.Query[Proposal]().WhereEq("client_id", client.ID).OrderByDesc("id").Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	canManage, err := user.Can(r, manageProposals)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("Proposals/ClientTab", inertia.Props{
+		"client":     client,
+		"proposals":  list,
+		"can_manage": canManage,
+		"today":      date.Today(r),
+	})
+}

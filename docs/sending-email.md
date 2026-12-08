@@ -33,6 +33,7 @@ Set `MAIL_MAILER` to choose a mailer in the environment. The environment then wi
 | `MAIL_SMTP_ENCRYPTION` | `starttls` | `tls` (TLS from the start, port 465), `starttls` (required upgrade, port 587), or `none`. Empty uses TLS on 465, and STARTTLS elsewhere when the server offers it |
 | `SENDGRID_API_KEY` | `SG.…` | Required for `sendgrid`. The key needs the Mail Send permission |
 | `RESEND_API_KEY` | `re_…` | Required for `resend` |
+| `SENDGRID_WEBHOOK_PUBLIC_KEY` | `MFkw…` | The verification key of SendGrid's signed event webhook. See [Delivery events](#delivery-events) |
 
 Tradehall never sends a password over a connection that isn't encrypted, except to a server on the same machine. With `none`, leave the username empty, or use `localhost`.
 
@@ -64,6 +65,28 @@ If your host blocks port 587, try port `2525`. If it blocks that too, use the AP
 | Google Workspace | `smtp.gmail.com` | 587 | The mailbox address | An app password |
 | Your own relay | Its address | 25 | Empty | Empty, with encryption `none` |
 
+## Delivery events
+
+SendGrid can tell Tradehall what became of each email, and each contact card on a client's page then shows it: a bounced address or an unsubscribe as a red badge, a delayed or blocked email as a yellow one, and the last delivery date otherwise. Texts work the same way through Twilio (see [Text messages](text-messages.md)).
+
+1. In SendGrid, open Settings, Mail Settings, Event Webhook, and add a webhook that posts to `https://your-tradehall/email/sendgrid/events`. Settings > Email shows the exact address.
+2. Tick Delivered, Deferred, Bounced, Dropped, Spam Reports, Unsubscribes, and Group Unsubscribes and Resubscribes.
+3. Turn on Signed Event Webhook and save. Paste its verification key under Settings > Email, Delivery events, or set `SENDGRID_WEBHOOK_PUBLIC_KEY`.
+
+Tradehall answers the webhook only once a key is set, and refuses any post the key doesn't verify. A hard bounce, a spam report, or an unsubscribe marks the address as not taking email; a group resubscribe turns it back on. SendGrid itself stops sending to those addresses, so the badge explains why a client didn't get an invoice. Events arriving out of order don't replace a newer one.
+
+## Sent email
+
+**Settings > Sent email** lists every email Tradehall sent, logged, or couldn't send in the last 30 days, newest first, with a search by subject or recipient and a filter by status. Open one to see who it went to, when, through which mailer, its attachments by name, and the error if it failed, with a preview of the email as the client saw it and its plain-text version.
+
+- **Sent** means the mail server or SendGrid accepted it. Whether it then reached the inbox is up to them.
+- **Logged** means the log mailer wrote it down and nothing was sent.
+- **Failed** shows the server's answer. A queued email that's retried and then goes through changes to Sent.
+
+Emails that hold a sign-in link (password resets, email checks, and invitations) keep their subject and recipients but not what they said, so nobody who can read the list can use the link. The preview runs the email's HTML in a sandbox with scripts turned off. Attachments themselves aren't kept.
+
+It shows email sent through Settings > Email, `smtp`, `sendgrid`, and the log. Email sent through `resend`, `ses`, or `failover` in the environment isn't listed. The page needs the same permission as Settings > Email, since emails can hold anything Tradehall sends a client. Emails older than 30 days are deleted every night at 04:30 UTC by `mail:prune-sent`.
+
 ## When email doesn't arrive
 
-Queued email is sent by the queue worker, so check that it's running. The **Monitoring** page lists jobs that failed. A server that refuses an email with a 5xx code, such as a wrong password or an unverified sender, fails the job straight away, because retrying won't help. Anything else, such as a dropped connection, is retried.
+Start with **Settings > Sent email**: a failed email shows why. Queued email is sent by the queue worker, so check that it's running. The **Monitoring** page lists jobs that failed. A server that refuses an email with a 5xx code, such as a wrong password or an unverified sender, fails the job straight away, because retrying won't help. Anything else, such as a dropped connection, is retried.

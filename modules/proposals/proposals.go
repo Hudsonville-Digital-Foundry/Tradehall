@@ -61,6 +61,7 @@ func (*Proposals) Register(app *laravel.Registrar) error {
 	app.Web(func(route *routing.Router, _ *config.Config) {
 		route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
 			route.Get("/proposals", index)
+			route.Get("/clients/{client}/proposals", clientIndex)
 			route.Get("/proposals/create", create)
 			route.Post("/proposals", store)
 			route.Get("/proposals/{proposal}", show)
@@ -94,6 +95,14 @@ func (*Proposals) Permissions() []core.Permission {
 		{Key: viewProposals, Label: "View proposals"},
 		{Key: manageProposals, Label: "Write and send proposals"},
 	}
+}
+
+func (*Proposals) QuickActions() []core.QuickAction {
+	return []core.QuickAction{{Key: "proposals.create", Label: "New proposal", Href: "/proposals/create", Icon: "presentation", Permission: manageProposals}}
+}
+
+func (*Proposals) ClientTabs() []core.ClientTab {
+	return []core.ClientTab{{Label: "Proposals", Path: "/clients/{client}/proposals", Order: 30, Permission: viewProposals}}
 }
 
 func (*Proposals) Navigation() []core.NavItem {

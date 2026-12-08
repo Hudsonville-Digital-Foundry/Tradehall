@@ -1,0 +1,601 @@
+package forms
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"html/template"
+	"strconv"
+	"strings"
+
+	"go.laravel.com/date"
+	"go.laravel.com/db"
+	"go.laravel.com/inertia"
+	"go.laravel.com/model"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
+	"go.laravel.com/web"
+
+	"tradehall/core/access"
+	"tradehall/core/fields"
+	"tradehall/core/files"
+	"tradehall/core/markdown"
+	"tradehall/core/models"
+)
+
+type FormInput struct {
+	Name            string          `json:"name"`
+	Description     *string         `json:"description"`
+	Questions       []QuestionInput `json:"questions"`
+	ClientsCanStart bool            `json:"clients_can_start"`
+	Creates         *string         `json:"creates"`
+}
+
+// QuestionInput is a question as the editor sends it. Blank text arrives as null, so every text
+// is a pointer.
+type QuestionInput struct {
+	Key      *string     `json:"key"`
+	Label    *string     `json:"label"`
+	Type     *Type       `json:"type"`
+	Options  []*string   `json:"options"`
+	Rows     [][]*string `json:"rows"`
+	Help     *string     `json:"help"`
+	Required bool        `json:"required"`
+	MapsTo   *string     `json:"maps_to"`
+}
+
+func (q QuestionInput) question() Question {
+	question := Question{
+		Key: text(q.Key), Label: text(q.Label), Type: Type(text((*string)(q.Type))),
+		Help: text(q.Help), Required: q.Required, MapsTo: text(q.MapsTo),
+	}
+	for _, option := range q.Options {
+		question.Options = append(question.Options, text(option))
+	}
+	for _, row := range q.Rows {
+		cells := make([]string, 0, len(row))
+		for _, cell := range row {
+			cells = append(cells, text(cell))
+		}
+		question.Rows = append(question.Rows, cells)
+	}
+
+	return question
+}
+
+func text(value *string) string {
+	if value == nil {
+		return ""
+	}
+
+	return *value
+}
+
+func (f *FormInput) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Name, rule.Required, rule.Max(255)),
+		rule.Field(&f.Description, rule.Max(5000)),
+	)
+}
+
+type RequestInput struct {
+	FormID   int64      `json:"form_id"`
+	ClientID int64      `json:"client_id"`
+	Record   string     `json:"record"`
+	DueOn    *date.Date `json:"due_on"`
+	Message  string     `json:"message"`
+}
+
+func (f *RequestInput) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.FormID, rule.Required, model.Exists[Form]()),
+		rule.Field(&f.ClientID, rule.Required, model.Exists[models.Client]()),
+		rule.Field(&f.Message, rule.Max(5000)),
+	)
+}
+
+type CreateQuery struct {
+	Template string `json:"template"`
+}
+
+type IndexQuery struct {
+	Status string `json:"status"`
+}
+
+func index(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+	if err := access.Authorize(r, user, viewRequests); err != nil {
+		return web.Fail(err)
+	}
+
+	query, err := r.Query[IndexQuery]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	forms, err := model.Query[Form]().WhereNull("archived_at").OrderBy("name").Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	requests := model.Query[Request]().With("client").OrderByDesc("id").Limit(100)
+	if query.Status == string(Open) || query.Status == string(Submitted) {
+		requests = requests.WhereEq("status", query.Status)
+	}
+	found, err := requests.Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	canManage, err := user.Can(r, manageForms)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("Forms/Index", inertia.Props{
+		"forms":      forms,
+		"requests":   found,
+		"status":     query.Status,
+		"can_manage": canManage,
+	})
+}
+
+func create(r *web.Request) *web.Response {
+	if err := access.Authorize(r, models.CurrentUser(r), manageForms); err != nil {
+		return web.Fail(err)
+	}
+
+	query, err := r.Query[CreateQuery]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	if template, ok := templateNamed(query.Template); ok {
+		return renderEditor(r, &template)
+	}
+
+	return renderEditor(r, nil)
+}
+
+func store(r *web.Request) *web.Response {
+	if err := access.Authorize(r, models.CurrentUser(r), manageForms); err != nil {
+		return web.Fail(err)
+	}
+
+	form := Form{}
+	if failed := fillForm(r, &form); failed != nil {
+		return failed
+	}
+	if err := model.Create(r, &form); err != nil {
+		return web.Fail(err)
+	}
+
+	inertia.Flash(r, "toast", "Form saved.")
+
+	return web.Redirect("/forms")
+}
+
+func edit(r *web.Request) *web.Response {
+	if err := access.Authorize(r, models.CurrentUser(r), manageForms); err != nil {
+		return web.Fail(err)
+	}
+
+	form, err := model.FromRoute[Form](r, "form")
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return renderEditor(r, &form)
+}
+
+func update(r *web.Request) *web.Response {
+	if err := access.Authorize(r, models.CurrentUser(r), manageForms); err != nil {
+		return web.Fail(err)
+	}
+
+	form, err := model.FromRoute[Form](r, "form")
+	if err != nil {
+		return web.Fail(err)
+	}
+	changed := Form{}
+	if failed := fillForm(r, &changed); failed != nil {
+		return failed
+	}
+	err = model.Update(r, &form, db.Values{
+		"name":              changed.Name,
+		"description":       changed.Description,
+		"questions":         changed.Questions,
+		"clients_can_start": changed.ClientsCanStart,
+		"creates":           changed.Creates,
+	})
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	inertia.Flash(r, "toast", "Form saved. Forms already sent keep the questions they had.")
+
+	return web.Redirect("/forms")
+}
+
+// destroy archives a form, so it can't be sent again. Requests already sent stay.
+func destroy(r *web.Request) *web.Response {
+	if err := access.Authorize(r, models.CurrentUser(r), manageForms); err != nil {
+		return web.Fail(err)
+	}
+
+	form, err := model.FromRoute[Form](r, "form")
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := model.Update(r, &form, db.Values{"archived_at": date.Now(r)}); err != nil {
+		return web.Fail(err)
+	}
+
+	inertia.Flash(r, "toast", "Form archived.")
+
+	return web.Redirect("/forms")
+}
+
+// fillForm validates the editor's input into form, or returns the response showing the problems.
+func fillForm(r *web.Request, form *Form) *web.Response {
+	input, err := r.Validate[FormInput]()
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	given := make([]Question, 0, len(input.Questions))
+	for _, question := range input.Questions {
+		given = append(given, question.question())
+	}
+	questions, problems := cleanQuestions(given)
+	creates := text(input.Creates)
+	if creates != "" {
+		if target, ok := targetOf(r, creates); !ok || target.Create == nil {
+			problems["creates"] = "Choose what a submission creates."
+		}
+	}
+	if len(problems) > 0 {
+		var invalid validation.Errors
+		for key, problem := range problems {
+			invalid.Add(key, problem)
+		}
+		return web.Fail(&web.InputError{Fields: invalid})
+	}
+
+	form.Name = strings.TrimSpace(input.Name)
+	form.Description = input.Description
+	form.Questions = db.JSON[[]Question]{V: questions}
+	form.ClientsCanStart = input.ClientsCanStart
+	form.Creates = creates
+
+	return nil
+}
+
+// Mapping is a field an answer can fill, offered in the form editor.
+type Mapping struct {
+	Value string `json:"value"`
+	Label string `json:"label"`
+	Group string `json:"group"`
+	// Types are the question types whose answers fit.
+	Types []Type `json:"types"`
+}
+
+func renderEditor(r *web.Request, form *Form) *web.Response {
+	mappings, err := mappingsFor(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	creatable := []map[string]string{}
+	for _, target := range targets(r) {
+		if target.Create != nil {
+			creatable = append(creatable, map[string]string{"kind": target.Kind, "label": target.Label})
+		}
+	}
+
+	return inertia.Render("Forms/Edit", inertia.Props{
+		"form":      form,
+		"templates": Templates(),
+		"types":     Types,
+		"mappings":  mappings,
+		"creatable": creatable,
+	})
+}
+
+// mappingsFor lists the fields answers can fill: the client's custom fields, and each target's own
+// fields and custom fields.
+func mappingsFor(ctx context.Context) ([]Mapping, error) {
+	mappings := []Mapping{}
+	clientFields, err := fields.Definitions(ctx, "client")
+	if err != nil {
+		return nil, err
+	}
+	for _, field := range clientFields {
+		mappings = append(mappings, Mapping{
+			Value: "client.custom." + field.Key, Label: field.Label, Group: "Client", Types: fitting(field.Type),
+		})
+	}
+
+	for _, target := range targets(ctx) {
+		for _, own := range target.Fields {
+			mappings = append(mappings, Mapping{Value: "record." + own.Key, Label: own.Label, Group: target.Label, Types: own.Types})
+		}
+		if _, ok := fields.From(ctx).Entity(target.Kind); !ok {
+			continue
+		}
+		definitions, err := fields.Definitions(ctx, target.Kind)
+		if err != nil {
+			return nil, err
+		}
+		for _, field := range definitions {
+			mappings = append(mappings, Mapping{
+				Value: "record.custom." + field.Key, Label: field.Label, Group: target.Label, Types: fitting(field.Type),
+			})
+		}
+	}
+
+	return mappings, nil
+}
+
+// fitting are the question types whose answers a custom field of type t can hold.
+func fitting(t fields.Type) []Type {
+	switch t {
+	case fields.Text:
+		return []Type{Text, Email, URL, Select}
+	case fields.LongText:
+		return []Type{LongText, Text, Email, URL, Select}
+	case fields.User:
+		return []Type{}
+	}
+
+	return []Type{Type(t)}
+}
+
+// storeRequest sends a form to a client, optionally attached to one of their records.
+func storeRequest(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+	if err := access.Authorize(r, user, sendRequests); err != nil {
+		return web.Fail(err)
+	}
+
+	input, err := r.Validate[RequestInput]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	form, err := model.Find[Form](r, input.FormID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if form.ArchivedAt != nil {
+		return web.Fail(fieldError("form_id", "That form is archived."))
+	}
+
+	destination, ok := parseDestination(input.Record)
+	if !ok {
+		return web.Fail(fieldError("record", "Choose a record from the list."))
+	}
+	request, err := Send(r, form, NewRequest{ClientID: input.ClientID, Record: destination, DueOn: input.DueOn, Message: input.Message}, *user)
+	if errors.Is(err, ErrNotAttachable) {
+		return web.Fail(fieldError("record", "That record belongs to another client."))
+	}
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	inertia.Flash(r, "toast", "Form sent.")
+
+	return web.Redirect(requestPath(request))
+}
+
+// parseDestination reads "project:12" into a destination; an empty string is none.
+func parseDestination(value string) (*Destination, bool) {
+	if value == "" {
+		return nil, true
+	}
+	kind, id, found := strings.Cut(value, ":")
+	number, err := strconv.ParseInt(id, 10, 64)
+	if !found || err != nil || kind == "" {
+		return nil, false
+	}
+
+	return &Destination{Type: kind, ID: number}, true
+}
+
+func showRequest(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+	if err := access.Authorize(r, user, viewRequests); err != nil {
+		return web.Fail(err)
+	}
+
+	request, err := model.FromRoute[Request](r, "request")
+	if err != nil {
+		return web.Fail(err)
+	}
+	client, err := model.Find[models.Client](r, request.ClientID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	record, err := recordOf(r, request)
+	if err != nil {
+		return web.Fail(err)
+	}
+	people, err := peopleOf(r, request)
+	if err != nil {
+		return web.Fail(err)
+	}
+	canSend, err := user.Can(r, sendRequests)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("Forms/Request", inertia.Props{
+		"request":      request,
+		"message_html": markdown.NoteOf(request.Message),
+		"questions":    rendered(request.Questions.V),
+		"client":       client,
+		"record":       record,
+		"people":       people,
+		"can_send":     canSend,
+	})
+}
+
+// peopleOf names who sent and who submitted a request.
+func peopleOf(ctx context.Context, request Request) (map[string]string, error) {
+	people := map[string]string{}
+	for role, id := range map[string]*int64{"requested_by": request.RequestedBy, "submitted_by": request.SubmittedBy} {
+		if id == nil {
+			continue
+		}
+		user, err := model.Find[models.User](ctx, *id)
+		if db.IsNotFound(err) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		people[role] = user.Name
+	}
+
+	return people, nil
+}
+
+func reopenRequest(r *web.Request) *web.Response {
+	if err := access.Authorize(r, models.CurrentUser(r), sendRequests); err != nil {
+		return web.Fail(err)
+	}
+
+	request, err := model.FromRoute[Request](r, "request")
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := Reopen(r, &request); err != nil {
+		return web.Fail(err)
+	}
+
+	inertia.Flash(r, "toast", "Reopened. The client can change their answers and submit again.")
+
+	return web.Redirect(requestPath(request))
+}
+
+func destroyRequest(r *web.Request) *web.Response {
+	if err := access.Authorize(r, models.CurrentUser(r), sendRequests); err != nil {
+		return web.Fail(err)
+	}
+
+	request, err := model.FromRoute[Request](r, "request")
+	if err != nil {
+		return web.Fail(err)
+	}
+	if err := Delete(r, request); err != nil {
+		return web.Fail(err)
+	}
+
+	inertia.Flash(r, "toast", "Request deleted.")
+
+	return web.Redirect(fmt.Sprintf("/clients/%d/forms", request.ClientID))
+}
+
+func showFile(r *web.Request) *web.Response {
+	if err := access.Authorize(r, models.CurrentUser(r), viewRequests); err != nil {
+		return web.Fail(err)
+	}
+
+	request, err := model.FromRoute[Request](r, "request")
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return download(r, request)
+}
+
+func download(r *web.Request, request Request) *web.Response {
+	upload, err := model.Query[Upload]().WhereEq("request_id", request.ID).WhereEq("id", r.PathValue("file")).First(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	disk, err := files.Uploads(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return disk.Download(r, upload.Path, upload.Name)
+}
+
+// clientIndex is the Forms tab on a client's page, where staff send forms.
+func clientIndex(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+	if err := access.Authorize(r, user, viewRequests); err != nil {
+		return web.Fail(err)
+	}
+
+	client, err := model.FromRoute[models.Client](r, "client")
+	if err != nil {
+		return web.Fail(err)
+	}
+	requests, err := model.Query[Request]().WhereEq("client_id", client.ID).OrderByDesc("id").Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	forms, err := model.Query[Form]().WhereNull("archived_at").OrderBy("name").Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	records, err := recordChoices(r, client.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	canSend, err := user.Can(r, sendRequests)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("Forms/ClientTab", inertia.Props{
+		"client":   client,
+		"requests": requests,
+		"forms":    forms,
+		"records":  records,
+		"can_send": canSend,
+	})
+}
+
+// RecordChoice is a record a request can be attached to, as the send form lists it.
+type RecordChoice struct {
+	Value string `json:"value"`
+	Label string `json:"label"`
+	Group string `json:"group"`
+}
+
+func recordChoices(ctx context.Context, clientID int64) ([]RecordChoice, error) {
+	choices := []RecordChoice{}
+	for _, target := range targets(ctx) {
+		if target.Choices == nil {
+			continue
+		}
+		found, err := target.Choices(ctx, clientID)
+		if err != nil {
+			return nil, err
+		}
+		for _, choice := range found {
+			choices = append(choices, RecordChoice{Value: fmt.Sprintf("%s:%d", target.Kind, choice.ID), Label: choice.Label, Group: target.Label})
+		}
+	}
+
+	return choices, nil
+}
+
+func requestPath(request Request) string {
+	return fmt.Sprintf("/form-requests/%d", request.ID)
+}
+
+func fieldError(key, message string) error {
+	var invalid validation.Errors
+	invalid.Add(key, message)
+
+	return &web.InputError{Fields: invalid}
+}
+
+// introOf is the form's description as HTML, shown above its questions.
+func introOf(ctx context.Context, request Request) template.HTML {
+	form, err := model.Find[Form](ctx, request.FormID)
+	if err != nil || form.Description == nil {
+		return ""
+	}
+
+	return markdown.HTML(*form.Description)
+}

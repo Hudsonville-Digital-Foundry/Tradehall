@@ -32,7 +32,8 @@ func allTools() []tools.Tool {
 		},
 		{
 			Name: "invoicing_get_invoice", Module: "invoicing", Title: "Get an invoice",
-			Description: "One invoice with its line items, by ID or by number such as INV-00012.",
+			Description: "One invoice with its line items, the payments recorded against it, and the balance still " +
+				"due, by ID or by number such as INV-00012.",
 			Schema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
@@ -80,12 +81,21 @@ func allTools() []tools.Tool {
 		importToolDefinition(),
 		{
 			Name: "invoicing_record_payment", Module: "invoicing", Title: "Record a payment",
-			Description: "Mark an invoice paid in full, for a payment received outside Tradehall such as a check. " +
-				"Emails the client a receipt.",
+			Description: "Record a payment received outside Tradehall, such as a mailed check, cash, or an ACH or " +
+				"bank transfer. Leave amount out to pay the whole balance. An amount less than the balance " +
+				"leaves the invoice open with the rest still due; the payment that clears the balance marks it " +
+				"paid, which emails the client a receipt and tells Stripe it was paid outside Stripe.",
 			Schema: map[string]any{
-				"type":       "object",
-				"properties": map[string]any{"invoice_id": map[string]any{"type": "integer"}},
-				"required":   []string{"invoice_id"},
+				"type": "object",
+				"properties": map[string]any{
+					"invoice_id": map[string]any{"type": "integer"},
+					"number":     map[string]any{"type": "string", "description": "Instead of invoice_id, such as INV-00012."},
+					"amount":     map[string]any{"type": []string{"number", "string"}, "description": "Defaults to the balance."},
+					"method":     map[string]any{"type": "string", "enum": []string{"check", "cash", "bank_transfer", "other"}, "description": "Defaults to check."},
+					"reference":  map[string]any{"type": "string", "description": "Check number or transfer reference."},
+					"paid_on":    map[string]any{"type": "string", "description": "YYYY-MM-DD the payment was received. Defaults to today."},
+					"memo":       map[string]any{"type": "string", "description": "Staff-only note. The client never sees it."},
+				},
 			},
 			Permission: manageInvoices, Effect: tools.Write, Run: recordPaymentTool,
 		},
@@ -234,7 +244,12 @@ func getTool(ctx context.Context, call tools.Invocation) (any, error) {
 		return nil, err
 	}
 
-	return map[string]any{"invoice": invoice, "client": client, "lines": lines}, nil
+	payments, err := PaymentsOf(ctx, invoice)
+	if err != nil {
+		return nil, err
+	}
+
+	return map[string]any{"invoice": invoice, "client": client, "lines": lines, "payments": payments, "balance": invoice.Balance().Round(2)}, nil
 }
 
 func summaryTool(ctx context.Context, _ tools.Invocation) (any, error) {
@@ -251,9 +266,9 @@ func summaryTool(ctx context.Context, _ tools.Invocation) (any, error) {
 	outstanding, overdue := numeric.FromInt(0), numeric.FromInt(0)
 	overdueCount := 0
 	for _, invoice := range open {
-		outstanding = outstanding.Add(invoice.Total)
+		outstanding = outstanding.Add(invoice.Balance())
 		if invoice.DueOn.Before(today) {
-			overdue = overdue.Add(invoice.Total)
+			overdue = overdue.Add(invoice.Balance())
 			overdueCount++
 		}
 	}
@@ -315,12 +330,21 @@ func createTool(ctx context.Context, call tools.Invocation) (any, error) {
 	return map[string]any{"invoice": invoice}, nil
 }
 
+type toolPayment struct {
+	lookup
+	Amount    *numeric.Decimal `json:"amount"`
+	Method    *Method          `json:"method"`
+	Reference *string          `json:"reference"`
+	PaidOn    *date.Date       `json:"paid_on"`
+	Memo      *string          `json:"memo"`
+}
+
 func recordPaymentTool(ctx context.Context, call tools.Invocation) (any, error) {
-	input, err := tools.Input[lookup](call)
+	input, err := tools.Input[toolPayment](call)
 	if err != nil {
 		return nil, err
 	}
-	invoice, err := find(ctx, input)
+	invoice, err := find(ctx, input.lookup)
 	if err != nil {
 		return nil, err
 	}
@@ -328,11 +352,33 @@ func recordPaymentTool(ctx context.Context, call tools.Invocation) (any, error) 
 	if !invoice.IsOpen() {
 		return nil, &tools.Error{Kind: tools.KindFailed, Message: invoice.Number + " is already " + string(invoice.Status) + "."}
 	}
-	if err := MarkPaid(ctx, &invoice); err != nil {
+
+	form := NewPayment{Amount: input.Amount, Method: Check, Reference: input.Reference, PaidOn: input.PaidOn, Memo: input.Memo}
+	if input.Method != nil {
+		switch *input.Method {
+		case Check, Cash, BankTransfer, OtherMethod:
+			form.Method = *input.Method
+		default:
+			return nil, tools.InvalidInput("method must be check, cash, bank_transfer, or other.")
+		}
+	}
+	if form.Amount != nil && form.Amount.Sign() <= 0 {
+		return nil, tools.InvalidInput("amount must be more than zero.")
+	}
+	draft, invalid := form.draft(ctx, invoice)
+	if len(invalid) > 0 {
+		return nil, tools.InvalidInput(invalid[0].Messages[0])
+	}
+	if user := call.User; user != nil {
+		draft.RecordedByID = &user.ID
+	}
+
+	payment, err := RecordPayment(ctx, &invoice, draft)
+	if err != nil {
 		return nil, err
 	}
 
-	return map[string]any{"invoice": invoice}, nil
+	return map[string]any{"invoice": invoice, "payment": payment, "balance": invoice.Balance().Round(2)}, nil
 }
 
 type voidRequest struct {

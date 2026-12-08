@@ -1,13 +1,15 @@
 import { router } from '@inertiajs/react';
 
+import Markdown from '@/components/Markdown';
 import { type CustomFieldPanel, PortalCustomFields } from '@/components/CustomFields';
 import { Button, PageHeader, Panel } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDate } from '@/lib/format';
 
 import LinesTable from '../LinesTable';
+import Payments from '../Payments';
 import StatusBadge from '../StatusBadge';
-import { documentLink, type Invoice, type InvoiceLine } from '../types';
+import { documentLink, type Invoice, type InvoiceLine, isPartlyPaid, type Payment } from '../types';
 
 interface Action {
     label: string;
@@ -16,12 +18,18 @@ interface Action {
 
 export default function PortalInvoice({
     invoice,
+    notes_html,
     lines,
+    payments,
+    balance,
     actions,
     custom_fields,
 }: {
     invoice: Invoice;
+    notes_html: string;
     lines: InvoiceLine[];
+    payments: Payment[];
+    balance: string;
     actions: Action[];
     custom_fields?: CustomFieldPanel;
 }) {
@@ -50,10 +58,12 @@ export default function PortalInvoice({
             />
             <PortalCustomFields panel={custom_fields} className="mb-6" />
             <Panel title="Line items" actions={<StatusBadge invoice={invoice} />}>
-                <LinesTable invoice={invoice} lines={lines} />
-                {invoice.notes && (
-                    <p className="mt-4 text-sm whitespace-pre-line text-muted-foreground">{invoice.notes}</p>
-                )}
+                <LinesTable
+                    invoice={invoice}
+                    lines={lines}
+                    paid={isPartlyPaid(invoice) ? { amount: invoice.amount_paid, balance } : undefined}
+                />
+                {notes_html && <Markdown html={notes_html} className="mt-4 text-muted-foreground" />}
                 {invoice.status === 'void' && (
                     <p className="mt-4 text-sm text-muted-foreground">
                         Voided {invoice.voided_at && formatDate(invoice.voided_at)}
@@ -61,6 +71,7 @@ export default function PortalInvoice({
                     </p>
                 )}
             </Panel>
+            <Payments payments={payments} balance={balance} open={invoice.status === 'open'} />
         </AppLayout>
     );
 }

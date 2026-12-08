@@ -33,7 +33,7 @@ func customerFor(ctx context.Context, clientID int64) (Customer, error) {
 
 	// Stripe emails invoices to the customer's address, so use the first address Tradehall would.
 	params := url.Values{"name": {client.Name}, "metadata[tradehall_client_id]": {id(client.ID)}}
-	recipients, err := models.Recipients(ctx, clientID)
+	recipients, err := models.BillingRecipients(ctx, clientID)
 	if err != nil {
 		return customer, err
 	}

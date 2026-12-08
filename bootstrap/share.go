@@ -5,13 +5,17 @@ import (
 	"strconv"
 	"strings"
 
+	"go.laravel.com/date"
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
 	"tradehall/core"
 	"tradehall/core/branding"
 	"tradehall/core/models"
+	"tradehall/demo"
 	"tradehall/handlers/pins"
+	"tradehall/handlers/shortcuts"
+	"tradehall/handlers/tour"
 )
 
 type sharedUser struct {
@@ -33,9 +37,13 @@ func share(r *web.Request) (inertia.Props, error) {
 		"auth.user":         nil,
 		"navigation":        []core.NavItem{},
 		"pins":              []models.Pin{},
+		"quick_actions":     []core.QuickAction{},
+		"shortcuts":         nil,
+		"tour":              nil,
 		"client_tabs":       []core.Link{},
 		"settings_sections": []core.SettingsSection{},
 		"status":            r.Session().Get("status"),
+		"demo":              demo.Share(r, date.Now(r)),
 	}
 
 	if props["custom_html"], err = customHTML(r); err != nil {
@@ -55,6 +63,15 @@ func share(r *web.Request) (inertia.Props, error) {
 		return registry.NavigationFor(ctx, user)
 	})
 	if props["pins"], err = pins.For(r, user); err != nil {
+		return nil, err
+	}
+	if props["quick_actions"], err = registry.QuickActionsFor(r, user); err != nil {
+		return nil, err
+	}
+	if props["shortcuts"], err = shortcuts.For(r, user); err != nil {
+		return nil, err
+	}
+	if props["tour"], err = tour.For(r, user); err != nil {
 		return nil, err
 	}
 

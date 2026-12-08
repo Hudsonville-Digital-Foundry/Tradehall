@@ -1,4 +1,5 @@
 import { Form, Link } from '@inertiajs/react';
+import { statusLabel } from '@/lib/format';
 
 import Markdown from '@/components/Markdown';
 import { Badge, Button, Field, PageHeader, Panel, inputClass } from '@/components/ui';
@@ -19,10 +20,22 @@ interface Props {
         error: string | null;
     } | null;
     summary_html: string | null;
+    /** What was asked and the owner's notes, rendered from Markdown. */
+    prompt_html: string;
+    notes_html: string;
     ai: boolean;
 }
 
-export default function AutomationDraft({ draft, trigger_label, live, agent_run, summary_html, ai }: Props) {
+export default function AutomationDraft({
+    draft,
+    trigger_label,
+    live,
+    agent_run,
+    summary_html,
+    prompt_html,
+    notes_html,
+    ai,
+}: Props) {
     const decision = `/automation-drafts/${draft.id}/decision`;
     const open = draft.status === 'drafting' || draft.status === 'ready';
     const agentDone = agent_run && (agent_run.status === 'completed' || agent_run.status === 'failed');
@@ -43,16 +56,19 @@ export default function AutomationDraft({ draft, trigger_label, live, agent_run,
                         `Asked for by ${draft.requester?.name ?? 'someone'}, works as ${draft.role?.name ?? 'a role'}`
                     )
                 }
-                actions={<Badge tone={draft.status === 'ready' ? 'warn' : 'neutral'}>{draft.status}</Badge>}
+                actions={
+                    <Badge tone={draft.status === 'ready' ? 'warn' : 'neutral'}>{statusLabel(draft.status)}</Badge>
+                }
             />
-            <div className="grid gap-6 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
                 <div className="min-w-0 space-y-6 lg:col-span-2">
                     <Panel title="What was asked">
-                        <p className="text-sm whitespace-pre-wrap text-foreground">{draft.prompt}</p>
-                        {draft.notes && (
-                            <p className="mt-3 text-sm whitespace-pre-wrap text-muted-foreground">
-                                Your notes: {draft.notes}
-                            </p>
+                        <Markdown html={prompt_html} />
+                        {notes_html && (
+                            <div className="mt-3 text-sm text-muted-foreground">
+                                <p className="font-medium">Your notes</p>
+                                <Markdown html={notes_html} className="mt-1 text-muted-foreground" />
+                            </div>
                         )}
                     </Panel>
 

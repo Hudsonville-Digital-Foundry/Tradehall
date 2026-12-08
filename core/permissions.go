@@ -14,7 +14,7 @@ func corePermissions() []Permission {
 		{Key: access.BrandingCode, Label: "Add custom HTML, CSS, and JavaScript to pages (runs in every visitor's browser, so grant only to owners)"},
 		{Key: access.CustomFields, Label: "Add, change, and remove custom fields on clients and other records"},
 		{Key: access.Updates, Label: "See which version is running and install updates"},
-		{Key: access.Email, Label: "Set up how Tradehall sends email (the mail server login can send as your business, so grant only to owners)"},
+		{Key: access.Email, Label: "Set up how Tradehall sends email and read every email it sent (the mail server login can send as your business, so grant only to owners)"},
 		{Key: access.Storage, Label: "Set up file storage and database backups, and download backups (they hold every record, so grant only to owners)"},
 	}
 }
@@ -24,6 +24,7 @@ func coreSettings() []SettingsSection {
 		{Label: "Profile", Href: "/settings/profile", Description: "Your name and email address.", Group: Account},
 		{Label: "Password", Href: "/settings/password", Description: "Change your password and sign out other devices.", Group: Account},
 		{Label: "Two-factor", Href: "/settings/two-factor", Description: "Ask for a code from your phone when you sign in.", Group: Account},
+		{Label: "Keyboard shortcuts", Href: "/settings/shortcuts", Description: "Jump around and start new work without the mouse. Change any key.", Group: Account},
 		{
 			Label: "Users", Href: "/settings/users", Description: "Staff accounts and client portal logins.",
 			Group: Business, Permission: access.Users, StaffOnly: true,
@@ -55,6 +56,11 @@ func coreSettings() []SettingsSection {
 		{
 			Label: "Email", Href: "/settings/email",
 			Description: "How Tradehall sends email: an SMTP server such as SendGrid, or SendGrid's API.",
+			Group:       Business, Permission: access.Email, StaffOnly: true,
+		},
+		{
+			Label: "Sent email", Href: "/settings/sent-email",
+			Description: "Every email Tradehall sent in the last 30 days, and a preview of each.",
 			Group:       Business, Permission: access.Email, StaffOnly: true,
 		},
 		{

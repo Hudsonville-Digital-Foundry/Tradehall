@@ -8,6 +8,8 @@ package core
 
 import (
 	"context"
+	"errors"
+	"fmt"
 
 	laravel "go.laravel.com"
 
@@ -56,6 +58,14 @@ type Module interface {
 	Search() []search.Source
 	// CustomFields are the module's record types the owner can add custom fields to.
 	CustomFields() []fields.Entity
+	// QuickActions are things staff can start from the command palette or a keyboard shortcut,
+	// such as writing a new invoice.
+	QuickActions() []QuickAction
+	// Tour is the module's stops on the welcome tour new staff get on their first sign-in, one for
+	// each of its sidebar pages. A stop shows only to people who have its page in their sidebar.
+	Tour() []TourStep
+	// PortalTour is the module's stops on the client portal's welcome tour.
+	PortalTour() []TourStep
 }
 
 // Defaults gives a module every optional method, returning nothing.
@@ -74,6 +84,9 @@ func (Defaults) Settings() []SettingsSection     { return nil }
 func (Defaults) Runs() []runs.Source             { return nil }
 func (Defaults) Search() []search.Source         { return nil }
 func (Defaults) CustomFields() []fields.Entity   { return nil }
+func (Defaults) QuickActions() []QuickAction     { return nil }
+func (Defaults) Tour() []TourStep                { return nil }
+func (Defaults) PortalTour() []TourStep          { return nil }
 
 type Manifest struct {
 	ID          string `json:"id"`
@@ -90,6 +103,19 @@ type Permission struct {
 type PermissionGroup struct {
 	Name        string       `json:"name"`
 	Permissions []Permission `json:"permissions"`
+}
+
+// QuickAction opens a page that starts something, such as a new invoice, from the command palette
+// or a keyboard shortcut.
+type QuickAction struct {
+	// Key names the action for keyboard shortcuts, such as "invoices.create". Keep it stable, since
+	// users' custom shortcuts are saved against it.
+	Key   string `json:"key"`
+	Label string `json:"label"`
+	Href  string `json:"href"`
+	// Icon names one of the icons in resources/js/lib/icons.ts.
+	Icon       string `json:"icon"`
+	Permission string `json:"-"`
 }
 
 type NavItem struct {
@@ -138,8 +164,10 @@ func (g NavGroup) rank() int {
 }
 
 type ClientTab struct {
-	Label      string `json:"label"`
-	Path       string `json:"path"`
+	Label string `json:"label"`
+	Path  string `json:"path"`
+	// Order sorts the tabs, lower first. Core's modules use the order of their portal entries.
+	Order      int    `json:"-"`
 	Permission string `json:"-"`
 }
 
@@ -173,3 +201,19 @@ type SettingsSection struct {
 	// contacts.
 	StaffOnly bool `json:"-"`
 }
+
+// Texter is a module that can text a phone number, such as support through Twilio. Core texts
+// sign-in codes through it.
+type Texter interface {
+	// CanText says whether texting is set up, so a page can offer it.
+	CanText(ctx context.Context) (bool, error)
+	// TextNow sends one text and returns once the provider took it. It returns an error wrapping
+	// ErrCantText when texting isn't set up or the number replied STOP.
+	TextNow(ctx context.Context, to, body string) error
+}
+
+// ErrCantText is why a Texter didn't send: texting isn't set up, or the number opted out.
+var ErrCantText = errors.New("can't text this number")
+
+// ErrOptedOut is ErrCantText for a number that replied STOP.
+var ErrOptedOut = fmt.Errorf("%w: it replied STOP", ErrCantText)

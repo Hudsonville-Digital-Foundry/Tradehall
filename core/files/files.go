@@ -254,11 +254,17 @@ func cleanPrefix(prefix string) string {
 	return path.Clean(prefix)
 }
 
+// CheckUpload, when set, sees every new upload before it's written and may refuse it. A public
+// demo sets it to cap and moderate what visitors upload.
+var CheckUpload func(ctx context.Context, p string, contents []byte) error
+
 // A Disk is one location, with the bucket's prefix applied to every path.
 type Disk struct {
 	Location Location
 	disk     *storage.Disk
 	prefix   string
+	// uploads is true for the disk Uploads returns, whose writes CheckUpload sees.
+	uploads bool
 	// fallback is true for uploads in the bucket, which look in the storage volume for files
 	// uploaded before the switch.
 	fallback bool
@@ -272,7 +278,13 @@ func Uploads(ctx context.Context) (*Disk, error) {
 		return nil, err
 	}
 
-	return open(ctx, current, current.Uploads, UploadsDisk, "files")
+	disk, err := open(ctx, current, current.Uploads, UploadsDisk, "files")
+	if err != nil {
+		return nil, err
+	}
+	disk.uploads = true
+
+	return disk, nil
 }
 
 // Backups returns where backups are kept at location.
@@ -364,10 +376,25 @@ func (d *Disk) path(p string) string {
 }
 
 func (d *Disk) Put(ctx context.Context, p string, contents []byte) error {
+	if d.uploads && CheckUpload != nil {
+		if err := CheckUpload(ctx, p, contents); err != nil {
+			return err
+		}
+	}
+
 	return d.disk.Put(ctx, d.path(p), contents)
 }
 
 func (d *Disk) WriteStream(ctx context.Context, p string, r io.Reader) error {
+	if d.uploads && CheckUpload != nil {
+		contents, err := io.ReadAll(r)
+		if err != nil {
+			return err
+		}
+
+		return d.Put(ctx, p, contents)
+	}
+
 	return d.disk.WriteStream(ctx, d.path(p), r)
 }
 
@@ -450,10 +477,34 @@ func (d *Disk) list(ctx context.Context, directory string, recursive bool) iter.
 
 // Download answers with the file as a download named name, or 404 when it's missing.
 func (d *Disk) Download(r *web.Request, p, name string) *web.Response {
+	disk, at, failed := d.locate(r, p)
+	if failed != nil {
+		return failed
+	}
+
+	return web.DiskDownload(disk, at, name)
+}
+
+// Show answers with the file to display in the browser, such as a photo, or 404 when it's
+// missing. Only show files whose type the caller checked: the response is sandboxed, but an
+// image tag can't use a download.
+func (d *Disk) Show(r *web.Request, p, contentType string) *web.Response {
+	disk, at, failed := d.locate(r, p)
+	if failed != nil {
+		return failed
+	}
+	res := web.DiskFile(disk, at)
+	res.Header.Set("Content-Type", contentType)
+	res.Header.Set("Cache-Control", "private, max-age=86400")
+
+	return res
+}
+
+func (d *Disk) locate(r *web.Request, p string) (*storage.Disk, string, *web.Response) {
 	if _, err := d.Stat(r, p); errors.Is(err, fs.ErrNotExist) {
-		return web.Abort(404)
+		return nil, "", web.Abort(404)
 	} else if err != nil {
-		return web.Fail(err)
+		return nil, "", web.Fail(err)
 	}
 
 	disk, at := d.disk, d.path(p)
@@ -461,7 +512,7 @@ func (d *Disk) Download(r *web.Request, p, name string) *web.Response {
 		disk, at = storage.Use(UploadsDisk), p
 	}
 
-	return web.DiskDownload(disk, at, name)
+	return disk, at, nil
 }
 
 // CopyLocalUploads copies every upload in the storage volume to the bucket, skipping files the

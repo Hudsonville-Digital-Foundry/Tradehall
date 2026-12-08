@@ -1,8 +1,10 @@
 package invoicing
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"html/template"
 	"net/http"
 	"strings"
 
@@ -19,6 +21,7 @@ import (
 	"tradehall/core/access"
 	corebilling "tradehall/core/billing"
 	"tradehall/core/fields"
+	"tradehall/core/markdown"
 	"tradehall/core/models"
 )
 
@@ -84,9 +87,16 @@ func index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	outstanding := numeric.FromInt(0)
+	for _, invoice := range invoices {
+		if invoice.IsOpen() {
+			outstanding = outstanding.Add(invoice.Balance())
+		}
+	}
 
 	return inertia.Render("Invoicing/Index", inertia.Props{
 		"invoices":        invoices,
+		"outstanding":     outstanding.Round(2),
 		"custom_fields":   customFields,
 		"monthly_revenue": monthly,
 		"can_create":      canCreate,
@@ -165,14 +175,87 @@ func show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	payments, err := staffPayments(r, invoice)
+	if err != nil {
+		return web.Fail(err)
+	}
 
 	return inertia.Render("Invoicing/Show", inertia.Props{
 		"invoice":       invoice,
+		"notes_html":    markdown.NoteOf(invoice.Notes),
 		"client":        client,
 		"lines":         lines,
+		"payments":      payments,
+		"balance":       invoice.Balance().Round(2),
+		"today":         date.Today(r),
 		"can_manage":    canManage,
 		"custom_fields": customFields,
 	})
+}
+
+type staffPayment struct {
+	Payment
+	RecordedBy *string `json:"recorded_by"`
+}
+
+func staffPayments(r *web.Request, invoice Invoice) ([]staffPayment, error) {
+	payments, err := PaymentsOf(r, invoice)
+	if err != nil {
+		return nil, err
+	}
+
+	ids := []int64{}
+	for _, payment := range payments {
+		if payment.RecordedByID != nil {
+			ids = append(ids, *payment.RecordedByID)
+		}
+	}
+	names := map[int64]string{}
+	if len(ids) > 0 {
+		users, err := model.Query[models.User]().WhereIn("id", ids).Get(r)
+		if err != nil {
+			return nil, err
+		}
+		for _, user := range users {
+			names[user.ID] = user.Name
+		}
+	}
+
+	rows := make([]staffPayment, 0, len(payments))
+	for _, payment := range payments {
+		row := staffPayment{Payment: payment}
+		if payment.RecordedByID != nil {
+			if name, ok := names[*payment.RecordedByID]; ok {
+				row.RecordedBy = &name
+			}
+		}
+		rows = append(rows, row)
+	}
+
+	return rows, nil
+}
+
+// portalPayment is a payment as the client sees it, without the staff memo.
+type portalPayment struct {
+	ID        int64           `json:"id"`
+	Amount    numeric.Decimal `json:"amount"`
+	Method    Method          `json:"method"`
+	Reference *string         `json:"reference"`
+	PaidOn    date.Date       `json:"paid_on"`
+}
+
+func portalPayments(r *web.Request, invoice Invoice) ([]portalPayment, error) {
+	payments, err := PaymentsOf(r, invoice)
+	if err != nil {
+		return nil, err
+	}
+
+	rows := make([]portalPayment, 0, len(payments))
+	for _, payment := range payments {
+		rows = append(rows, portalPayment{payment.ID, payment.Amount, payment.Method, payment.Reference, payment.PaidOn})
+	}
+
+	return rows, nil
 }
 
 func linesOf(r *web.Request, invoice Invoice) ([]InvoiceLine, error) {
@@ -189,7 +272,10 @@ type printPage struct {
 	Client   models.Client
 	Lines    []printLine
 	Total    numeric.Decimal
-	Notes    *string
+	// Paid and Balance are set for an invoice paid in part.
+	Paid    string
+	Balance string
+	Notes   template.HTML
 }
 
 type printDate struct {
@@ -237,7 +323,10 @@ func printable(r *web.Request) *web.Response {
 		Dates:    []printDate{{"Issued", invoice.IssuedOn}, {"Due", invoice.DueOn}},
 		Client:   client,
 		Total:    invoice.Total.Round(2),
-		Notes:    invoice.Notes,
+		Notes:    markdown.NoteOf(invoice.Notes),
+	}
+	if invoice.PartlyPaid() {
+		page.Paid, page.Balance = invoice.AmountPaid.Round(2).String(), invoice.Balance().Round(2).String()
 	}
 	switch invoice.Status {
 	case Paid:
@@ -252,9 +341,65 @@ func printable(r *web.Request) *web.Response {
 	return web.View("invoicing::print", page)
 }
 
-// storePayment records that an invoice was paid in full outside Tradehall, such as by check.
+type NewPayment struct {
+	Amount    *numeric.Decimal `json:"amount"`
+	Method    Method           `json:"method"`
+	Reference *string          `json:"reference"`
+	PaidOn    *date.Date       `json:"paid_on"`
+	Memo      *string          `json:"memo"`
+}
+
+func (f *NewPayment) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Amount, rule.DecimalBetween(0, 2), rule.Min(0.01)),
+		rule.Field(&f.Method, rule.Required, rule.In(Check, Cash, BankTransfer, OtherMethod)),
+		rule.Field(&f.Reference, rule.Max(100)),
+		rule.Field(&f.Memo, rule.Max(2000)),
+	)
+}
+
+// draft turns the form into a payment against the invoice. An amount left out pays the balance.
+func (f NewPayment) draft(ctx context.Context, invoice Invoice) (PaymentDraft, validation.Errors) {
+	today := date.Today(ctx)
+	draft := PaymentDraft{
+		Amount:    invoice.Balance(),
+		Method:    f.Method,
+		Reference: trimmed(f.Reference),
+		PaidOn:    today,
+		Memo:      trimmed(f.Memo),
+	}
+	if f.Amount != nil {
+		draft.Amount = *f.Amount
+	}
+	if f.PaidOn != nil {
+		draft.PaidOn = *f.PaidOn
+	}
+
+	var invalid validation.Errors
+	if draft.Amount.Cmp(invoice.Balance()) > 0 {
+		invalid.Add("amount", "The payment can't be more than the "+money(invoice.Balance())+" still due.")
+	}
+	if draft.PaidOn.After(today) {
+		invalid.Add("paid_on", "The payment date can't be in the future.")
+	}
+
+	return draft, invalid
+}
+
+func trimmed(s *string) *string {
+	if s == nil || strings.TrimSpace(*s) == "" {
+		return nil
+	}
+	t := strings.TrimSpace(*s)
+
+	return &t
+}
+
+// storePayment records a payment received outside Tradehall, such as a mailed check. It may be
+// part of the balance, which leaves the invoice open with the rest still due.
 func storePayment(r *web.Request) *web.Response {
-	if err := access.Authorize(r, models.CurrentUser(r), manageInvoices); err != nil {
+	user := models.CurrentUser(r)
+	if err := access.Authorize(r, user, manageInvoices); err != nil {
 		return web.Fail(err)
 	}
 
@@ -262,14 +407,28 @@ func storePayment(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if invoice.Status == Void {
-		return web.Fail(&web.Error{Status: http.StatusConflict, Message: "A void invoice can't be paid."})
+	if !invoice.IsOpen() {
+		return web.Fail(&web.Error{Status: http.StatusConflict, Message: "Only an open invoice can take a payment."})
 	}
-	if err := MarkPaid(r, &invoice); err != nil {
+	input, err := r.Validate[NewPayment]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	draft, invalid := input.draft(r, invoice)
+	if len(invalid) > 0 {
+		return web.InvalidErrors(invalid)
+	}
+	draft.RecordedByID = &user.ID
+
+	if _, err := RecordPayment(r, &invoice, draft); err != nil {
 		return web.Fail(err)
 	}
 
-	inertia.Flash(r, "toast", invoice.Number+" marked paid.")
+	if invoice.IsPaid() {
+		inertia.Flash(r, "toast", invoice.Number+" paid in full.")
+	} else {
+		inertia.Flash(r, "toast", fmt.Sprintf("Payment recorded. %s still due on %s.", money(invoice.Balance()), invoice.Number))
+	}
 
 	return web.Redirect(invoicePath(invoice))
 }
@@ -335,6 +494,10 @@ func clientIndex(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	quotes, err := model.Query[Quote]().WhereEq("client_id", client.ID).OrderByDesc("id").Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
 	canManage, err := user.Can(r, manageInvoices)
 	if err != nil {
 		return web.Fail(err)
@@ -345,7 +508,9 @@ func clientIndex(r *web.Request) *web.Response {
 		"invoices":   invoices,
 		"unbilled":   unbilled,
 		"recurring":  recurring,
+		"quotes":     quotes,
 		"can_manage": canManage,
+		"today":      date.Today(r),
 	})
 }
 
@@ -540,10 +705,17 @@ func portalShow(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	payments, err := portalPayments(r, invoice)
+	if err != nil {
+		return web.Fail(err)
+	}
 
 	return inertia.Render("Invoicing/Portal/Show", inertia.Props{
 		"invoice":       invoice,
+		"notes_html":    markdown.NoteOf(invoice.Notes),
 		"lines":         lines,
+		"payments":      payments,
+		"balance":       invoice.Balance().Round(2),
 		"actions":       actions,
 		"custom_fields": customFields,
 	})

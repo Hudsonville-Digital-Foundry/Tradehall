@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/event"
 	"go.laravel.com/model"
 
+	"tradehall/core/catalog"
 	"tradehall/core/models"
 )
 
@@ -63,4 +64,42 @@ func addReply(ctx context.Context, ticket *Ticket, author *models.User, body str
 	}
 
 	return reply, nil
+}
+
+// Change sets a ticket's status, priority, or assignee, and announces what changed as the
+// support.ticket_updated event, so automations can act on a ticket being closed or reassigned.
+func Change(ctx context.Context, ticket *Ticket, values db.Values) error {
+	if len(values) == 0 {
+		return nil
+	}
+	before := *ticket
+	if err := model.Update(ctx, ticket, values); err != nil {
+		return err
+	}
+
+	changes := map[string]any{}
+	if before.Status != ticket.Status {
+		changes["status"] = map[string]any{"from": before.Status, "to": ticket.Status}
+	}
+	if before.Priority != ticket.Priority {
+		changes["priority"] = map[string]any{"from": before.Priority, "to": ticket.Priority}
+	}
+	if !sameID(before.AssigneeID, ticket.AssigneeID) {
+		changes["assignee_id"] = map[string]any{"from": before.AssigneeID, "to": ticket.AssigneeID}
+	}
+	if len(changes) == 0 {
+		return nil
+	}
+
+	return catalog.Publish(ctx, "support.ticket_updated", &ticket.ClientID, map[string]any{
+		"ticket": ticket, "changes": changes,
+	})
+}
+
+func sameID(a, b *int64) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+
+	return *a == *b
 }

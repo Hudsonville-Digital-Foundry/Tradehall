@@ -21,6 +21,7 @@ import (
 
 	"tradehall/core"
 	"tradehall/core/access"
+	"tradehall/core/markdown"
 	"tradehall/core/models"
 	"tradehall/core/signals"
 	"tradehall/core/tools"
@@ -326,12 +327,13 @@ func show(r *web.Request) *web.Response {
 	}
 
 	return inertia.Render("Agents/Show", inertia.Props{
-		"agent":      agent,
-		"intake_url": intakeURL,
-		"role":       role,
-		"tools":      settings,
-		"runs":       runs,
-		"configured": configured(r),
+		"agent":             agent,
+		"instructions_html": markdown.Note(agent.Instructions),
+		"intake_url":        intakeURL,
+		"role":              role,
+		"tools":             settings,
+		"runs":              runs,
+		"configured":        configured(r),
 	})
 }
 

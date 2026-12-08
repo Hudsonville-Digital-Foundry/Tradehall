@@ -22,3 +22,8 @@ export function formatDateTime(value: string): string {
 export function titleCase(value: string): string {
     return value.charAt(0).toUpperCase() + value.slice(1);
 }
+
+/** A status key as people read it: "needs_approval" becomes "Needs approval". */
+export function statusLabel(value: string): string {
+    return titleCase(value.replaceAll('_', ' '));
+}

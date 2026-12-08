@@ -1,0 +1,11 @@
+{{template "mail::layout" .}}
+
+{{define "content"}}
+<h1>{{if .Cancelled}}Booking cancelled{{else if .Moved}}Booking moved{{else}}New booking{{end}}</h1>
+<p>{{.Name}}{{if .Company}} ({{.Company}}){{end}} {{if .Cancelled}}cancelled their{{else if .Moved}}moved their{{else}}booked a{{end}} {{.Service}}{{if .Moved}} to{{else}} for{{end}} {{.When}}.</p>
+<p>{{.Email}}{{if .Phone}}<br>{{.Phone}}{{end}}</p>
+{{if .Notes}}{{template "mail::panel" (render "notes" .)}}{{end}}
+{{if .LeadURL}}{{template "mail::button" (dict "Label" "Open the lead" "URL" .LeadURL)}}{{end}}
+{{end}}
+
+{{define "notes"}}{{.Notes}}{{end}}

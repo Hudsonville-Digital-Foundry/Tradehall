@@ -1,38 +1,92 @@
 name: Release
 
-# Publishes a release when a `vX.Y.Z` tag is pushed: checks the tag matches Version in
-# updates/updates.go, pushes the image to GHCR as `X.Y.Z`, `X.Y`, `X`, and `latest`, and creates the GitHub
-# release with generated notes. Running installs read that release list to tell owners about it.
-# A tag with a suffix, such as `v1.2.0-rc.1`, becomes a prerelease and doesn't move `latest`.
+# Publishes a release for the version in updates/updates.go. Merging a change that raises
+# Version (with its `## X.Y.Z` section in docs/changelog.md) to main tags that commit `vX.Y.Z` and
+# releases it, so nobody has to push a tag. Pushing a `vX.Y.Z` tag by hand still works, and Run
+# workflow on main retries a release whose tag exists but whose GitHub release doesn't.
+# Each release pushes the image to GHCR as `X.Y.Z`, `X.Y`, `X`, and `latest`, and creates the GitHub
+# release with the changelog section and generated notes. Running installs read that release list.
+# A version with a suffix, such as `1.2.0-rc.1`, becomes a prerelease and doesn't move `latest`.
 # See docs/releasing.md.
 
 on:
     push:
+        branches: [main]
         tags: ['v*.*.*']
+    workflow_dispatch:
 
 permissions:
     contents: write
     packages: write
 
 concurrency:
-    group: ${{ github.workflow }}-${{ github.ref }}
+    group: ${{ github.workflow }}
     cancel-in-progress: false
 
 jobs:
-    release:
-        name: Build, push, and release
+    version:
+        name: Find what to release
         runs-on: ubuntu-latest
+        outputs:
+            tag: ${{ steps.find.outputs.tag }}
+            release: ${{ steps.find.outputs.release }}
         steps:
             - uses: actions/checkout@v7
 
-            - name: Check the tag matches updates.Version
+            - id: find
+              env:
+                  GH_TOKEN: ${{ github.token }}
               run: |
-                  tag="${GITHUB_REF_NAME#v}"
                   version=$(sed -n 's/^const Version = "\(.*\)"$/\1/p' updates/updates.go | head -1)
-                  if [ "$tag" != "$version" ]; then
-                      echo "::error::Tag $GITHUB_REF_NAME doesn't match Version $version in updates/updates.go."
+                  tag="v$version"
+                  echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+                  if [ "$GITHUB_REF_TYPE" = tag ]; then
+                      if [ "$GITHUB_REF_NAME" != "$tag" ]; then
+                          echo "::error::Tag $GITHUB_REF_NAME doesn't match Version $version in updates/updates.go."
+                          exit 1
+                      fi
+                      echo "release=true" >> "$GITHUB_OUTPUT"
+                      exit 0
+                  fi
+
+                  if gh release view "$tag" > /dev/null 2>&1; then
+                      echo "$tag is already released."
+                      echo "release=false" >> "$GITHUB_OUTPUT"
+                      exit 0
+                  fi
+                  if ! grep -qx "## $version" docs/changelog.md; then
+                      echo "::error::Version is $version but docs/changelog.md has no \"## $version\" section, so it isn't released."
                       exit 1
                   fi
+                  if existing=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq .object.sha 2>/dev/null); then
+                      if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ]; then
+                          # A main push after a release commit, such as a docs fix, must not re-release it.
+                          echo "$tag already points at $existing; use Run workflow to retry its release."
+                          echo "release=false" >> "$GITHUB_OUTPUT"
+                          exit 0
+                      fi
+                  else
+                      # A tag pushed with the workflow's token starts no other workflow, so this run releases it.
+                      gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" > /dev/null
+                      echo "Tagged $GITHUB_SHA as $tag."
+                  fi
+                  echo "release=true" >> "$GITHUB_OUTPUT"
+
+    release:
+        name: Build, push, and release
+        needs: version
+        if: needs.version.outputs.release == 'true'
+        runs-on: ubuntu-latest
+        env:
+            TAG: ${{ needs.version.outputs.tag }}
+        steps:
+            - uses: actions/checkout@v7
+              with:
+                  ref: refs/tags/${{ needs.version.outputs.tag }}
+
+            - id: commit
+              run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
             - uses: docker/setup-buildx-action@v3
 
@@ -47,11 +101,11 @@ jobs:
               with:
                   images: ghcr.io/${{ github.repository_owner }}/tradehall
                   tags: |
-                      type=semver,pattern={{version}}
-                      type=semver,pattern={{major}}.{{minor}}
-                      type=semver,pattern={{major}},enable=${{ !startsWith(github.ref, 'refs/tags/v0.') }}
+                      type=semver,pattern={{version}},value=${{ env.TAG }}
+                      type=semver,pattern={{major}}.{{minor}},value=${{ env.TAG }}
+                      type=semver,pattern={{major}},value=${{ env.TAG }},enable=${{ !startsWith(env.TAG, 'v0.') }}
                   flavor: |
-                      latest=auto
+                      latest=${{ !contains(env.TAG, '-') }}
 
             - uses: docker/build-push-action@v6
               with:
@@ -61,7 +115,7 @@ jobs:
                   tags: ${{ steps.meta.outputs.tags }}
                   labels: ${{ steps.meta.outputs.labels }}
                   build-args: |
-                      TRADEHALL_COMMIT=${{ github.sha }}
+                      TRADEHALL_COMMIT=${{ steps.commit.outputs.sha }}
                       TRADEHALL_BUILD=release
                   cache-from: type=gha
                   cache-to: type=gha,mode=max
@@ -71,5 +125,10 @@ jobs:
                   GH_TOKEN: ${{ github.token }}
               run: |
                   prerelease=""
-                  case "$GITHUB_REF_NAME" in *-*) prerelease="--prerelease" ;; esac
-                  gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes $prerelease
+                  case "$TAG" in *-*) prerelease="--prerelease" ;; esac
+                  # The version's section of docs/changelog.md opens the notes, so owners read it in
+                  # Settings > About and updates. GitHub's list of merged pull requests follows it.
+                  version="${TAG#v}"
+                  awk -v v="$version" '$0 == "## " v {found=1; next} found && /^## / {exit} found' docs/changelog.md |
+                      sed -E 's#\]\(([a-z0-9-]+)\.md\)#](https://tradehall.hudsonvilledigital.com/docs/\1/)#g' > notes.md
+                  gh release create "$TAG" --verify-tag --notes-file notes.md --generate-notes $prerelease

@@ -79,7 +79,7 @@ export default function ProposalShow({
                 }
             />
             <CustomFieldsPanel panel={custom_fields} className="mb-6" />
-            <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_20rem]">
                 <div className="min-w-0 space-y-6">
                     <Panel>
                         <Markdown html={body_html} />

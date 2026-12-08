@@ -1,5 +1,6 @@
 import { usePage } from '@inertiajs/react';
 
+import Markdown from '@/components/Markdown';
 import ActivityFeed from '@/components/ActivityFeed';
 import { type CustomFieldPanel, PortalCustomFields } from '@/components/CustomFields';
 import { ButtonLink, PageHeader, Panel } from '@/components/ui';
@@ -8,10 +9,13 @@ import type { Activity, Client, SharedProps } from '@/types';
 
 export default function PortalHome({
     client,
+    welcome_html,
     activities,
     custom_fields,
 }: {
     client: Client;
+    /** The business's welcome note, rendered from Markdown. */
+    welcome_html: string;
     activities: Activity[];
     custom_fields?: CustomFieldPanel;
 }) {
@@ -23,9 +27,7 @@ export default function PortalHome({
             {(brand.portal_welcome || brand.support_email || brand.support_phone) && (
                 <div className="mb-6">
                     <Panel>
-                        {brand.portal_welcome && (
-                            <p className="text-sm whitespace-pre-line text-foreground">{brand.portal_welcome}</p>
-                        )}
+                        {welcome_html && <Markdown html={welcome_html} />}
                         {(brand.support_email || brand.support_phone) && (
                             <p className={`text-sm text-muted-foreground ${brand.portal_welcome ? 'mt-3' : ''}`}>
                                 Need help? Reach {brand.name}

@@ -12,6 +12,8 @@ interface Props {
     custom_fields: CustomFieldList;
     invoices: Invoice[];
     monthly_revenue: string;
+    /** What open invoices still owe after partial payments, matching the dashboard. */
+    outstanding: string;
     can_create: boolean;
 }
 
@@ -24,10 +26,9 @@ function Stat({ label, value }: { label: string; value: string }) {
     );
 }
 
-export default function InvoicesIndex({ custom_fields, invoices, monthly_revenue, can_create }: Props) {
+export default function InvoicesIndex({ custom_fields, invoices, monthly_revenue, outstanding, can_create }: Props) {
     const columns = listColumns(custom_fields);
     const open = invoices.filter((invoice) => invoice.status === 'open');
-    const outstanding = open.reduce((sum, invoice) => sum + Number(invoice.total), 0);
     const overdue = open.filter(isOverdue);
 
     return (

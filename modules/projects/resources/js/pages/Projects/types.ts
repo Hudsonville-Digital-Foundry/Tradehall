@@ -5,7 +5,40 @@ export interface Project {
     description: string | null;
     status: 'active' | 'completed';
     due_on: string | null;
+    portal_visible: boolean;
+    portal_tasks: boolean;
+    portal_milestones: boolean;
     client?: { id: number; name: string };
+}
+
+export interface ProjectFile {
+    id: number;
+    comment_id: number;
+    name: string;
+    content_type: string;
+    size: number;
+    internal: boolean;
+    created_at: string;
+}
+
+export interface Comment {
+    id: number;
+    body: string;
+    /** The body rendered from Markdown. */
+    body_html?: string;
+    internal: boolean;
+    created_at: string;
+    user: { id: number; name: string; client_id: number | null };
+    files?: ProjectFile[];
+}
+
+/** A form sent for a project, as the forms module lists it. */
+export interface ProjectFormRequest {
+    id: number;
+    title: string;
+    status: 'open' | 'submitted';
+    due_on: string | null;
+    submitted_at: string | null;
 }
 
 export interface Task {

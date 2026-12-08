@@ -64,6 +64,26 @@ func (f *NewTicket) Rules() validation.Rules {
 	)
 }
 
+// StaffTicket is a ticket staff open for a client, such as for a request that came in by phone.
+type StaffTicket struct {
+	ClientID int64 `json:"client_id"`
+	NewTicket
+}
+
+func (f *StaffTicket) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.ClientID, rule.Required, model.Exists[models.Client]()),
+		rule.Field(&f.Subject, rule.Required, rule.Max(255)),
+		rule.Field(&f.Body, rule.Required, rule.Max(20000)),
+		rule.Field(&f.Priority, rule.Required, rule.In(priorities...)),
+		rule.Field(&f.Attachments, rule.Max(maxAttachments), rule.Each(rule.Max(maxAttachmentKB))),
+	)
+}
+
+type CreateQuery struct {
+	Client *int64 `json:"client"`
+}
+
 type ClientReply struct {
 	Body        string        `json:"body"`
 	Attachments []*web.Upload `json:"attachments"`
@@ -104,12 +124,57 @@ func index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	canCreate, err := models.CurrentUser(r).Can(r, manageTickets)
+	if err != nil {
+		return web.Fail(err)
+	}
+
 	return inertia.Render("Support/Index", inertia.Props{
+		"can_create":    canCreate,
 		"tickets":       tickets,
 		"custom_fields": customFields,
 		"status":        status,
 		"inbound_email": laravel.ServicesOf[*Support](r).inbound.enabled(),
 	})
+}
+
+func create(r *web.Request) *web.Response {
+	if err := access.Authorize(r, models.CurrentUser(r), manageTickets); err != nil {
+		return web.Fail(err)
+	}
+
+	query, err := r.Query[CreateQuery]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	clients, err := model.Query[models.Client]().OrderBy("name").Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("Support/Create", inertia.Props{"clients": clients, "client_id": query.Client})
+}
+
+func store(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+	if err := access.Authorize(r, user, manageTickets); err != nil {
+		return web.Fail(err)
+	}
+
+	input, err := r.Validate[StaffTicket]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	attachments, err := fromUploads(input.Attachments)
+	if err != nil {
+		return web.Fail(err)
+	}
+	ticket, err := OpenTicket(r, input.ClientID, user, input.Subject, input.Body, input.Priority, attachments...)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return web.Redirect(fmt.Sprintf("/tickets/%d", ticket.ID))
 }
 
 func show(r *web.Request) *web.Response {
@@ -142,11 +207,16 @@ func show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	texting, err := textRecipients(r, ticket.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
 
 	return inertia.Render("Support/Show", inertia.Props{
+		"texting":       texting,
 		"ticket":        ticket,
 		"client":        client,
-		"replies":       replies,
+		"replies":       rendered(replies),
 		"staff":         staff,
 		"can_manage":    canManage,
 		"custom_fields": customFields,
@@ -177,7 +247,7 @@ func update(r *web.Request) *web.Response {
 		}
 	}
 
-	err = model.Update(r, &ticket, db.Values{
+	err = Change(r, &ticket, db.Values{
 		"status":      changes.Status,
 		"priority":    changes.Priority,
 		"assignee_id": changes.AssigneeID,
@@ -232,7 +302,12 @@ func clientIndex(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return inertia.Render("Support/ClientTab", inertia.Props{"client": client, "tickets": tickets})
+	canCreate, err := models.CurrentUser(r).Can(r, manageTickets)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("Support/ClientTab", inertia.Props{"client": client, "tickets": tickets, "can_create": canCreate})
 }
 
 func portalIndex(r *web.Request) *web.Response {
@@ -318,7 +393,7 @@ func portalShow(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return inertia.Render("Support/Portal/Show", inertia.Props{"ticket": ticket, "replies": replies, "custom_fields": customFields})
+	return inertia.Render("Support/Portal/Show", inertia.Props{"ticket": ticket, "replies": rendered(replies), "custom_fields": customFields})
 }
 
 func portalReply(r *web.Request) *web.Response {

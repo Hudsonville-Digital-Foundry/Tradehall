@@ -17,6 +17,8 @@ export interface Ticket {
 export interface Reply {
     id: number;
     body: string;
+    /** A staff member's body, rendered from Markdown. Clients' replies stay plain text. */
+    body_html?: string;
     internal: boolean;
     created_at: string;
     user: { id: number; name: string; client_id: number | null };
@@ -37,3 +39,10 @@ export const statusLabels: Record<Status, string> = {
 };
 
 export const priorities: Priority[] = ['low', 'normal', 'high', 'urgent'];
+
+export interface TextRecipient {
+    name: string;
+    phone: string;
+    formatted: string;
+    opted_out: boolean;
+}

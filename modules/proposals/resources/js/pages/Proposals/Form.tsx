@@ -74,7 +74,7 @@ export default function ProposalForm({ proposal, lines, clients, contracts, clie
             />
             <form onSubmit={submit(false)} className="space-y-6">
                 <Panel>
-                    <div className="grid gap-4 md:grid-cols-4">
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
                         <Field label="Client" error={errors.client_id}>
                             <select
                                 value={form.data.client_id}
@@ -130,7 +130,7 @@ export default function ProposalForm({ proposal, lines, clients, contracts, clie
                 </Panel>
 
                 <Panel title="Terms">
-                    <div className="grid gap-4 md:grid-cols-3">
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                         <Field
                             label="Contract to sign"
                             error={errors.contract_id}

@@ -21,6 +21,38 @@ export interface Pin {
     href: string;
 }
 
+export interface QuickAction {
+    /** Stable id for keyboard shortcuts, such as "invoices.create". */
+    key: string;
+    label: string;
+    href: string;
+    icon: string;
+}
+
+export interface ShortcutSettings {
+    /** Actions whose keys the user changed; "" turns one off. */
+    bindings: Record<string, string>;
+    /** Turns off shortcuts without Ctrl or ⌘. */
+    disabled: boolean;
+}
+
+/** A stop on the welcome tour, from handlers/tour. */
+export interface TourStep {
+    key: string;
+    title: string;
+    body: string;
+    /** One thing to try on the page. */
+    try?: string;
+    /** The page the step shows on; none for steps that fit any page. */
+    href?: string;
+}
+
+/** How far someone got with the tour. An empty status means they never saw it. */
+export interface TourProgress {
+    status: '' | 'open' | 'dismissed' | 'done';
+    step: string;
+}
+
 export interface SearchResult {
     kind: string;
     title: string;
@@ -60,10 +92,25 @@ export interface SharedProps {
     navigation: NavItem[];
     /** The pages the user pinned, oldest first. */
     pins: Pin[];
+    /** What staff can start from the palette or a shortcut, such as a new invoice. */
+    quick_actions: QuickAction[];
+    /** The user's changes to the default keyboard shortcuts, null when signed out. */
+    shortcuts: ShortcutSettings | null;
+    /** How far the user got with the welcome tour, null when signed out. */
+    tour: TourProgress | null;
     status: string | null;
+    /** Set on a public demo install: when it starts over and the accounts to try. */
+    demo?: Demo | null;
     /** The owner's markup slots, sent only to clients and guests. */
     custom_html?: { portal_header: string; portal_footer: string; login_footer: string } | null;
     [key: string]: unknown;
+}
+
+export interface Demo {
+    next_reset_at: string;
+    reset_hours: number;
+    logins: { label: string; email: string }[];
+    password: string;
 }
 
 export interface Client {
@@ -72,7 +119,37 @@ export interface Client {
     email: string | null;
     phone: string | null;
     notes: string | null;
+    parent_id: number | null;
     created_at: string;
+}
+
+export interface ClientContact {
+    id: number;
+    client_id: number;
+    name: string;
+    title: string | null;
+    email: string | null;
+    phone: string | null;
+    notes: string | null;
+    is_primary: boolean;
+    is_billing: boolean;
+    portal: 'active' | 'invited' | 'off';
+    /** The notes, rendered from Markdown. */
+    notes_html?: string;
+    email_status?: DeliveryStatus | null;
+    text_status?: DeliveryStatus | null;
+}
+
+/** What the email or text provider last said about an address, from its webhooks. */
+export interface DeliveryStatus {
+    channel: 'email' | 'text';
+    address: string;
+    subscribed: boolean;
+    reason: string | null;
+    changed_at: string | null;
+    last_status: string | null;
+    last_detail: string | null;
+    last_status_at: string | null;
 }
 
 export interface ClientTab {

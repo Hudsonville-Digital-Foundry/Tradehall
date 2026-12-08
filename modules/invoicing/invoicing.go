@@ -6,11 +6,14 @@ import (
 	"context"
 	"embed"
 	"io/fs"
+	"time"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
+	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/numeric"
 	"go.laravel.com/routing"
 	"go.laravel.com/schedule"
 	"go.laravel.com/schema"
@@ -18,6 +21,7 @@ import (
 	"tradehall/core"
 	"tradehall/core/dashboard"
 	"tradehall/core/fields"
+	"tradehall/core/signals"
 	"tradehall/core/tools"
 )
 
@@ -51,10 +55,13 @@ func (*Invoicing) Register(app *laravel.Registrar) error {
 		db.Migration{Name: "2026_12_06_110000_add_invoice_voiding", Run: addInvoiceVoiding},
 		db.Migration{Name: "2026_12_06_120000_create_quotes_tables", Run: createQuotesTables},
 		db.Migration{Name: "2026_12_06_130000_add_quote_answer_url", Run: addQuoteAnswerURL},
+		db.Migration{Name: "2026_12_07_210000_create_invoice_payments_table", Run: createInvoicePaymentsTable},
+		db.Migration{Name: "2026_12_07_300200_create_invoice_reminders_table", Run: createInvoiceRemindersTable},
 	)
 	app.Listeners(
 		laravel.Listen(recordIssued),
 		laravel.Listen(emailIssued),
+		laravel.Listen(recordPayment),
 		laravel.Listen(recordPaid),
 		laravel.Listen(emailReceipt),
 		laravel.Listen(recordVoided),
@@ -63,15 +70,22 @@ func (*Invoicing) Register(app *laravel.Registrar) error {
 		laravel.Listen(recordQuoteAccepted),
 		laravel.Listen(recordQuoteDeclined),
 		laravel.Listen(publishIssued),
+		laravel.Listen(publishPayment),
 		laravel.Listen(publishPaid),
 		laravel.Listen(publishVoided),
 		laravel.Listen(publishQuoteSent),
 		laravel.Listen(publishQuoteAccepted),
 		laravel.Listen(publishQuoteDeclined),
+		laravel.Listen(publishOverdue),
+		laravel.Listen(signalPaid),
+		laravel.Listen(signalOverdue),
+		laravel.Listen(signalQuoteAccepted),
+		laravel.Listen(signalQuoteDeclined),
 	)
-	app.Commands(&recurCommand{})
+	app.Commands(&recurCommand{}, &remindCommand{})
 	app.Schedule(func(ctx context.Context, s *schedule.Schedule) {
 		s.Command("invoicing:recur").DailyAt("06:00").WithoutOverlapping()
+		s.Command("invoicing:remind").DailyAt("14:00").WithoutOverlapping()
 	})
 
 	app.Web(func(route *routing.Router, _ *config.Config) {
@@ -81,7 +95,7 @@ func (*Invoicing) Register(app *laravel.Registrar) error {
 			route.Post("/invoices", store)
 			route.Get("/invoices/{invoice}", show)
 			route.Get("/invoices/{invoice}/print", printable)
-			route.Post("/invoices/{invoice}/payment", storePayment)
+			route.Post("/invoices/{invoice}/payments", storePayment)
 			route.Post("/invoices/{invoice}/void", storeVoid)
 
 			route.Get("/clients/{client}/invoices", clientIndex)
@@ -104,6 +118,9 @@ func (*Invoicing) Register(app *laravel.Registrar) error {
 
 			route.Get("/portal/invoices", portalIndex)
 			route.Get("/portal/invoices/{invoice}", portalShow)
+
+			route.Get("/settings/invoicing", editSettings)
+			route.Put("/settings/invoicing", updateSettings)
 		})
 	})
 
@@ -126,6 +143,32 @@ func (*Invoicing) Permissions() []core.Permission {
 	}
 }
 
+func (*Invoicing) Settings() []core.SettingsSection {
+	return []core.SettingsSection{{
+		Label:       "Invoicing",
+		Href:        "/settings/invoicing",
+		Description: "Reminders for invoices coming due and overdue.",
+		Group:       core.Business,
+		Permission:  manageInvoices,
+	}}
+}
+
+func (*Invoicing) Signals() []signals.Kind {
+	return []signals.Kind{
+		{Key: "invoicing.invoice_paid", Label: "An invoice is paid in full"},
+		{Key: "invoicing.invoice_overdue", Label: "An invoice reaches an overdue reminder"},
+		{Key: "invoicing.quote_accepted", Label: "A client accepts a quote"},
+		{Key: "invoicing.quote_declined", Label: "A client declines a quote"},
+	}
+}
+
+func (*Invoicing) QuickActions() []core.QuickAction {
+	return []core.QuickAction{
+		{Key: "invoices.create", Label: "New invoice", Href: "/invoices/create", Icon: "receipt", Permission: manageInvoices},
+		{Key: "quotes.create", Label: "New quote", Href: "/quotes/create", Icon: "file-text", Permission: manageInvoices},
+	}
+}
+
 func (*Invoicing) Navigation() []core.NavItem {
 	return []core.NavItem{
 		{Label: "Invoices", Href: "/invoices", Group: core.NavSales, Icon: "receipt", Order: 40, Permission: viewInvoices},
@@ -141,7 +184,7 @@ func (*Invoicing) PortalNavigation() []core.NavItem {
 }
 
 func (*Invoicing) ClientTabs() []core.ClientTab {
-	return []core.ClientTab{{Label: "Invoices", Path: "/clients/{client}/invoices", Permission: viewInvoices}}
+	return []core.ClientTab{{Label: "Invoices", Path: "/clients/{client}/invoices", Order: 40, Permission: viewInvoices}}
 }
 
 func (*Invoicing) Dashboard() []dashboard.Source {
@@ -234,6 +277,67 @@ func addInvoiceVoiding(ctx context.Context) error {
 		table.Timestamp("voided_at").Nullable()
 		table.String("void_reason").Nullable()
 	})
+}
+
+// createInvoicePaymentsTable keeps each payment an invoice takes, so an invoice can be paid in
+// parts. Invoices paid before it existed get one payment for their full amount.
+func createInvoicePaymentsTable(ctx context.Context) error {
+	err := schema.Create(ctx, "invoice_payments", func(table *schema.Blueprint) {
+		table.ID()
+		table.ForeignID("invoice_id").Constrained().CascadeOnDelete()
+		table.Decimal("amount", 12, 2)
+		table.String("method")
+		table.String("reference").Nullable()
+		table.Date("paid_on")
+		table.Text("memo").Nullable()
+		table.ForeignID("recorded_by_id").Nullable().References("users").NullOnDelete()
+		table.Timestamps()
+
+		table.Index("invoice_id", "paid_on")
+	})
+	if err != nil {
+		return err
+	}
+
+	err = schema.Alter(ctx, "invoices", func(table *schema.Blueprint) {
+		table.Decimal("amount_paid", 12, 2).Default(0)
+	})
+	if err != nil {
+		return err
+	}
+
+	type paidInvoice struct {
+		ID       int64           `json:"id"`
+		Total    numeric.Decimal `json:"total"`
+		Tax      numeric.Decimal `json:"tax"`
+		IssuedOn date.Date       `json:"issued_on"`
+		PaidAt   *time.Time      `json:"paid_at"`
+	}
+	paid, err := db.Select[paidInvoice](ctx, "select id, total, tax, issued_on, paid_at from invoices where status = ?", Paid)
+	if err != nil {
+		return err
+	}
+	// Migrations run without the app's clock.
+	now := time.Now()
+	for _, invoice := range paid {
+		paidOn := invoice.IssuedOn
+		if invoice.PaidAt != nil {
+			paidOn = date.Of(*invoice.PaidAt)
+		}
+		amount := invoice.Total.Add(invoice.Tax)
+		err := db.Table("invoice_payments").Insert(ctx, db.Values{
+			"invoice_id": invoice.ID, "amount": amount, "method": OtherMethod, "paid_on": paidOn,
+			"created_at": now, "updated_at": now,
+		})
+		if err != nil {
+			return err
+		}
+		if _, err := db.Table("invoices").WhereEq("id", invoice.ID).Update(ctx, db.Values{"amount_paid": amount}); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
 
 func (*Invoicing) CustomFields() []fields.Entity {

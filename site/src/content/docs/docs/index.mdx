@@ -7,22 +7,26 @@ import { CardGrid, LinkCard } from '@astrojs/starlight/components';
 
 Tradehall is a portal for service businesses. It keeps clients, invoicing, support tickets, proposals, contracts, and projects in one place, and gives each client a portal under your brand where they pay invoices, sign proposals, and open tickets.
 
-Each business runs its own copy, with its own PostgreSQL database. Tradehall is single-tenant and self-hosted, and it's [source available](license/) under the Elastic License 2.0.
+Each business runs its own copy, with its own PostgreSQL database, or SQLite for a small install. Tradehall is single-tenant and self-hosted, and it's [open source](license/) under the AGPL-3.0.
 
 ## What's in it
 
-- **Invoicing on Stripe.** Invoices, recurring invoices, and quotes are issued in Tradehall. Stripe emails them, takes card and ACH payments, sends reminders, and adds sales tax.
+- **Invoicing on Stripe.** Invoices, recurring invoices, and quotes are issued in Tradehall. Stripe emails them, takes card and ACH payments, sends reminders, and adds sales tax. Checks, cash, and bank transfers are recorded by hand, in full or in part.
 - **Support.** Tickets with threaded replies, internal notes, priorities, and assignees. Clients can open and answer tickets by email.
+- **Domains.** Client domains synced from Cloudflare, with renewal reminders and renewals billed on the next invoice.
 - **Proposals and contracts.** Clients read the scope, the pricing, and the contract on one page and accept with a typed-name signature.
-- **Projects and time.** Task boards, fixed-fee milestones that bill when they're done, and timesheets.
+- **Projects and time.** Task boards, fixed-fee milestones that bill when they're done, a discussion with the client on each project, intake forms, and timesheets.
+- **Team chat.** Threads with your staff and your agents, with approvals in the thread.
 - **Automations.** Business rules in JavaScript, which an agent can draft from a plain description for a person to approve.
 - **AI.** An MCP server so Claude can work in Tradehall as you, and Claude-powered agents that triage tickets and take website intake.
-- **White labeling.** Your name, logo, fonts, and colours across the staff app, the portal, and email.
+- **White labeling.** Your name, logo, fonts, and colours across the staff app, the portal, and email, with keyboard shortcuts and search for staff.
+- **Monitoring and backups.** Background jobs, scheduled tasks, and backups in one place, with alerts when something fails.
 - **Modules.** Every feature above is a Go package that plugs into core, and you can write your own.
 
 ## Where to start
 
 <CardGrid>
+    <LinkCard title="Try the demo" description="Sign in to a shared demo in your browser. Nothing to install." href="try-the-demo/" />
     <LinkCard title="Run it locally" description="Try it with Docker and the demo data." href="running-locally/" />
     <LinkCard title="Deploy it" description="One-line install, or a hosting platform." href="deploying/" />
     <LinkCard title="Take payments" description="Connect Stripe Invoicing." href="stripe/" />

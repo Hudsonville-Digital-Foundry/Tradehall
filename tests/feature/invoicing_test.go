@@ -114,7 +114,7 @@ func TestAPaidInvoiceMarksItsMilestonePaid(t *testing.T) {
 		t.Fatalf("the invoice totals %s, want 350.00", invoice.Total)
 	}
 
-	c.ActingAs(owner).Post(fmt.Sprintf("/invoices/%d/payment", invoice.ID), nil).AssertRedirectContains("/invoices/")
+	c.ActingAs(owner).PostJSON(fmt.Sprintf("/invoices/%d/payments", invoice.ID), map[string]any{"method": "check"}).AssertRedirectContains("/invoices/")
 
 	paid, err := model.Find[projects.Milestone](c.Context(), milestone.ID)
 	if err != nil {

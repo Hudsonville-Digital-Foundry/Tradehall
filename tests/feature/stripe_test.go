@@ -53,6 +53,8 @@ func fakeStripe(c *laraveltest.Client, invoices httpclienttest.Answer) *httpclie
 		})).
 		Respond("api.stripe.com/v1/invoices/in_1/pay", httpclienttest.JSON(map[string]string{"id": "in_1", "status": "paid"})).
 		Respond("api.stripe.com/v1/invoices/in_1/void", httpclienttest.JSON(map[string]string{"id": "in_1", "status": "void"})).
+		Respond("api.stripe.com/v1/payment_records/report_payment", httpclienttest.JSON(map[string]string{"id": "pr_1"})).
+		Respond("api.stripe.com/v1/invoices/in_1/attach_payment", httpclienttest.JSON(map[string]string{"id": "in_1", "status": "open"})).
 		Respond("api.stripe.com/v1/invoices", invoices)
 }
 
@@ -150,7 +152,7 @@ func TestPaymentsRecordedInTradehallStopStripeReminders(t *testing.T) {
 	api := fakeStripe(c, nil)
 	invoice := issue(t, c, tests.Client(c))
 
-	c.ActingAs(tests.Owner(c)).Post(fmt.Sprintf("/invoices/%d/payment", invoice.ID), nil)
+	c.ActingAs(tests.Owner(c)).PostJSON(fmt.Sprintf("/invoices/%d/payments", invoice.ID), map[string]any{"method": "check"})
 
 	api.AssertSent(func(req *httpclienttest.Request) bool {
 		return sentTo("/invoices/in_1/pay")(req) && req.Data()["paid_out_of_band"] == "true"

@@ -40,7 +40,7 @@ func (*Timesheets) Permissions() []core.Permission {
 }
 
 func (*Timesheets) ClientTabs() []core.ClientTab {
-	return []core.ClientTab{{Label: "Time", Path: "/clients/{client}/time", Permission: "timesheets.time.log"}}
+	return []core.ClientTab{{Label: "Time", Path: "/clients/{client}/time", Order: 60, Permission: "timesheets.time.log"}}
 }
 ```
 
@@ -76,6 +76,12 @@ Each person can pin sidebar pages. Pins show at the top of the sidebar, and on p
 
 Staff open the command palette with Ctrl+K or ⌘K, or the search button in the sidebar and on phones. It lists sidebar pages and, as they type, records from every module's `Search()`. Return a `search.Source` from `tradehall/core/search` with the `Permission` needed to see results and a `Find` function that matches the query, with `search.Pattern(query)` for a case-insensitive `WhereLike`, and returns at most `search.Limit` results. Each `search.Result` has a `Kind` ("Ticket"), which groups results, a `Title`, a short `Detail` such as the client's name, and the `Href` to open. Keep `Find` to one indexed query: it runs on every keystroke after a short pause. `modules/support/search.go` is the example.
 
+Quick actions start something new from the palette or a keyboard shortcut. Return `core.QuickAction`s from `QuickActions()` with a stable `Key` such as `invoices.create` (users' custom shortcuts are saved against it), a `Label` ("New invoice"), the `Href` of the page that starts it, an `Icon` from `resources/js/lib/icons.ts`, and the `Permission` needed to see it. Every quick action gets a shortcut users can set in Settings > Keyboard shortcuts ([Themes and keyboard shortcuts](themes-and-shortcuts.md)).
+
+## Welcome tour
+
+New staff get a tour on their first sign-in, with a stop on each page in their sidebar. Return `core.TourStep`s from `Tour()` for the module's staff pages and from `PortalTour()` for its portal pages: a `Key` prefixed with the module's ID (`support.tickets`), a `Title`, a `Body` of two or three plain sentences on what the page is for, an optional `Try` with one thing to do there, and the `Href` of the sidebar entry. The tour shows a step only to people who have that entry in their sidebar, in sidebar order, so permissions and a `NavItem`'s `Check` apply on their own. `modules/support/tour.go` is the example.
+
 ## Background runs
 
 A module whose work runs in the background, such as automation or agent runs, offers it to the monitoring page with `Runs()`, returning a `runs.Source` from `tradehall/core/runs`. `List` and `Counts` read the module's own table; `Retry` and `Cancel` change it through the module's own functions, and each run says whether it `CanRetry` (only when running it again can't repeat something it already did) and `CanCancel`. List the queue jobs that carry the runs in `JobNames`, so the queue page sends people to the run instead of deleting its job. Queued jobs and scheduled tasks show on the page without any of this.
@@ -96,7 +102,7 @@ Settings > Custom code (permission `branding.code`) adds the owner's CSS and scr
 
 ## Payment providers
 
-A payment provider is a module that adds `InvoiceActions`, buttons on an unpaid invoice in the client portal. Each button posts to the provider's own route, with `{invoice}` replaced by the invoice's ID. When the money arrives, the provider calls `invoicing.MarkPaid`, which fires `InvoicePaid` and does nothing if the invoice is already paid, so call it from both a return page and a webhook. `modules/stripe` is the example.
+A payment provider is a module that adds `InvoiceActions`, buttons on an unpaid invoice in the client portal. Each button posts to the provider's own route, with `{invoice}` replaced by the invoice's ID. When the money arrives, the provider calls `invoicing.MarkPaid`, which records the balance as an online payment, fires `PaymentRecorded` and `InvoicePaid`, and does nothing if the invoice is already paid, so call it from both a return page and a webhook. Payments staff record by hand (checks, cash, bank transfers, partial or in full) go through `invoicing.RecordPayment`, and only the one that clears the balance fires `InvoicePaid`. `modules/stripe` is the example.
 
 A provider that also sends invoices, such as Stripe Invoicing, implements `invoicing.Courier` so invoicing skips its own invoice and receipt emails, and stores the PDF and any tax it calculated with `invoicing.AttachDocument`. The invoice pages then link to the provider's PDF and show tax and amount due. [Finance on Stripe](stripe.md) describes the split.
 
@@ -119,6 +125,7 @@ func (*Timesheets) Tools() []tools.Tool {
 }
 ```
 
+- Name a tool `<module>_<verb>` when it acts on the module's own record (`contracts_send`, `domains_list`), and `<module>_<verb>_<noun>` for anything else (`invoicing_send_quote`, `contracts_list_templates`). Owners save tool names on agents and in scripts, so a rename needs an entry in `tools.Renamed`, which a migration applies to saved agents and scripts.
 - `Run` gets a context and an `Invocation` with the calling `User` and the JSON arguments. Read them with `tools.Input[T](call)`.
 - Return a value that encodes as JSON, or an error from `tools.InvalidInput`, `tools.NotFound`, or `tools.Denied`. The error reaches the model as a tool error it can read and correct, so write messages for it: "due_on can't be in the past."
 - The registry checks `Permission` before `Run`, and only staff ever get tools. Check record-level rules inside `Run`, as a handler would.
@@ -127,7 +134,7 @@ func (*Timesheets) Tools() []tools.Tool {
 
 ## Dashboard widgets
 
-The staff dashboard is built from `Dashboard()`. Return one or more `dashboard.Source`s, each with an `Order` (core's unbilled-work stat is 25; support 10, invoicing 20, projects 30, timesheets 40, agents 50), the `Permission` a user needs to see it, and a `Load` function that gets the signed-in user and returns widgets:
+The staff dashboard is built from `Dashboard()`. Return one or more `dashboard.Source`s, each with an `Order` (core's unbilled-work stat is 25; support 10, booking 14, leads 15, invoicing 20, agreements 22, projects 30, forms 35, domains 37, timesheets 40, agents 50), the `Permission` a user needs to see it, and a `Load` function that gets the signed-in user and returns widgets:
 
 - `dashboard.Count`, `dashboard.MoneyStat`, or `dashboard.HoursStat` for a headline number, with `.WithDetail(..)` for one line under it, `.WithHref(..)` to link the card, and `.AttentionIf(..)` when someone should act on it.
 - `dashboard.NewList(title, emptyText, items)` for up to five records to act on, each a `dashboard.NewItem(title, detail, href)` with an optional `.WithBadge(..)`. Add `.WithHref(..)` for "View all".
@@ -167,6 +174,10 @@ Make `Key` the record's name in your catalog payloads (`{"ticket": ticket}`), so
 
 The `custom_fields_*` tools already cover every registered record type, so a module writes no field tools of its own.
 
+## Intake forms
+
+A request from the forms module can be attached to a module's record, fill the record's own fields from answers, and create a record when a client submits a form, such as a new project request. Implement `FormTargets() []forms.Target` (from `tradehall/modules/forms`) and return the record's `Kind`, which should match its custom fields entity, the own `Fields` answers may fill, and `Choices`, `Find`, `Apply`, and `Create` functions that use your module's own code. `Apply` and `Create` run inside the submission's transaction. List a record's forms on its pages with `forms.ForRecord(ctx, kind, id)`. `modules/projects/intake.go` is the example.
+
 ## Signals for agents
 
 A signal is a moment agents can act on, such as `support.ticket_opened`. List the ones a module sends in `Signals()` so the agent form offers them, and send them with `signals.Send(ctx, key, clientID, summary, data)`, usually from a listener of the module's own event. The summary becomes the agent's task, so write it in plain language with the client's own words, and put record IDs in `data`. Don't signal for actions staff or agents took, or an agent can trigger itself.
@@ -182,6 +193,11 @@ Modules talk to each other through events, never through each other's tables. A 
 | Contracts | `contracts.ContractSent`, `contracts.ContractSigned`, `contracts.ContractDeclined` |
 | Agents | `agents.RunFinished`, `agents.ActionsRequested` (a chat run paused for approval), `agents.ActionDecided` |
 | Proposals | `proposals.ProposalSent`, `proposals.ProposalAccepted` (with the signed contract and the issued invoice), `proposals.ProposalDeclined` |
+| Projects | `projects.CommentPosted` (internal notes included; check `Comment.Internal`) |
+| Forms | `forms.RequestSent`, `forms.FormSubmitted` (with `Created` when the submission made its record) |
+| Booking | `booking.AppointmentBooked` (with `Moved` set to the old start when it was moved), `booking.AppointmentCancelled` (with `ByStaff`) |
+| Leads | `leads.LeadCreated`, `leads.LeadMoved` (with the stage it left), `leads.LeadConverted` (with the client) |
+| Domains | `domains.DomainFound`, `domains.DomainChanged`, `domains.DomainExpiring`, `domains.DomainExpired`, `domains.DomainRenewed`, `domains.DomainAssigned` |
 
 To react to another module's event, import its package and register a listener in `Register`. Projects does this to mark milestones paid when their invoice is paid:
 
@@ -199,7 +215,7 @@ Events dispatched inside a database transaction run their listeners after it com
 
 ## Email, printable pages, and schedules
 
-- **Email.** Write a mailable whose view lives in your package's `resources/views/mail/`. Embed the views with `//go:embed resources/views`, register them with `app.Views("<id>", ...)`, and name the view `<id>::mail.<name>`. Mail views are `html/template` files that start with `{{template "mail::layout" .}}` and fill `{{define "content"}}`. `models.Recipients(ctx, clientID)` gives the addresses for a client: its portal contacts, or the client's own email when it has none.
+- **Email.** Write a mailable whose view lives in your package's `resources/views/mail/`. Embed the views with `//go:embed resources/views`, register them with `app.Views("<id>", ...)`, and name the view `<id>::mail.<name>`. Mail views are `html/template` files that start with `{{template "mail::layout" .}}` and fill `{{define "content"}}`. `models.Recipients(ctx, clientID)` gives the addresses for a client: its active portal users, else its primary contact, else the client's own email. Use `models.BillingRecipients` for invoices and other billing email: the client's billing contacts, then its parent's when it's a sub-brand, then `Recipients`. See [Clients, contacts, and sub-brands](clients-and-contacts.md).
 - **Standalone pages.** For something that isn't an Inertia page, such as invoicing's print view, return `web.View("<id>::<name>", data)`.
 - **Schedules.** Write a console command, register it with `app.Commands`, and schedule it with `app.Schedule`, such as invoicing's daily `invoicing:recur` at 06:00. Keep the work in a plain exported function so tests call it directly, as `invoicing.IssueDue` does.
 
@@ -210,7 +226,7 @@ Pages are React components rendered through Inertia. Put them in `modules/<id>/r
 Import the shared building blocks with the `@/` alias:
 
 - `@/layouts/AppLayout` for a normal page, or `@/layouts/ClientLayout` for a client tab (it draws the client header and every module's tabs).
-- `@/components/ui` for panels, tables, buttons, fields, and badges. These are shadcn/ui components (`Button`, `Input`, `Select`, `Textarea`, `Card`, `Badge`, table parts) plus `PageHeader`, `Panel`, `Field`, `Table`, and `Cell`.
+- `@/components/ui` for panels, tables, buttons, fields, and badges. These are shadcn/ui components (`Button`, `Input`, `Select`, `Textarea`, `Card`, `Badge`, table parts) plus `PageHeader`, `Panel`, `Field`, `Table`, and `Cell`. To put `Field`s side by side, align the row to the top (`items-start`, never `items-end`) and give a button or checkbox in the row `field-offset` (with the row's breakpoint, such as `sm:field-offset`), so it lines up with the inputs however many hint or error lines a field has.
 - `@/lib/format` for money and dates.
 
 Known gap: Laravel for Go's `AssertInertia` checks that the page file exists in `resources/js/pages`, so tests check module pages with `tests.Page(res, "Component")`, which compares the component name only. A module published in its own repository will also need a step that copies its pages into the app's build. Both are fine for modules that live in this repository.

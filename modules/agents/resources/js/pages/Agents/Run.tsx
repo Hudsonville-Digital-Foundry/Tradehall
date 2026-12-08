@@ -1,4 +1,5 @@
 import { Link } from '@inertiajs/react';
+import { statusLabel } from '@/lib/format';
 
 import Markdown from '@/components/Markdown';
 import { Badge, PageHeader, Panel } from '@/components/ui';
@@ -30,7 +31,7 @@ export default function AgentRunPage({ run, output_html, steps, actions }: Props
                         {`, ${(run.input_tokens + run.output_tokens).toLocaleString()} tokens`}
                     </>
                 }
-                actions={<Badge tone={runTone[run.status]}>{run.status}</Badge>}
+                actions={<Badge tone={runTone[run.status]}>{statusLabel(run.status)}</Badge>}
             />
             <div className="space-y-6">
                 {run.error && (

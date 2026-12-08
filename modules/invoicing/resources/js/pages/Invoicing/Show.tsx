@@ -1,5 +1,7 @@
 import { Link, router } from '@inertiajs/react';
+import { useState } from 'react';
 
+import Markdown from '@/components/Markdown';
 import { type CustomFieldPanel, CustomFieldsPanel } from '@/components/CustomFields';
 import { Button, PageHeader, Panel } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
@@ -7,14 +9,21 @@ import { formatDate } from '@/lib/format';
 import type { Client } from '@/types';
 
 import LinesTable from './LinesTable';
+import Payments from './Payments';
+import RecordPayment from './RecordPayment';
 import StatusBadge from './StatusBadge';
-import { documentLink, type Invoice, type InvoiceLine } from './types';
+import { documentLink, type Invoice, type InvoiceLine, isPartlyPaid, type Payment } from './types';
 
 interface Props {
     custom_fields: CustomFieldPanel;
     invoice: Invoice;
+    /** The invoice's notes, rendered from Markdown. */
+    notes_html: string;
     client: Client;
     lines: InvoiceLine[];
+    payments: Payment[];
+    balance: string;
+    today: string;
     can_manage: boolean;
 }
 
@@ -25,7 +34,19 @@ function voidInvoice(invoice: Invoice) {
     }
 }
 
-export default function InvoicesShow({ custom_fields, invoice, client, lines, can_manage }: Props) {
+export default function InvoicesShow({
+    custom_fields,
+    invoice,
+    notes_html,
+    client,
+    lines,
+    payments,
+    balance,
+    today,
+    can_manage,
+}: Props) {
+    const [recording, setRecording] = useState(false);
+
     return (
         <AppLayout title={invoice.number}>
             <PageHeader
@@ -53,9 +74,7 @@ export default function InvoicesShow({ custom_fields, invoice, client, lines, ca
                                 <Button variant="outline" onClick={() => voidInvoice(invoice)}>
                                     Void
                                 </Button>
-                                <Button onClick={() => router.post(`/invoices/${invoice.id}/payment`)}>
-                                    Mark paid
-                                </Button>
+                                <Button onClick={() => setRecording(true)}>Record payment</Button>
                             </>
                         )}
                     </>
@@ -63,10 +82,12 @@ export default function InvoicesShow({ custom_fields, invoice, client, lines, ca
             />
             <CustomFieldsPanel panel={custom_fields} className="mb-6" />
             <Panel title="Line items" actions={<StatusBadge invoice={invoice} />}>
-                <LinesTable invoice={invoice} lines={lines} />
-                {invoice.notes && (
-                    <p className="mt-4 text-sm whitespace-pre-line text-muted-foreground">{invoice.notes}</p>
-                )}
+                <LinesTable
+                    invoice={invoice}
+                    lines={lines}
+                    paid={isPartlyPaid(invoice) ? { amount: invoice.amount_paid, balance } : undefined}
+                />
+                {notes_html && <Markdown html={notes_html} className="mt-4 text-muted-foreground" />}
                 {invoice.status === 'void' && (
                     <p className="mt-4 text-sm text-muted-foreground">
                         Voided {invoice.voided_at && formatDate(invoice.voided_at)}
@@ -74,6 +95,16 @@ export default function InvoicesShow({ custom_fields, invoice, client, lines, ca
                     </p>
                 )}
             </Panel>
+            <Payments payments={payments} balance={balance} open={invoice.status === 'open'} />
+            {can_manage && invoice.status === 'open' && (
+                <RecordPayment
+                    invoice={invoice}
+                    balance={balance}
+                    today={today}
+                    open={recording}
+                    onClose={() => setRecording(false)}
+                />
+            )}
         </AppLayout>
     );
 }

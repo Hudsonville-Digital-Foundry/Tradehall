@@ -1,0 +1,108 @@
+# Changelog
+
+What changed in each release, for the people running Tradehall. Each section opens that release's notes on GitHub and under Settings > About and updates.
+
+## 0.4.1
+
+A patch release that shows Markdown as formatted text wherever people or agents write it.
+
+### Fixed
+
+- **Release notes** under Settings > About and updates show headings, lists, bold text, and links instead of raw Markdown.
+- **Notes and messages** show formatted, keeping each line break as typed: notes on clients, contacts, invoices, quotes, agreements, leads, and referral partners; agreement plan descriptions; project descriptions and staff messages in project discussions; checkup summaries and reports; agent instructions; automation drafts; chat messages; messages sent with a form; the portal welcome; and the booking page description.
+- **Ticket replies** from staff and agents show formatted on the ticket and in the client's email. Clients' own replies, often sent by email or text message, stay exactly as written.
+- Printed invoices and quotes, project message emails, form request emails, and emails automations send show their notes formatted too.
+
+## 0.4.0
+
+This release covers the whole path from a referral to a signed client: leads, a booking page for Tech Checkups, checkups run on your phone, a report and proposal from what you found, and monthly agreements. It also adds client contacts and sub-brands, support by text message, and delivery status for email and texts.
+
+### New
+
+- **Leads and referral partners.** Track businesses that might become clients from New through Checkup booked, Checkup done, and Proposal sent to Won or Lost, with follow-up dates, a history of every move, and the partner who referred them. Make a client from a lead when they say yes. See [Leads](leads.md).
+- **Tech Checkup booking.** A public page at `/book` where people pick a time inside your hours. Each booking files under a lead (an existing one when the email matches), sends a calendar invite and a reminder, and shows in a private calendar feed you can subscribe to. It's off until you turn it on. See [Booking](booking.md).
+- **Checkups.** Run a Tech Checkup from your phone on site with the included 60-question checklist: network, computers, endpoint protection, MFA, email, backups, policies, and cyber insurance. Every no or unsure answer becomes a finding rated by risk, and you can add notes and camera photos. Finishing moves the lead to Checkup done. Edit the checklist under Settings > Checkup checklists. See [Checkups](checkups.md).
+- **Checkup reports.** A finished checkup has a client report with findings grouped by risk, recommendations, and cyber insurance readiness. Print it or save it as a PDF, or share it in a client's portal. Notes, tips, and photos stay with staff.
+- **Proposals from findings.** Write the proposal on a finished checkup drafts one from the findings with the plan you pick, priced for the users or devices the checkup counted, plus one-time work like onboarding. Sending it moves the lead to Proposal sent, and when the client accepts, the lead is won and the plan starts as an agreement that day.
+- **Agreements.** Sell monthly plans priced flat, per user, or per device, with included support hours and add-ons. Each agreement bills once a month on one invoice with the plan, add-ons, and the support time you logged, less the hours it includes. Clients see Your plan in the portal. See [Agreements](agreements.md).
+- **Client contacts and sub-brands.** A client can have several contacts with roles, a primary contact, and billing contacts, and portal access is a per-contact switch. A client can sit under another as a sub-brand. Invoices and receipts go to billing contacts. See [Clients and contacts](clients-and-contacts.md).
+- **Support by text message.** Clients text a Twilio number and the text opens or continues a ticket; staff replies go back by text. Unknown numbers wait on a new Texts page to be matched to a contact, STOP is honored, and photos come in as attachments. See [Text messages](text-messages.md).
+- **Sign-in codes by text.** Client contacts can get their two-factor code by text once Twilio is set up. See [Two-factor sign-in](two-factor.md).
+- **Delivery status.** With SendGrid's event webhook and Twilio's status callbacks, each contact shows whether their email address and phone still take messages, and why not when they don't. See [Sending email](sending-email.md#delivery-events).
+
+### Improved
+
+- Tradehall is now open source under the AGPL-3.0.
+- Releases publish themselves when a version bump merges, with these notes.
+
+### After you update
+
+1. **Turn on booking** under Settings > Booking: check Let people book, pick your time zone and hours, then link to `/book/tech-checkup` from your website.
+2. **Add your plans** under Settings > Agreement plans, so agreements and checkup proposals can use them.
+3. **Look over the checkup checklist** under Settings > Checkup checklists, and copy or change it as you like.
+4. **Set up texting** (optional). Register the Twilio number for A2P 10DLC first, since carriers block unregistered business texts. Then enter the account SID, auth token, and number under Settings > Text messages, set the number's "A message comes in" webhook in Twilio to `https://your-portal/support/twilio/sms` (HTTP POST, shown on the settings page), and send a test text. `APP_URL` must be the address Twilio uses.
+5. **Turn on SendGrid delivery events** (optional). In SendGrid, add a signed Event Webhook that posts to `https://your-portal/email/sendgrid/events` with Delivered, Deferred, Bounced, Dropped, Spam Reports, and the unsubscribe events, then paste its verification key under Settings > Email, Delivery events.
+6. **Check roles.** Owners get the new permissions automatically. Give other roles what they need under Settings > Roles: `leads.leads.*`, `booking.appointments.*`, `agreements.agreements.*`, `assessments.assessments.*`, `assessments.templates.manage`, and `support.texts.manage`.
+
+### Before you update
+
+- Thirteen migrations run on start: leads, booking (with a Tech Checkup service), agreements, checkups (with the default checklist), client contacts and sub-brands, text messages, texted sign-in codes, and delivery statuses. Every existing portal user becomes a contact of their client. Rolling back to 0.3.0 leaves the new tables unused.
+- New scheduled tasks: `agreements:bill` daily at 06:30 UTC and the booking reminders, so keep the scheduler running.
+- Twilio and SendGrid webhooks need Tradehall on a public HTTPS address.
+
+## 0.3.0
+
+### New
+
+- **Welcome tour.** Everyone gets a short tour on their first sign-in: staff see a stop for each page in their sidebar, and client contacts a tour of the portal. Close it at any point and pick it up from Take the tour at the bottom of the sidebar or with Ctrl+K. The card can shrink to a small bar, and pages leave room for it so nothing ends up underneath. See [Themes and keyboard shortcuts](themes-and-shortcuts.md#the-welcome-tour).
+- **Sent email.** Settings > Sent email lists every email Tradehall sent, logged, or couldn't send in the last 30 days, with a preview of each as the client saw it and the server's answer when one failed. Emails that hold a sign-in link keep only their subject and recipients. See [Sending email](sending-email.md#sent-email).
+- **Public demo mode.** `TRADEHALL_DEMO=true` turns an install into a public demo with one-click sign-in for an owner, a technician, and a client, hourly resets, per-visitor limits, optional Claude moderation of what visitors save, and nothing sent to email, Stripe, or any other service. It's meant for a server of its own. See [Running a public demo](demo.md), or [try the demo](try-the-demo.md).
+
+### Improved
+
+- The Outstanding total on the Invoices page now subtracts partial payments, so it matches the dashboard.
+- When email doesn't arrive, the troubleshooting steps now start at Settings > Sent email.
+
+### Before you update
+
+- One migration runs on start: the sent email table. Rolling back to 0.2.0 leaves it unused.
+- People who already use Tradehall see the welcome tour once after updating. Choose Not now to skip it; it stays under Take the tour.
+- `mail:prune-sent` deletes sent email older than 30 days every night at 04:30 UTC, so keep the scheduler running.
+- The permission to set up email now also lets someone read every email Tradehall sent. Check which roles hold it under Settings > Roles.
+
+## 0.2.0
+
+### New
+
+- **Domains.** Connect Cloudflare accounts with read-only tokens under Settings > Domains, and Tradehall syncs every registration and zone every 6 hours. Assign each domain to a client, choose what the client sees in the portal, and get reminders before a domain that won't renew on its own expires. Renewals can be billed on the client's next invoice; this is off until you turn it on. See [Domains](domains.md).
+- **Intake forms and project discussion.** Build forms with text, choices, tables, and file uploads, send them from a client or a project, and let clients save and finish later in the portal. Every project gets a discussion and a file list shared with the client, with staff-only notes. Two templates are included. See [Intake forms and client projects](intake-forms.md).
+- **Checks, cash, and bank transfers.** Record a payment on any invoice with how it was paid, a reference, and a staff-only memo. Partial payments leave the rest due, are attached to the Stripe invoice so Stripe asks only for the rest, and clients see their payment history in the portal. See [Invoices, quotes, and payments](invoices-and-payments.md).
+- **Paste a theme.** Paste shadcn or tweakcn CSS, JSON, or a tweakcn link under Settings > Theme to preview it in light and dark before applying it.
+- **Keyboard shortcuts and quick actions.** `?` lists them, `G` then a letter opens a page, `N` then a letter starts something, and every shortcut can be changed under Settings > Keyboard shortcuts. See [Themes and keyboard shortcuts](themes-and-shortcuts.md).
+- **SQLite.** New installs can pick SQLite instead of PostgreSQL for a single small server. Existing installs stay on PostgreSQL. See [SQLite](sqlite.md).
+- **Staff open tickets.** New ticket (`N T`) on the Tickets page or a client's Tickets tab logs a request that came in by phone, and emails the client the first message.
+- **Client tabs for sales.** A client's page now has Proposals and Contracts tabs, and its Invoices tab lists the client's quotes.
+- **Invoice reminders without Stripe.** Tradehall emails clients before and after an invoice's due date when Stripe isn't set up. Pick the days under Settings > Invoicing. With Stripe set up, Stripe's reminders stay in charge. See [Invoices, quotes, and payments](invoices-and-payments.md).
+- **More triggers.** Agents can act when an invoice is paid or overdue and when a client accepts or declines a quote. Automations can run when an invoice goes overdue, a project is created or completed, a task is added or moved, a milestone is completed, or time is logged.
+
+### Improved
+
+- Toasts, dialogs, and small animations across the app, all turned off when your device asks for reduced motion.
+- Ctrl+K search finds sent forms.
+- Automations can run on `support.ticket_updated` when a ticket's status, priority, or assignee changes, for example to follow up on closed tickets.
+- Client tabs and portal pages follow the same order as the sidebar.
+- Fixed pages that scrolled sideways on phones: writing an automation, a form's answers, and monitoring history.
+- Technicians no longer see a link to write an invoice on the dashboard when they can't.
+- Status badges on agents, automations, and monitoring read the same way as everywhere else.
+- New documentation pages for support tickets, invoices and payments, projects and time, monitoring, and this changelog.
+
+### Before you update
+
+- `TRADEHALL_METRICS_TOKEN` and `AGENTS_KEEP_DAYS` are now listed in `.env.example`. Nothing changes unless you set them.
+- Some agent and MCP tools were renamed so every module names them the same way: `contracts_draft`, `contracts_get`, `contracts_list`, `contracts_send`, `proposals_draft`, `proposals_get`, `proposals_list`, `proposals_send`, and `forms_list` (each used to repeat the record's name, such as `contracts_list_contracts`). Saved agents and automation scripts are updated on start. MCP clients pick up the new names when they reconnect; update any prompts or saved instructions that name the old ones.
+- Without Stripe, reminders are on by default, so invoices that are already overdue get one reminder each at the first run, 14:00 UTC. To skip that, turn reminders off under Settings > Invoicing right after updating.
+- Eight migrations run on start: domains, user preferences, project discussion, forms, invoice payments, invoice reminders, and the two tool renames. Each already-paid invoice gets one payment record so its history isn't empty. Rolling back to 0.1.0 leaves the new tables unused.
+
+## 0.1.0
+
+The first release: clients and the client portal, invoices, recurring invoices and quotes on Stripe Invoicing, support tickets with email-to-ticket, proposals and contracts with e-signatures, projects and timesheets, custom fields, automations, Claude agents and an MCP server, team chat, two-factor sign-in, monitoring, backups to S3-compatible storage, SMTP and SendGrid email, white labeling, and updates from the settings page.

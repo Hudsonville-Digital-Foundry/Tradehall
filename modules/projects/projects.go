@@ -7,6 +7,8 @@ package projects
 
 import (
 	"context"
+	"embed"
+	"io/fs"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
@@ -14,6 +16,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/routing"
 	"go.laravel.com/schema"
+	"go.laravel.com/web"
 
 	"tradehall/core"
 	"tradehall/core/dashboard"
@@ -27,6 +30,12 @@ const (
 	manageProjects = "projects.projects.manage"
 )
 
+// commentLimits leave room for a comment's files.
+var commentLimits = web.Limits{Uploads: maxFiles * maxFileKB << 10}
+
+//go:embed resources/views
+var views embed.FS
+
 type Projects struct {
 	core.Defaults
 }
@@ -36,8 +45,23 @@ func New() *Projects {
 }
 
 func (*Projects) Register(app *laravel.Registrar) error {
-	app.Migrations(db.Migration{Name: "2026_12_03_400000_create_projects_tables", Run: createProjectsTables})
-	app.Listeners(laravel.Listen(markMilestonesPaid))
+	files, err := fs.Sub(views, "resources/views")
+	if err != nil {
+		return err
+	}
+	app.Views("projects", files)
+
+	app.Migrations(
+		db.Migration{Name: "2026_12_03_400000_create_projects_tables", Run: createProjectsTables},
+		db.Migration{Name: "2026_12_07_100000_add_project_collaboration", Run: addCollaboration},
+	)
+	app.Listeners(
+		laravel.Listen(markMilestonesPaid),
+		laravel.Listen(recordComment),
+		laravel.Listen(publishComment),
+		laravel.Listen(signalComment),
+		laravel.Listen(emailClient),
+	)
 
 	app.Web(func(route *routing.Router, _ *config.Config) {
 		route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
@@ -46,6 +70,9 @@ func (*Projects) Register(app *laravel.Registrar) error {
 			route.Post("/projects", store)
 			route.Get("/projects/{project}", show)
 			route.Patch("/projects/{project}", update)
+			route.Put("/projects/{project}/portal", updatePortal)
+			route.Post("/projects/{project}/comments", storeComment).Limits(commentLimits)
+			route.Get("/projects/{project}/files/{file}", showFile)
 			route.Post("/projects/{project}/tasks", storeTask)
 			route.Patch("/tasks/{task}", updateTask)
 			route.Post("/projects/{project}/milestones", storeMilestone)
@@ -55,6 +82,8 @@ func (*Projects) Register(app *laravel.Registrar) error {
 
 			route.Get("/portal/projects", portalIndex)
 			route.Get("/portal/projects/{project}", portalShow)
+			route.Post("/portal/projects/{project}/comments", portalComment).Limits(commentLimits)
+			route.Get("/portal/projects/{project}/files/{file}", portalFile)
 		})
 	})
 
@@ -77,6 +106,10 @@ func (*Projects) Permissions() []core.Permission {
 	}
 }
 
+func (*Projects) QuickActions() []core.QuickAction {
+	return []core.QuickAction{{Key: "projects.create", Label: "New project", Href: "/projects/create", Icon: "kanban", Permission: manageProjects}}
+}
+
 func (*Projects) Navigation() []core.NavItem {
 	return []core.NavItem{{Label: "Projects", Href: "/projects", Group: core.NavWork, Icon: "kanban", Order: 30, Permission: viewProjects}}
 }
@@ -86,7 +119,7 @@ func (*Projects) PortalNavigation() []core.NavItem {
 }
 
 func (*Projects) ClientTabs() []core.ClientTab {
-	return []core.ClientTab{{Label: "Projects", Path: "/clients/{client}/projects", Permission: viewProjects}}
+	return []core.ClientTab{{Label: "Projects", Path: "/clients/{client}/projects", Order: 20, Permission: viewProjects}}
 }
 
 func (*Projects) Dashboard() []dashboard.Source {

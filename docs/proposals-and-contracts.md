@@ -40,7 +40,7 @@ The client reads the proposal, the pricing, and the contract on one page and acc
 | `proposals.proposal_accepted` | A client accepted; the payload has `proposal`, `contract` (or null), and `invoice` (or null) |
 | `proposals.proposal_declined` | A client declined, with `decline_reason` |
 
-Agents can be triggered by `contracts.contract_signed`, `contracts.contract_declined`, `proposals.proposal_accepted`, and `proposals.proposal_declined`. AI tools: `contracts_list_contracts`, `contracts_get_contract`, `contracts_list_templates`, `contracts_draft_contract`, `contracts_send_contract`, `proposals_list_proposals`, `proposals_get_proposal`, `proposals_draft_proposal`, and `proposals_send_proposal`. The draft tools only save drafts, so an agent can prepare a proposal for a person to review.
+Agents can be triggered by `contracts.contract_signed`, `contracts.contract_declined`, `proposals.proposal_accepted`, and `proposals.proposal_declined`. AI tools: `contracts_list`, `contracts_get`, `contracts_list_templates`, `contracts_draft`, `contracts_send`, `proposals_list`, `proposals_get`, `proposals_draft`, and `proposals_send`. The draft tools only save drafts, so an agent can prepare a proposal for a person to review.
 
 ## Permissions
 

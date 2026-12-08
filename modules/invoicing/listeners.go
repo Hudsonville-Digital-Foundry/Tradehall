@@ -78,7 +78,7 @@ func emailIssued(ctx context.Context, e InvoiceIssued) error {
 		return nil
 	}
 
-	recipients, err := models.Recipients(ctx, e.Invoice.ClientID)
+	recipients, err := models.BillingRecipients(ctx, e.Invoice.ClientID)
 	if err != nil || len(recipients) == 0 {
 		return err
 	}
@@ -92,11 +92,36 @@ func emailIssued(ctx context.Context, e InvoiceIssued) error {
 	})
 }
 
+// recordPayment notes each payment on the client's activity. Online payments are left to the
+// payment provider, which records its own entry.
+func recordPayment(ctx context.Context, e PaymentRecorded) error {
+	if e.Payment.Method == Online {
+		return nil
+	}
+
+	description := fmt.Sprintf("%s payment of %s received for %s", e.Payment.Method.Label(), money(e.Payment.Amount), e.Invoice.Number)
+	if e.Payment.Method == Check && e.Payment.Reference != nil {
+		description = fmt.Sprintf("Check #%s for %s received for %s", *e.Payment.Reference, money(e.Payment.Amount), e.Invoice.Number)
+	}
+	if e.Invoice.IsOpen() {
+		description += fmt.Sprintf(", %s still due", money(e.Invoice.Balance()))
+	}
+	_, err := activity.Record(ctx, activity.Entry{
+		ClientID:        e.Invoice.ClientID,
+		Module:          "invoicing",
+		Description:     description,
+		URL:             invoicePath(e.Invoice),
+		VisibleToClient: true,
+	})
+
+	return err
+}
+
 func recordPaid(ctx context.Context, e InvoicePaid) error {
 	_, err := activity.Record(ctx, activity.Entry{
 		ClientID:        e.Invoice.ClientID,
 		Module:          "invoicing",
-		Description:     fmt.Sprintf("Payment of $%s received for %s", e.Invoice.Total, e.Invoice.Number),
+		Description:     fmt.Sprintf("%s paid in full (%s)", e.Invoice.Number, money(e.Invoice.AmountDue())),
 		URL:             invoicePath(e.Invoice),
 		VisibleToClient: true,
 	})
@@ -109,7 +134,7 @@ func emailReceipt(ctx context.Context, e InvoicePaid) error {
 		return nil
 	}
 
-	recipients, err := models.Recipients(ctx, e.Invoice.ClientID)
+	recipients, err := models.BillingRecipients(ctx, e.Invoice.ClientID)
 	if err != nil || len(recipients) == 0 {
 		return err
 	}

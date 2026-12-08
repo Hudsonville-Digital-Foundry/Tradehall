@@ -69,7 +69,7 @@ export default function ContractForm({ contract, clients, templates, client_id, 
             />
             <Panel>
                 <form onSubmit={submit(false)} className="space-y-5">
-                    <div className="grid gap-4 md:grid-cols-3">
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                         <Field label="Client" error={form.errors.client_id}>
                             <select
                                 value={form.data.client_id}

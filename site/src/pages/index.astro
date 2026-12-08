@@ -2,22 +2,27 @@
 import Phone from '../components/Phone.astro';
 import Shot from '../components/Shot.astro';
 import Marketing from '../layouts/Marketing.astro';
-import { repo, url } from '../site';
+import { demo, repo, url } from '../site';
 
-import aiConnections from '../assets/shots/ai-connections.webp';
-import automationDraft from '../assets/shots/automation-draft.webp';
+import agent from '../assets/shots/agent.webp';
+import automationEditor from '../assets/shots/automation-editor.webp';
+import chat from '../assets/shots/chat.webp';
+import clientFields from '../assets/shots/client-fields.webp';
 import dashboard from '../assets/shots/dashboard.webp';
+import domains from '../assets/shots/domains.webp';
+import intakeForm from '../assets/shots/intake-form.webp';
+import invoice from '../assets/shots/invoice.webp';
 import monitoring from '../assets/shots/monitoring.webp';
-import payOnline from '../assets/shots/pay-online.webp';
-import phoneProposal from '../assets/shots/phone-proposal.webp';
+import phoneChat from '../assets/shots/phone-chat.webp';
 import phoneDashboard from '../assets/shots/phone-dashboard.webp';
+import phoneIntakeForm from '../assets/shots/phone-intake-form.webp';
 import phonePortalDark from '../assets/shots/phone-portal-dark.webp';
-import phoneSign from '../assets/shots/phone-sign.webp';
+import phoneProposal from '../assets/shots/phone-proposal.webp';
 import phoneTicket from '../assets/shots/phone-ticket.webp';
 import projectBoard from '../assets/shots/project-board.webp';
 import proposal from '../assets/shots/proposal.webp';
-import supportAgent from '../assets/shots/support-agent.webp';
 import themeDark from '../assets/shots/theme-dark.webp';
+import ticket from '../assets/shots/ticket.webp';
 
 const features = [
     {
@@ -41,12 +46,12 @@ const features = [
         body: 'Issue invoices, recurring plans, and quotes in Tradehall. Stripe Invoicing emails them, takes card and ACH bank payments, sends overdue reminders, and adds sales tax with Stripe Tax.',
         points: [
             'Clients save a card and turn on autopay from the portal',
-            'Logged hours and finished milestones become invoice lines',
-            'Card and bank details stay with Stripe and never reach your server',
+            'Record checks, cash, and bank transfers, including partial payments',
+            'Logged hours, finished milestones, and domain renewals become invoice lines',
         ],
-        image: payOnline,
-        alt: 'An invoice in the client portal with a Pay online button',
-        doc: 'docs/stripe/',
+        image: invoice,
+        alt: 'An overdue invoice in the staff app with a partial cash payment, the balance due, and a record payment button',
+        doc: 'docs/invoices-and-payments/',
     },
     {
         id: 'support',
@@ -58,33 +63,98 @@ const features = [
             'Quoted text and signatures trimmed from email replies',
             'An email log that shows what became of every message',
         ],
-        image: supportAgent,
-        alt: 'The support triage agent page with its instructions, tools, and triggers',
+        image: ticket,
+        alt: 'A ticket in the staff app with the client message, a reply box, and status, priority, and assignee',
         phone: phoneTicket,
         phoneAlt: 'A support ticket on a phone',
-        doc: 'docs/email-to-ticket/',
+        doc: 'docs/support-tickets/',
     },
     {
         id: 'projects',
         kicker: 'Projects and time',
         title: 'Plan the job and bill it when it ships',
         body: 'Give each client project a task board and fixed-fee milestones. Completing a milestone bills it, and paying that invoice marks it paid. Timesheets send hours to billing the same way.',
-        points: ['Tasks with assignees and due dates', 'Staff-only tasks the client never sees', "Your hours and the team's for the week on the dashboard"],
+        points: [
+            'A discussion and shared files with the client on every project',
+            'Tasks and milestones the client can follow from the portal, or kept staff only',
+            "Your hours and the team's for the week on the dashboard",
+        ],
         image: projectBoard,
         alt: 'A project task board with to do, in progress, and done columns',
+        doc: 'docs/projects-and-time/',
+    },
+    {
+        id: 'forms',
+        kicker: 'Intake forms',
+        title: 'Gather what you need before the work starts',
+        body: 'Build a questionnaire once and send it from a client or a project. The client fills it in from the portal, saves as they go, and sends it when it is done. Answers can fill in client fields and project details for you.',
+        points: [
+            'Text, choices, dates, file uploads, and tables with a row per person',
+            'Request forms clients can start on their own, which open a new project',
+            'A dashboard count of forms still waiting on clients',
+        ],
+        image: intakeForm,
+        alt: 'A website discovery questionnaire in the client portal, part filled in, with send and save buttons',
+        phone: phoneIntakeForm,
+        phoneAlt: 'The same questionnaire on a phone',
+        doc: 'docs/intake-forms/',
+    },
+    {
+        id: 'domains',
+        kicker: 'Domains',
+        title: 'Never let a client domain lapse',
+        body: "Connect your Cloudflare accounts and Tradehall keeps every client's domains in sync: expiry dates, auto-renew, nameservers, and DNS. It flags a domain that won't renew on its own before it runs out, and can bill each renewal on the client's next invoice.",
+        points: [
+            'Clients see their own domains in the portal, with only the sections you choose',
+            'Reminders at the thresholds you pick, on the dashboard and for your automations and agents',
+            'Read-only Cloudflare tokens, stored encrypted',
+        ],
+        image: domains,
+        alt: 'The domains list with expiry dates, renewal status, and the client each domain belongs to',
+        doc: 'docs/domains/',
+    },
+    {
+        id: 'chat',
+        kicker: 'Team chat',
+        title: 'Talk it through with your team and your agents',
+        body: 'Start a thread with a teammate or an AI agent, bring in whoever else is needed, and work the task through together. Mention someone with @, and threads update live as people and agents write.',
+        points: [
+            'Unread counts in the menu so nothing gets missed',
+            'An agent in the thread does the lookups and changes for you',
+            'Changes that need approval show in the thread for a person to approve',
+        ],
+        image: chat,
+        alt: 'A chat thread between two staff members about a client printer',
+        phone: phoneChat,
+        phoneAlt: 'The same chat thread on a phone',
+        doc: 'docs/chat/',
+    },
+    {
+        id: 'fields',
+        kicker: 'Custom fields',
+        title: 'Track the details your business cares about',
+        body: 'Add your own fields to clients, tickets, invoices, projects, proposals, and contracts, such as a lead stage, a referral source, or who manages the account. Lists, automations, and agents pick them up with no extra setup.',
+        points: [
+            'Text, dates, dropdowns, checkboxes, links, staff members, and more',
+            'Show a field in lists and filter by it',
+            'Choose which fields clients can see in the portal',
+        ],
+        image: clientFields,
+        alt: 'A client page with custom fields for lead stage, referral source, account manager, renewal date, and services',
+        doc: 'docs/custom-fields/',
     },
     {
         id: 'automations',
         kicker: 'Automations',
         title: 'Describe a rule and approve it',
-        body: 'Say what should happen, such as "when a client signs up, add them to Mailchimp." An agent writes the rule, Tradehall replays it on recent events with nothing sent, and a person approves it before it runs.',
+        body: 'Write a short script that runs when something happens, such as a client being added. Or say what should happen in plain words: an agent writes the rule, Tradehall replays it on recent events with nothing sent, and a person approves it before it runs.',
         points: [
             'Rules are short JavaScript functions you can read and edit',
             'Sandboxed, with named secrets the script never sees',
             'Every run logged, every version one click from a rollback',
         ],
-        image: automationDraft,
-        alt: 'An AI-drafted automation showing what was asked, what it does, a dry run, and the script',
+        image: automationEditor,
+        alt: 'The automation editor with the trigger, the role it works as, the script, and a script reference',
         doc: 'docs/automations/',
     },
     {
@@ -97,8 +167,8 @@ const features = [
             'Agents triggered by hand, by events, or by an intake address',
             'Actions that change things can wait for a person to approve them',
         ],
-        image: aiConnections,
-        alt: 'The AI connections page with the MCP address and personal tokens',
+        image: agent,
+        alt: 'The support triage agent with its task box, settings, tools, and instructions',
         doc: 'docs/ai-and-mcp/',
     },
     {
@@ -106,20 +176,30 @@ const features = [
         kicker: 'White labeling',
         title: 'Your name on every screen',
         body: 'Set your business name, logo, fonts, colours, and corner radius in a live theme editor, for light and dark mode. The portal, the staff app, and every email follow it.',
-        points: ['A readability check on every colour pair', 'Custom code for analytics or chat widgets', 'Emails carry your logo, name, and colour'],
+        points: [
+            'Paste a theme from tweakcn or shadcn/ui and edit it like your own',
+            'A readability check on every colour pair',
+            'Emails carry your logo, name, and colour',
+        ],
         image: themeDark,
-        alt: 'The theme editor with a dark blue theme and a live preview',
+        alt: 'The theme editor in dark mode with theme presets, colour settings, and a live preview',
         phone: phonePortalDark,
         phoneAlt: 'The client portal in a custom dark theme on a phone',
+        doc: 'docs/themes-and-shortcuts/',
     },
     {
         id: 'monitoring',
-        kicker: 'Monitoring',
-        title: 'Know the background work is running',
-        body: 'See the queue, scheduled tasks, automation runs, and agent runs in one place. Retry a failed job, and get an email when something keeps failing.',
-        points: ['/health and /metrics endpoints for your uptime tools', 'A history of every run, filterable by status', 'Update notices when a new release is out'],
+        kicker: 'Monitoring and backups',
+        title: 'Know the background work ran, and the data is safe',
+        body: 'See the queue, scheduled tasks, backups, automation runs, and agent runs in one place, and get an email when something keeps failing. Back up the database on a schedule to the server or an S3-compatible bucket, and restore from the settings page.',
+        points: [
+            'Backups to Amazon S3, Cloudflare R2, Backblaze B2, DigitalOcean Spaces, and more',
+            'Uploads can live in the same bucket, so losing the server loses nothing',
+            '/health and /metrics endpoints for your uptime tools',
+        ],
         image: monitoring,
-        alt: 'The monitoring overview with queue, failures, scheduler status, and recent activity',
+        alt: 'The monitoring overview with queue, failures, scheduler status, and recent activity including a backup',
+        doc: 'docs/monitoring/',
     },
 ];
 
@@ -131,12 +211,12 @@ const install =
 
 <Marketing
     title="Tradehall: the portal for service businesses"
-    description="Clients, invoicing on Stripe, support, proposals, contracts, and projects in one self-hosted portal under your own brand. Source available, with no per-seat fees."
+    description="Clients, invoicing on Stripe, support, proposals, contracts, and projects in one self-hosted portal under your own brand. Open source, with no per-seat fees."
 >
     <section class="hero">
         <div class="wrap hero-grid">
             <div class="hero-copy">
-                <p class="eyebrow">Source available and self-hosted</p>
+                <p class="eyebrow">Open source and self-hosted</p>
                 <h1>The back office for service businesses that bill every month.</h1>
                 <p class="lede">
                     Tradehall keeps clients, invoices, support tickets, proposals, and projects in one place, with a
@@ -145,7 +225,7 @@ const install =
                 </p>
                 <div class="actions">
                     <a class="button" href={url('docs/deploying/')}>Install Tradehall</a>
-                    <a class="button ghost" href={url('docs/running-locally/')}>Try the demo</a>
+                    <a class="button ghost" href={demo}>Try the demo</a>
                 </div>
                 <p class="fine">Runs on Go and PostgreSQL. Works with Stripe and Claude.</p>
             </div>
@@ -206,11 +286,11 @@ const install =
             <header class="section-head">
                 <p class="eyebrow">On the go</p>
                 <h2>Built for the phone in your pocket</h2>
-                <p>Staff check the day from the van. Clients sign, pay, and open tickets from wherever they are.</p>
+                <p>A tab bar puts the main pages a thumb away, and search finds any client, ticket, or invoice. Staff check the day from the van, and clients sign, pay, and open tickets from wherever they are.</p>
             </header>
             <div class="phone-row">
                 <Phone src={phoneDashboard} alt="The staff dashboard on a phone" />
-                <Phone src={phoneSign} alt="Accepting and signing a proposal on a phone" />
+                <Phone src={phoneProposal} alt="A proposal in the client portal on a phone" />
                 <Phone src={phoneTicket} alt="A client's support ticket on a phone" />
             </div>
         </div>
@@ -275,8 +355,8 @@ const install =
                 <p class="eyebrow">For consultants</p>
                 <h2>Run Tradehall for your clients</h2>
                 <p>
-                    The license lets IT providers, bookkeepers, and other consultants host a separate copy for each
-                    client, with its own database, and charge for it as part of their services.
+                    IT providers, bookkeepers, and other consultants can host a separate copy for each client, with its
+                    own database, and charge for it as part of their services.
                 </p>
                 <a class="more" href={url('docs/license/')}>Read the license summary</a>
             </div>
@@ -301,8 +381,8 @@ const install =
             <details>
                 <summary>Is Tradehall open source?</summary>
                 <p>
-                    Tradehall is source available. You can read, run, and change all of its code under the Elastic
-                    License 2.0. The license doesn't allow offering Tradehall to the public as a hosted service.
+                    Yes. Tradehall is open source under the AGPL-3.0. You can read, run, change, and host all of its
+                    code. If you change it and others use your copy over a network, you share those changes.
                 </p>
             </details>
             <details>
@@ -316,7 +396,7 @@ const install =
                 <summary>Do I need to be technical?</summary>
                 <p>
                     The install script and deploy buttons handle the server setup. If you'd rather not run a server, an
-                    IT provider can host a copy for you under the license's consultant permission.
+                    IT provider can host a copy for you.
                 </p>
             </details>
             <details>
@@ -341,6 +421,7 @@ const install =
             <h2>Bring your clients, invoices, and tickets under one roof.</h2>
             <div class="actions center">
                 <a class="button" href={url('docs/deploying/')}>Install Tradehall</a>
+                <a class="button ghost" href={demo}>Try the demo</a>
                 <a class="button ghost" href={url('docs/')}>Read the docs</a>
             </div>
         </div>

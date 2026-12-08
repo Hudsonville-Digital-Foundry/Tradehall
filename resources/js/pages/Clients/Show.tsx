@@ -1,25 +1,109 @@
+import { Link } from '@inertiajs/react';
+import { useState } from 'react';
+
+import Markdown from '@/components/Markdown';
 import ActivityFeed from '@/components/ActivityFeed';
+import ContactDialog from '@/components/clients/ContactDialog';
+import ContactList from '@/components/clients/ContactList';
 import { type CustomFieldPanel, CustomFieldsPanel } from '@/components/CustomFields';
-import { Cell, Panel, Table } from '@/components/ui';
+import { Button, Panel, buttonVariants } from '@/components/ui';
 import ClientLayout from '@/layouts/ClientLayout';
-import type { Activity, Client, UserSummary } from '@/types';
+import type { Activity, Client, ClientContact } from '@/types';
 
 export default function ClientsShow({
     client,
+    notes_html,
     contacts,
+    parent,
+    shared_contacts,
+    sub_brands,
     activities,
     custom_fields,
+    can_manage,
+    can_invite,
 }: {
     client: Client;
-    contacts: UserSummary[];
+    notes_html: string;
+    contacts: ClientContact[];
+    parent: Client | null;
+    shared_contacts: ClientContact[];
+    sub_brands: Client[];
     activities: Activity[];
     custom_fields: CustomFieldPanel;
+    can_manage: boolean;
+    can_invite: boolean;
 }) {
+    // undefined: closed, null: adding, a contact: editing it.
+    const [editing, setEditing] = useState<ClientContact | null | undefined>(undefined);
+
     return (
         <ClientLayout client={client}>
-            <div className="grid gap-6 md:grid-cols-2">
-                <Panel title="Details">
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+                <Panel
+                    title="Contacts"
+                    className="md:col-span-2"
+                    description={
+                        contacts.length > 0
+                            ? `${contacts.length} ${contacts.length === 1 ? 'person' : 'people'}`
+                            : undefined
+                    }
+                    actions={
+                        can_manage && (
+                            <Button size="sm" onClick={() => setEditing(null)}>
+                                Add contact
+                            </Button>
+                        )
+                    }
+                >
+                    <ContactList
+                        contacts={contacts}
+                        empty={
+                            parent && shared_contacts.length > 0
+                                ? `No contacts of its own yet. ${parent.name}'s people are below.`
+                                : 'No contacts yet. Add the people you work with here.'
+                        }
+                        onEdit={can_manage ? setEditing : undefined}
+                        canInvite={can_invite}
+                    />
+                    {parent && shared_contacts.length > 0 && (
+                        <div className="mt-4 border-t pt-4">
+                            <h3 className="mb-3 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                                From{' '}
+                                <Link
+                                    href={`/clients/${parent.id}`}
+                                    className="text-primary normal-case hover:underline"
+                                >
+                                    {parent.name}
+                                </Link>
+                            </h3>
+                            <ContactList contacts={shared_contacts} empty="" />
+                        </div>
+                    )}
+                </Panel>
+                <Panel
+                    title="Details"
+                    actions={
+                        can_manage && (
+                            <Link
+                                href={`/clients/${client.id}/edit`}
+                                className={buttonVariants({ variant: 'outline', size: 'sm' })}
+                            >
+                                Edit
+                            </Link>
+                        )
+                    }
+                >
                     <dl className="space-y-2 text-sm">
+                        {parent && (
+                            <div>
+                                <dt className="text-muted-foreground">Sub-brand of</dt>
+                                <dd>
+                                    <Link href={`/clients/${parent.id}`} className="text-primary hover:underline">
+                                        {parent.name}
+                                    </Link>
+                                </dd>
+                            </div>
+                        )}
                         <div>
                             <dt className="text-muted-foreground">Email</dt>
                             <dd>{client.email ?? 'None'}</dd>
@@ -30,31 +114,68 @@ export default function ClientsShow({
                         </div>
                         <div>
                             <dt className="text-muted-foreground">Notes</dt>
-                            <dd className="whitespace-pre-line">{client.notes ?? 'None'}</dd>
+                            <dd>{notes_html ? <Markdown html={notes_html} /> : 'None'}</dd>
                         </div>
                     </dl>
                 </Panel>
+                {!parent && (sub_brands.length > 0 || can_manage) && (
+                    <Panel
+                        title="Sub-brands"
+                        description="Businesses this client owns that you look after too."
+                        actions={
+                            can_manage && (
+                                <Link
+                                    href={`/clients/create?parent=${client.id}`}
+                                    className={buttonVariants({ variant: 'outline', size: 'sm' })}
+                                >
+                                    Add sub-brand
+                                </Link>
+                            )
+                        }
+                    >
+                        {sub_brands.length === 0 ? (
+                            <p className="py-4 text-center text-sm text-muted-foreground">No sub-brands.</p>
+                        ) : (
+                            <ul className="divide-y divide-border text-sm">
+                                {sub_brands.map((brand) => (
+                                    <li
+                                        key={brand.id}
+                                        className="flex flex-wrap justify-between gap-2 py-2 first:pt-0 last:pb-0"
+                                    >
+                                        <Link
+                                            href={`/clients/${brand.id}`}
+                                            className="font-medium text-primary hover:underline"
+                                        >
+                                            {brand.name}
+                                        </Link>
+                                        <span className="text-muted-foreground">{brand.email ?? brand.phone}</span>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                    </Panel>
+                )}
                 {custom_fields.fields.length > 0 && (
                     <div className="md:col-span-2">
                         <CustomFieldsPanel panel={custom_fields} />
                     </div>
                 )}
-                <Panel title="Portal contacts">
-                    <Table headers={['Name', 'Email']} empty="No portal contacts yet.">
-                        {contacts.map((contact) => (
-                            <tr key={contact.id}>
-                                <Cell>{contact.name}</Cell>
-                                <Cell>{contact.email}</Cell>
-                            </tr>
-                        ))}
-                    </Table>
-                </Panel>
                 <div className="md:col-span-2">
                     <Panel title="Activity">
                         <ActivityFeed activities={activities} />
                     </Panel>
                 </div>
             </div>
+            {editing !== undefined && (
+                <ContactDialog
+                    key={editing?.id ?? 'new'}
+                    clientId={client.id}
+                    contact={editing}
+                    canInvite={can_invite}
+                    open
+                    onClose={() => setEditing(undefined)}
+                />
+            )}
         </ClientLayout>
     );
 }

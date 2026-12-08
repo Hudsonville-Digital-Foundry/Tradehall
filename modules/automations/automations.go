@@ -18,6 +18,7 @@ import (
 	"embed"
 	"fmt"
 	"io/fs"
+	"strings"
 	"time"
 
 	laravel "go.laravel.com"
@@ -85,7 +86,10 @@ func (a *Automations) Register(app *laravel.Registrar) error {
 	}
 	app.Views("automations", files)
 
-	app.Migrations(db.Migration{Name: "2026_12_06_100000_create_automations_tables", Run: createAutomationsTables})
+	app.Migrations(
+		db.Migration{Name: "2026_12_06_100000_create_automations_tables", Run: createAutomationsTables},
+		db.Migration{Name: "2026_12_07_300100_rename_automation_tools", Run: renameScriptTools},
+	)
 	app.Listeners(laravel.Listen(recordEvent))
 	app.Jobs(RunAutomation{})
 	app.Commands(&pruneCommand{})
@@ -133,6 +137,10 @@ func (*Automations) Permissions() []core.Permission {
 		{Key: Permission, Label: "Write and approve automations, and manage their secrets"},
 		{Key: DraftPermission, Label: "Draft automations for a person to approve"},
 	}
+}
+
+func (*Automations) QuickActions() []core.QuickAction {
+	return []core.QuickAction{{Key: "automations.create", Label: "New automation", Href: "/automations/create", Icon: "workflow", Permission: Permission}}
 }
 
 func (*Automations) Navigation() []core.NavItem {
@@ -293,6 +301,30 @@ func (*pruneCommand) Run(ctx context.Context, out *console.Console) error {
 		return err
 	}
 	out.Info(fmt.Sprintf("Deleted %d runs and %d events.", runs, events))
+
+	return nil
+}
+
+// renameScriptTools moves the tool names scripts call to the names tools took in 0.2.0, in every
+// version, so a rollback to an older version keeps working too.
+func renameScriptTools(ctx context.Context) error {
+	versions, err := model.Query[Version]().Get(ctx)
+	if err != nil {
+		return err
+	}
+	for _, version := range versions {
+		code := version.Code
+		for from, to := range tools.Renamed {
+			for _, quote := range []string{`"`, `'`, "`"} {
+				code = strings.ReplaceAll(code, quote+from+quote, quote+to+quote)
+			}
+		}
+		if code != version.Code {
+			if err := model.Update(ctx, &version, db.Values{"code": code}); err != nil {
+				return err
+			}
+		}
+	}
 
 	return nil
 }

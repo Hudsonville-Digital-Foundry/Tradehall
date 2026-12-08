@@ -15,7 +15,7 @@ func coreDashboard() []dashboard.Source {
 	return []dashboard.Source{{Order: 25, Permission: "clients.view", Load: unbilledWork}}
 }
 
-func unbilledWork(ctx context.Context, _ *models.User) ([]dashboard.Widget, error) {
+func unbilledWork(ctx context.Context, user *models.User) ([]dashboard.Widget, error) {
 	items, err := model.Query[models.BillableItem]().WhereNull("billed_at").Get(ctx)
 	if err != nil {
 		return nil, err
@@ -36,7 +36,15 @@ func unbilledWork(ctx context.Context, _ *models.User) ([]dashboard.Widget, erro
 		detail = "For 1 client"
 	}
 
-	return []dashboard.Widget{
-		dashboard.MoneyStat("Unbilled work", total).WithDetail(detail).WithHref("/invoices/create"),
-	}, nil
+	stat := dashboard.MoneyStat("Unbilled work", total).WithDetail(detail)
+	// Only staff who can write invoices get a link to the new invoice page.
+	canInvoice, err := user.Can(ctx, "invoicing.invoices.manage")
+	if err != nil {
+		return nil, err
+	}
+	if canInvoice {
+		stat = stat.WithHref("/invoices/create")
+	}
+
+	return []dashboard.Widget{stat}, nil
 }

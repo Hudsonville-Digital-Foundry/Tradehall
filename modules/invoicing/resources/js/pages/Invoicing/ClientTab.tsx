@@ -5,6 +5,8 @@ import ClientLayout from '@/layouts/ClientLayout';
 import { formatDate, formatMoney } from '@/lib/format';
 import type { Client } from '@/types';
 
+import QuoteBadge from './Quotes/QuoteBadge';
+import type { Quote } from './Quotes/types';
 import StatusBadge from './StatusBadge';
 import type { Invoice } from './types';
 
@@ -30,12 +32,14 @@ interface Props {
     invoices: Invoice[];
     unbilled: BillableItem[];
     recurring: RecurringPlan[];
+    quotes: Quote[];
     can_manage: boolean;
+    today: string;
 }
 
 const every = { monthly: 'Monthly', quarterly: 'Quarterly', yearly: 'Yearly' };
 
-export default function ClientInvoices({ client, invoices, unbilled, recurring, can_manage }: Props) {
+export default function ClientInvoices({ client, invoices, unbilled, recurring, quotes, can_manage, today }: Props) {
     const unbilledTotal = unbilled.reduce((sum, item) => sum + Number(item.quantity) * Number(item.unit_price), 0);
 
     return (
@@ -141,6 +145,41 @@ export default function ClientInvoices({ client, invoices, unbilled, recurring, 
                                     <StatusBadge invoice={invoice} />
                                 </Cell>
                                 <Cell className="text-right">{formatMoney(invoice.total)}</Cell>
+                            </tr>
+                        ))}
+                    </Table>
+                </Panel>
+                <Panel
+                    title="Quotes"
+                    actions={
+                        can_manage && (
+                            <ButtonLink href={`/quotes/create?client=${client.id}`} variant="outline">
+                                New quote
+                            </ButtonLink>
+                        )
+                    }
+                >
+                    <Table
+                        headers={['Number', 'Issued', 'Valid until', 'Status', 'Total']}
+                        hideOnPhones={[2]}
+                        empty="No quotes yet."
+                    >
+                        {quotes.map((quote) => (
+                            <tr key={quote.id}>
+                                <Cell>
+                                    <Link
+                                        href={`/quotes/${quote.id}`}
+                                        className="font-medium whitespace-nowrap text-primary hover:underline"
+                                    >
+                                        {quote.number}
+                                    </Link>
+                                </Cell>
+                                <Cell>{formatDate(quote.issued_on)}</Cell>
+                                <Cell>{formatDate(quote.expires_on)}</Cell>
+                                <Cell>
+                                    <QuoteBadge quote={quote} today={today} />
+                                </Cell>
+                                <Cell className="text-right">{formatMoney(quote.total)}</Cell>
                             </tr>
                         ))}
                     </Table>

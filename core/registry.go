@@ -63,6 +63,17 @@ func RegistryFrom(ctx context.Context) *Registry {
 	return laravel.ServicesOf[*Registry](ctx)
 }
 
+// Texter is the first installed module that can send texts, or nil.
+func (r *Registry) Texter() Texter {
+	for _, module := range r.modules {
+		if texter, ok := module.(Texter); ok {
+			return texter
+		}
+	}
+
+	return nil
+}
+
 func (r *Registry) Manifests() []Manifest {
 	manifests := []Manifest{}
 	for _, module := range r.modules {
@@ -150,6 +161,20 @@ func (r *Registry) NavigationFor(ctx context.Context, user *models.User) ([]NavI
 	}
 
 	return shown, nil
+}
+
+// QuickActionsFor returns the quick actions the user may take, core's first. Only staff have them.
+func (r *Registry) QuickActionsFor(ctx context.Context, user *models.User) ([]QuickAction, error) {
+	if !user.IsStaff() {
+		return []QuickAction{}, nil
+	}
+
+	actions := coreQuickActions()
+	for _, module := range r.modules {
+		actions = append(actions, module.QuickActions()...)
+	}
+
+	return permitted(ctx, user, actions, func(action QuickAction) string { return action.Permission })
 }
 
 // Search runs every search source the user may use, core's first, and returns what they found.
@@ -318,6 +343,7 @@ func (r *Registry) ClientTabsFor(ctx context.Context, user *models.User, clientI
 	for _, module := range r.modules {
 		tabs = append(tabs, module.ClientTabs()...)
 	}
+	slices.SortStableFunc(tabs, func(a, b ClientTab) int { return a.Order - b.Order })
 
 	tabs, err := permitted(ctx, user, tabs, func(tab ClientTab) string { return tab.Permission })
 	if err != nil {

@@ -24,6 +24,7 @@ import (
 
 	"tradehall/core"
 	"tradehall/core/billing"
+	"tradehall/core/catalog"
 	"tradehall/core/dashboard"
 	"tradehall/core/models"
 	"tradehall/core/tools"
@@ -79,7 +80,7 @@ func (*Timesheets) Permissions() []core.Permission {
 }
 
 func (*Timesheets) ClientTabs() []core.ClientTab {
-	return []core.ClientTab{{Label: "Time", Path: "/clients/{client}/time", Permission: logTime}}
+	return []core.ClientTab{{Label: "Time", Path: "/clients/{client}/time", Order: 60, Permission: logTime}}
 }
 
 func (*Timesheets) Tools() []tools.Tool {
@@ -100,6 +101,19 @@ func (*Timesheets) Tools() []tools.Tool {
 		Permission: logTime,
 		Effect:     tools.Write,
 		Run:        logTool,
+	}}
+}
+
+func (*Timesheets) Events() []catalog.Kind {
+	return []catalog.Kind{{
+		Key:         "timesheets.time_logged",
+		Module:      "timesheets",
+		Label:       "Time logged",
+		Description: "Someone logged time for a client. The hours also went to billing at the hourly rate.",
+		Example: map[string]any{
+			"entry": map[string]any{"id": 88, "client_id": 7, "user_id": 3, "worked_on": "2026-12-04", "hours": "1.50", "description": "Replaced the front desk switch"},
+			"user":  map[string]any{"id": 3, "name": "Sam Ortiz", "email": "sam@example.test"},
+		},
 	}}
 }
 
@@ -163,6 +177,14 @@ func Log(ctx context.Context, user *models.User, clientID int64, workedOn date.D
 		}
 
 		return model.Update(ctx, &entry, db.Values{"billable_item_id": item.ID})
+	})
+	if err != nil {
+		return entry, err
+	}
+
+	err = catalog.Publish(ctx, "timesheets.time_logged", &clientID, map[string]any{
+		"entry": entry,
+		"user":  map[string]any{"id": user.ID, "name": user.Name, "email": user.Email},
 	})
 
 	return entry, err

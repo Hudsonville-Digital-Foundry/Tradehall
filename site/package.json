@@ -6,12 +6,16 @@
         "sync-docs": "node scripts/sync-docs.mjs",
         "dev": "npm run sync-docs && astro dev",
         "build": "npm run sync-docs && astro build",
-        "preview": "astro preview"
+        "preview": "astro preview",
+        "screenshots": "node scripts/screenshots.mjs"
     },
     "dependencies": {
         "@astrojs/starlight": "^0.43.2",
         "@fontsource-variable/instrument-sans": "^5.3.1",
         "astro": "^7.4.14",
         "sharp": "^0.35.6"
+    },
+    "devDependencies": {
+        "playwright-core": "^1.63.0"
     }
 }

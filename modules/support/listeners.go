@@ -3,6 +3,7 @@ package support
 import (
 	"context"
 	"fmt"
+	"html/template"
 	"strings"
 
 	laravel "go.laravel.com"
@@ -12,6 +13,7 @@ import (
 	"go.laravel.com/urls"
 
 	"tradehall/core/activity"
+	"tradehall/core/markdown"
 	"tradehall/core/models"
 	"tradehall/core/signals"
 )
@@ -45,6 +47,11 @@ type ClientReplyMail struct {
 	Body     string
 	URL      string
 	replyable
+}
+
+// BodyHTML is the reply rendered from Markdown for the email.
+func (m ClientReplyMail) BodyHTML() template.HTML {
+	return markdown.Note(m.Body)
 }
 
 func (m ClientReplyMail) Build() mail.Message {
@@ -98,6 +105,13 @@ func emailOtherSide(ctx context.Context, e TicketReplied) error {
 	// Each contact gets their own copy, so each has their own reply address.
 	var recipients []models.User
 	opener, err := model.Find[models.User](ctx, e.Ticket.UserID)
+	if err == nil && !opener.IsActive() {
+		// Someone who texted without a portal login hears back by text instead.
+		texted, err := textedPhones(ctx, e.Ticket.ID)
+		if err != nil || len(texted) > 0 {
+			return err
+		}
+	}
 	switch {
 	case err == nil && opener.BelongsToClient(e.Ticket.ClientID):
 		recipients = []models.User{opener}

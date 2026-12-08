@@ -1,11 +1,18 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { ChevronLeft, Ellipsis, Pin, PinOff, Search, X } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { ChevronLeft, Compass, Ellipsis, Pin, PinOff, Search, X } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import AppearanceToggle from '@/components/AppearanceToggle';
 import CommandPalette, { openCommandPalette } from '@/components/CommandPalette';
 import CustomHtml from '@/components/CustomHtml';
+import DemoBanner from '@/components/DemoBanner';
+import { ShortcutHelp, ShortcutPending, useKeyboardShortcuts } from '@/components/KeyboardShortcuts';
+import Toaster from '@/components/Toaster';
+import WelcomeTour from '@/components/WelcomeTour';
 import { navIcon } from '@/lib/icons';
+import { rememberRecent } from '@/lib/recent';
+import { bindingLabel, isMacPlatform } from '@/lib/shortcuts';
+import { openTour, startTourFor, tourIsPaused, useTour } from '@/lib/tour';
 import { cn } from '@/lib/utils';
 import type { NavItem, Pin as PinRecord, SharedProps } from '@/types';
 
@@ -16,7 +23,7 @@ export default function AppLayout({ title, children }: { title: string; children
     const page = usePage<SharedProps>();
     const { auth, navigation, name, brand } = page.props;
     const pins = page.props.pins ?? [];
-    const toast = page.flash?.toast;
+    const quickActions = page.props.quick_actions ?? [];
     const path = page.url.split('?')[0];
     const activeHref = mostSpecificMatch(
         navigation.map((item) => item.href),
@@ -26,20 +33,46 @@ export default function AppLayout({ title, children }: { title: string; children
     const isStaff = auth.user?.is_staff ?? false;
     const [menuOpen, setMenuOpen] = useState(false);
     const [paletteOpen, setPaletteOpen] = useState(false);
-    const [shortcut, setShortcut] = useState('Ctrl K');
+    const [helpOpen, setHelpOpen] = useState(false);
+    const [isMac, setIsMac] = useState(false);
 
-    useEffect(() => setShortcut(/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K'), []);
+    useEffect(() => setIsMac(isMacPlatform()), []);
+
+    // The welcome tour opens on a person's first page after signing in. A demo's accounts are
+    // shared, so there each browser keeps its own progress.
+    const tour = useTour();
+    const tourProgress = page.props.tour ?? null;
+    const perBrowser = Boolean(page.props.demo);
+    useEffect(() => {
+        if (auth.user) startTourFor(auth.user.id, tourProgress, perBrowser);
+        // Only who is signed in matters; later pages carry progress this tab already knows.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [auth.user?.id, perBrowser]);
+    const tourHref = tour.open && tour.index > 0 ? tour.steps[tour.index]?.href : undefined;
+
+    const shortcuts = useKeyboardShortcuts({
+        navigation,
+        quickActions,
+        settings: page.props.shortcuts ?? null,
+        isStaff,
+        openPalette: () => {
+            setMenuOpen(false);
+            setHelpOpen(false);
+            setPaletteOpen((open) => !open);
+        },
+        openHelp: () => {
+            setPaletteOpen(false);
+            setHelpOpen(true);
+        },
+    });
+    const paletteBinding = shortcuts.bindings.get('palette') ?? '';
 
     // Close the phone menu whenever a visit starts, so tapping a link doesn't leave it covering the page.
     useEffect(() => router.on('start', () => setMenuOpen(false)), []);
 
     useEffect(() => {
         const onKey = (event: KeyboardEvent) => {
-            if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
-                event.preventDefault();
-                setMenuOpen(false);
-                setPaletteOpen((open) => !open);
-            } else if (event.key === 'Escape') {
+            if (event.key === 'Escape') {
                 setMenuOpen(false);
             }
         };
@@ -47,12 +80,18 @@ export default function AppLayout({ title, children }: { title: string; children
             setMenuOpen(false);
             setPaletteOpen(true);
         };
+        const onHelp = () => {
+            setPaletteOpen(false);
+            setHelpOpen(true);
+        };
         window.addEventListener('keydown', onKey);
         window.addEventListener('tradehall:command-palette', onOpen);
+        window.addEventListener('tradehall:shortcut-help', onHelp);
 
         return () => {
             window.removeEventListener('keydown', onKey);
             window.removeEventListener('tradehall:command-palette', onOpen);
+            window.removeEventListener('tradehall:shortcut-help', onHelp);
         };
     }, []);
 
@@ -82,6 +121,13 @@ export default function AppLayout({ title, children }: { title: string; children
     const backTo =
         active && active.href !== path && active.href !== home?.href && !path.startsWith('/settings') ? active : null;
 
+    // A record under a sidebar page, such as one ticket, goes on the palette's recent list.
+    const userId = auth.user?.id;
+    const recentSection = backTo && !/\/(create|edit)$/.test(path) ? backTo.label : null;
+    useEffect(() => {
+        if (userId && recentSection) rememberRecent(userId, { href: path, title, section: recentSection });
+    }, [userId, recentSection, path, title]);
+
     const logo = brand?.logo_url && (
         <img src={brand.logo_url} alt="" className="h-8 w-auto max-w-16 rounded bg-white object-contain p-0.5" />
     );
@@ -93,6 +139,7 @@ export default function AppLayout({ title, children }: { title: string; children
             active={item.href === activeHref}
             pin={pinFor(item.href)}
             pinnable={item.href !== home?.href}
+            highlight={item.href === tourHref}
         />
     );
 
@@ -105,13 +152,15 @@ export default function AppLayout({ title, children }: { title: string; children
                     <button
                         type="button"
                         onClick={openCommandPalette}
-                        className="flex w-full items-center gap-2 rounded-md border border-sidebar-border bg-sidebar-accent/40 px-3 py-2 text-sm opacity-80 transition hover:opacity-100"
+                        className="flex w-full items-center gap-2 rounded-md border border-sidebar-border bg-sidebar-accent/40 px-3 py-2 text-sm opacity-80 transition hover:bg-sidebar-accent/70 hover:opacity-100 active:scale-[0.98]"
                     >
                         <Search className="size-4" aria-hidden />
                         <span className="flex-1 text-left">Search</span>
-                        <kbd className="hidden rounded border border-current/20 px-1.5 text-[10px] md:inline">
-                            {shortcut}
-                        </kbd>
+                        {paletteBinding && (
+                            <kbd className="hidden rounded border border-current/20 px-1.5 text-[10px] md:inline">
+                                {bindingLabel(paletteBinding, isMac)}
+                            </kbd>
+                        )}
                     </button>
                 </div>
             )}
@@ -129,6 +178,17 @@ export default function AppLayout({ title, children }: { title: string; children
                 <div className="border-t border-sidebar-border px-5 py-4 text-sm">
                     <div className="font-medium">{auth.user.name}</div>
                     <div className="truncate text-xs opacity-70">{auth.user.email}</div>
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setMenuOpen(false);
+                            void openTour();
+                        }}
+                        className="mt-3 -ml-1 flex items-center gap-2 rounded px-1 py-1 text-xs opacity-70 hover:opacity-100"
+                    >
+                        <Compass className="size-3.5" aria-hidden />
+                        {tourIsPaused() ? 'Resume the tour' : 'Take the tour'}
+                    </button>
                     <div className="mt-3 flex items-center justify-between gap-2">
                         <button
                             className="py-1 text-xs opacity-70 hover:opacity-100"
@@ -168,13 +228,13 @@ export default function AppLayout({ title, children }: { title: string; children
                 <div className="fixed inset-0 z-40 md:hidden" role="dialog" aria-modal="true" aria-label="Menu">
                     <button
                         type="button"
-                        className="absolute inset-0 bg-black/50"
+                        className="absolute inset-0 animate-fade-in bg-black/50"
                         aria-label="Close menu"
                         onClick={() => setMenuOpen(false)}
                     />
                     <aside
                         id="mobile-menu"
-                        className="absolute inset-y-0 left-0 flex w-72 max-w-[85%] flex-col bg-sidebar pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] text-sidebar-foreground shadow-xl"
+                        className="absolute inset-y-0 left-0 flex animate-slide-in-left w-72 max-w-[85%] flex-col bg-sidebar pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] text-sidebar-foreground shadow-xl"
                     >
                         <div className="flex items-center justify-between px-5 py-4">
                             <span className="truncate text-lg font-semibold">{name}</span>
@@ -201,6 +261,7 @@ export default function AppLayout({ title, children }: { title: string; children
             </aside>
 
             <main className="flex min-w-0 flex-1 flex-col px-4 pt-6 pb-[calc(5rem+env(safe-area-inset-bottom))] md:px-8 md:py-8">
+                <DemoBanner className="mb-6" />
                 <CustomHtml slot="portal_header" className="mb-6" />
                 {backTo && (
                     <Link
@@ -211,16 +272,12 @@ export default function AppLayout({ title, children }: { title: string; children
                         {backTo.label}
                     </Link>
                 )}
-                {typeof toast === 'string' && (
-                    <div
-                        role="status"
-                        className="mb-6 rounded-md border border-success/30 bg-success/10 px-4 py-3 text-sm text-success"
-                    >
-                        {toast}
-                    </div>
-                )}
-                <div className="flex-1">{children}</div>
+                <div key={page.component} className="flex-1 animate-page-in">
+                    {children}
+                </div>
                 <CustomHtml slot="portal_footer" className="mt-10" />
+                {/* Room for the welcome tour's card, so the bottom of the page can scroll above it. */}
+                <div aria-hidden className="shrink-0" style={{ height: 'var(--tour-inset, 0px)' }} />
             </main>
 
             {tabs.length > 0 && (
@@ -230,7 +287,12 @@ export default function AppLayout({ title, children }: { title: string; children
                     style={{ gridTemplateColumns: `repeat(${tabs.length + 1}, minmax(0, 1fr))` }}
                 >
                     {tabs.map((item) => (
-                        <TabLink key={item.href} item={item} active={item.href === activeHref} />
+                        <TabLink
+                            key={item.href}
+                            item={item}
+                            active={item.href === activeHref}
+                            highlight={item.href === tourHref}
+                        />
                     ))}
                     <button
                         type="button"
@@ -256,8 +318,21 @@ export default function AppLayout({ title, children }: { title: string; children
                 open={paletteOpen}
                 onClose={() => setPaletteOpen(false)}
                 navigation={navigation}
+                quickActions={quickActions}
+                bindings={shortcuts.bindings}
+                userId={userId ?? null}
                 searchRecords={isStaff}
             />
+            <ShortcutHelp
+                open={helpOpen}
+                onClose={() => setHelpOpen(false)}
+                actions={shortcuts.actions}
+                bindings={shortcuts.bindings}
+                disabled={page.props.shortcuts?.disabled ?? false}
+            />
+            <ShortcutPending step={shortcuts.waitingFor} />
+            <WelcomeTour path={path} hasTabBar={tabs.length > 0} />
+            <Toaster />
         </div>
     );
 }
@@ -278,36 +353,63 @@ function NavLink({
     active,
     pin,
     pinnable,
+    highlight = false,
 }: {
     item: NavItem;
     active: boolean;
     pin: PinRecord | undefined;
     pinnable: boolean;
+    /** The welcome tour is showing this page. */
+    highlight?: boolean;
 }) {
     const Icon = navIcon(item.icon);
+    const row = useRef<HTMLDivElement>(null);
+    // Bring the page the tour is showing into view in a long sidebar.
+    useEffect(() => {
+        if (highlight) row.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }, [highlight]);
+    // The sidebar changes at once; the server's answer replaces the guess when it arrives.
     const togglePin = () =>
         pin
-            ? router.delete(`/pins/${pin.id}`, { preserveScroll: true, preserveState: true })
-            : router.post('/pins', { href: item.href }, { preserveScroll: true, preserveState: true });
+            ? router.delete(`/pins/${pin.id}`, {
+                  preserveScroll: true,
+                  preserveState: true,
+                  optimistic: (props) => ({
+                      pins: (props.pins as PinRecord[]).filter((existing) => existing.id !== pin.id),
+                  }),
+              })
+            : router.post(
+                  '/pins',
+                  { href: item.href },
+                  {
+                      preserveScroll: true,
+                      preserveState: true,
+                      optimistic: (props) => ({
+                          pins: [...(props.pins as PinRecord[]), { id: -Date.now(), href: item.href }],
+                      }),
+                  },
+              );
 
     return (
         <div
+            ref={row}
             className={cn(
                 'group flex items-center rounded-md transition-colors',
                 active
                     ? 'bg-sidebar-accent font-medium text-sidebar-accent-foreground'
                     : 'hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground',
+                highlight && 'ring-2 ring-sidebar-primary',
             )}
         >
             <Link
                 href={item.href}
                 aria-current={active ? 'page' : undefined}
-                className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5 text-sm md:py-2"
+                className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5 text-sm transition-transform active:scale-[0.98] md:py-2"
             >
-                <Icon className="size-4 shrink-0 opacity-80" aria-hidden />
+                <Icon className="size-4 shrink-0 opacity-80 transition-opacity group-hover:opacity-100" aria-hidden />
                 <span className="truncate">{item.label}</span>
                 {item.badge ? (
-                    <span className="ml-auto min-w-5 rounded-full bg-primary px-1.5 text-center text-xs leading-5 font-medium text-primary-foreground">
+                    <span className="ml-auto min-w-5 animate-pop-in rounded-full bg-primary px-1.5 text-center text-xs leading-5 font-medium text-primary-foreground">
                         {item.badge}
                         <span className="sr-only"> unread</span>
                     </span>
@@ -337,7 +439,7 @@ function UnreadDot() {
     return <span className="absolute -top-0.5 -right-1 size-2 rounded-full bg-primary" aria-hidden />;
 }
 
-function TabLink({ item, active }: { item: NavItem; active: boolean }) {
+function TabLink({ item, active, highlight = false }: { item: NavItem; active: boolean; highlight?: boolean }) {
     const Icon = navIcon(item.icon);
 
     return (
@@ -347,6 +449,7 @@ function TabLink({ item, active }: { item: NavItem; active: boolean }) {
             className={cn(
                 'flex min-w-0 flex-col items-center gap-0.5 px-1 pt-2 pb-1.5 text-[11px]',
                 active ? 'text-sidebar-primary' : 'opacity-75',
+                highlight && 'rounded-md opacity-100 ring-2 ring-sidebar-primary ring-inset',
             )}
         >
             <span className="relative">

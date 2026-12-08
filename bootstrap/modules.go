@@ -6,10 +6,16 @@ import (
 	"tradehall/backups"
 	"tradehall/core"
 	"tradehall/modules/agents"
+	"tradehall/modules/agreements"
+	"tradehall/modules/assessments"
 	"tradehall/modules/automations"
+	"tradehall/modules/booking"
 	"tradehall/modules/chat"
 	"tradehall/modules/contracts"
+	"tradehall/modules/domains"
+	"tradehall/modules/forms"
 	"tradehall/modules/invoicing"
+	"tradehall/modules/leads"
 	"tradehall/modules/mcp"
 	"tradehall/modules/monitoring"
 	"tradehall/modules/projects"
@@ -25,10 +31,16 @@ func modules() []laravel.Package {
 	return core.Install(
 		backups.New(),
 		agents.New(),
+		agreements.New(),
+		assessments.New(),
 		automations.New(),
+		booking.New(),
 		chat.New(),
 		contracts.New(),
+		forms.New(),
+		domains.New(),
 		invoicing.New(),
+		leads.New(),
 		mcp.New(),
 		monitoring.New(),
 		projects.New(),

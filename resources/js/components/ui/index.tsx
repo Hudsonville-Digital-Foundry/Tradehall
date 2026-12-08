@@ -12,6 +12,8 @@ import { TableHead, TableHeader, TableRoot } from './table';
 export { Badge, badgeVariants } from './badge';
 export { Button, ButtonLink, buttonVariants } from './button';
 export { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from './card';
+export { Dialog } from './dialog';
+export { Kbd, Skeleton } from './skeleton';
 export { Checkbox, Input, Label, Select, Textarea, inputClass } from './input';
 export { TableBody, TableCell, TableHead, TableHeader, TableRoot, TableRow } from './table';
 
@@ -54,8 +56,8 @@ export function Panel({
     return (
         <Card className={cn('rounded-lg', className)}>
             {title && (
-                <header className="flex items-center justify-between gap-3 border-b px-4 py-3">
-                    <div className="min-w-0">
+                <header className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
+                    <div className="min-w-0 flex-1 basis-56">
                         <h2 className="text-sm font-semibold text-foreground">{title}</h2>
                         {description && <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>}
                     </div>
@@ -67,6 +69,11 @@ export function Panel({
     );
 }
 
+/**
+ * A labelled control with an optional hint or error under it. Put Fields side by side in a row that
+ * aligns to the top (items-start), and give a button beside them `field-offset` (see app.css), so a
+ * hint or error under one field never knocks the others out of line.
+ */
 export function Field({
     label,
     error,
@@ -79,7 +86,7 @@ export function Field({
     children: ReactNode;
 }) {
     return (
-        <label className="block">
+        <label data-slot="field" className="block">
             <span className="mb-1.5 block text-sm font-medium text-foreground">{label}</span>
             {children}
             {hint && !error && <span className="mt-1 block text-xs text-muted-foreground">{hint}</span>}

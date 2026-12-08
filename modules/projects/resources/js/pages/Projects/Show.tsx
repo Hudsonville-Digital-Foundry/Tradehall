@@ -1,5 +1,6 @@
-import { Form, Link, router } from '@inertiajs/react';
+import { Form, Link, router, useForm } from '@inertiajs/react';
 
+import Markdown from '@/components/Markdown';
 import { type CustomFieldPanel, CustomFieldsPanel } from '@/components/CustomFields';
 import { Badge, Button, Cell, Field, PageHeader, Panel, Table, inputClass } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
@@ -7,11 +8,25 @@ import { formatDate, formatMoney } from '@/lib/format';
 import type { Client, UserSummary } from '@/types';
 
 import { MilestoneBadge, ProjectBadge } from './Badges';
-import { type Milestone, type Project, type Task, columns, progress } from './types';
+import Discussion, { FileLink, filesOf } from './Discussion';
+import FormRequests from './FormRequests';
+import {
+    type Comment,
+    type Milestone,
+    type Project,
+    type ProjectFormRequest,
+    type Task,
+    columns,
+    progress,
+} from './types';
 
 interface Props {
+    comments: Comment[];
+    form_requests: ProjectFormRequest[];
     custom_fields: CustomFieldPanel;
     project: Project;
+    /** The project's description, rendered from Markdown. */
+    description_html: string;
     client: Client;
     tasks: Task[];
     milestones: Milestone[];
@@ -19,7 +34,19 @@ interface Props {
     can_manage: boolean;
 }
 
-export default function ProjectsShow({ custom_fields, project, client, tasks, milestones, staff, can_manage }: Props) {
+export default function ProjectsShow({
+    comments,
+    form_requests,
+    custom_fields,
+    project,
+    description_html,
+    client,
+    tasks,
+    milestones,
+    staff,
+    can_manage,
+}: Props) {
+    const shared = filesOf(comments);
     const moveTask = (task: Task, status: Task['status']) =>
         router.patch(`/tasks/${task.id}`, { status }, { preserveScroll: true });
 
@@ -55,13 +82,9 @@ export default function ProjectsShow({ custom_fields, project, client, tasks, mi
             />
             <CustomFieldsPanel panel={custom_fields} className="mb-6" />
 
-            {project.description && (
-                <p className="mb-6 max-w-3xl text-sm whitespace-pre-line text-muted-foreground">
-                    {project.description}
-                </p>
-            )}
+            {description_html && <Markdown html={description_html} className="mb-6 max-w-3xl text-muted-foreground" />}
 
-            <div className="grid gap-4 md:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                 {columns.map((column) => {
                     const columnTasks = tasks.filter((task) => task.status === column.status);
 
@@ -111,7 +134,7 @@ export default function ProjectsShow({ custom_fields, project, client, tasks, mi
                             method="post"
                             resetOnSuccess
                             options={{ preserveScroll: true }}
-                            className="grid gap-3 md:grid-cols-[1fr_12rem_10rem_auto_auto] md:items-end"
+                            className="grid grid-cols-1 gap-3 md:grid-cols-[1fr_12rem_10rem_auto_auto] md:items-start"
                         >
                             {({ errors, processing }) => (
                                 <>
@@ -131,10 +154,10 @@ export default function ProjectsShow({ custom_fields, project, client, tasks, mi
                                     <Field label="Due" error={errors.due_on}>
                                         <input type="date" name="due_on" className={inputClass} />
                                     </Field>
-                                    <label className="flex items-center gap-2 pb-2 text-sm text-foreground">
+                                    <label className="flex items-center gap-2 text-sm text-foreground md:field-offset md:h-9">
                                         <input type="checkbox" name="internal" value="true" /> Staff only
                                     </label>
-                                    <Button type="submit" disabled={processing}>
+                                    <Button type="submit" disabled={processing} className="md:field-offset">
                                         Add
                                     </Button>
                                 </>
@@ -191,7 +214,7 @@ export default function ProjectsShow({ custom_fields, project, client, tasks, mi
                             method="post"
                             resetOnSuccess
                             options={{ preserveScroll: true }}
-                            className="mt-4 grid gap-3 border-t border-border pt-4 md:grid-cols-[1fr_9rem_10rem_auto] md:items-end"
+                            className="mt-4 grid gap-3 border-t border-border pt-4 md:grid-cols-[1fr_9rem_10rem_auto] md:items-start"
                         >
                             {({ errors, processing }) => (
                                 <>
@@ -209,7 +232,7 @@ export default function ProjectsShow({ custom_fields, project, client, tasks, mi
                                     <Field label="Due" error={errors.due_on}>
                                         <input type="date" name="due_on" className={inputClass} />
                                     </Field>
-                                    <Button type="submit" disabled={processing}>
+                                    <Button type="submit" disabled={processing} className="md:field-offset">
                                         Add
                                     </Button>
                                 </>
@@ -218,6 +241,99 @@ export default function ProjectsShow({ custom_fields, project, client, tasks, mi
                     )}
                 </Panel>
             </div>
+            <div className="mt-6 grid gap-6 lg:grid-cols-3">
+                <div className="lg:col-span-2">
+                    <Panel
+                        title="Discussion"
+                        description={project.portal_visible ? 'Shared with the client in the portal' : undefined}
+                    >
+                        <Discussion
+                            comments={comments}
+                            action={can_manage ? `/projects/${project.id}/comments` : undefined}
+                            filesUrl={`/projects/${project.id}/files/`}
+                            staff
+                        />
+                    </Panel>
+                </div>
+                <div className="space-y-6">
+                    {can_manage && <PortalSettings project={project} />}
+                    <Panel title={`Files (${shared.length})`}>
+                        {shared.length === 0 ? (
+                            <p className="text-sm text-muted-foreground">Files posted in the discussion show here.</p>
+                        ) : (
+                            <ul className="space-y-2">
+                                {shared.map((file) => (
+                                    <li key={file.id} className="flex items-center gap-2">
+                                        <FileLink file={file} href={`/projects/${project.id}/files/${file.id}`} />
+                                        {file.internal && <Badge>Staff only</Badge>}
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                    </Panel>
+                    <Panel
+                        title="Forms"
+                        actions={
+                            <Link
+                                href={`/clients/${client.id}/forms?record=project:${project.id}`}
+                                className="text-sm font-medium text-primary hover:underline"
+                            >
+                                Send a form
+                            </Link>
+                        }
+                    >
+                        <FormRequests
+                            requests={form_requests}
+                            hrefOf={(request) => `/form-requests/${request.id}`}
+                            empty="No forms sent for this project."
+                        />
+                    </Panel>
+                </div>
+            </div>
         </AppLayout>
+    );
+}
+
+/** What the client sees of the project in the portal. */
+function PortalSettings({ project }: { project: Project }) {
+    const form = useForm({
+        portal_visible: project.portal_visible,
+        portal_tasks: project.portal_tasks,
+        portal_milestones: project.portal_milestones,
+    });
+    const options: { key: keyof typeof form.data; label: string; disabled?: boolean }[] = [
+        { key: 'portal_visible', label: 'Show this project in the portal' },
+        { key: 'portal_tasks', label: 'Tasks not marked staff only', disabled: !form.data.portal_visible },
+        { key: 'portal_milestones', label: 'Milestones and their fees', disabled: !form.data.portal_visible },
+    ];
+
+    return (
+        <Panel title="Client portal" description="The discussion and its shared files show whenever the project does.">
+            <form
+                onSubmit={(e) => {
+                    e.preventDefault();
+                    form.put(`/projects/${project.id}/portal`, { preserveScroll: true });
+                }}
+                className="space-y-2"
+            >
+                {options.map((option) => (
+                    <label
+                        key={option.key}
+                        className={`flex items-center gap-2 text-sm ${option.disabled ? 'text-muted-foreground' : 'text-foreground'}`}
+                    >
+                        <input
+                            type="checkbox"
+                            checked={form.data[option.key]}
+                            disabled={option.disabled}
+                            onChange={(e) => form.setData(option.key, e.target.checked)}
+                        />
+                        {option.label}
+                    </label>
+                ))}
+                <Button type="submit" variant="outline" disabled={form.processing || !form.isDirty} className="mt-2">
+                    Save
+                </Button>
+            </form>
+        </Panel>
     );
 }
