@@ -2,6 +2,43 @@
 
 What changed in each release, for the people running Tradehall. Each section opens that release's notes on GitHub and under Settings > About and updates.
 
+## 0.4.0
+
+This release covers the whole path from a referral to a signed client: leads, a booking page for Tech Checkups, checkups run on your phone, a report and proposal from what you found, and monthly agreements. It also adds client contacts and sub-brands, support by text message, and delivery status for email and texts.
+
+### New
+
+- **Leads and referral partners.** Track businesses that might become clients from New through Checkup booked, Checkup done, and Proposal sent to Won or Lost, with follow-up dates, a history of every move, and the partner who referred them. Make a client from a lead when they say yes. See [Leads](leads.md).
+- **Tech Checkup booking.** A public page at `/book` where people pick a time inside your hours. Each booking files under a lead (an existing one when the email matches), sends a calendar invite and a reminder, and shows in a private calendar feed you can subscribe to. It's off until you turn it on. See [Booking](booking.md).
+- **Checkups.** Run a Tech Checkup from your phone on site with the included 60-question checklist: network, computers, endpoint protection, MFA, email, backups, policies, and cyber insurance. Every no or unsure answer becomes a finding rated by risk, and you can add notes and camera photos. Finishing moves the lead to Checkup done. Edit the checklist under Settings > Checkup checklists. See [Checkups](checkups.md).
+- **Checkup reports.** A finished checkup has a client report with findings grouped by risk, recommendations, and cyber insurance readiness. Print it or save it as a PDF, or share it in a client's portal. Notes, tips, and photos stay with staff.
+- **Proposals from findings.** Write the proposal on a finished checkup drafts one from the findings with the plan you pick, priced for the users or devices the checkup counted, plus one-time work like onboarding. Sending it moves the lead to Proposal sent, and when the client accepts, the lead is won and the plan starts as an agreement that day.
+- **Agreements.** Sell monthly plans priced flat, per user, or per device, with included support hours and add-ons. Each agreement bills once a month on one invoice with the plan, add-ons, and the support time you logged, less the hours it includes. Clients see Your plan in the portal. See [Agreements](agreements.md).
+- **Client contacts and sub-brands.** A client can have several contacts with roles, a primary contact, and billing contacts, and portal access is a per-contact switch. A client can sit under another as a sub-brand. Invoices and receipts go to billing contacts. See [Clients and contacts](clients-and-contacts.md).
+- **Support by text message.** Clients text a Twilio number and the text opens or continues a ticket; staff replies go back by text. Unknown numbers wait on a new Texts page to be matched to a contact, STOP is honored, and photos come in as attachments. See [Text messages](text-messages.md).
+- **Sign-in codes by text.** Client contacts can get their two-factor code by text once Twilio is set up. See [Two-factor sign-in](two-factor.md).
+- **Delivery status.** With SendGrid's event webhook and Twilio's status callbacks, each contact shows whether their email address and phone still take messages, and why not when they don't. See [Sending email](sending-email.md#delivery-events).
+
+### Improved
+
+- Tradehall is now open source under the AGPL-3.0.
+- Releases publish themselves when a version bump merges, with these notes.
+
+### After you update
+
+1. **Turn on booking** under Settings > Booking: check Let people book, pick your time zone and hours, then link to `/book/tech-checkup` from your website.
+2. **Add your plans** under Settings > Agreement plans, so agreements and checkup proposals can use them.
+3. **Look over the checkup checklist** under Settings > Checkup checklists, and copy or change it as you like.
+4. **Set up texting** (optional). Register the Twilio number for A2P 10DLC first, since carriers block unregistered business texts. Then enter the account SID, auth token, and number under Settings > Text messages, set the number's "A message comes in" webhook in Twilio to `https://your-portal/support/twilio/sms` (HTTP POST, shown on the settings page), and send a test text. `APP_URL` must be the address Twilio uses.
+5. **Turn on SendGrid delivery events** (optional). In SendGrid, add a signed Event Webhook that posts to `https://your-portal/email/sendgrid/events` with Delivered, Deferred, Bounced, Dropped, Spam Reports, and the unsubscribe events, then paste its verification key under Settings > Email, Delivery events.
+6. **Check roles.** Owners get the new permissions automatically. Give other roles what they need under Settings > Roles: `leads.leads.*`, `booking.appointments.*`, `agreements.agreements.*`, `assessments.assessments.*`, `assessments.templates.manage`, and `support.texts.manage`.
+
+### Before you update
+
+- Thirteen migrations run on start: leads, booking (with a Tech Checkup service), agreements, checkups (with the default checklist), client contacts and sub-brands, text messages, texted sign-in codes, and delivery statuses. Every existing portal user becomes a contact of their client. Rolling back to 0.3.0 leaves the new tables unused.
+- New scheduled tasks: `agreements:bill` daily at 06:30 UTC and the booking reminders, so keep the scheduler running.
+- Twilio and SendGrid webhooks need Tradehall on a public HTTPS address.
+
 ## 0.3.0
 
 ### New
