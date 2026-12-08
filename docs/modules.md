@@ -134,7 +134,7 @@ func (*Timesheets) Tools() []tools.Tool {
 
 ## Dashboard widgets
 
-The staff dashboard is built from `Dashboard()`. Return one or more `dashboard.Source`s, each with an `Order` (core's unbilled-work stat is 25; support 10, leads 15, invoicing 20, projects 30, forms 35, domains 37, timesheets 40, agents 50), the `Permission` a user needs to see it, and a `Load` function that gets the signed-in user and returns widgets:
+The staff dashboard is built from `Dashboard()`. Return one or more `dashboard.Source`s, each with an `Order` (core's unbilled-work stat is 25; support 10, booking 14, leads 15, invoicing 20, projects 30, forms 35, domains 37, timesheets 40, agents 50), the `Permission` a user needs to see it, and a `Load` function that gets the signed-in user and returns widgets:
 
 - `dashboard.Count`, `dashboard.MoneyStat`, or `dashboard.HoursStat` for a headline number, with `.WithDetail(..)` for one line under it, `.WithHref(..)` to link the card, and `.AttentionIf(..)` when someone should act on it.
 - `dashboard.NewList(title, emptyText, items)` for up to five records to act on, each a `dashboard.NewItem(title, detail, href)` with an optional `.WithBadge(..)`. Add `.WithHref(..)` for "View all".
@@ -195,6 +195,7 @@ Modules talk to each other through events, never through each other's tables. A 
 | Proposals | `proposals.ProposalSent`, `proposals.ProposalAccepted` (with the signed contract and the issued invoice), `proposals.ProposalDeclined` |
 | Projects | `projects.CommentPosted` (internal notes included; check `Comment.Internal`) |
 | Forms | `forms.RequestSent`, `forms.FormSubmitted` (with `Created` when the submission made its record) |
+| Booking | `booking.AppointmentBooked` (with `Moved` set to the old start when it was moved), `booking.AppointmentCancelled` (with `ByStaff`) |
 | Leads | `leads.LeadCreated`, `leads.LeadMoved` (with the stage it left), `leads.LeadConverted` (with the client) |
 | Domains | `domains.DomainFound`, `domains.DomainChanged`, `domains.DomainExpiring`, `domains.DomainExpired`, `domains.DomainRenewed`, `domains.DomainAssigned` |
 

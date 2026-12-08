@@ -1,0 +1,22 @@
+{{template "mail::layout" .}}
+
+{{define "content"}}
+{{if .Cancelled}}
+<h1>Your {{.Service}} is cancelled</h1>
+<p>We've cancelled your {{.Service}} on {{.When}}. If you'd like another time, you can book again whenever it suits you.</p>
+{{else if .Reminder}}
+<h1>See you soon</h1>
+<p>A reminder that your {{.Service}} with {{.Business}} is {{.When}}.</p>
+{{else if .Moved}}
+<h1>Your {{.Service}} has moved</h1>
+<p>Your {{.Service}} with {{.Business}} is now {{.When}}. The attached invite updates your calendar.</p>
+{{else}}
+<h1>You're booked</h1>
+<p>Your {{.Service}} with {{.Business}} is {{.When}}. Add it to your calendar with the attached invite.</p>
+{{end}}
+
+{{if not .Cancelled}}
+<p>Need a different time, or can't make it? Use the link below to move or cancel.</p>
+{{template "mail::button" (dict "Label" "Change or cancel" "URL" .ManageURL)}}
+{{end}}
+{{end}}
