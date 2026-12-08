@@ -19,6 +19,7 @@ import (
 	"tradehall/modules/contracts"
 	"tradehall/modules/domains"
 	"tradehall/modules/invoicing"
+	"tradehall/modules/leads"
 	"tradehall/modules/projects"
 	"tradehall/modules/proposals"
 	"tradehall/modules/support"
@@ -44,6 +45,7 @@ func demo(ctx context.Context) error {
 		"forms.requests.view",
 		"chat.use",
 		"domains.domains.view",
+		"leads.leads.view",
 	)
 
 	owner := s.user(models.User{Name: "Olivia Owner", Email: "owner@tradehall.test", RoleID: &ownerRole.ID})
@@ -165,6 +167,9 @@ func demo(ctx context.Context) error {
 		return err
 	}
 	if err := seedDomains(ctx, today, agency, bakery, cpa); err != nil {
+		return err
+	}
+	if err := seedLeads(ctx, today, &owner); err != nil {
 		return err
 	}
 
@@ -566,4 +571,49 @@ func seedDomains(ctx context.Context, today date.Date, agency, bakery, cpa model
 	_, err = domains.Renewed(ctx, renewed, day(-300))
 
 	return err
+}
+
+// seedLeads adds two referral partners and leads at each open stage, one due a follow-up today.
+func seedLeads(ctx context.Context, today date.Date, owner *models.User) error {
+	insurance, err := leads.AddPartner(ctx, leads.PartnerForm{Name: "Pat Kowalski", Company: text("Kowalski Insurance"), Kind: "insurance", Email: text("pat@kowalski.test")})
+	if err != nil {
+		return err
+	}
+	accountant, err := leads.AddPartner(ctx, leads.PartnerForm{Name: "Sam Ortiz", Company: text("Ortiz CPA"), Kind: "accounting"})
+	if err != nil {
+		return err
+	}
+
+	due := today
+	later := today.AddDays(5)
+	prospects := []struct {
+		details leads.Details
+		stage   leads.Stage
+		note    string
+	}{
+		{leads.Details{Company: "Harbor Dental", ContactName: text("Dr. Maya Chen"), PartnerID: &insurance.ID, FollowUpOn: &due,
+			Notes: text("Cyber insurance renewal asks for MFA and tested backups. Front desk shares one login.")}, leads.NewLead, ""},
+		{leads.Details{Company: "Grand River Title", ContactName: text("Owen Brooks"), PartnerID: &accountant.ID, FollowUpOn: &later,
+			Notes: text("Wi-Fi drops in the back office; wants someone local.")}, leads.CheckupBooked, "Booked a Tech Checkup for Friday morning."},
+		{leads.Details{Company: "Sunset Physical Therapy", ContactName: text("Lena Park"), Source: leads.Website},
+			leads.ProposalSent, "Sent the findings and a managed plan proposal."},
+	}
+	for _, prospect := range prospects {
+		lead, err := leads.Create(ctx, prospect.details, owner)
+		if err != nil {
+			return err
+		}
+		if prospect.stage == leads.ProposalSent {
+			if err := leads.Move(ctx, &lead, leads.CheckupDone, "", owner); err != nil {
+				return err
+			}
+		}
+		if prospect.stage != leads.NewLead {
+			if err := leads.Move(ctx, &lead, prospect.stage, prospect.note, owner); err != nil {
+				return err
+			}
+		}
+	}
+
+	return nil
 }

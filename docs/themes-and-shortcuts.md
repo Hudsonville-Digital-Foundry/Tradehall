@@ -28,8 +28,8 @@ Press `?` on any page to see every shortcut. The defaults:
 | `/` | Focus the page's search box, or open search |
 | Ctrl+Enter or ⌘Enter | Save the form you're typing in |
 | Shift+D | Switch light and dark |
-| `G` then a letter | Go to a page: `G D` dashboard, `G C` clients, `G T` tickets, `G P` projects, `G F` forms, `G N` domains, `G M` chat, `G O` proposals, `G Q` quotes, `G K` contracts, `G I` invoices, `G A` agents, `G U` automations, `G S` settings. In the portal, `G H` is home and the same letters open its pages |
-| `N` then a letter | Start something: `N C` client, `N T` ticket, `N I` invoice, `N Q` quote, `N P` project, `N O` proposal, `N K` contract, `N F` form |
+| `G` then a letter | Go to a page: `G D` dashboard, `G C` clients, `G T` tickets, `G P` projects, `G F` forms, `G N` domains, `G L` leads, `G M` chat, `G O` proposals, `G Q` quotes, `G K` contracts, `G I` invoices, `G A` agents, `G U` automations, `G S` settings. In the portal, `G H` is home and the same letters open its pages |
+| `N` then a letter | Start something: `N C` client, `N T` ticket, `N I` invoice, `N Q` quote, `N P` project, `N O` proposal, `N K` contract, `N F` form, `N L` lead |
 
 Every sidebar page and every quick action can have a shortcut, including ones a module adds. Change them in Settings > Keyboard shortcuts: click a shortcut and press the new keys, one combination or two keys in a row. Backspace turns one off. Your shortcuts are saved to your account, so they follow you between devices.
 
