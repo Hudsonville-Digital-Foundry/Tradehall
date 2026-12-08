@@ -15,6 +15,10 @@ claude mcp add --transport http tradehall https://your-host/mcp --header "Author
 
 Every module adds its own tools, so a client can work with tickets, clients, invoices, projects, and the rest without extra setup. AI connections lists every connected app and token, and disconnects any of them.
 
+### Importing past invoices
+
+`invoicing_import_invoice` records invoices another system already sent, such as PayPal's, with their original numbers, dates, and status. It emails nobody, creates nothing in Stripe, and runs no automations. A number already on record is refused, so running an import again doesn't duplicate anything.
+
 ## Agents
 
 Agents run on the Claude API with the same tools. Connect Claude under **Settings > Integrations** with an API key from the Claude Console to turn them on, or set `ANTHROPIC_API_KEY`, which wins over the card ([Integrations](integrations.md)). Each agent has:

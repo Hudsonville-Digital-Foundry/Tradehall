@@ -78,6 +78,7 @@ func allTools() []tools.Tool {
 			},
 			Permission: manageInvoices, Effect: tools.Write, Run: createTool,
 		},
+		importToolDefinition(),
 		{
 			Name: "invoicing_record_payment", Module: "invoicing", Title: "Record a payment",
 			Description: "Record a payment received outside Tradehall, such as a mailed check, cash, or an ACH or " +
