@@ -37,3 +37,10 @@ export const statusLabels: Record<Status, string> = {
 };
 
 export const priorities: Priority[] = ['low', 'normal', 'high', 'urgent'];
+
+export interface TextRecipient {
+    name: string;
+    phone: string;
+    formatted: string;
+    opted_out: boolean;
+}

@@ -8,7 +8,7 @@ import type { Client, UserSummary } from '@/types';
 
 import { PriorityBadge, StatusBadge } from './Badges';
 import Thread, { AttachmentsField } from './Thread';
-import { type Reply, type Ticket, priorities, statusLabels } from './types';
+import { type Reply, type TextRecipient, type Ticket, priorities, statusLabels } from './types';
 
 interface Props {
     custom_fields: CustomFieldPanel;
@@ -17,9 +17,23 @@ interface Props {
     replies: Reply[];
     staff: UserSummary[];
     can_manage: boolean;
+    texting: TextRecipient[];
 }
 
-export default function TicketsShow({ custom_fields, ticket, client, replies, staff, can_manage }: Props) {
+function textingNote(texting: TextRecipient[]) {
+    const reachable = texting.filter((r) => !r.opted_out);
+    const stopped = texting.filter((r) => r.opted_out);
+    const name = (r: TextRecipient) => (r.name ? `${r.name} at ${r.formatted}` : r.formatted);
+    return (
+        <p className="rounded-md bg-info/10 px-3 py-2 text-sm text-foreground">
+            {reachable.length > 0 && <>Replies are also texted to {reachable.map(name).join(' and ')}. </>}
+            {stopped.length > 0 && <>{stopped.map(name).join(' and ')} replied STOP, so they won't get texts. </>}
+            Internal notes are never texted.
+        </p>
+    );
+}
+
+export default function TicketsShow({ custom_fields, ticket, client, replies, staff, can_manage, texting }: Props) {
     return (
         <AppLayout title={ticket.subject}>
             <PageHeader
@@ -49,6 +63,7 @@ export default function TicketsShow({ custom_fields, ticket, client, replies, st
                             >
                                 {({ errors, processing }) => (
                                     <>
+                                        {texting.length > 0 && textingNote(texting)}
                                         <Field label="Message" error={errors.body}>
                                             <textarea name="body" rows={5} className={inputClass} />
                                         </Field>
