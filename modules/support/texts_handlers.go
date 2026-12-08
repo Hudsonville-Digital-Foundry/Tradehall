@@ -54,7 +54,7 @@ func storeTextStatus(r *web.Request) *web.Response {
 	if res != nil {
 		return res
 	}
-	if err := recordTextStatus(r, form.Get("MessageSid"), form.Get("MessageStatus"), form.Get("ErrorCode")); err != nil {
+	if err := recordTextStatus(r, form.Get("MessageSid"), form.Get("To"), form.Get("MessageStatus"), form.Get("ErrorCode")); err != nil {
 		return web.Fail(err)
 	}
 

@@ -94,7 +94,15 @@ func Edit(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return inertia.Render("Settings/Email", inertia.Props{"settings": current})
+	events, err := mailers.CurrentEvents(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("Settings/Email", inertia.Props{
+		"settings": current,
+		"events":   map[string]any{"url": events.URL, "on": events.PublicKey != "", "from_env": events.FromEnv},
+	})
 }
 
 func Update(r *web.Request) *web.Response {

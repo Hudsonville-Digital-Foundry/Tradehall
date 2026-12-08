@@ -17,6 +17,7 @@ import (
 	"go.laravel.com/str"
 
 	"tradehall/core/branding"
+	"tradehall/core/deliveries"
 	"tradehall/core/models"
 )
 
@@ -178,6 +179,9 @@ func ReceiveText(ctx context.Context, in IncomingText) (TextMessage, error) {
 			if _, err := model.Query[TextOptOut]().WhereEq("phone", phone).Delete(ctx); err != nil {
 				return err
 			}
+			if err := deliveries.Resubscribe(ctx, deliveries.Text, phone); err != nil {
+				return err
+			}
 			return model.Create(ctx, &record)
 		case slices.Contains(helpWords, keyword):
 			record.Outcome, record.Detail = Ignored, "Asked for help. Twilio answers HELP with the campaign's help message."
@@ -195,9 +199,11 @@ func ReceiveText(ctx context.Context, in IncomingText) (TextMessage, error) {
 }
 
 func optOut(ctx context.Context, phone string) error {
-	_, _, err := model.FirstOrCreate[TextOptOut](ctx, db.Values{"phone": phone}, db.Values{})
+	if _, _, err := model.FirstOrCreate[TextOptOut](ctx, db.Values{"phone": phone}, db.Values{}); err != nil {
+		return err
+	}
 
-	return err
+	return deliveries.Unsubscribe(ctx, deliveries.Text, phone, "replied STOP")
 }
 
 func optedOut(ctx context.Context, phone string) (bool, error) {
@@ -483,4 +489,19 @@ func textRecipients(ctx context.Context, ticketID int64) ([]TextRecipient, error
 	}
 
 	return recipients, nil
+}
+
+// copyOptOuts marks numbers that opted out before delivery statuses existed.
+func copyOptOuts(ctx context.Context) error {
+	outs, err := model.Query[TextOptOut]().Get(ctx)
+	if err != nil {
+		return err
+	}
+	for _, out := range outs {
+		if err := deliveries.Unsubscribe(ctx, deliveries.Text, out.Phone, "replied STOP"); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }

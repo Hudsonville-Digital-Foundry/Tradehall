@@ -134,6 +134,20 @@ export interface ClientContact {
     is_primary: boolean;
     is_billing: boolean;
     portal: 'active' | 'invited' | 'off';
+    email_status?: DeliveryStatus | null;
+    text_status?: DeliveryStatus | null;
+}
+
+/** What the email or text provider last said about an address, from its webhooks. */
+export interface DeliveryStatus {
+    channel: 'email' | 'text';
+    address: string;
+    subscribed: boolean;
+    reason: string | null;
+    changed_at: string | null;
+    last_status: string | null;
+    last_detail: string | null;
+    last_status_at: string | null;
 }
 
 export interface ClientTab {

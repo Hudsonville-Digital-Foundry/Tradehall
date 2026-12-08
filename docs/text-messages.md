@@ -45,7 +45,7 @@ Texts are sent from the queue and retried when Twilio is down. The Texts page li
 
 ## Opting out
 
-A client who replies STOP (or STOPALL, UNSUBSCRIBE, CANCEL, END, QUIT) stops getting texts; START or UNSTOP turns them back on. Twilio confirms both and answers HELP with your campaign's help message. These keywords never land on a ticket. While a number is opted out, replies still reach the ticket and the portal, and the reply box says the contact won't get a text.
+A client who replies STOP (or STOPALL, UNSUBSCRIBE, CANCEL, END, QUIT) stops getting texts; START or UNSTOP turns them back on. Twilio confirms both and answers HELP with your campaign's help message. These keywords never land on a ticket. The contact's card on the client page shows "Texts off: replied STOP" until they opt back in, and a text carriers didn't deliver shows there too, from Twilio's status callbacks. While a number is opted out, replies still reach the ticket and the portal, and the reply box says the contact won't get a text.
 
 ## Sign-in codes
 

@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -26,6 +27,8 @@ import (
 
 	"tradehall/core"
 	"tradehall/core/branding"
+	"tradehall/core/deliveries"
+	"tradehall/core/models"
 	"tradehall/core/settings"
 )
 
@@ -383,19 +386,35 @@ func plural(n int) string {
 }
 
 // recordTextStatus applies a delivery update Twilio posted for a text it sent.
-func recordTextStatus(ctx context.Context, sid, status, errorCode string) error {
+func recordTextStatus(ctx context.Context, sid, to, status, errorCode string) error {
 	switch TextStatus(status) {
 	case TextSent, TextDelivered, TextFailed, TextUndelivered:
 	default:
 		return nil
 	}
-	values := db.Values{"status": status, "updated_at": date.Now(ctx)}
+	detail := ""
 	if errorCode != "" {
-		values["detail"] = "Twilio error " + errorCode + ": " + twilioErrorHint(errorCode)
+		detail = "Twilio error " + errorCode + ": " + twilioErrorHint(errorCode)
 	}
-	_, err := db.Table("text_messages").WhereEq("twilio_sid", sid).WhereEq("direction", Outgoing).Update(ctx, values)
+	values := db.Values{"status": status, "updated_at": date.Now(ctx)}
+	if detail != "" {
+		values["detail"] = detail
+	}
+	if _, err := db.Table("text_messages").WhereEq("twilio_sid", sid).WhereEq("direction", Outgoing).Update(ctx, values); err != nil {
+		return err
+	}
 
-	return err
+	// Sign-in codes have no text_messages row, so the number comes from the callback itself.
+	if phone, ok := models.PhoneNumber(to); ok {
+		if err := deliveries.Record(ctx, deliveries.Text, phone, status, detail, date.Now(ctx)); err != nil {
+			return err
+		}
+		if errorCode == strconv.Itoa(twilioUnsubscribed) {
+			return optOut(ctx, phone)
+		}
+	}
+
+	return nil
 }
 
 func twilioErrorHint(code string) string {

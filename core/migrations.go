@@ -6,6 +6,8 @@ import (
 
 	"go.laravel.com/db"
 	"go.laravel.com/schema"
+
+	"tradehall/core/deliveries"
 )
 
 var migrations = []db.Migration{
@@ -20,6 +22,7 @@ var migrations = []db.Migration{
 	{Name: "2026_12_08_500000_create_client_contacts_table", Run: createClientContactsTable},
 	{Name: "2026_12_08_500001_add_parent_to_clients", Run: addParentToClients},
 	{Name: "2026_12_08_700000_add_texted_two_factor_codes", Run: addTextedTwoFactorCodes},
+	{Name: "2026_12_08_800000_create_delivery_statuses_table", Run: deliveries.Migrate},
 }
 
 func createCoreTables(ctx context.Context) error {

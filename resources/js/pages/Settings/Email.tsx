@@ -17,6 +17,7 @@ interface Props {
         has_sendgrid_key: boolean;
         from_env: boolean;
     };
+    events: { url: string; on: boolean; from_env: boolean };
 }
 
 const providers = [
@@ -67,7 +68,7 @@ const mailerNames: Record<string, string> = {
     failover: 'the failover mailer',
 };
 
-export default function Email({ settings }: Props) {
+export default function Email({ settings, events }: Props) {
     const locked = settings.from_env;
     const form = useForm({
         mailer: (locked ? 'log' : settings.mailer) as Mailer,
@@ -302,6 +303,75 @@ export default function Email({ settings }: Props) {
                     )}
                 </div>
             </form>
+
+            <DeliveryEvents events={events} />
         </SettingsLayout>
+    );
+}
+
+function DeliveryEvents({ events }: { events: Props['events'] }) {
+    const form = useForm({ public_key: '' });
+
+    function submit(event: FormEvent) {
+        event.preventDefault();
+        form.put('/settings/email/events', { preserveScroll: true, onSuccess: () => form.reset() });
+    }
+
+    return (
+        <form onSubmit={submit} className="mt-6">
+            <Panel
+                title="Delivery events"
+                description="SendGrid tells Tradehall when an email bounces, is delivered, or someone unsubscribes or marks it as spam, and each contact card shows it."
+                actions={events.on ? <Badge variant="success">On</Badge> : <Badge variant="secondary">Off</Badge>}
+            >
+                <ol className="mb-4 list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
+                    <li>
+                        In SendGrid, open Settings, Mail Settings, Event Webhook, and add a webhook that posts to{' '}
+                        <Code>{events.url}</Code>.
+                    </li>
+                    <li>
+                        Tick Delivered, Deferred, Bounced, Dropped, Spam Reports, Unsubscribes, and Group Unsubscribes
+                        and Resubscribes.
+                    </li>
+                    <li>Turn on Signed Event Webhook, save, and paste its verification key here.</li>
+                </ol>
+                {events.from_env ? (
+                    <Notice>
+                        The environment sets <Code>SENDGRID_WEBHOOK_PUBLIC_KEY</Code>, so the key can't be changed here.
+                    </Notice>
+                ) : (
+                    <div className="space-y-3">
+                        <Field label="Verification key" error={form.errors.public_key}>
+                            <Input
+                                value={form.data.public_key}
+                                onChange={(e) => form.setData('public_key', e.target.value)}
+                                placeholder={
+                                    events.on
+                                        ? 'Saved. Paste a new key to replace it.'
+                                        : 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE...'
+                                }
+                                autoComplete="off"
+                                spellCheck={false}
+                            />
+                        </Field>
+                        <div className="flex flex-wrap justify-end gap-2">
+                            {events.on && (
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    disabled={form.processing}
+                                    onClick={() => form.put('/settings/email/events', { preserveScroll: true })}
+                                >
+                                    Turn off
+                                </Button>
+                            )}
+                            <Button type="submit" disabled={form.processing || form.data.public_key.trim() === ''}>
+                                Save key
+                            </Button>
+                        </div>
+                    </div>
+                )}
+            </Panel>
+        </form>
     );
 }

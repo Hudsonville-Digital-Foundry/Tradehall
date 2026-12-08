@@ -109,6 +109,7 @@ func (s *Support) Register(app *laravel.Registrar) error {
 		db.Migration{Name: "2026_12_06_100000_create_inbound_emails_table", Run: createInboundEmailsTable},
 		db.Migration{Name: "2026_12_06_210000_create_ticket_attachments_table", Run: createTicketAttachmentsTable},
 		db.Migration{Name: "2026_12_08_600000_create_text_messages_tables", Run: createTextTables},
+		db.Migration{Name: "2026_12_08_800001_copy_text_opt_outs_to_delivery_statuses", Run: copyOptOuts},
 	)
 	app.Jobs(SendText{})
 

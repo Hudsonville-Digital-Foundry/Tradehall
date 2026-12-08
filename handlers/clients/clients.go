@@ -14,6 +14,7 @@ import (
 	"tradehall/core"
 	"tradehall/core/access"
 	"tradehall/core/activity"
+	"tradehall/core/deliveries"
 	"tradehall/core/fields"
 	"tradehall/core/models"
 )
@@ -172,12 +173,20 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	contactRows, err := ContactRows(r, contacts)
+	if err != nil {
+		return web.Fail(err)
+	}
+	sharedRows, err := ContactRows(r, sharedContacts)
+	if err != nil {
+		return web.Fail(err)
+	}
 
 	return inertia.Render("Clients/Show", inertia.Props{
 		"client":          client,
-		"contacts":        ContactRows(contacts),
+		"contacts":        contactRows,
 		"parent":          parent,
-		"shared_contacts": ContactRows(sharedContacts),
+		"shared_contacts": sharedRows,
 		"sub_brands":      subBrands,
 		"activities":      activities,
 		"custom_fields":   customFields,
@@ -240,9 +249,31 @@ type ContactRow struct {
 	models.ClientContact
 	// Portal is "active" once they've chosen a password, "invited" until then, or "off".
 	Portal string `json:"portal"`
+	// EmailStatus and TextStatus are what the providers last said about the contact's email
+	// address and phone, when they've said anything.
+	EmailStatus *deliveries.Status `json:"email_status"`
+	TextStatus  *deliveries.Status `json:"text_status"`
 }
 
-func ContactRows(contacts []models.ClientContact) []ContactRow {
+func ContactRows(ctx context.Context, contacts []models.ClientContact) ([]ContactRow, error) {
+	var emails, phones []string
+	for _, contact := range contacts {
+		if contact.Email != nil {
+			emails = append(emails, *contact.Email)
+		}
+		if phone, ok := contactPhone(contact); ok {
+			phones = append(phones, phone)
+		}
+	}
+	emailStatus, err := deliveries.For(ctx, deliveries.Email, emails...)
+	if err != nil {
+		return nil, err
+	}
+	textStatus, err := deliveries.For(ctx, deliveries.Text, phones...)
+	if err != nil {
+		return nil, err
+	}
+
 	rows := []ContactRow{}
 	for _, contact := range contacts {
 		portal := "off"
@@ -253,10 +284,29 @@ func ContactRows(contacts []models.ClientContact) []ContactRow {
 			}
 		}
 		contact.User = nil
-		rows = append(rows, ContactRow{ClientContact: contact, Portal: portal})
+		row := ContactRow{ClientContact: contact, Portal: portal}
+		if contact.Email != nil {
+			if status, ok := emailStatus[*contact.Email]; ok {
+				row.EmailStatus = &status
+			}
+		}
+		if phone, ok := contactPhone(contact); ok {
+			if status, ok := textStatus[phone]; ok {
+				row.TextStatus = &status
+			}
+		}
+		rows = append(rows, row)
 	}
 
-	return rows
+	return rows, nil
+}
+
+func contactPhone(contact models.ClientContact) (string, bool) {
+	if contact.Phone == nil {
+		return "", false
+	}
+
+	return models.PhoneNumber(*contact.Phone)
 }
 
 type parentChoice struct {

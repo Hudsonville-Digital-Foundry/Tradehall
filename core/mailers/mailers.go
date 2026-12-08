@@ -23,6 +23,7 @@ import (
 	"go.laravel.com/config"
 	"go.laravel.com/crypt"
 	"go.laravel.com/mail"
+	"go.laravel.com/routing"
 	"go.laravel.com/schedule"
 
 	"tradehall/core/settings"
@@ -102,6 +103,8 @@ type Mailers struct {
 	mailer string
 	smtp   SMTPSettings
 	hold   bool
+	// eventsKey verifies SendGrid's event webhook (SENDGRID_WEBHOOK_PUBLIC_KEY).
+	eventsKey string
 }
 
 func New() *Mailers { return &Mailers{} }
@@ -119,6 +122,12 @@ func (m *Mailers) Register(app *laravel.Registrar) error {
 		return err
 	}
 	key := env.String("SENDGRID_API_KEY", "")
+	m.eventsKey = env.String("SENDGRID_WEBHOOK_PUBLIC_KEY", "")
+	if m.eventsKey != "" {
+		if _, err := ParsePublicKey(m.eventsKey); err != nil {
+			return errors.New("mailers: SENDGRID_WEBHOOK_PUBLIC_KEY: " + err.Error())
+		}
+	}
 	switch {
 	case m.mailer == SMTP && smtp.Host == "":
 		return errors.New("mailers: MAIL_MAILER is smtp, but MAIL_SMTP_HOST isn't set")
@@ -130,6 +139,9 @@ func (m *Mailers) Register(app *laravel.Registrar) error {
 	app.Mailer(SendGrid, recorded{SendGrid, &SendGridTransport{Key: key}})
 	app.Mailer(FromSettings, settingsTransport{})
 	app.Services(m)
+	app.Bare(func(route *routing.Router, _ *config.Config) {
+		route.Post(EventsPath, storeEvents)
+	})
 	app.Commands(&pruneCommand{})
 	app.Schedule(func(ctx context.Context, s *schedule.Schedule) {
 		s.Command("mail:prune-sent").DailyAt("04:30").WithoutOverlapping()
