@@ -2,12 +2,13 @@
 
 ## Cutting a release
 
-1. Set `Version` in `updates/updates.go` to the new version, add a `## 0.2.0` section to `changelog.md` with what owners need to know, and merge that to main.
-2. Tag the merge commit and push the tag: `git tag v0.2.0 && git push origin v0.2.0`.
+Set `Version` in `updates/updates.go` to the new version, add a `## 0.2.0` section to `changelog.md` with what owners need to know, and merge that to main. Merging is the release: nobody pushes a tag.
 
-`.github/workflows/release.yml` checks the tag matches `updates.Version`, pushes the image to GHCR as `0.2.0`, `0.2`, and `latest` (and `2` once the major version is above 0), and creates the GitHub release. Its notes are the version's section of `changelog.md` followed by GitHub's list of merged pull requests. Owners read them under Settings > About and updates, so put anything they must do there, such as a version they must update through first or a new setting to look at.
+`.github/workflows/release.yml` runs on every push to main. When `Version` has no GitHub release yet and `changelog.md` has its section, it tags the merge commit `v0.2.0`, pushes the image to GHCR as `0.2.0`, `0.2`, and `latest` (and `2` once the major version is above 0), and creates the GitHub release. Its notes are the version's section of `changelog.md` followed by GitHub's list of merged pull requests. Owners read them under Settings > About and updates, so put anything they must do there, such as a version they must update through first or a new setting to look at. A push that leaves `Version` alone, or whose version is already released, does nothing.
 
-A tag with a suffix, such as `v0.2.0-rc.1`, publishes a prerelease. It doesn't move `latest`, and only installs with `TRADEHALL_UPDATE_CHANNEL=prerelease` hear about it.
+A `Version` bump without its changelog section fails the run, so a release never goes out without notes. If a release fails after the tag is made, for example while pushing the image, press Run workflow on the Release workflow in GitHub's Actions tab (the GitHub mobile app has it too) to release the existing tag again. When the tagged code itself is the problem, raise `Version` to the next patch with a changelog section, and merge that instead. Pushing a `v0.2.0` tag by hand still works and is checked against `Version` the same way.
+
+A version with a suffix, such as `0.2.0-rc.1`, publishes a prerelease. It doesn't move `latest`, and only installs with `TRADEHALL_UPDATE_CHANNEL=prerelease` hear about it.
 
 Every push to main still publishes the edge image as `main` and `sha-<short>`.
 
