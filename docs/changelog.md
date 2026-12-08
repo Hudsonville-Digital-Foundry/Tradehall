@@ -2,6 +2,22 @@
 
 What changed in each release, for the people running Tradehall. Each section opens that release's notes on GitHub and under Settings > About and updates.
 
+## 0.5.1
+
+A small release for branding: a separate logo for dark mode, and Tradehall's own icon in the browser tab until you upload a favicon.
+
+### New
+
+- **Dark mode logo.** Settings > Branding has an optional Dark mode logo beside the logo. The login, booking, and checkup report pages show it in dark mode and the regular logo in light mode. The sidebar shows it without the white backing, and a wide logo (2:1 or wider) replaces the business name there instead of shrinking. Emails and printed pages keep the regular logo.
+
+### Improved
+
+- **Default favicon.** Browser tabs and home screen shortcuts show the Tradehall icon instead of a generic one when no favicon is uploaded. An uploaded favicon still replaces it.
+
+### After you update
+
+- If your logo is dark text on a transparent background, upload a light version as the Dark mode logo under Settings > Branding so it stays readable in dark mode and in the sidebar.
+
 ## 0.5.0
 
 Connect Stripe, Twilio, SendGrid, and Claude from one page instead of editing `.env`. Paste a key, and Tradehall checks it and sets up the webhooks for you.
