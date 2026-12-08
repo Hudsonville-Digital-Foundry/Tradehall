@@ -1,13 +1,11 @@
 name: Site
 
 # Builds the marketing and docs site in site/ (which renders docs/*.md) and publishes it to
-# GitHub Pages from main. Pull requests only build it, to catch broken pages before merging.
+# GitHub Pages from main. Pull requests build it in ci.yml, so its result counts toward CI ok.
 
 on:
     push:
         branches: [main]
-        paths: [site/**, docs/**, .github/workflows/site.yml]
-    pull_request:
         paths: [site/**, docs/**, .github/workflows/site.yml]
     workflow_dispatch:
 
