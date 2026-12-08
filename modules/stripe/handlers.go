@@ -7,7 +7,6 @@ import (
 
 	"encoding/json/v2"
 
-	laravel "go.laravel.com"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
@@ -77,7 +76,7 @@ func showBilling(r *web.Request) *web.Response {
 		return failed
 	}
 
-	configured := laravel.ServicesOf[*Stripe](r).configured()
+	ready := configured(r)
 	saved := []Card{}
 	autopay := false
 
@@ -88,14 +87,14 @@ func showBilling(r *web.Request) *web.Response {
 		return web.Fail(err)
 	default:
 		autopay = customer.Autopay
-		if configured {
+		if ready {
 			if saved, err = cards(r, customer); err != nil {
 				return web.Fail(err)
 			}
 		}
 	}
 
-	return inertia.Render("Stripe/Billing", inertia.Props{"configured": configured, "cards": saved, "autopay": autopay})
+	return inertia.Render("Stripe/Billing", inertia.Props{"configured": ready, "cards": saved, "autopay": autopay})
 }
 
 // manageCards opens Stripe's customer portal so the client can add, remove, or update cards.

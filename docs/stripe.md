@@ -39,10 +39,10 @@ The Stripe module never writes invoicing's tables. Invoicing exports two small p
 
 ## Setup
 
-1. Set `STRIPE_SECRET`, `STRIPE_WEBHOOK_SECRET`, and `STRIPE_CURRENCY` as before.
-2. Point a webhook endpoint at `/stripe/webhook` with these events: `invoice.paid`, `invoice.payment_failed`, `invoice.voided`, `invoice.marked_uncollectible`, `credit_note.created`, plus `checkout.session.completed` and `payment_intent.succeeded` for payments started before this change.
+1. Under **Settings > Integrations**, paste a restricted key (or the secret key) on the Stripe card and press Connect, with the currency and Stripe Tax if you use them. Tradehall checks the key, creates a webhook endpoint at `/stripe/webhook` for `invoice.paid`, `invoice.payment_failed`, `invoice.voided`, `invoice.marked_uncollectible`, `credit_note.created`, `checkout.session.completed`, `checkout.session.async_payment_succeeded`, and `payment_intent.succeeded`, and saves its signing secret. See [Integrations](integrations.md). A restricted key needs write access to Customers, Invoices, Invoice items, Credit notes, Checkout Sessions, Customer portal, Payment records, and Webhook endpoints.
+2. Or set `STRIPE_SECRET`, `STRIPE_WEBHOOK_SECRET`, and `STRIPE_CURRENCY` in the environment, and point a webhook endpoint at `/stripe/webhook` with those events yourself. The environment wins over the card.
 3. In the Stripe Dashboard, under Settings, Billing, Invoices: turn on emailing finalized invoices and reminders, pick the payment methods clients may use (turn on ACH Direct Debit for bank payments), and set the branding.
-4. For sales tax, turn on Stripe Tax, add each client's address to their Stripe customer, and set `STRIPE_TAX=true`. Stripe refuses to finalize an invoice for a customer it can't locate, so set the addresses first.
+4. For sales tax, turn on Stripe Tax, add each client's address to their Stripe customer, and tick Stripe Tax on the card (or set `STRIPE_TAX=true`). Stripe refuses to finalize an invoice for a customer it can't locate, so set the addresses first.
 5. `STRIPE_PAYMENT_METHODS` (for example `card,us_bank_account`) overrides the Dashboard's payment methods for every invoice. Leave it empty to use the Dashboard's.
 
 ## What changed for existing behavior

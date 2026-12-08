@@ -103,7 +103,7 @@ export default function AutomationsIndex({ automations, drafts, runs, roles, tri
                                     <p className="text-xs text-muted-foreground">
                                         {ai
                                             ? 'An agent writes the script and tests it on recent events. Nothing goes live until you approve it.'
-                                            : 'Set ANTHROPIC_API_KEY to have an agent draft automations.'}
+                                            : 'Connect Claude under Settings > Integrations to have an agent draft automations.'}
                                     </p>
                                 </>
                             )}

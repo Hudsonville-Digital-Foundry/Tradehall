@@ -160,7 +160,7 @@ func Execute(ctx context.Context, run *AgentRun) error {
 		definitions = append(definitions, toolDefinition(tool))
 	}
 	system := systemPrompt(ctx, agent, *run)
-	maxTurns := settings(ctx).maxTurns
+	maxTurns := servicesOf(ctx).maxTurns
 
 	started := db.Values{"status": Running}
 	if run.StartedAt == nil {

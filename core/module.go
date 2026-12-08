@@ -16,6 +16,7 @@ import (
 	"tradehall/core/catalog"
 	"tradehall/core/dashboard"
 	"tradehall/core/fields"
+	"tradehall/core/integrations"
 	"tradehall/core/models"
 	"tradehall/core/runs"
 	"tradehall/core/search"
@@ -66,6 +67,13 @@ type Module interface {
 	Tour() []TourStep
 	// PortalTour is the module's stops on the client portal's welcome tour.
 	PortalTour() []TourStep
+	// Integrations are the module's cards on Settings > Integrations, for outside services it
+	// connects to, such as Stripe.
+	Integrations() []integrations.Integration
+	// EncryptedColumns are the module's columns that hold values encrypted with APP_KEY, so
+	// secrets:reencrypt can move them to a new key. Encrypted values in core/settings are found on
+	// their own.
+	EncryptedColumns() []EncryptedColumn
 }
 
 // Defaults gives a module every optional method, returning nothing.
@@ -87,6 +95,16 @@ func (Defaults) CustomFields() []fields.Entity   { return nil }
 func (Defaults) QuickActions() []QuickAction     { return nil }
 func (Defaults) Tour() []TourStep                { return nil }
 func (Defaults) PortalTour() []TourStep          { return nil }
+
+func (Defaults) Integrations() []integrations.Integration { return nil }
+func (Defaults) EncryptedColumns() []EncryptedColumn      { return nil }
+
+// EncryptedColumn is a column whose values are encrypted with APP_KEY, as crypt.Encrypted fields
+// and crypt.EncryptString write them.
+type EncryptedColumn struct {
+	Table  string
+	Column string
+}
 
 type Manifest struct {
 	ID          string `json:"id"`
@@ -180,6 +198,9 @@ type Link struct {
 type InvoiceAction struct {
 	Label string `json:"label"`
 	Path  string `json:"path"`
+	// Show, when set, hides the button when it returns false, such as for a provider that isn't
+	// connected.
+	Show func(ctx context.Context) bool `json:"-"`
 }
 
 type SettingsGroup string

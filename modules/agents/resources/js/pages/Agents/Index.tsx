@@ -26,7 +26,11 @@ export default function AgentsIndex({ agents, pending, runs, configured }: Props
                 {!configured && (
                     <Panel>
                         <p className="text-sm text-primary">
-                            Agents are off until ANTHROPIC_API_KEY is set. You can still set them up.
+                            Agents are off until Claude is connected under{' '}
+                            <a href="/settings/integrations#anthropic" className="underline">
+                                Settings &gt; Integrations
+                            </a>
+                            . You can still set them up.
                         </p>
                     </Panel>
                 )}

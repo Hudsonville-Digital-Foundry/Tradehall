@@ -17,7 +17,6 @@ import (
 
 	"tradehall/actions"
 	"tradehall/core/models"
-	"tradehall/core/settings"
 	"tradehall/modules/support"
 	"tradehall/tests"
 )
@@ -432,54 +431,6 @@ func TestTurningOnPortalAccessKeepsTheTextedTickets(t *testing.T) {
 	login, _ := model.Find[models.User](c.Context(), ticket.UserID)
 	if login.Email != email || !login.IsActive() || *contact.UserID != login.ID {
 		t.Errorf("login %+v, want the texting login reactivated with Todd's email", login)
-	}
-}
-
-func TestTextSettingsCheckTheAccountAndKeepTheTokenSecret(t *testing.T) {
-	c := tests.New(t)
-	newFakeTwilio(c)
-	owner := tests.Owner(c)
-
-	tests.Page(c.ActingAs(owner).Get("/settings/texts").AssertOK(), "Support/TextSettings")
-
-	c.ActingAs(owner).Put("/settings/texts", url.Values{"account_sid": {twilioSID}, "auth_token": {"wrong"}, "from": {"616-555-0100"}}).AssertInvalid("account_sid")
-	c.ActingAs(owner).Put("/settings/texts", url.Values{"account_sid": {twilioSID}, "auth_token": {twilioToken}, "from": {"616-555-0100"}}).AssertRedirect("/settings/texts")
-
-	saved, _, err := settings.Get[map[string]string](c.Context(), "support.texts")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if saved["from"] != twilioFrom || saved["auth_token"] == "" || saved["auth_token"] == twilioToken {
-		t.Errorf("saved %v, want the number in E.164 and the token encrypted", saved)
-	}
-	c.ActingAs(owner).Get("/settings/texts").AssertDontSee(twilioToken)
-
-	// Leaving the token empty keeps it.
-	c.ActingAs(owner).Put("/settings/texts", url.Values{"account_sid": {twilioSID}, "auth_token": {""}, "from": {"+1 616 555 0111"}}).AssertRedirect("/settings/texts")
-	current, _ := support.CurrentTextSettings(c.Context())
-	if current.AuthToken != twilioToken || current.From != "+16165550111" {
-		t.Errorf("settings %+v", current)
-	}
-
-	staff := tests.StaffWith(c, "support.tickets.manage")
-	c.ActingAs(staff).Get("/settings/texts").AssertForbidden()
-}
-
-func TestTheEnvironmentsTwilioAccountLocksTheSettingsPage(t *testing.T) {
-	c := withTwilio(t)
-	newFakeTwilio(c)
-
-	c.ActingAs(tests.Owner(c)).Put("/settings/texts", url.Values{"account_sid": {twilioSID}, "auth_token": {"x"}, "from": {"6165550100"}}).AssertInvalid("account_sid")
-}
-
-func TestSendingATestText(t *testing.T) {
-	c := withTwilio(t)
-	twilio := newFakeTwilio(c)
-
-	c.ActingAs(tests.Owner(c)).From("/settings/texts").Post("/settings/texts/test", url.Values{"to": {"616 555 0144"}}).AssertRedirect("/settings/texts")
-
-	if sent := twilio.texts(); len(sent) != 1 || sent[0].Get("To") != "+16165550144" {
-		t.Errorf("sent %v", sent)
 	}
 }
 

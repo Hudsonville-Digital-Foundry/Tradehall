@@ -21,7 +21,7 @@ Every module adds its own tools, so a client can work with tickets, clients, inv
 
 ## Agents
 
-Agents run on the Claude API with the same tools. Set `ANTHROPIC_API_KEY` to turn them on. Each agent has:
+Agents run on the Claude API with the same tools. Connect Claude under **Settings > Integrations** with an API key from the Claude Console to turn them on, or set `ANTHROPIC_API_KEY`, which wins over the card ([Integrations](integrations.md)). Each agent has:
 
 - **Instructions** that say what it does and how.
 - **Tools** it may use, picked from the same list MCP clients see.

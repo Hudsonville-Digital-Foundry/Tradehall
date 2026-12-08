@@ -11,7 +11,9 @@ Whichever you pick, your provider has to allow the sender address. That usually 
 
 ## In Settings > Email
 
-Open **Settings > Email**, pick a mailer, fill it in, and press **Send a test email**. The test goes to your own address and uses what's on the page, so you can try settings before you save them. Saving signs in to the server first, and saves nothing if that fails. The password and API key are stored encrypted with `APP_KEY`.
+To send through SendGrid's API, connect it under **Settings > Integrations** ([Integrations](integrations.md)): paste the API key, and Tradehall checks it, switches email to SendGrid, and turns on [delivery events](#delivery-events).
+
+For SMTP, open **Settings > Email**, pick SMTP, fill it in, and press **Send a test email**. The test goes to your own address and uses what's on the page, so you can try settings before you save them. Saving signs in to the server first, and saves nothing if that fails. The password is stored encrypted with `APP_KEY`.
 
 The **Sender** is the From address and name on every email. Saved here, it replaces `MAIL_FROM_ADDRESS` and `MAIL_FROM_NAME`.
 
@@ -69,9 +71,9 @@ If your host blocks port 587, try port `2525`. If it blocks that too, use the AP
 
 SendGrid can tell Tradehall what became of each email, and each contact card on a client's page then shows it: a bounced address or an unsubscribe as a red badge, a delayed or blocked email as a yellow one, and the last delivery date otherwise. Texts work the same way through Twilio (see [Text messages](text-messages.md)).
 
-1. In SendGrid, open Settings, Mail Settings, Event Webhook, and add a webhook that posts to `https://your-tradehall/email/sendgrid/events`. Settings > Email shows the exact address.
-2. Tick Delivered, Deferred, Bounced, Dropped, Spam Reports, Unsubscribes, and Group Unsubscribes and Resubscribes.
-3. Turn on Signed Event Webhook and save. Paste its verification key under Settings > Email, Delivery events, or set `SENDGRID_WEBHOOK_PUBLIC_KEY`.
+Connecting SendGrid under **Settings > Integrations** turns them on: Tradehall adds a signed event webhook in SendGrid that posts to `https://your-tradehall/email/sendgrid/events` with Delivered, Deferred, Bounced, Dropped, Spam Reports, Unsubscribes, and Group Unsubscribes and Resubscribes, and saves its verification key. The API key needs Mail Settings > Event Webhook access for this; with Mail Send alone, email still goes through SendGrid and the card says events couldn't be turned on.
+
+When SendGrid is set in the environment, add the webhook in SendGrid yourself, turn on Signed Event Webhook, and set its verification key in `SENDGRID_WEBHOOK_PUBLIC_KEY`.
 
 Tradehall answers the webhook only once a key is set, and refuses any post the key doesn't verify. A hard bounce, a spam report, or an unsubscribe marks the address as not taking email; a group resubscribe turns it back on. SendGrid itself stops sending to those addresses, so the badge explains why a client didn't get an invoice. Events arriving out of order don't replace a newer one.
 

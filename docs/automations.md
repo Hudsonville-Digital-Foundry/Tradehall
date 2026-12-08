@@ -33,7 +33,7 @@ A script runs sandboxed on the queue worker as the automation's own staff accoun
 
 ## Drafting with AI
 
-Describe the rule, such as "When a client signs up, add them to Mailchimp with the tag new-client." An agent writes the script, then Tradehall replays it on recent matching events with nothing sent, and shows what it would have done: which services it calls, which secrets it uses, and any samples that failed. A person with permission approves it and turns it on, or discards it. Drafting needs `ANTHROPIC_API_KEY`.
+Describe the rule, such as "When a client signs up, add them to Mailchimp with the tag new-client." An agent writes the script, then Tradehall replays it on recent matching events with nothing sent, and shows what it would have done: which services it calls, which secrets it uses, and any samples that failed. A person with permission approves it and turns it on, or discards it. Drafting needs Claude connected under Settings > Integrations, or `ANTHROPIC_API_KEY`.
 
 ## Limits
 
