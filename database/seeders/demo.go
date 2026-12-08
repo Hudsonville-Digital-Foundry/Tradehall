@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/numeric"
 	"go.laravel.com/str"
 
+	"tradehall/actions"
 	"tradehall/core/branding"
 	"tradehall/core/fields"
 	"tradehall/core/models"
@@ -57,6 +58,14 @@ func demo(ctx context.Context) error {
 
 	contact := s.user(models.User{Name: "Carla Contact", Email: "client@tradehall.test", ClientID: &agency.ID})
 	partner := s.user(models.User{Name: "Rita Partner", Email: "rita@riverbend.test", ClientID: &cpa.ID})
+	s.client(models.Client{Name: "Lakeshore Insurance, Holland office", Phone: text("616-555-0177"), ParentID: &agency.ID})
+	s.contacts(&contact, &partner)
+	s.contact(models.ClientContact{ClientID: agency.ID, Name: "Dan Whitfield", Title: text("Agency principal"),
+		Email: text("dan@lakeshore.test"), Phone: text("616-555-0143"), IsPrimary: true, Notes: text("Signs off on anything over $500.")})
+	s.contact(models.ClientContact{ClientID: agency.ID, Name: "Priya Shah", Title: text("Office manager"),
+		Email: text("billing@lakeshore.test"), Phone: text("616-555-0144"), IsBilling: true})
+	s.contact(models.ClientContact{ClientID: bakery.ID, Name: "Marco Lopez", Title: text("Owner"),
+		Phone: text("616-555-0190"), IsPrimary: true, Notes: text("Text before 6 AM, calls after 2 PM.")})
 
 	if s.err != nil {
 		return s.err
@@ -616,4 +625,19 @@ func seedLeads(ctx context.Context, today date.Date, owner *models.User) error {
 	}
 
 	return nil
+}
+
+func (s *seeding) contact(contact models.ClientContact) {
+	if s.err == nil {
+		s.err = model.Create(s.ctx, &contact)
+	}
+}
+
+// contacts adds the client contact each portal account would get from Settings > Users.
+func (s *seeding) contacts(accounts ...*models.User) {
+	for _, account := range accounts {
+		if s.err == nil {
+			s.err = actions.SyncContact(s.ctx, account)
+		}
+	}
 }

@@ -178,6 +178,9 @@ func Store(r *web.Request) *web.Response {
 	if err := model.Create(r, &account); err != nil {
 		return web.Fail(err)
 	}
+	if err := actions.SyncContact(r, &account); err != nil {
+		return web.Fail(err)
+	}
 	if err := actions.SendInvitation(r, &account, user); err != nil {
 		return web.Fail(err)
 	}
@@ -270,6 +273,9 @@ func Update(r *web.Request) *web.Response {
 	}
 
 	if err := model.Update(r, &account, values); err != nil {
+		return web.Fail(err)
+	}
+	if err := actions.SyncContact(r, &account); err != nil {
 		return web.Fail(err)
 	}
 

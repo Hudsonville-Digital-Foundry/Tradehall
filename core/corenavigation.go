@@ -30,7 +30,7 @@ func coreQuickActions() []QuickAction {
 }
 
 func coreSearch() []search.Source {
-	return []search.Source{{Permission: "clients.view", Find: findClients}}
+	return []search.Source{{Permission: "clients.view", Find: findClients}, {Permission: "clients.view", Find: findContacts}}
 }
 
 func findClients(ctx context.Context, _ *models.User, query string) ([]search.Result, error) {
@@ -51,6 +51,45 @@ func findClients(ctx context.Context, _ *models.User, query string) ([]search.Re
 			detail = *client.Email
 		}
 		results = append(results, search.Result{Kind: "Client", Title: client.Name, Detail: detail, Href: "/clients/" + strconv.FormatInt(client.ID, 10)})
+	}
+
+	return results, nil
+}
+
+// findContacts finds the people at clients, so staff can look someone up by name, email, or phone.
+func findContacts(ctx context.Context, _ *models.User, query string) ([]search.Result, error) {
+	pattern := search.Pattern(query)
+	contacts, err := model.Query[models.ClientContact]().
+		WhereGroup(func(q *model.Builder[models.ClientContact]) *model.Builder[models.ClientContact] {
+			return q.WhereLike("name", pattern, false).OrWhereLike("email", pattern, false).OrWhereLike("phone", pattern, false)
+		}).
+		OrderBy("name").Limit(search.Limit).Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	ids := []int64{}
+	for _, contact := range contacts {
+		ids = append(ids, contact.ClientID)
+	}
+	clients, err := model.Query[models.Client]().WhereIn("id", ids).Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	names := map[int64]string{}
+	for _, client := range clients {
+		names[client.ID] = client.Name
+	}
+
+	results := []search.Result{}
+	for _, contact := range contacts {
+		detail := names[contact.ClientID]
+		if contact.Title != nil {
+			detail = *contact.Title + ", " + detail
+		}
+		results = append(results, search.Result{
+			Kind: "Contact", Title: contact.Name, Detail: detail, Href: "/clients/" + strconv.FormatInt(contact.ClientID, 10),
+		})
 	}
 
 	return results, nil

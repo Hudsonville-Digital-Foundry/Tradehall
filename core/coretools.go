@@ -39,8 +39,9 @@ func coreTools() []tools.Tool {
 		},
 		{
 			Name: "clients_get", Module: "core", Title: "Get a client",
-			Description: "A client's details and custom fields, their portal contacts, and their 20 most recent " +
-				"activities from every module.",
+			Description: "A client's details and custom fields, their contacts (people with title, email, phone, and " +
+				"whether they're the primary or billing contact or can use the portal), its parent client and " +
+				"sub-brands, and their 20 most recent activities from every module.",
 			Schema:     tools.ClientIDSchema(),
 			Permission: "clients.view",
 			Effect:     tools.Read,
@@ -142,9 +143,26 @@ func getClient(ctx context.Context, call tools.Invocation) (any, error) {
 		return nil, err
 	}
 
-	contacts, err := model.Query[models.User]().WhereEq("client_id", client.ID).OrderBy("name").Get(ctx)
+	contacts, err := contactsFor(ctx, client.ID)
 	if err != nil {
 		return nil, err
+	}
+	subBrands, err := model.Query[models.Client]().WhereEq("parent_id", client.ID).OrderBy("name").Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	result := map[string]any{"client": client, "contacts": contacts, "sub_brands": subBrands}
+	if client.ParentID != nil {
+		parent, err := model.Find[models.Client](ctx, *client.ParentID)
+		if err != nil {
+			return nil, err
+		}
+		parentContacts, err := contactsFor(ctx, parent.ID)
+		if err != nil {
+			return nil, err
+		}
+		result["parent"] = parent
+		result["parent_contacts"] = parentContacts
 	}
 
 	activities, err := activity.Recent(ctx, client.ID, 20)
@@ -156,9 +174,27 @@ func getClient(ctx context.Context, call tools.Invocation) (any, error) {
 		return nil, err
 	}
 
-	return map[string]any{
-		"client": client, "custom_fields": values[client.ID], "contacts": contacts, "recent_activity": activities,
-	}, nil
+	result["custom_fields"] = values[client.ID]
+	result["recent_activity"] = activities
+
+	return result, nil
+}
+
+// contactsFor lists a client's people for a tool, with whether each can sign in to the portal.
+func contactsFor(ctx context.Context, clientID int64) ([]map[string]any, error) {
+	contacts, err := models.ContactsOf(ctx, clientID)
+	if err != nil {
+		return nil, err
+	}
+	rows := []map[string]any{}
+	for _, contact := range contacts {
+		rows = append(rows, map[string]any{
+			"id": contact.ID, "name": contact.Name, "title": contact.Title, "email": contact.Email, "phone": contact.Phone,
+			"notes": contact.Notes, "is_primary": contact.IsPrimary, "is_billing": contact.IsBilling, "portal": contact.HasPortal(),
+		})
+	}
+
+	return rows, nil
 }
 
 type newClient struct {

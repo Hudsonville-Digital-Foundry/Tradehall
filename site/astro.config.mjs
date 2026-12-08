@@ -38,6 +38,7 @@ export default defineConfig({
                 {
                     label: 'Using Tradehall',
                     items: [
+                        'docs/clients-and-contacts',
                         'docs/leads',
                         'docs/booking',
                         'docs/checkups',

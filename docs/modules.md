@@ -215,7 +215,7 @@ Events dispatched inside a database transaction run their listeners after it com
 
 ## Email, printable pages, and schedules
 
-- **Email.** Write a mailable whose view lives in your package's `resources/views/mail/`. Embed the views with `//go:embed resources/views`, register them with `app.Views("<id>", ...)`, and name the view `<id>::mail.<name>`. Mail views are `html/template` files that start with `{{template "mail::layout" .}}` and fill `{{define "content"}}`. `models.Recipients(ctx, clientID)` gives the addresses for a client: its portal contacts, or the client's own email when it has none.
+- **Email.** Write a mailable whose view lives in your package's `resources/views/mail/`. Embed the views with `//go:embed resources/views`, register them with `app.Views("<id>", ...)`, and name the view `<id>::mail.<name>`. Mail views are `html/template` files that start with `{{template "mail::layout" .}}` and fill `{{define "content"}}`. `models.Recipients(ctx, clientID)` gives the addresses for a client: its active portal users, else its primary contact, else the client's own email. Use `models.BillingRecipients` for invoices and other billing email: the client's billing contacts, then its parent's when it's a sub-brand, then `Recipients`. See [Clients, contacts, and sub-brands](clients-and-contacts.md).
 - **Standalone pages.** For something that isn't an Inertia page, such as invoicing's print view, return `web.View("<id>::<name>", data)`.
 - **Schedules.** Write a console command, register it with `app.Commands`, and schedule it with `app.Schedule`, such as invoicing's daily `invoicing:recur` at 06:00. Keep the work in a plain exported function so tests call it directly, as `invoicing.IssueDue` does.
 
