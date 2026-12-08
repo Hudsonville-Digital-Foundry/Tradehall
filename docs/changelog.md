@@ -2,6 +2,35 @@
 
 What changed in each release, for the people running Tradehall. Each section opens that release's notes on GitHub and under Settings > About and updates.
 
+## 0.5.0
+
+Connect Stripe, Twilio, SendGrid, and Claude from one page instead of editing `.env`. Paste a key, and Tradehall checks it and sets up the webhooks for you.
+
+### New
+
+- **Integrations.** Settings > Integrations has a card for Stripe, Twilio, SendGrid, and Claude. Each card shows whether it's connected and to which account, with a short setup guide, Test, Disconnect, and a history of every change. Keys are encrypted with `APP_KEY` and never shown again after saving. See [Integrations](integrations.md).
+  - **Stripe:** paste a restricted or secret key. Tradehall creates the webhook endpoint and saves its signing secret, and the card holds the currency and Stripe Tax settings.
+  - **Twilio:** connecting points the number's "A message comes in" webhook (and its messaging service's, if it has one) at Tradehall. Test can send a text.
+  - **SendGrid:** connecting switches outgoing email to SendGrid and creates a signed delivery event webhook.
+  - **Claude:** paste an Anthropic API key to turn on agents, automation drafts, and chat.
+- **Importing past invoices.** The `invoicing_import_invoice` MCP and agent tool brings invoice history over from another system, such as PayPal, with the original numbers, dates, and status. It emails nobody and refuses a number already on record, so an import can run again safely. See [AI agents and MCP](ai-and-mcp.md#importing-past-invoices).
+- **Key rotation.** `secrets:reencrypt` re-encrypts saved keys and two-factor secrets with a new `APP_KEY` while the old one sits in `APP_PREVIOUS_KEYS`. See [Rotating APP_KEY](integrations.md#rotating-app_key).
+
+### Improved
+
+- Fields that sit beside a field with a hint or an error now line up with it instead of with the error text.
+- Settings > Text messages moved into the Twilio card; the old address redirects there. Settings > Email keeps the SMTP server, sender, and test email, and its SendGrid key and delivery events moved to the SendGrid card.
+
+### After you update
+
+1. **Check roles.** Owners get it automatically. Give `system.integrations` to any other role that should manage integrations; each card also needs its own permission (`support.texts.manage` for Twilio, `system.email` for SendGrid, `agents.manage` for Claude).
+2. **Move keys out of `.env`** (optional). Keys set in the environment still win and lock their card, so nothing changes if you leave them. To manage a service from the page, remove its variables (such as `STRIPE_SECRET`, `TWILIO_ACCOUNT_SID`, or `ANTHROPIC_API_KEY`), restart, and connect it on the card.
+3. **Stripe:** connecting from the card replaces any webhook endpoint that already posts to `/stripe/webhook`, so you don't end up with two.
+
+### Before you update
+
+- One migration runs on start: the integration history table. Rolling back to 0.4.1 leaves it unused, but 0.4.1 doesn't read Stripe or Claude keys saved on their cards, so set those in `.env` again first.
+
 ## 0.4.1
 
 A patch release that shows Markdown as formatted text wherever people or agents write it.
