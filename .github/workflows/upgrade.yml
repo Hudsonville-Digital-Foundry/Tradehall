@@ -1,0 +1,99 @@
+name: Upgrade
+
+# Spot checks that a database made by a past release updates cleanly to this build: the published
+# image for each release below migrates and seeds an empty database, then this build starts on it
+# (tests/upgrade/check.sh, see docs/releasing.md). It runs on release pull requests (a change to
+# updates/updates.go), nightly when main has new commits, and from Run workflow. It isn't part of
+# CI ok, so a normal pull request never waits for it.
+
+on:
+    pull_request:
+        paths:
+            - 'updates/updates.go'
+            - 'tests/upgrade/**'
+            - '.github/workflows/upgrade.yml'
+    schedule:
+        - cron: '17 7 * * *'
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+concurrency:
+    group: ${{ github.workflow }}-${{ github.ref }}
+    cancel-in-progress: true
+
+jobs:
+    build:
+        name: Build this version
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v7
+              with:
+                  fetch-depth: 50
+
+            # Nightly runs skip a day with nothing new on main.
+            - name: Check for new commits
+              id: new
+              run: |
+                  if [ "${{ github.event_name }}" = schedule ] && [ -z "$(git log --since='25 hours ago' --format=%H)" ]; then
+                      echo "Nothing new on main since yesterday."
+                      echo "run=false" >> "$GITHUB_OUTPUT"
+                  else
+                      echo "run=true" >> "$GITHUB_OUTPUT"
+                  fi
+
+            - if: steps.new.outputs.run == 'true'
+              uses: docker/setup-buildx-action@v3
+
+            - if: steps.new.outputs.run == 'true'
+              uses: docker/build-push-action@v6
+              with:
+                  context: .
+                  platforms: linux/amd64
+                  tags: tradehall:upgrade
+                  outputs: type=docker,dest=${{ runner.temp }}/tradehall.tar
+                  cache-from: type=gha
+                  build-args: |
+                      TRADEHALL_COMMIT=${{ github.sha }}
+
+            - if: steps.new.outputs.run == 'true'
+              uses: actions/upload-artifact@v7
+              with:
+                  name: image
+                  path: ${{ runner.temp }}/tradehall.tar
+                  retention-days: 1
+        outputs:
+            run: ${{ steps.new.outputs.run }}
+
+    upgrade:
+        name: From ${{ matrix.from }} on ${{ matrix.database }}
+        needs: build
+        if: needs.build.outputs.run == 'true'
+        runs-on: ubuntu-latest
+        strategy:
+            fail-fast: false
+            # Keep this short: the oldest release this build supports (MinUpgradeFrom in
+            # updates/migrations.go), the first release with SQLite, and the first release of the
+            # latest minor line. Move the last one along when a new minor version ships.
+            matrix:
+                include:
+                    - from: 0.1.0
+                      database: postgres
+                    - from: 0.2.0
+                      database: sqlite
+                    - from: 0.4.0
+                      database: postgres
+        steps:
+            - uses: actions/checkout@v7
+
+            - uses: actions/download-artifact@v8
+              with:
+                  name: image
+                  path: ${{ runner.temp }}
+
+            - name: Load this version's image
+              run: docker load --input "$RUNNER_TEMP/tradehall.tar"
+
+            - name: Update from ${{ matrix.from }}
+              run: tests/upgrade/check.sh "${{ matrix.from }}" "${{ matrix.database }}" tradehall:upgrade

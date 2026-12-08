@@ -328,3 +328,7 @@ func renameScriptTools(ctx context.Context) error {
 
 	return nil
 }
+
+func (*Automations) EncryptedColumns() []core.EncryptedColumn {
+	return []core.EncryptedColumn{{Table: "automation_secrets", Column: "value"}}
+}

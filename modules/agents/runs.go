@@ -195,7 +195,7 @@ func (*pruneCommand) Description() string {
 }
 
 func (*pruneCommand) Run(ctx context.Context, out *console.Console) error {
-	before := date.Now(ctx).AddDate(0, 0, -settings(ctx).keepDays)
+	before := date.Now(ctx).AddDate(0, 0, -servicesOf(ctx).keepDays)
 	waiting := db.Table("agent_actions").Select("agent_run_id").WhereEq("status", Pending)
 	deleted, err := model.Query[AgentRun]().WhereIn("status", []RunStatus{Completed, RunFailed, Cancelled}).
 		Where("created_at", "<", before).WhereNotIn("id", waiting).Delete(ctx)

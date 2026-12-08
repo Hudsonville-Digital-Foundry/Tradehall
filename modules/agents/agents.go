@@ -36,7 +36,7 @@ const Permission = "agents.manage"
 type Agents struct {
 	core.Defaults
 
-	// apiKey is a Claude API key. Empty turns agents off.
+	// apiKey is ANTHROPIC_API_KEY, which wins over the key saved on Settings > Integrations.
 	apiKey string
 	// maxTurns is how many model turns one run may take before it stops.
 	maxTurns int
@@ -48,13 +48,13 @@ func New() *Agents {
 	return &Agents{}
 }
 
-func settings(ctx context.Context) *Agents {
+func servicesOf(ctx context.Context) *Agents {
 	return laravel.ServicesOf[*Agents](ctx)
 }
 
 // configured reports whether agents can run.
 func configured(ctx context.Context) bool {
-	return settings(ctx).apiKey != ""
+	return apiKey(ctx) != ""
 }
 
 // Configured reports whether agents can run, for modules that start agents of their own.

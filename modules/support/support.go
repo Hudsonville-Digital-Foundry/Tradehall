@@ -42,7 +42,7 @@ type Support struct {
 	// notifyAddress is where client activity on unassigned tickets is emailed. Empty sends nothing.
 	notifyAddress string
 	inbound       InboundConfig
-	// twilio is the account the environment sets, which wins over Settings > Text messages.
+	// twilio is the account the environment sets, which wins over Settings > Integrations.
 	twilio TextSettings
 	demo   bool
 }
@@ -152,8 +152,6 @@ func (s *Support) Register(app *laravel.Registrar) error {
 			route.Post("/support/texts/{text}/assignment", assignText)
 			route.Post("/support/texts/{text}/dismissal", dismissText)
 			route.Get("/settings/texts", editTextSettings)
-			route.Put("/settings/texts", updateTextSettings)
-			route.Post("/settings/texts/test", testTextSettings)
 
 			route.Get("/portal/tickets", portalIndex)
 			route.Get("/portal/tickets/create", portalCreate)
@@ -188,16 +186,6 @@ func (*Support) Navigation() []core.NavItem {
 		{Label: "Tickets", Href: "/tickets", Group: core.NavWork, Icon: "life-buoy", Order: 20, Permission: viewTickets},
 		{Label: "Texts", Href: "/support/texts", Group: core.NavWork, Icon: "message-square", Order: 25, Permission: manageTickets, Check: textsBadge},
 	}
-}
-
-func (*Support) Settings() []core.SettingsSection {
-	return []core.SettingsSection{{
-		Label:       "Text messages",
-		Href:        "/settings/texts",
-		Description: "Let clients text a Twilio number to open and answer tickets.",
-		Group:       core.Business,
-		Permission:  manageTexting,
-	}}
 }
 
 func (*Support) PortalNavigation() []core.NavItem {

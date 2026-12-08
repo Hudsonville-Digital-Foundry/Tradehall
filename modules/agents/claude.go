@@ -63,9 +63,9 @@ type block struct {
 // createMessage sends one turn. A refusal from the API comes back as a failure message, so the run
 // can record it; err is for Tradehall's own errors.
 func createMessage(ctx context.Context, request claudeRequest) (message claudeMessage, failure string, err error) {
-	apiKey := settings(ctx).apiKey
-	if apiKey == "" {
-		return message, "ANTHROPIC_API_KEY isn't set, so agents can't run.", nil
+	key := apiKey(ctx)
+	if key == "" {
+		return message, "Claude isn't connected, so agents can't run. Connect it under Settings > Integrations.", nil
 	}
 
 	body := map[string]any{
@@ -77,7 +77,7 @@ func createMessage(ctx context.Context, request claudeRequest) (message claudeMe
 		"output_config": map[string]any{"effort": request.Effort},
 		"cache_control": map[string]any{"type": "ephemeral"},
 	}
-	client := httpclient.Header("x-api-key", apiKey).
+	client := httpclient.Header("x-api-key", key).
 		Header("anthropic-version", apiVersion).
 		Timeout(5 * time.Minute)
 	if slices.Contains(fallbackModels, request.Model) {

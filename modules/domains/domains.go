@@ -198,3 +198,7 @@ func Assign(ctx context.Context, domain Domain, clientID *int64, portalVisible b
 func domainPath(domain Domain) string {
 	return fmt.Sprintf("/domains/%d", domain.ID)
 }
+
+func (*Domains) EncryptedColumns() []core.EncryptedColumn {
+	return []core.EncryptedColumn{{Table: "domain_connections", Column: "token"}}
+}

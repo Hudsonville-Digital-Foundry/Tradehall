@@ -157,22 +157,6 @@ func TestTheEventWebhookChecksTheSignature(t *testing.T) {
 	newSendGrid(t).post(t, off, sgEvent(off, "todd@craft.test", "unsubscribe")).AssertStatus(http.StatusNotFound)
 }
 
-func TestTheKeyCanBeSavedOnTheEmailPage(t *testing.T) {
-	c := tests.New(t)
-	owner := tests.Owner(c)
-	sg := newSendGrid(t)
-
-	c.ActingAs(owner).PutJSON("/settings/email/events", map[string]string{"public_key": "not a key"}).AssertInvalid("public_key")
-	c.ActingAs(owner).PutJSON("/settings/email/events", map[string]string{"public_key": sg.public}).AssertValid()
-	if !c.ActingAs(owner).Get("/settings/email").Prop[bool]("events.on") {
-		t.Fatal("the page should say events are on")
-	}
-	sg.post(t, c, sgEvent(c, "todd@craft.test", "delivered")).AssertStatus(http.StatusNoContent)
-
-	staff := tests.StaffWith(c)
-	c.ActingAs(staff).PutJSON("/settings/email/events", map[string]string{"public_key": ""}).AssertForbidden()
-}
-
 func TestTextStatusesAndStopShowOnTheContact(t *testing.T) {
 	c := withTwilio(t)
 	newFakeTwilio(c)

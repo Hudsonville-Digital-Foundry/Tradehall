@@ -37,7 +37,8 @@ export default function ChatSettings({ settings, agents_configured }: Props) {
                     />
                     {!agents_configured && (
                         <Notice>
-                            Agents can't answer until ANTHROPIC_API_KEY is set and the agents module is installed.
+                            Agents can't answer until Claude is connected under Settings &gt; Integrations and the
+                            agents module is installed.
                         </Notice>
                     )}
                     <Button type="submit" disabled={form.processing}>
