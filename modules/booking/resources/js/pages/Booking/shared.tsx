@@ -1,6 +1,7 @@
 import { Head, usePage } from '@inertiajs/react';
 import { useState, type ReactNode } from 'react';
 
+import BrandLogo from '@/components/BrandLogo';
 import AppearanceToggle from '@/components/AppearanceToggle';
 import Toaster from '@/components/Toaster';
 import { Card } from '@/components/ui';
@@ -79,8 +80,8 @@ export function PublicPage({ title, children }: { title: string; children: React
         <div className="flex min-h-screen flex-col items-center bg-muted px-4 py-10">
             <Head title={title} />
             <Card className="w-full max-w-2xl p-6 sm:p-8">
-                {brand?.logo_url ? (
-                    <img src={brand.logo_url} alt={brand.name} className="mb-6 max-h-12 max-w-48 object-contain" />
+                {brand?.logo_url || brand?.logo_dark_url ? (
+                    <BrandLogo brand={brand} className="mb-6 max-h-12 max-w-48" />
                 ) : (
                     brand?.name && <p className="mb-6 text-sm font-medium text-muted-foreground">{brand.name}</p>
                 )}

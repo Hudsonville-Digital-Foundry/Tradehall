@@ -190,3 +190,46 @@ func TestEmailsUseTheBusinessNameColourAndFooter(t *testing.T) {
 		return true
 	})
 }
+
+func TestTheDarkModeLogoIsServedAlongsideTheLogoAndEmailsKeepTheLogo(t *testing.T) {
+	c := tests.New(t)
+	owner := tests.Owner(c)
+	sent := mailtest.New(c)
+
+	c.ActingAs(owner).Upload("/settings/branding/logo", nil, webtest.FakeImage("logo", "logo.png", 400, 100)).
+		AssertRedirect("/settings/branding")
+	c.ActingAs(owner).Upload("/settings/branding/logo-dark", nil, webtest.FakeImage("logo_dark", "logo-dark.png", 400, 100)).
+		AssertRedirect("/settings/branding")
+
+	brand, err := branding.Current(c.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if brand.LogoURL == nil || brand.DarkLogoURL == nil {
+		t.Fatalf("want both logo URLs, got %v and %v", brand.LogoURL, brand.DarkLogoURL)
+	}
+	c.NewBrowser().Get(*brand.DarkLogoURL).AssertOK().AssertHeader("Content-Type", "image/png")
+
+	err = mail.To(mail.Addr("new@example.test")).Send(c.Context(), mails.Invitation{Name: "Nia", Business: "Hudsonville Digital", InvitedBy: "Olivia", URL: "https://example.test/i"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sent.AssertSent(func(_ mails.Invitation, email *mail.Email) bool {
+		if !strings.Contains(email.HTML, *brand.LogoURL) || strings.Contains(email.HTML, "/branding/logo-dark") {
+			t.Error("the email should use the logo, not the dark mode logo")
+		}
+		return true
+	})
+
+	c.ActingAs(owner).Delete("/settings/branding/logo-dark")
+	c.NewBrowser().Get("/branding/logo-dark").AssertNotFound()
+	c.NewBrowser().Get(*brand.LogoURL).AssertOK()
+}
+
+func TestTheDarkModeLogoNeedsTheBrandingPermission(t *testing.T) {
+	c := tests.New(t)
+	tech := tests.StaffWith(c, "clients.view")
+
+	c.ActingAs(tech).Upload("/settings/branding/logo-dark", nil, webtest.FakeImage("logo_dark", "logo-dark.png", 400, 100)).
+		AssertForbidden()
+}

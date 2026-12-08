@@ -17,9 +17,10 @@ import (
 )
 
 const (
-	profileKey = "branding.profile"
-	logoKey    = "branding.logo"
-	faviconKey = "branding.favicon"
+	profileKey  = "branding.profile"
+	logoKey     = "branding.logo"
+	darkLogoKey = "branding.logo_dark"
+	faviconKey  = "branding.favicon"
 )
 
 // DefaultColor is the accent colour when none is set: Tailwind's amber-700, the colour Tradehall
@@ -38,15 +39,18 @@ type Profile struct {
 	EmailFooter   *string `json:"email_footer"`
 	// LogoVersion and FaviconVersion change with each upload, so browsers fetch a replaced image
 	// instead of a cached one.
-	LogoVersion    *string `json:"logo_version"`
-	FaviconVersion *string `json:"favicon_version"`
+	LogoVersion     *string `json:"logo_version"`
+	DarkLogoVersion *string `json:"logo_dark_version"`
+	FaviconVersion  *string `json:"favicon_version"`
 }
 
 // Brand is the branding pages and emails use, with defaults filled in.
 type Brand struct {
-	Name          string  `json:"name"`
-	Color         string  `json:"color"`
-	LogoURL       *string `json:"logo_url"`
+	Name    string  `json:"name"`
+	Color   string  `json:"color"`
+	LogoURL *string `json:"logo_url"`
+	// DarkLogoURL is the logo for dark backgrounds: dark mode, and a dark sidebar.
+	DarkLogoURL   *string `json:"logo_dark_url"`
 	FaviconURL    *string `json:"favicon_url"`
 	SupportEmail  *string `json:"support_email"`
 	SupportPhone  *string `json:"support_phone"`
@@ -94,6 +98,10 @@ func Current(ctx context.Context) (Brand, error) {
 		url := "/branding/logo?v=" + *profile.LogoVersion
 		brand.LogoURL = &url
 	}
+	if profile.DarkLogoVersion != nil {
+		url := "/branding/logo-dark?v=" + *profile.DarkLogoVersion
+		brand.DarkLogoURL = &url
+	}
 	if profile.FaviconVersion != nil {
 		url := "/branding/favicon?v=" + *profile.FaviconVersion
 		brand.FaviconURL = &url
@@ -119,6 +127,18 @@ func Logo(ctx context.Context) (string, []byte, bool, error) {
 
 func RemoveLogo(ctx context.Context) error {
 	return removeImage(ctx, logoKey, func(p *Profile) { p.LogoVersion = nil })
+}
+
+func StoreDarkLogo(ctx context.Context, contentType string, data []byte) error {
+	return storeImage(ctx, darkLogoKey, contentType, data, func(p *Profile, v *string) { p.DarkLogoVersion = v })
+}
+
+func DarkLogo(ctx context.Context) (string, []byte, bool, error) {
+	return image(ctx, darkLogoKey)
+}
+
+func RemoveDarkLogo(ctx context.Context) error {
+	return removeImage(ctx, darkLogoKey, func(p *Profile) { p.DarkLogoVersion = nil })
 }
 
 func StoreFavicon(ctx context.Context, contentType string, data []byte) error {

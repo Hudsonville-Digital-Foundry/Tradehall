@@ -49,7 +49,7 @@ var switchedOff = []struct {
 	}, servicesOff},
 	{[]string{"agents", "agents/*", "automation-drafts", "automation-drafts/*"}, agentsOff},
 	{[]string{"portal/billing/*", "portal/invoices/*/pay"}, paymentsOff},
-	{[]string{"settings/branding/code", "settings/branding/logo", "settings/branding/favicon"}, codeOff},
+	{[]string{"settings/branding/code", "settings/branding/logo", "settings/branding/logo-dark", "settings/branding/favicon"}, codeOff},
 }
 
 // closedPaths answer nothing in a demo: machine clients and webhooks, which skip the moderator.

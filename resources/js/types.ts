@@ -64,6 +64,7 @@ export interface Brand {
     name: string;
     color: string;
     logo_url: string | null;
+    logo_dark_url: string | null;
     favicon_url: string | null;
     email_footer: string | null;
     support_email: string | null;
