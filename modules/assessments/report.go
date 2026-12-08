@@ -3,6 +3,7 @@ package assessments
 import (
 	"context"
 	"fmt"
+	"html/template"
 	"net/http"
 
 	"go.laravel.com/date"
@@ -13,6 +14,7 @@ import (
 	"go.laravel.com/web"
 
 	"tradehall/core/access"
+	"tradehall/core/markdown"
 	"tradehall/core/models"
 )
 
@@ -61,6 +63,7 @@ type Report struct {
 	PerformedOn date.Date       `json:"performed_on"`
 	PreparedBy  *string         `json:"prepared_by"`
 	Summary     *string         `json:"summary"`
+	SummaryHTML template.HTML   `json:"summary_html,omitzero"`
 	Counts      map[Risk]int    `json:"counts"`
 	Findings    []ReportFinding `json:"findings"`
 	Insurance   []InsuranceItem `json:"insurance"`
@@ -73,7 +76,7 @@ type Report struct {
 func BuildReport(assessment Assessment, answers []Answer) Report {
 	report := Report{
 		ID: assessment.ID, Name: assessment.Name, Company: assessment.Company, PerformedOn: assessment.PerformedOn,
-		Summary: assessment.Summary, Counts: map[Risk]int{}, Findings: []ReportFinding{}, Insurance: []InsuranceItem{},
+		Summary: assessment.Summary, SummaryHTML: markdown.NoteOf(assessment.Summary), Counts: map[Risk]int{}, Findings: []ReportFinding{}, Insurance: []InsuranceItem{},
 	}
 	if assessment.User != nil {
 		report.PreparedBy = &assessment.User.Name

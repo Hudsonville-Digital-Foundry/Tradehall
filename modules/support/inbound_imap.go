@@ -8,11 +8,12 @@ import (
 	"net"
 	"time"
 
+	"log/slog"
+
 	"github.com/emersion/go-imap"
 	"github.com/emersion/go-imap/client"
 	laravel "go.laravel.com"
 	"go.laravel.com/console"
-	"log/slog"
 )
 
 // IMAPConfig is a mailbox to poll for support email, for providers with no inbound webhook, such

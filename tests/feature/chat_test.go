@@ -83,7 +83,7 @@ func TestStaffStartAChatWithAnAgentAndItAnswers(t *testing.T) {
 		AssertProp("messages.1.body", "Nothing is overdue. Two tickets are waiting on clients.").
 		AssertProp("messages.1.author.is_agent", true).
 		AssertProp("messages.1.html", "<p>Nothing is overdue. Two tickets are waiting on clients.</p>\n").
-		AssertProp("messages.0.html", nil).
+		AssertProp("messages.0.html", "<p>What needs attention today?</p>\n").
 		AssertProp("working", []string{})
 
 	claude.AssertSentCount(1)

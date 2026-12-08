@@ -2,6 +2,17 @@
 
 What changed in each release, for the people running Tradehall. Each section opens that release's notes on GitHub and under Settings > About and updates.
 
+## 0.4.1
+
+A patch release that shows Markdown as formatted text wherever people or agents write it.
+
+### Fixed
+
+- **Release notes** under Settings > About and updates show headings, lists, bold text, and links instead of raw Markdown.
+- **Notes and messages** show formatted, keeping each line break as typed: notes on clients, contacts, invoices, quotes, agreements, leads, and referral partners; agreement plan descriptions; project descriptions and staff messages in project discussions; checkup summaries and reports; agent instructions; automation drafts; chat messages; messages sent with a form; the portal welcome; and the booking page description.
+- **Ticket replies** from staff and agents show formatted on the ticket and in the client's email. Clients' own replies, often sent by email or text message, stay exactly as written.
+- Printed invoices and quotes, project message emails, form request emails, and emails automations send show their notes formatted too.
+
 ## 0.4.0
 
 This release covers the whole path from a referral to a signed client: leads, a booking page for Tech Checkups, checkups run on your phone, a report and proposal from what you found, and monthly agreements. It also adds client contacts and sub-brands, support by text message, and delivery status for email and texts.

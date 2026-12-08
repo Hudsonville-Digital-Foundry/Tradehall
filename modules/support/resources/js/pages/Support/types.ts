@@ -17,6 +17,8 @@ export interface Ticket {
 export interface Reply {
     id: number;
     body: string;
+    /** A staff member's body, rendered from Markdown. Clients' replies stay plain text. */
+    body_html?: string;
     internal: boolean;
     created_at: string;
     user: { id: number; name: string; client_id: number | null };

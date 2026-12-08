@@ -1,5 +1,6 @@
 import { Link, router } from '@inertiajs/react';
 
+import Markdown from '@/components/Markdown';
 import { Button, ButtonLink, Cell, PageHeader, Panel, Table } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDate } from '@/lib/format';
@@ -9,12 +10,14 @@ import { type Lead, type Partner, type PartnerStats, kindLabel } from '../types'
 
 interface Props {
     partner: Partner;
+    /** The partner's notes, rendered from Markdown. */
+    notes_html: string;
     stats: PartnerStats;
     leads: Lead[];
     can_manage: boolean;
 }
 
-export default function PartnerShow({ partner, stats, leads, can_manage }: Props) {
+export default function PartnerShow({ partner, notes_html, stats, leads, can_manage }: Props) {
     const remove = () => {
         if (confirm(`Delete ${partner.name}? Their leads stay, without the referral.`)) {
             router.delete(`/referral-partners/${partner.id}`);
@@ -95,7 +98,7 @@ export default function PartnerShow({ partner, stats, leads, can_manage }: Props
                                 )}
                             </dd>
                         </dl>
-                        {partner.notes && <p className="mt-3 text-sm whitespace-pre-line">{partner.notes}</p>}
+                        {notes_html && <Markdown html={notes_html} className="mt-3" />}
                     </Panel>
                 </div>
             </div>

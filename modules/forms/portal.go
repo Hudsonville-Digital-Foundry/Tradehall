@@ -15,6 +15,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"tradehall/core/markdown"
 	"tradehall/core/models"
 )
 
@@ -101,10 +102,11 @@ func portalShow(r *web.Request) *web.Response {
 	}
 
 	return inertia.Render("Forms/Portal/Show", inertia.Props{
-		"request":   request,
-		"questions": rendered(request.Questions.V),
-		"record":    record,
-		"intro":     introOf(r, request),
+		"request":      request,
+		"message_html": markdown.NoteOf(request.Message),
+		"questions":    rendered(request.Questions.V),
+		"record":       record,
+		"intro":        introOf(r, request),
 	})
 }
 

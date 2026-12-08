@@ -425,12 +425,13 @@ func showRequest(r *web.Request) *web.Response {
 	}
 
 	return inertia.Render("Forms/Request", inertia.Props{
-		"request":   request,
-		"questions": rendered(request.Questions.V),
-		"client":    client,
-		"record":    record,
-		"people":    people,
-		"can_send":  canSend,
+		"request":      request,
+		"message_html": markdown.NoteOf(request.Message),
+		"questions":    rendered(request.Questions.V),
+		"client":       client,
+		"record":       record,
+		"people":       people,
+		"can_send":     canSend,
 	})
 }
 

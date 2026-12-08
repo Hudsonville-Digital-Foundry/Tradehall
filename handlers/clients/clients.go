@@ -2,6 +2,7 @@ package clients
 
 import (
 	"context"
+	"html/template"
 	"strconv"
 
 	"go.laravel.com/db"
@@ -16,6 +17,7 @@ import (
 	"tradehall/core/activity"
 	"tradehall/core/deliveries"
 	"tradehall/core/fields"
+	"tradehall/core/markdown"
 	"tradehall/core/models"
 )
 
@@ -184,6 +186,7 @@ func Show(r *web.Request) *web.Response {
 
 	return inertia.Render("Clients/Show", inertia.Props{
 		"client":          client,
+		"notes_html":      markdown.NoteOf(client.Notes),
 		"contacts":        contactRows,
 		"parent":          parent,
 		"shared_contacts": sharedRows,
@@ -253,6 +256,7 @@ type ContactRow struct {
 	// address and phone, when they've said anything.
 	EmailStatus *deliveries.Status `json:"email_status"`
 	TextStatus  *deliveries.Status `json:"text_status"`
+	NotesHTML   template.HTML      `json:"notes_html"`
 }
 
 func ContactRows(ctx context.Context, contacts []models.ClientContact) ([]ContactRow, error) {
@@ -284,7 +288,7 @@ func ContactRows(ctx context.Context, contacts []models.ClientContact) ([]Contac
 			}
 		}
 		contact.User = nil
-		row := ContactRow{ClientContact: contact, Portal: portal}
+		row := ContactRow{ClientContact: contact, Portal: portal, NotesHTML: markdown.NoteOf(contact.Notes)}
 		if contact.Email != nil {
 			if status, ok := emailStatus[*contact.Email]; ok {
 				row.EmailStatus = &status

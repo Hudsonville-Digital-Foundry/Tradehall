@@ -12,6 +12,8 @@ export interface Service {
     name: string;
     slug: string;
     description: string | null;
+    /** The description rendered from Markdown, on the public pages. */
+    description_html?: string;
     minutes: number;
     active: boolean;
 }

@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"html/template"
 	"strings"
 	"time"
 
@@ -21,14 +22,16 @@ import (
 
 // Service is something people can book, such as a Tech Checkup.
 type Service struct {
-	ID          int64     `json:"id"`
-	Name        string    `json:"name"`
-	Slug        string    `json:"slug"`
-	Description *string   `json:"description"`
-	Minutes     int       `json:"minutes"`
-	Active      bool      `json:"active" db:",default"`
-	CreatedAt   time.Time `json:"created_at"`
-	UpdatedAt   time.Time `json:"updated_at"`
+	ID          int64   `json:"id"`
+	Name        string  `json:"name"`
+	Slug        string  `json:"slug"`
+	Description *string `json:"description"`
+	// DescriptionHTML is Description rendered from Markdown for the booking pages. It isn't stored.
+	DescriptionHTML template.HTML `json:"description_html,omitzero" db:"-"`
+	Minutes         int           `json:"minutes"`
+	Active          bool          `json:"active" db:",default"`
+	CreatedAt       time.Time     `json:"created_at"`
+	UpdatedAt       time.Time     `json:"updated_at"`
 }
 
 func (Service) TableName() string {

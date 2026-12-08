@@ -13,6 +13,7 @@ import (
 
 	"tradehall/core/access"
 	"tradehall/core/fields"
+	"tradehall/core/markdown"
 	"tradehall/core/models"
 	"tradehall/modules/forms"
 )
@@ -189,16 +190,17 @@ func show(r *web.Request) *web.Response {
 	}
 
 	return inertia.Render("Projects/Show", inertia.Props{
-		"comments":      comments,
-		"form_requests": requests,
-		"project":       project,
-		"client":        client,
-		"tasks":         tasks,
-		"milestones":    milestones,
-		"staff":         staff,
-		"today":         date.Of(date.Now(r)),
-		"can_manage":    canManage,
-		"custom_fields": customFields,
+		"comments":         comments,
+		"form_requests":    requests,
+		"project":          project,
+		"description_html": markdown.NoteOf(project.Description),
+		"client":           client,
+		"tasks":            tasks,
+		"milestones":       milestones,
+		"staff":            staff,
+		"today":            date.Of(date.Now(r)),
+		"can_manage":       canManage,
+		"custom_fields":    customFields,
 	})
 }
 
@@ -395,11 +397,12 @@ func portalShow(r *web.Request) *web.Response {
 	}
 
 	return inertia.Render("Projects/Portal/Show", inertia.Props{
-		"project":       project,
-		"comments":      comments,
-		"form_requests": requests,
-		"tasks":         tasks,
-		"milestones":    milestones,
-		"custom_fields": customFields,
+		"project":          project,
+		"description_html": markdown.NoteOf(project.Description),
+		"comments":         comments,
+		"form_requests":    requests,
+		"tasks":            tasks,
+		"milestones":       milestones,
+		"custom_fields":    customFields,
 	})
 }

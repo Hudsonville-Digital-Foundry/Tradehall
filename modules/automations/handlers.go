@@ -567,6 +567,8 @@ func showDraft(r *web.Request) *web.Response {
 
 	return inertia.Render("Automations/Draft", inertia.Props{
 		"draft":         draft,
+		"prompt_html":   markdown.Note(draft.Prompt),
+		"notes_html":    markdown.NoteOf(draft.Notes),
 		"trigger_label": label,
 		"live":          live,
 		"agent_run":     agentRun,

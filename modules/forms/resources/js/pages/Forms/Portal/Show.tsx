@@ -18,12 +18,13 @@ import {
 
 interface Props {
     request: FormRequest;
+    message_html: string;
     questions: Question[];
     record: AttachedRecord | null;
     intro: string;
 }
 
-export default function PortalForm({ request, questions, record, intro }: Props) {
+export default function PortalForm({ request, message_html, questions, record, intro }: Props) {
     const filesUrl = `/portal/forms/${request.id}/files/`;
 
     return (
@@ -46,9 +47,9 @@ export default function PortalForm({ request, questions, record, intro }: Props)
                 }
             />
             <div className="max-w-3xl space-y-6">
-                {request.message && (
-                    <div className="rounded-lg border border-info/20 bg-info/10 p-4 text-sm whitespace-pre-line text-foreground">
-                        {request.message}
+                {message_html && (
+                    <div className="rounded-lg border border-info/20 bg-info/10 p-4">
+                        <Markdown html={message_html} />
                     </div>
                 )}
                 {intro && <Markdown html={intro} />}

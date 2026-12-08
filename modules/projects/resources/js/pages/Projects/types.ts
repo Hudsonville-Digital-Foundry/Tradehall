@@ -24,6 +24,8 @@ export interface ProjectFile {
 export interface Comment {
     id: number;
     body: string;
+    /** The body rendered from Markdown. */
+    body_html?: string;
     internal: boolean;
     created_at: string;
     user: { id: number; name: string; client_id: number | null };

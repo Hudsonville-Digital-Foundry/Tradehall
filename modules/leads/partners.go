@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/web"
 
 	"tradehall/core/access"
+	"tradehall/core/markdown"
 	"tradehall/core/models"
 )
 
@@ -131,6 +132,7 @@ func partnersShow(r *web.Request) *web.Response {
 
 	return inertia.Render("Leads/Partners/Show", inertia.Props{
 		"partner":    partner,
+		"notes_html": markdown.NoteOf(partner.Notes),
 		"stats":      stats[partner.ID],
 		"leads":      referred,
 		"can_manage": canManage,
