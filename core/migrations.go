@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"time"
 
 	"go.laravel.com/db"
 	"go.laravel.com/schema"
@@ -16,6 +17,8 @@ var migrations = []db.Migration{
 	{Name: "2026_12_06_900000_create_pins_table", Run: createPinsTable},
 	{Name: "2026_12_07_000000_create_user_preferences_table", Run: createUserPreferencesTable},
 	{Name: "2026_12_07_100000_create_sent_emails_table", Run: createSentEmailsTable},
+	{Name: "2026_12_08_500000_create_client_contacts_table", Run: createClientContactsTable},
+	{Name: "2026_12_08_500001_add_parent_to_clients", Run: addParentToClients},
 }
 
 func createCoreTables(ctx context.Context) error {
@@ -199,5 +202,58 @@ func createCustomFieldsTables(ctx context.Context) error {
 
 		table.Unique("field_id", "record_id")
 		table.Index("record_id")
+	})
+}
+
+// createClientContactsTable gives every client a list of people, and makes a contact of each
+// portal account that already exists.
+func createClientContactsTable(ctx context.Context) error {
+	err := schema.Create(ctx, "client_contacts", func(table *schema.Blueprint) {
+		table.ID()
+		table.ForeignID("client_id").Constrained().CascadeOnDelete()
+		table.ForeignID("user_id").Nullable().Unique().Constrained().NullOnDelete()
+		table.String("name")
+		table.String("title").Nullable()
+		table.String("email").Nullable()
+		table.String("phone").Nullable()
+		table.Text("notes").Nullable()
+		table.Boolean("is_primary").Default(false)
+		table.Boolean("is_billing").Default(false)
+		table.Timestamps()
+
+		table.Index("client_id", "name")
+	})
+	if err != nil {
+		return err
+	}
+
+	type account struct {
+		ID        int64     `json:"id"`
+		Name      string    `json:"name"`
+		Email     string    `json:"email"`
+		ClientID  int64     `json:"client_id"`
+		CreatedAt time.Time `json:"created_at"`
+	}
+	accounts, err := db.Table("users").Select("id", "name", "email", "client_id", "created_at").
+		WhereNotNull("client_id").OrderBy("id").Get[account](ctx)
+	if err != nil {
+		return err
+	}
+	for _, a := range accounts {
+		err := db.Table("client_contacts").Insert(ctx, db.Values{
+			"client_id": a.ClientID, "user_id": a.ID, "name": a.Name, "email": a.Email,
+			"is_primary": false, "is_billing": false, "created_at": a.CreatedAt, "updated_at": a.CreatedAt,
+		})
+		if err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+func addParentToClients(ctx context.Context) error {
+	return schema.Alter(ctx, "clients", func(table *schema.Blueprint) {
+		table.ForeignID("parent_id").Nullable().References("clients").NullOnDelete()
 	})
 }

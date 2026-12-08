@@ -119,7 +119,21 @@ export interface Client {
     email: string | null;
     phone: string | null;
     notes: string | null;
+    parent_id: number | null;
     created_at: string;
+}
+
+export interface ClientContact {
+    id: number;
+    client_id: number;
+    name: string;
+    title: string | null;
+    email: string | null;
+    phone: string | null;
+    notes: string | null;
+    is_primary: boolean;
+    is_billing: boolean;
+    portal: 'active' | 'invited' | 'off';
 }
 
 export interface ClientTab {

@@ -167,7 +167,7 @@ func rememberReminder(ctx context.Context, invoice Invoice, days int) (bool, err
 }
 
 func emailReminder(ctx context.Context, invoice Invoice, late int) error {
-	recipients, err := models.Recipients(ctx, invoice.ClientID)
+	recipients, err := models.BillingRecipients(ctx, invoice.ClientID)
 	if err != nil || len(recipients) == 0 {
 		return err
 	}

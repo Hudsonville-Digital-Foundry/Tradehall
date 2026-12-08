@@ -1,0 +1,25 @@
+# Clients, contacts, and sub-brands
+
+A client is a business you work for. Its page lists the people you deal with there, the businesses it owns that you also look after, and everything every module has done for it.
+
+## Contacts
+
+Add each person you work with at a client from Contacts on the client's Overview tab: their name, role (such as Owner or Office manager), email, phone, and notes that only staff see. A contact needs none of these but a name, and nobody gets an email when you add one.
+
+- **Primary contact.** The person you go to first. A client has one at most: marking someone primary clears the last one. When nobody at the client has a portal login, email that would go to portal users goes to the primary contact, and then to the client's own address.
+- **Billing contact.** Invoices, payment reminders, and receipts go to every billing contact with an email address. With no billing contacts they go where other client email goes. Stripe uses the first of these addresses for the client's Stripe customer.
+- **Portal access.** Turning this on creates the contact's portal login and emails them a link to choose a password, and turning it off signs them out and stops the login working. Their tickets and messages keep their name either way. A login needs an email address that no other account uses. Changing portal access takes permission to manage users as well as clients. Resend invite sends a fresh link to someone who hasn't chosen a password yet.
+
+Editing a contact with a portal login renames their login and changes its email too. Removing a contact turns their login off. Portal users added under Settings > Users show up as contacts of their client, and updating to this release makes a contact of every portal user you already had.
+
+Search (Ctrl+K) finds contacts by name, email, or phone and opens their client.
+
+## Sub-brands
+
+When one owner runs several businesses you look after, make each one a sub-brand of the main client: pick the main client under Sub-brand of when you add or edit the client, or use Add sub-brand on the main client's page. Sub-brands go one level deep, so a sub-brand can't have sub-brands of its own.
+
+- The Clients list shows each sub-brand indented under its main client.
+- A sub-brand's page shows the main client's contacts under its own, so the owner and their office staff only need adding once.
+- A sub-brand with no billing contacts of its own sends invoices, reminders, and receipts to the main client's billing contacts. Give it billing contacts of its own when it pays its own bills.
+
+Each sub-brand keeps its own tickets, invoices, projects, and portal logins. A portal login sees only its own client.

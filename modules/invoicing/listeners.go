@@ -78,7 +78,7 @@ func emailIssued(ctx context.Context, e InvoiceIssued) error {
 		return nil
 	}
 
-	recipients, err := models.Recipients(ctx, e.Invoice.ClientID)
+	recipients, err := models.BillingRecipients(ctx, e.Invoice.ClientID)
 	if err != nil || len(recipients) == 0 {
 		return err
 	}
@@ -134,7 +134,7 @@ func emailReceipt(ctx context.Context, e InvoicePaid) error {
 		return nil
 	}
 
-	recipients, err := models.Recipients(ctx, e.Invoice.ClientID)
+	recipients, err := models.BillingRecipients(ctx, e.Invoice.ClientID)
 	if err != nil || len(recipients) == 0 {
 		return err
 	}
