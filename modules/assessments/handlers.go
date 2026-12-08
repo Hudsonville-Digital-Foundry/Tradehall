@@ -19,6 +19,7 @@ import (
 	"tradehall/core/files"
 	"tradehall/core/models"
 	"tradehall/modules/leads"
+	"tradehall/modules/proposals"
 )
 
 type ListQuery struct {
@@ -264,10 +265,26 @@ func show(r *web.Request) *web.Response {
 		}
 	}
 
+	canPropose := false
+	if canManage {
+		if canPropose, err = user.Can(r, writeProposals); err != nil {
+			return web.Fail(err)
+		}
+	}
+	var proposal map[string]any
+	if assessment.ProposalID != nil {
+		if found, err := model.Find[proposals.Proposal](r, *assessment.ProposalID); err == nil {
+			proposal = map[string]any{"id": found.ID, "number": found.Number, "status": found.Status}
+		} else if !db.IsNotFound(err) {
+			return web.Fail(err)
+		}
+	}
+
 	return inertia.Render("Assessments/Show", inertia.Props{
 		"assessment": summary(assessment, answers), "summary": assessment.Summary, "sections": assessment.Sections.V,
 		"answers": byKey, "photos": photos, "findings": Findings(assessment, answers), "lead": lead,
-		"can_manage": canManage, "risks": risks,
+		"can_manage": canManage, "can_propose": canPropose, "risks": risks, "shared_at": assessment.SharedAt,
+		"proposal": proposal,
 	})
 }
 
