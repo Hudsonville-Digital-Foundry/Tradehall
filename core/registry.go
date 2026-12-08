@@ -211,7 +211,7 @@ func (r *Registry) Search(ctx context.Context, user *models.User, query string) 
 
 // Tools are every tool from core and the installed modules.
 func (r *Registry) Tools() []tools.Tool {
-	all := append(coreTools(), fieldTools()...)
+	all := slices.Concat(coreTools(), contactTools(), staffTools(), fieldTools())
 	for _, module := range r.modules {
 		all = append(all, module.Tools()...)
 	}

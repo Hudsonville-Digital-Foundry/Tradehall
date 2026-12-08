@@ -205,7 +205,7 @@ func (*Support) CustomFields() []fields.Entity {
 }
 
 func (*Support) Tools() []tools.Tool {
-	return allTools()
+	return append(allTools(), textTools()...)
 }
 
 func (*Support) Dashboard() []dashboard.Source {

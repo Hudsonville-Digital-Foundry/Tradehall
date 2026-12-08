@@ -114,7 +114,7 @@ func Store(r *web.Request) *web.Response {
 		return web.InvalidErrors(invalid)
 	}
 
-	if problem, err := parentProblem(r, 0, form.ParentID); err != nil {
+	if problem, err := models.ParentProblem(r, 0, form.ParentID); err != nil {
 		return web.Fail(err)
 	} else if problem != "" {
 		return web.Invalid("parent_id", problem)
@@ -230,7 +230,7 @@ func Update(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if problem, err := parentProblem(r, client.ID, form.ParentID); err != nil {
+	if problem, err := models.ParentProblem(r, client.ID, form.ParentID); err != nil {
 		return web.Fail(err)
 	} else if problem != "" {
 		return web.Invalid("parent_id", problem)
@@ -331,33 +331,4 @@ func parentChoices(ctx context.Context, clientID int64) ([]parentChoice, error) 
 	}
 
 	return choices, nil
-}
-
-// parentProblem says why a client can't sit under the parent, or "" when it can. Sub-brands
-// go one level deep, which is all an owner with several shops needs.
-func parentProblem(ctx context.Context, clientID int64, parentID *int64) (string, error) {
-	if parentID == nil {
-		return "", nil
-	}
-	if *parentID == clientID {
-		return "A client can't be its own parent.", nil
-	}
-	parent, err := model.Find[models.Client](ctx, *parentID)
-	if err != nil {
-		return "", err
-	}
-	if parent.ParentID != nil {
-		return parent.Name + " is a sub-brand itself. Pick the client it sits under.", nil
-	}
-	if clientID != 0 {
-		hasSubBrands, err := model.Query[models.Client]().WhereEq("parent_id", clientID).Exists(ctx)
-		if err != nil {
-			return "", err
-		}
-		if hasSubBrands {
-			return "This client has sub-brands of its own, so it can't sit under another client.", nil
-		}
-	}
-
-	return "", nil
 }

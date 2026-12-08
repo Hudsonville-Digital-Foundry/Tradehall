@@ -3,10 +3,15 @@ package agreements
 import (
 	"context"
 	"errors"
+	"slices"
+	"strings"
 
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
+	"go.laravel.com/numeric"
 
+	"tradehall/core/models"
 	"tradehall/core/tools"
 )
 
@@ -44,6 +49,53 @@ func allTools() []tools.Tool {
 				"required":   []string{"agreement_id", "quantity"},
 			},
 			Permission: manageAgreements, Effect: tools.Write, Run: setQuantityTool,
+		},
+		{
+			Name: "agreements_create", Module: "agreements", Title: "Start an agreement",
+			Description: "Put a client on a monthly agreement, usually from a plan (agreements_list_plans), which " +
+				"fills in name, pricing, price, and included hours unless you send them. Each month is invoiced " +
+				"and emailed to the client from starts_on, the first on that day, so confirm the terms with the " +
+				"user first. add_ons are extra monthly lines.",
+			Schema: map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"client_id":      id,
+					"plan_id":        id,
+					"name":           map[string]any{"type": "string"},
+					"pricing":        map[string]any{"type": "string", "enum": []string{"flat", "per_user", "per_device"}},
+					"price":          map[string]any{"type": []string{"number", "string"}, "description": "Monthly price, per user or device unless flat."},
+					"quantity":       map[string]any{"type": "integer", "minimum": 1, "maximum": 10000, "description": "Users or devices covered. Defaults to 1."},
+					"included_hours": map[string]any{"type": []string{"number", "string"}},
+					"starts_on":      map[string]any{"type": "string", "description": "YYYY-MM-DD"},
+					"ends_on":        map[string]any{"type": "string", "description": "YYYY-MM-DD. Leave out to run until ended."},
+					"notes":          map[string]any{"type": "string"},
+					"add_ons": map[string]any{
+						"type": "array",
+						"items": map[string]any{
+							"type": "object",
+							"properties": map[string]any{
+								"description": map[string]any{"type": "string"},
+								"quantity":    map[string]any{"type": []string{"number", "string"}},
+								"unit_price":  map[string]any{"type": []string{"number", "string"}},
+							},
+							"required": []string{"description", "quantity", "unit_price"},
+						},
+					},
+				},
+				"required": []string{"client_id", "starts_on"},
+			},
+			Permission: manageAgreements, Effect: tools.Write, Run: createTool,
+		},
+		{
+			Name: "agreements_end", Module: "agreements", Title: "End an agreement",
+			Description: "Set the last day an agreement covers. Months that started on or before it bill as usual; " +
+				"nothing bills after it. Confirm the date with the user first.",
+			Schema: map[string]any{
+				"type":       "object",
+				"properties": map[string]any{"agreement_id": id, "ends_on": map[string]any{"type": "string", "description": "YYYY-MM-DD"}},
+				"required":   []string{"agreement_id", "ends_on"},
+			},
+			Permission: manageAgreements, Effect: tools.Write, Run: endTool,
 		},
 	}
 }
@@ -171,4 +223,116 @@ func termsOf(agreement Agreement) Terms {
 	}
 
 	return terms
+}
+
+type newAgreement struct {
+	ClientID      int64            `json:"client_id"`
+	PlanID        *int64           `json:"plan_id"`
+	Name          *string          `json:"name"`
+	Pricing       *Pricing         `json:"pricing"`
+	Price         *numeric.Decimal `json:"price"`
+	Quantity      *int             `json:"quantity"`
+	IncludedHours *numeric.Decimal `json:"included_hours"`
+	StartsOn      date.Date        `json:"starts_on"`
+	EndsOn        *date.Date       `json:"ends_on"`
+	Notes         *string          `json:"notes"`
+	AddOns        []struct {
+		Description string          `json:"description"`
+		Quantity    numeric.Decimal `json:"quantity"`
+		UnitPrice   numeric.Decimal `json:"unit_price"`
+	} `json:"add_ons"`
+}
+
+func createTool(ctx context.Context, call tools.Invocation) (any, error) {
+	input, err := tools.Input[newAgreement](call)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := model.Find[models.Client](ctx, input.ClientID); db.IsNotFound(err) {
+		return nil, tools.NotFound("client")
+	} else if err != nil {
+		return nil, err
+	}
+
+	terms := Terms{Pricing: Flat, Quantity: 1, StartsOn: input.StartsOn, EndsOn: input.EndsOn, Notes: input.Notes}
+	if input.PlanID != nil {
+		plan, err := model.Find[Plan](ctx, *input.PlanID)
+		if db.IsNotFound(err) {
+			return nil, tools.NotFound("plan")
+		} else if err != nil {
+			return nil, err
+		}
+		terms.PlanID, terms.Name, terms.Pricing, terms.Price, terms.IncludedHours = &plan.ID, plan.Name, plan.Pricing, plan.Price, plan.IncludedHours
+	}
+	if input.Name != nil {
+		terms.Name = strings.TrimSpace(*input.Name)
+	}
+	if input.Pricing != nil {
+		terms.Pricing = *input.Pricing
+	}
+	if input.Price != nil {
+		terms.Price = input.Price.Round(2)
+	}
+	if input.Quantity != nil {
+		terms.Quantity = *input.Quantity
+	}
+	if input.IncludedHours != nil {
+		terms.IncludedHours = input.IncludedHours.Round(2)
+	}
+	for _, line := range input.AddOns {
+		if strings.TrimSpace(line.Description) == "" {
+			return nil, tools.InvalidInput("Every add-on needs a description.")
+		}
+		terms.Lines = append(terms.Lines, LineTerms{Description: line.Description, Quantity: line.Quantity, UnitPrice: line.UnitPrice})
+	}
+
+	switch {
+	case terms.Name == "":
+		return nil, tools.InvalidInput("Give a plan_id or a name.")
+	case !slices.Contains(pricings, terms.Pricing):
+		return nil, tools.InvalidInput("pricing must be flat, per_user, or per_device.")
+	case terms.Price.Sign() < 0 || terms.IncludedHours.Sign() < 0:
+		return nil, tools.InvalidInput("price and included_hours can't be negative.")
+	case terms.Quantity < 1 || terms.Quantity > 10_000:
+		return nil, tools.InvalidInput("quantity must be from 1 to 10000.")
+	case input.StartsOn.IsZero():
+		return nil, tools.InvalidInput("starts_on is required.")
+	case input.EndsOn != nil && input.EndsOn.Before(input.StartsOn):
+		return nil, tools.InvalidInput("ends_on can't be before starts_on.")
+	}
+
+	agreement, err := Start(ctx, input.ClientID, terms, call.User)
+	if err != nil {
+		return nil, err
+	}
+	row, err := summary(ctx, agreement)
+
+	return map[string]any{"agreement": row}, err
+}
+
+type ending struct {
+	EndsOn date.Date `json:"ends_on"`
+}
+
+func endTool(ctx context.Context, call tools.Invocation) (any, error) {
+	agreement, _, err := findAgreement(ctx, call)
+	if err != nil {
+		return nil, err
+	}
+	input, err := tools.Input[ending](call)
+	if err != nil {
+		return nil, err
+	}
+	if input.EndsOn.IsZero() {
+		return nil, tools.InvalidInput("ends_on is required.")
+	}
+	if input.EndsOn.Before(agreement.StartsOn) {
+		return nil, tools.InvalidInput("ends_on can't be before the agreement starts.")
+	}
+	if err := End(ctx, &agreement, input.EndsOn, call.User); err != nil {
+		return nil, err
+	}
+	row, err := summary(ctx, agreement)
+
+	return map[string]any{"agreement": row}, err
 }
