@@ -10,6 +10,16 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
+ * A button, checkbox, or note that sits in a row of <Field>s and has no label of its own drops by
+ * one Field label's height, so it lines up with the inputs. Rows of fields align to the top
+ * (items-start), so a hint or error under one field never pushes its neighbours out of line.
+ * Prefix it with the breakpoint where the row stops stacking: md:field-offset.
+ */
+@utility field-offset {
+    margin-top: calc(var(--text-sm) * var(--text-sm--line-height) + var(--spacing) * 1.5);
+}
+
+/*
  * shadcn/ui theme tokens. These are the defaults (the Tradehall preset); the theme an owner saves
  * in Settings > Theme is written into each page's <head> and overrides them.
  */

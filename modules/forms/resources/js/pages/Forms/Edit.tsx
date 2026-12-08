@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp, Copy, Trash2 } from 'lucide-react';
 
 import { Button, Field, PageHeader, Panel, inputClass } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
+import { cn } from '@/lib/utils';
 
 import { type IntakeForm, type Question, type QuestionType, typeLabels } from './types';
 
@@ -346,8 +347,13 @@ export default function FormEditor({ form, types, mappings, creatable, templates
                                     </Field>
                                 </div>
                                 {!section && (
-                                    <div className="mt-3 flex flex-wrap items-end gap-4">
-                                        <label className="flex items-center gap-2 pb-2 text-sm text-foreground">
+                                    <div className="mt-3 flex flex-wrap items-start gap-4">
+                                        <label
+                                            className={cn(
+                                                'flex items-center gap-2 text-sm text-foreground',
+                                                fits.length > 0 && 'field-offset h-10 sm:h-9',
+                                            )}
+                                        >
                                             <input
                                                 type="checkbox"
                                                 checked={question.required}

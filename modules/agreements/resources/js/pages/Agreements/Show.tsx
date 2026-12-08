@@ -61,25 +61,27 @@ export default function AgreementShow({ agreement, bills, can_manage, today }: P
             {ending && (
                 <Panel className="mb-6" title="End this agreement">
                     <form
-                        className="flex flex-wrap items-end gap-3"
+                        className="flex flex-wrap items-start gap-3"
                         onSubmit={(event) => {
                             event.preventDefault();
                             end.post(`/agreements/${agreement.id}/ending`, { onSuccess: () => setEnding(false) });
                         }}
                     >
-                        <Field
-                            label="Last day it covers"
-                            error={end.errors.ends_on}
-                            hint="No month that starts after this day is billed. Hours logged after the last bill stay unbilled for you to invoice."
-                        >
-                            <Input
-                                type="date"
-                                className="w-48"
-                                value={end.data.ends_on}
-                                onChange={(event) => end.setData('ends_on', event.target.value)}
-                            />
-                        </Field>
-                        <Button type="submit" disabled={end.processing}>
+                        <div className="max-w-sm">
+                            <Field
+                                label="Last day it covers"
+                                error={end.errors.ends_on}
+                                hint="No month that starts after this day is billed. Hours logged after the last bill stay unbilled for you to invoice."
+                            >
+                                <Input
+                                    type="date"
+                                    className="w-48"
+                                    value={end.data.ends_on}
+                                    onChange={(event) => end.setData('ends_on', event.target.value)}
+                                />
+                            </Field>
+                        </div>
+                        <Button type="submit" disabled={end.processing} className="sm:field-offset">
                             Save end date
                         </Button>
                     </form>

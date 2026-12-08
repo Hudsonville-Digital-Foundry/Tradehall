@@ -69,6 +69,11 @@ export function Panel({
     );
 }
 
+/**
+ * A labelled control with an optional hint or error under it. Put Fields side by side in a row that
+ * aligns to the top (items-start), and give a button beside them `field-offset` (see app.css), so a
+ * hint or error under one field never knocks the others out of line.
+ */
 export function Field({
     label,
     error,
@@ -81,7 +86,7 @@ export function Field({
     children: ReactNode;
 }) {
     return (
-        <label className="block">
+        <label data-slot="field" className="block">
             <span className="mb-1.5 block text-sm font-medium text-foreground">{label}</span>
             {children}
             {hint && !error && <span className="mt-1 block text-xs text-muted-foreground">{hint}</span>}

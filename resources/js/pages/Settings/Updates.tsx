@@ -574,7 +574,7 @@ function AutoUpdates({ auto }: { auto: Props['auto'] }) {
             description="Install new releases by themselves at a quiet hour. Each release is tried once: if it doesn't start, Tradehall goes back and waits for you."
         >
             <form
-                className="grid grid-cols-1 gap-4 sm:grid-cols-[1fr_12rem_auto] sm:items-end"
+                className="grid grid-cols-1 gap-4 sm:grid-cols-[1fr_12rem_auto] sm:items-start"
                 onSubmit={(e) => {
                     e.preventDefault();
                     put('/settings/updates/auto', { preserveScroll: true });
@@ -604,7 +604,7 @@ function AutoUpdates({ auto }: { auto: Props['auto'] }) {
                             ))}
                     </Select>
                 </Field>
-                <Button type="submit" disabled={processing}>
+                <Button type="submit" disabled={processing} className="sm:field-offset">
                     Save
                 </Button>
             </form>

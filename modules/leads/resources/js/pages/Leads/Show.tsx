@@ -4,6 +4,7 @@ import type { FormEvent } from 'react';
 import Markdown from '@/components/Markdown';
 import { type CustomFieldPanel, CustomFieldsPanel } from '@/components/CustomFields';
 import { Badge, Button, ButtonLink, Field, PageHeader, Panel, inputClass } from '@/components/ui';
+import { cn } from '@/lib/utils';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDate, formatDateTime } from '@/lib/format';
 import type { Client } from '@/types';
@@ -166,7 +167,7 @@ function NoteForm({ lead }: { lead: Lead }) {
                         placeholder="Called Dana. Their renewal is due in March."
                     />
                 </Field>
-                <div className="flex flex-wrap items-end justify-between gap-3">
+                <div className="flex flex-wrap items-start justify-between gap-3">
                     {isOpen(lead) && (
                         <Field label="Next follow-up">
                             <input
@@ -177,7 +178,7 @@ function NoteForm({ lead }: { lead: Lead }) {
                             />
                         </Field>
                     )}
-                    <Button type="submit" disabled={form.processing}>
+                    <Button type="submit" disabled={form.processing} className={cn(isOpen(lead) && 'field-offset')}>
                         Add note
                     </Button>
                 </div>

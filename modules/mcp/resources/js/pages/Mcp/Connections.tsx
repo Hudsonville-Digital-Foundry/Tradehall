@@ -67,7 +67,12 @@ export default function Connections({ endpoint, connections }: { endpoint: strin
                 </Panel>
 
                 <Panel title="New personal token">
-                    <Form action="/settings/connections" method="post" className="flex items-end gap-3" resetOnSuccess>
+                    <Form
+                        action="/settings/connections"
+                        method="post"
+                        className="flex items-start gap-3"
+                        resetOnSuccess
+                    >
                         {({ errors, processing }) => (
                             <>
                                 <div className="flex-1">
@@ -79,7 +84,7 @@ export default function Connections({ endpoint, connections }: { endpoint: strin
                                         />
                                     </Field>
                                 </div>
-                                <Button type="submit" disabled={processing}>
+                                <Button type="submit" disabled={processing} className="field-offset">
                                     Make token
                                 </Button>
                             </>
