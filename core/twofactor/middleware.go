@@ -38,7 +38,7 @@ func exempt(path string) bool {
 	}
 
 	switch path {
-	case "/logout", "/branding/logo", "/up":
+	case "/logout", "/branding/logo", "/branding/logo-dark", "/up":
 		return true
 	}
 

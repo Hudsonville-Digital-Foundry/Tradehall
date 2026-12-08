@@ -1,5 +1,6 @@
 import { Head, Link, usePage } from '@inertiajs/react';
 
+import BrandLogo from '@/components/BrandLogo';
 import { Button } from '@/components/ui';
 import type { SharedProps } from '@/types';
 
@@ -18,8 +19,8 @@ export default function AssessmentReport({ report, back }: { report: Report; bac
                 <Button onClick={() => window.print()}>Print or save as PDF</Button>
             </div>
             <div className="mx-auto max-w-3xl rounded-xl border bg-card p-6 sm:p-10 print:max-w-none print:border-0 print:p-0">
-                {brand?.logo_url ? (
-                    <img src={brand.logo_url} alt={brand.name} className="mb-6 max-h-12 max-w-48 object-contain" />
+                {brand?.logo_url || brand?.logo_dark_url ? (
+                    <BrandLogo brand={brand} className="mb-6 max-h-12 max-w-48" />
                 ) : (
                     brand?.name && <p className="mb-6 text-sm font-medium text-muted-foreground">{brand.name}</p>
                 )}

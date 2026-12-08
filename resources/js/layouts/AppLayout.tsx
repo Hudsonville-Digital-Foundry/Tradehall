@@ -3,6 +3,7 @@ import { ChevronLeft, Compass, Ellipsis, Pin, PinOff, Search, X } from 'lucide-r
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import AppearanceToggle from '@/components/AppearanceToggle';
+import { SidebarLogo } from '@/components/BrandLogo';
 import CommandPalette, { openCommandPalette } from '@/components/CommandPalette';
 import CustomHtml from '@/components/CustomHtml';
 import DemoBanner from '@/components/DemoBanner';
@@ -128,9 +129,8 @@ export default function AppLayout({ title, children }: { title: string; children
         if (userId && recentSection) rememberRecent(userId, { href: path, title, section: recentSection });
     }, [userId, recentSection, path, title]);
 
-    const logo = brand?.logo_url && (
-        <img src={brand.logo_url} alt="" className="h-8 w-auto max-w-16 rounded bg-white object-contain p-0.5" />
-    );
+    const [wideLogo, setWideLogo] = useState(false);
+    const logo = brand && <SidebarLogo brand={brand} onWide={setWideLogo} />;
 
     const navLink = (item: NavItem, section: string) => (
         <NavLink
@@ -210,7 +210,7 @@ export default function AppLayout({ title, children }: { title: string; children
             <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-sidebar-border bg-sidebar px-4 pt-[env(safe-area-inset-top)] text-sidebar-foreground md:hidden">
                 <Link href={home?.href ?? '/'} className="flex min-w-0 items-center gap-2 py-3 text-base font-semibold">
                     {logo}
-                    <span className="truncate">{name}</span>
+                    <span className={wideLogo ? 'sr-only' : 'truncate'}>{name}</span>
                 </Link>
                 {isStaff && (
                     <button
@@ -255,7 +255,7 @@ export default function AppLayout({ title, children }: { title: string; children
             <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground md:flex">
                 <div className="flex items-center gap-3 px-5 py-5 text-lg font-semibold">
                     {logo}
-                    <span className="min-w-0 truncate">{name}</span>
+                    <span className={wideLogo ? 'sr-only' : 'min-w-0 truncate'}>{name}</span>
                 </div>
                 {sidebar}
             </aside>
