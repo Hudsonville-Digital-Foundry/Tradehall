@@ -178,3 +178,18 @@ func TestOnlinePaymentsAppearInThePaymentHistory(t *testing.T) {
 		t.Errorf("the invoice is %q with %s paid, want paid with 190.00", invoice.Status, invoice.AmountPaid)
 	}
 }
+
+func TestTheInvoicesPageCountsOnlyWhatIsStillOwed(t *testing.T) {
+	c := tests.New(t)
+	owner := tests.Owner(c)
+	client := tests.Client(c)
+	partly := issue(t, c, client)
+	issue(t, c, client)
+
+	c.ActingAs(owner).PostJSON(fmt.Sprintf("/invoices/%d/payments", partly.ID), map[string]any{
+		"amount": "100.00", "method": "check", "paid_on": "2026-12-01",
+	}).AssertRedirectContains("/invoices/")
+
+	tests.Page(c.ActingAs(owner).Get("/invoices").AssertOK(), "Invoicing/Index").
+		AssertProp("outstanding", "280.00")
+}

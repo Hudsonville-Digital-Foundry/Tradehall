@@ -2,11 +2,25 @@
 
 What changed in each release, for the people running Tradehall. Each section opens that release's notes on GitHub and under Settings > About and updates.
 
-## Unreleased
+## 0.3.0
 
 ### New
 
-- **Welcome tour.** Everyone gets a short tour on their first sign-in: staff see a stop for each page in their sidebar, and client contacts a tour of the portal. Close it at any point and pick it up from Take the tour at the bottom of the sidebar or with Ctrl+K. See [Themes and keyboard shortcuts](themes-and-shortcuts.md#the-welcome-tour).
+- **Welcome tour.** Everyone gets a short tour on their first sign-in: staff see a stop for each page in their sidebar, and client contacts a tour of the portal. Close it at any point and pick it up from Take the tour at the bottom of the sidebar or with Ctrl+K. The card can shrink to a small bar, and pages leave room for it so nothing ends up underneath. See [Themes and keyboard shortcuts](themes-and-shortcuts.md#the-welcome-tour).
+- **Sent email.** Settings > Sent email lists every email Tradehall sent, logged, or couldn't send in the last 30 days, with a preview of each as the client saw it and the server's answer when one failed. Emails that hold a sign-in link keep only their subject and recipients. See [Sending email](sending-email.md#sent-email).
+- **Public demo mode.** `TRADEHALL_DEMO=true` turns an install into a public demo with one-click sign-in for an owner, a technician, and a client, hourly resets, per-visitor limits, optional Claude moderation of what visitors save, and nothing sent to email, Stripe, or any other service. It's meant for a server of its own. See [Running a public demo](demo.md), or [try the demo](try-the-demo.md).
+
+### Improved
+
+- The Outstanding total on the Invoices page now subtracts partial payments, so it matches the dashboard.
+- When email doesn't arrive, the troubleshooting steps now start at Settings > Sent email.
+
+### Before you update
+
+- One migration runs on start: the sent email table. Rolling back to 0.2.0 leaves it unused.
+- People who already use Tradehall see the welcome tour once after updating. Choose Not now to skip it; it stays under Take the tour.
+- `mail:prune-sent` deletes sent email older than 30 days every night at 04:30 UTC, so keep the scheduler running.
+- The permission to set up email now also lets someone read every email Tradehall sent. Check which roles hold it under Settings > Roles.
 
 ## 0.2.0
 
