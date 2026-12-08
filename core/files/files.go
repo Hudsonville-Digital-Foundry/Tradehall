@@ -477,10 +477,34 @@ func (d *Disk) list(ctx context.Context, directory string, recursive bool) iter.
 
 // Download answers with the file as a download named name, or 404 when it's missing.
 func (d *Disk) Download(r *web.Request, p, name string) *web.Response {
+	disk, at, failed := d.locate(r, p)
+	if failed != nil {
+		return failed
+	}
+
+	return web.DiskDownload(disk, at, name)
+}
+
+// Show answers with the file to display in the browser, such as a photo, or 404 when it's
+// missing. Only show files whose type the caller checked: the response is sandboxed, but an
+// image tag can't use a download.
+func (d *Disk) Show(r *web.Request, p, contentType string) *web.Response {
+	disk, at, failed := d.locate(r, p)
+	if failed != nil {
+		return failed
+	}
+	res := web.DiskFile(disk, at)
+	res.Header.Set("Content-Type", contentType)
+	res.Header.Set("Cache-Control", "private, max-age=86400")
+
+	return res
+}
+
+func (d *Disk) locate(r *web.Request, p string) (*storage.Disk, string, *web.Response) {
 	if _, err := d.Stat(r, p); errors.Is(err, fs.ErrNotExist) {
-		return web.Abort(404)
+		return nil, "", web.Abort(404)
 	} else if err != nil {
-		return web.Fail(err)
+		return nil, "", web.Fail(err)
 	}
 
 	disk, at := d.disk, d.path(p)
@@ -488,7 +512,7 @@ func (d *Disk) Download(r *web.Request, p, name string) *web.Response {
 		disk, at = storage.Use(UploadsDisk), p
 	}
 
-	return web.DiskDownload(disk, at, name)
+	return disk, at, nil
 }
 
 // CopyLocalUploads copies every upload in the storage volume to the bucket, skipping files the

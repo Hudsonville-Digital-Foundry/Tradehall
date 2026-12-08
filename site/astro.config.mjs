@@ -40,6 +40,7 @@ export default defineConfig({
                     items: [
                         'docs/leads',
                         'docs/booking',
+                        'docs/checkups',
                         'docs/support-tickets',
                         'docs/agreements',
                         'docs/invoices-and-payments',
