@@ -11,6 +11,13 @@ func (*Support) Tour() []core.TourStep {
 			Try:   "Open a ticket and leave an internal note.",
 			Href:  "/tickets",
 		},
+		{
+			Key:   "support.texts",
+			Title: "Texts",
+			Body:  "Clients can text your Twilio number, and each text lands on a ticket. Texts from numbers no contact has wait here until you say who sent them.",
+			Try:   "Put a mobile phone on a client contact so their texts find them.",
+			Href:  "/support/texts",
+		},
 	}
 }
 

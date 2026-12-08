@@ -11,6 +11,7 @@ import (
 
 const (
 	challengeKey = "two_factor.challenge"
+	deliveryKey  = "two_factor.delivery"
 	// challengeLifetime is how long someone has to enter a code after their password.
 	challengeLifetime = 5 * time.Minute
 )
@@ -30,6 +31,7 @@ func StartChallenge(r *web.Request, user *models.User, remember bool) {
 		Remember:  remember,
 		ExpiresAt: date.Now(r).Add(challengeLifetime).Unix(),
 	})
+	r.Session().Forget(deliveryKey)
 }
 
 // PendingChallenge returns the sign-in waiting for a code, if one is and it hasn't expired.
@@ -45,4 +47,16 @@ func PendingChallenge(r *web.Request) (Challenge, bool) {
 // ForgetChallenge ends the waiting sign-in, after it succeeds or is abandoned.
 func ForgetChallenge(r *web.Request) {
 	r.Session().Forget(challengeKey)
+	r.Session().Forget(deliveryKey)
+}
+
+// RememberDelivery notes where the waiting sign-in's code went, so showing the page again doesn't
+// send another.
+func RememberDelivery(r *web.Request, delivery Delivery) {
+	r.Session().Put(deliveryKey, delivery)
+}
+
+// ChallengeDelivery is where the waiting sign-in's code went, if one was sent.
+func ChallengeDelivery(r *web.Request) (Delivery, bool) {
+	return r.Session().Value[Delivery](deliveryKey)
 }

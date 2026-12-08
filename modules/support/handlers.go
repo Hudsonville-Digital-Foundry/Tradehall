@@ -207,8 +207,13 @@ func show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	texting, err := textRecipients(r, ticket.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
 
 	return inertia.Render("Support/Show", inertia.Props{
+		"texting":       texting,
 		"ticket":        ticket,
 		"client":        client,
 		"replies":       replies,

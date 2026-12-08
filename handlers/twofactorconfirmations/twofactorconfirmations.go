@@ -26,9 +26,13 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	codes, ok, err := twofactor.Confirm(r, models.CurrentUser(r), form.Code)
+	user := models.CurrentUser(r)
+	codes, ok, err := twofactor.Confirm(r, user, form.Code)
 	if err != nil {
 		return web.Fail(err)
+	}
+	if !ok && user.TwoFactorByText() {
+		return web.Invalid("code", "That code didn't match, or it expired. Check the newest one we sent, or send a new code.")
 	}
 	if !ok {
 		return web.Invalid("code", "That code didn't match. Check the time on your phone and try the newest code.")

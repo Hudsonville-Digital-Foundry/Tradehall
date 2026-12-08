@@ -33,6 +33,7 @@ Set `MAIL_MAILER` to choose a mailer in the environment. The environment then wi
 | `MAIL_SMTP_ENCRYPTION` | `starttls` | `tls` (TLS from the start, port 465), `starttls` (required upgrade, port 587), or `none`. Empty uses TLS on 465, and STARTTLS elsewhere when the server offers it |
 | `SENDGRID_API_KEY` | `SG.…` | Required for `sendgrid`. The key needs the Mail Send permission |
 | `RESEND_API_KEY` | `re_…` | Required for `resend` |
+| `SENDGRID_WEBHOOK_PUBLIC_KEY` | `MFkw…` | The verification key of SendGrid's signed event webhook. See [Delivery events](#delivery-events) |
 
 Tradehall never sends a password over a connection that isn't encrypted, except to a server on the same machine. With `none`, leave the username empty, or use `localhost`.
 
@@ -63,6 +64,16 @@ If your host blocks port 587, try port `2525`. If it blocks that too, use the AP
 | Microsoft 365 | `smtp.office365.com` | 587 | The mailbox address | Its password; the mailbox needs SMTP AUTH turned on |
 | Google Workspace | `smtp.gmail.com` | 587 | The mailbox address | An app password |
 | Your own relay | Its address | 25 | Empty | Empty, with encryption `none` |
+
+## Delivery events
+
+SendGrid can tell Tradehall what became of each email, and each contact card on a client's page then shows it: a bounced address or an unsubscribe as a red badge, a delayed or blocked email as a yellow one, and the last delivery date otherwise. Texts work the same way through Twilio (see [Text messages](text-messages.md)).
+
+1. In SendGrid, open Settings, Mail Settings, Event Webhook, and add a webhook that posts to `https://your-tradehall/email/sendgrid/events`. Settings > Email shows the exact address.
+2. Tick Delivered, Deferred, Bounced, Dropped, Spam Reports, Unsubscribes, and Group Unsubscribes and Resubscribes.
+3. Turn on Signed Event Webhook and save. Paste its verification key under Settings > Email, Delivery events, or set `SENDGRID_WEBHOOK_PUBLIC_KEY`.
+
+Tradehall answers the webhook only once a key is set, and refuses any post the key doesn't verify. A hard bounce, a spam report, or an unsubscribe marks the address as not taking email; a group resubscribe turns it back on. SendGrid itself stops sending to those addresses, so the badge explains why a client didn't get an invoice. Events arriving out of order don't replace a newer one.
 
 ## Sent email
 

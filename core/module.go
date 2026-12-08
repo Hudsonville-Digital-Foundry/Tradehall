@@ -8,6 +8,8 @@ package core
 
 import (
 	"context"
+	"errors"
+	"fmt"
 
 	laravel "go.laravel.com"
 
@@ -199,3 +201,19 @@ type SettingsSection struct {
 	// contacts.
 	StaffOnly bool `json:"-"`
 }
+
+// Texter is a module that can text a phone number, such as support through Twilio. Core texts
+// sign-in codes through it.
+type Texter interface {
+	// CanText says whether texting is set up, so a page can offer it.
+	CanText(ctx context.Context) (bool, error)
+	// TextNow sends one text and returns once the provider took it. It returns an error wrapping
+	// ErrCantText when texting isn't set up or the number replied STOP.
+	TextNow(ctx context.Context, to, body string) error
+}
+
+// ErrCantText is why a Texter didn't send: texting isn't set up, or the number opted out.
+var ErrCantText = errors.New("can't text this number")
+
+// ErrOptedOut is ErrCantText for a number that replied STOP.
+var ErrOptedOut = fmt.Errorf("%w: it replied STOP", ErrCantText)

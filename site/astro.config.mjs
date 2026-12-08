@@ -49,6 +49,7 @@ export default defineConfig({
                         'docs/sending-email',
                         'docs/stripe',
                         'docs/email-to-ticket',
+                        'docs/text-messages',
                         'docs/proposals-and-contracts',
                         'docs/custom-fields',
                         'docs/intake-forms',

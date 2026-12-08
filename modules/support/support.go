@@ -22,6 +22,7 @@ import (
 	"tradehall/core"
 	"tradehall/core/dashboard"
 	"tradehall/core/fields"
+	"tradehall/core/models"
 	"tradehall/core/signals"
 	"tradehall/core/tools"
 )
@@ -29,6 +30,7 @@ import (
 const (
 	viewTickets   = "support.tickets.view"
 	manageTickets = "support.tickets.manage"
+	manageTexting = "support.texts.manage"
 )
 
 //go:embed resources/views
@@ -40,6 +42,13 @@ type Support struct {
 	// notifyAddress is where client activity on unassigned tickets is emailed. Empty sends nothing.
 	notifyAddress string
 	inbound       InboundConfig
+	// twilio is the account the environment sets, which wins over Settings > Text messages.
+	twilio TextSettings
+	demo   bool
+}
+
+func servicesOf(ctx context.Context) *Support {
+	return laravel.ServicesOf[*Support](ctx)
 }
 
 func New() *Support {
@@ -62,6 +71,23 @@ func (s *Support) Register(app *laravel.Registrar) error {
 			TLS:      env.Bool("SUPPORT_IMAP_TLS", true),
 		},
 	}
+	s.twilio = TextSettings{
+		AccountSID:          strings.TrimSpace(env.String("TWILIO_ACCOUNT_SID", "")),
+		AuthToken:           strings.TrimSpace(env.String("TWILIO_AUTH_TOKEN", "")),
+		From:                strings.TrimSpace(env.String("TWILIO_FROM", "")),
+		MessagingServiceSID: strings.TrimSpace(env.String("TWILIO_MESSAGING_SERVICE_SID", "")),
+	}
+	if from := s.twilio.From; from != "" {
+		number, ok := models.PhoneNumber(from)
+		if !ok {
+			return fmt.Errorf("support: TWILIO_FROM %q must be a phone number such as +16165550100", from)
+		}
+		s.twilio.From = number
+	}
+	if s.twilio.AccountSID != "" && !s.twilio.Ready() {
+		return errors.New("support: TWILIO_ACCOUNT_SID needs TWILIO_AUTH_TOKEN and TWILIO_FROM or TWILIO_MESSAGING_SERVICE_SID")
+	}
+	s.demo = env.Bool("TRADEHALL_DEMO", false)
 	if address := s.inbound.Address; address != "" {
 		if _, err := mail.ParseAddress(address); err != nil || strings.Contains(address, "+") {
 			return fmt.Errorf("support: SUPPORT_INBOUND_ADDRESS %q must be a plain address such as support@example.com", address)
@@ -82,7 +108,10 @@ func (s *Support) Register(app *laravel.Registrar) error {
 		db.Migration{Name: "2026_12_02_200000_create_support_tables", Run: createSupportTables},
 		db.Migration{Name: "2026_12_06_100000_create_inbound_emails_table", Run: createInboundEmailsTable},
 		db.Migration{Name: "2026_12_06_210000_create_ticket_attachments_table", Run: createTicketAttachmentsTable},
+		db.Migration{Name: "2026_12_08_600000_create_text_messages_tables", Run: createTextTables},
+		db.Migration{Name: "2026_12_08_800001_copy_text_opt_outs_to_delivery_statuses", Run: copyOptOuts},
 	)
+	app.Jobs(SendText{})
 
 	app.Commands(&fetchMailCommand{})
 	if s.inbound.IMAP.enabled() {
@@ -92,6 +121,8 @@ func (s *Support) Register(app *laravel.Registrar) error {
 	}
 	app.Bare(func(route *routing.Router, _ *config.Config) {
 		route.Post("/support/inbound-email", storeInbound)
+		route.Post(textWebhookPath, storeText)
+		route.Post(textStatusPath, storeTextStatus)
 	})
 	app.Listeners(
 		laravel.Listen(recordOpened),
@@ -102,6 +133,7 @@ func (s *Support) Register(app *laravel.Registrar) error {
 		laravel.Listen(signalClientReply),
 		laravel.Listen(publishOpened),
 		laravel.Listen(publishReplied),
+		laravel.Listen(textReply),
 	)
 
 	app.Web(func(route *routing.Router, _ *config.Config) {
@@ -116,6 +148,12 @@ func (s *Support) Register(app *laravel.Registrar) error {
 
 			route.Get("/clients/{client}/tickets", clientIndex)
 			route.Get("/support/inbound-email", inboundIndex)
+			route.Get("/support/texts", textsIndex)
+			route.Post("/support/texts/{text}/assignment", assignText)
+			route.Post("/support/texts/{text}/dismissal", dismissText)
+			route.Get("/settings/texts", editTextSettings)
+			route.Put("/settings/texts", updateTextSettings)
+			route.Post("/settings/texts/test", testTextSettings)
 
 			route.Get("/portal/tickets", portalIndex)
 			route.Get("/portal/tickets/create", portalCreate)
@@ -137,6 +175,7 @@ func (*Support) Permissions() []core.Permission {
 	return []core.Permission{
 		{Key: viewTickets, Label: "View tickets"},
 		{Key: manageTickets, Label: "Open, reply to, and update tickets"},
+		{Key: manageTexting, Label: "Set up text messages (Twilio)"},
 	}
 }
 
@@ -145,7 +184,20 @@ func (*Support) QuickActions() []core.QuickAction {
 }
 
 func (*Support) Navigation() []core.NavItem {
-	return []core.NavItem{{Label: "Tickets", Href: "/tickets", Group: core.NavWork, Icon: "life-buoy", Order: 20, Permission: viewTickets}}
+	return []core.NavItem{
+		{Label: "Tickets", Href: "/tickets", Group: core.NavWork, Icon: "life-buoy", Order: 20, Permission: viewTickets},
+		{Label: "Texts", Href: "/support/texts", Group: core.NavWork, Icon: "message-square", Order: 25, Permission: manageTickets, Check: textsBadge},
+	}
+}
+
+func (*Support) Settings() []core.SettingsSection {
+	return []core.SettingsSection{{
+		Label:       "Text messages",
+		Href:        "/settings/texts",
+		Description: "Let clients text a Twilio number to open and answer tickets.",
+		Group:       core.Business,
+		Permission:  manageTexting,
+	}}
 }
 
 func (*Support) PortalNavigation() []core.NavItem {

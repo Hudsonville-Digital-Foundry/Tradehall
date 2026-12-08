@@ -2,7 +2,50 @@ import { router } from '@inertiajs/react';
 import { Mail, Phone } from 'lucide-react';
 
 import { Badge, Button } from '@/components/ui';
-import type { ClientContact } from '@/types';
+import type { ClientContact, DeliveryStatus } from '@/types';
+
+const problems: Record<string, string> = {
+    bounced: 'Bounced',
+    blocked: 'Blocked',
+    dropped: 'Not sent',
+    failed: 'Failed',
+    undelivered: 'Undelivered',
+    deferred: 'Delayed',
+};
+
+/** A short note on an address that stopped taking messages or whose last one didn't arrive. */
+function DeliveryNote({ status, kind }: { status?: DeliveryStatus | null; kind: 'Email' | 'Texts' }) {
+    if (!status) {
+        return null;
+    }
+    const day = (at: string | null) =>
+        at ? new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
+
+    if (!status.subscribed) {
+        return (
+            <Badge variant="destructive" title={status.last_detail ?? undefined}>
+                {kind} off: {status.reason ?? 'unsubscribed'}
+                {status.changed_at && ` ${day(status.changed_at)}`}
+            </Badge>
+        );
+    }
+    if (status.last_status && problems[status.last_status]) {
+        return (
+            <Badge variant="warning" title={status.last_detail ?? undefined}>
+                {kind}: {problems[status.last_status].toLowerCase()} {day(status.last_status_at)}
+            </Badge>
+        );
+    }
+    if (status.last_status === 'delivered') {
+        return (
+            <span className="text-xs text-muted-foreground">
+                {kind} delivered {day(status.last_status_at)}
+            </span>
+        );
+    }
+
+    return null;
+}
 
 /** A client's people, as cards that read the same on a phone as on a desk. */
 export default function ContactList({
@@ -55,6 +98,12 @@ export default function ContactList({
                                 </a>
                             )}
                         </div>
+                        {(contact.email_status || contact.text_status) && (
+                            <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+                                <DeliveryNote status={contact.email_status} kind="Email" />
+                                <DeliveryNote status={contact.text_status} kind="Texts" />
+                            </div>
+                        )}
                         {contact.notes && (
                             <p className="mt-1 text-sm whitespace-pre-line text-muted-foreground">{contact.notes}</p>
                         )}

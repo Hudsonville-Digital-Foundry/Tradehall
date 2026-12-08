@@ -98,6 +98,13 @@ func emailOtherSide(ctx context.Context, e TicketReplied) error {
 	// Each contact gets their own copy, so each has their own reply address.
 	var recipients []models.User
 	opener, err := model.Find[models.User](ctx, e.Ticket.UserID)
+	if err == nil && !opener.IsActive() {
+		// Someone who texted without a portal login hears back by text instead.
+		texted, err := textedPhones(ctx, e.Ticket.ID)
+		if err != nil || len(texted) > 0 {
+			return err
+		}
+	}
 	switch {
 	case err == nil && opener.BelongsToClient(e.Ticket.ClientID):
 		recipients = []models.User{opener}

@@ -26,6 +26,7 @@ import (
 	"tradehall/handlers/customfieldvalues"
 	"tradehall/handlers/dashboard"
 	"tradehall/handlers/email"
+	"tradehall/handlers/emailevents"
 	"tradehall/handlers/emailtests"
 	"tradehall/handlers/forgotpasswords"
 	"tradehall/handlers/invitations"
@@ -50,7 +51,9 @@ import (
 	"tradehall/handlers/tour"
 	"tradehall/handlers/twofactor"
 	"tradehall/handlers/twofactorchallenges"
+	"tradehall/handlers/twofactorcodes"
 	"tradehall/handlers/twofactorconfirmations"
+	"tradehall/handlers/twofactortexts"
 	"tradehall/handlers/updatechecks"
 	"tradehall/handlers/updateprogress"
 	"tradehall/handlers/updateruns"
@@ -73,6 +76,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/reset-password", resetpasswords.Store)
 		route.Get("/two-factor-challenge", twofactorchallenges.Create)
 		route.Post("/two-factor-challenge", twofactorchallenges.Store)
+		route.Post("/two-factor-challenge/code", twofactorcodes.Store)
 	})
 
 	route.Get("/invitations/{token}", invitations.Show)
@@ -113,6 +117,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/settings/two-factor", twofactor.Store)
 		route.Delete("/settings/two-factor", twofactor.Destroy)
 		route.Post("/settings/two-factor/confirmation", twofactorconfirmations.Store)
+		route.Post("/settings/two-factor/text", twofactortexts.Store)
 		route.Post("/settings/two-factor/recovery-codes", recoverycodes.Store)
 
 		route.Get("/settings/shortcuts", shortcuts.Edit)
@@ -159,6 +164,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/settings/email", email.Edit)
 		route.Put("/settings/email", email.Update)
 		route.Post("/settings/email/test", emailtests.Store)
+		route.Put("/settings/email/events", emailevents.Update)
 		route.Get("/settings/sent-email", sentemails.Index)
 		route.Get("/settings/sent-email/{email}", sentemails.Show)
 		route.Get("/settings/sent-email/{email}/html", sentemails.Body)

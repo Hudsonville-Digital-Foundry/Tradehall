@@ -7,6 +7,7 @@ Tickets are conversations between a client and your staff about one request. Cli
 - **Clients** choose Support, New request in the portal, with a subject, details, how urgent it is, and up to 5 attachments of 10 MB each.
 - **Staff** choose New ticket (`N T`) to log a request that came in by phone or in person. Pick the client and priority. The client gets the first message by email, the same as a staff reply, so they can answer it.
 - **Email** opens a ticket when email-to-ticket is set up (see [Email-to-ticket](email-to-ticket.md)).
+- **Text messages** open a ticket when a client contact texts your Twilio number (see [Text messages](text-messages.md)).
 - **Agents and MCP clients** use `support_open_ticket`.
 
 ## Statuses
@@ -44,4 +45,5 @@ MCP clients and agents can list, read, open, reply to, and update tickets. The "
 | Permission | Lets a person |
 | --- | --- |
 | `support.tickets.view` | See tickets and a client's Tickets tab |
-| `support.tickets.manage` | Open, reply to, and update tickets |
+| `support.tickets.manage` | Open, reply to, and update tickets, and say who sent texts from unknown numbers |
+| `support.texts.manage` | Set up text messages in Settings > Text messages |
