@@ -24,6 +24,18 @@ For uptime checks and Prometheus, set `TRADEHALL_METRICS_TOKEN`. With it set:
 
 Send the token as a bearer token, or as `?token=` for checkers that can't set headers. With no token set, both addresses answer 404.
 
+## Error tracking
+
+Tradehall can send its errors to Sentry, or to a tracker you host that takes Sentry's SDKs, such as [Bugsink](https://www.bugsink.com) or [GlitchTip](https://glitchtip.com). Create a project there and set its DSN:
+
+```ini
+SENTRY_DSN=https://key@errors.example.com/1
+```
+
+With it set, every server error a page, queued job, scheduled task, or command fails with opens an issue with its stack, tagged with the route, request ID, and the release (`tradehall@` and the version). Errors in the browser go to the same project. Set `SENTRY_BROWSER=false` to report only server errors, and `SENTRY_ENVIRONMENT` to tell installs apart (it defaults to `APP_ENV`). Tradehall attaches no user details or form contents to them.
+
+With `SENTRY_DSN` empty, which is the default, Tradehall sends errors nowhere, and pages load no tracking script. An invalid DSN stops Tradehall from starting, so a typo shows up right away.
+
 ## Permissions
 
 | Permission | Lets a person |

@@ -1,6 +1,7 @@
 import '../css/app.css';
 import { createInertiaApp, router } from '@inertiajs/react';
 import type { ComponentType } from 'react';
+import { startErrorTracking } from './lib/error-tracking';
 
 type PageModule = { default: ComponentType };
 
@@ -24,6 +25,8 @@ const appName =
     typeof document === 'undefined'
         ? ''
         : (document.querySelector<HTMLMetaElement>('meta[name="application-name"]')?.content ?? '');
+
+startErrorTracking();
 
 void createInertiaApp({
     serverHead: true,
