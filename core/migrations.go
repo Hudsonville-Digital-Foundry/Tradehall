@@ -19,6 +19,7 @@ var migrations = []db.Migration{
 	{Name: "2026_12_07_100000_create_sent_emails_table", Run: createSentEmailsTable},
 	{Name: "2026_12_08_500000_create_client_contacts_table", Run: createClientContactsTable},
 	{Name: "2026_12_08_500001_add_parent_to_clients", Run: addParentToClients},
+	{Name: "2026_12_08_700000_add_texted_two_factor_codes", Run: addTextedTwoFactorCodes},
 }
 
 func createCoreTables(ctx context.Context) error {
@@ -122,6 +123,16 @@ func addTwoFactorColumns(ctx context.Context) error {
 
 	return schema.Alter(ctx, "roles", func(table *schema.Blueprint) {
 		table.Boolean("requires_two_factor").Default(false)
+	})
+}
+
+func addTextedTwoFactorCodes(ctx context.Context) error {
+	return schema.Alter(ctx, "users", func(table *schema.Blueprint) {
+		table.String("two_factor_method").Nullable()
+		table.String("two_factor_phone").Nullable()
+		table.Text("two_factor_code").Nullable()
+		table.Timestamp("two_factor_code_expires_at").Nullable()
+		table.Integer("two_factor_code_attempts").Default(0)
 	})
 }
 

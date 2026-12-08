@@ -26,12 +26,40 @@ func (f *Code) Rules() validation.Rules {
 	return validation.For(f, rule.Field(&f.Code, rule.Required, rule.Max(32)))
 }
 
+// Create asks for the second step's code. For someone who gets codes by text, the first view
+// sends one.
 func Create(r *web.Request) *web.Response {
-	if _, ok := twofactor.PendingChallenge(r); !ok {
+	challenge, ok := twofactor.PendingChallenge(r)
+	if !ok {
+		return web.RedirectRoute("login")
+	}
+	user, err := model.Find[models.User](r, challenge.UserID)
+	if err != nil && !db.IsNotFound(err) {
+		return web.Fail(err)
+	}
+	if err != nil || !user.IsActive() {
+		twofactor.ForgetChallenge(r)
+
 		return web.RedirectRoute("login")
 	}
 
-	return inertia.Render("Auth/TwoFactorChallenge")
+	props := inertia.Props{"by_text": user.TwoFactorByText(), "delivery": nil, "wait": nil}
+	if user.TwoFactorByText() {
+		delivery, sent := twofactor.ChallengeDelivery(r)
+		if !sent {
+			delivery, err = twofactor.SendCode(r, &user)
+			if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
+				props["wait"] = "We sent a code a moment ago. Use it if you have it, or send a new one " + twofactor.Wait(tooMany) + "."
+				return inertia.Render("Auth/TwoFactorChallenge", props)
+			} else if err != nil {
+				return web.Fail(err)
+			}
+			twofactor.RememberDelivery(r, delivery)
+		}
+		props["delivery"] = delivery
+	}
+
+	return inertia.Render("Auth/TwoFactorChallenge", props)
 }
 
 // Store finishes a sign-in held at the second step, with a code from the authenticator app or a
@@ -76,6 +104,10 @@ func Store(r *web.Request) *web.Response {
 	if method == twofactor.Failed {
 		if err := rate.Hit(r, key, limit); err != nil {
 			return web.Fail(err)
+		}
+
+		if user.TwoFactorByText() {
+			return web.Invalid("code", "That code didn't work. Check the newest one we sent, or send a new code.")
 		}
 
 		return web.Invalid("code", "That code didn't work. Check your app and try again.")

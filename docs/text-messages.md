@@ -47,4 +47,8 @@ Texts are sent from the queue and retried when Twilio is down. The Texts page li
 
 A client who replies STOP (or STOPALL, UNSUBSCRIBE, CANCEL, END, QUIT) stops getting texts; START or UNSTOP turns them back on. Twilio confirms both and answers HELP with your campaign's help message. These keywords never land on a ticket. While a number is opted out, replies still reach the ticket and the portal, and the reply box says the contact won't get a text.
 
+## Sign-in codes
+
+Client contacts can get their two-factor sign-in codes by text through the same number (see [Two-factor sign-in](two-factor.md)). Codes are a separate use case for carriers: add **2FA** to the campaign (or register a second campaign) with a sample such as "Your Hudsonville Digital Foundry code is 123456. Do not share this code." before turning it on for clients.
+
 The public demo sends no texts and refuses to start with `TWILIO_ACCOUNT_SID` set.

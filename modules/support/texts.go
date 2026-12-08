@@ -14,7 +14,6 @@ import (
 	"go.laravel.com/hash"
 	"go.laravel.com/model"
 	"go.laravel.com/schema"
-	"go.laravel.com/sms"
 	"go.laravel.com/str"
 
 	"tradehall/core/branding"
@@ -113,42 +112,6 @@ func createTextTables(ctx context.Context) error {
 	})
 }
 
-// PhoneNumber puts a number in E.164 form. Numbers written without a country code are taken as
-// US or Canadian, which is how most contacts' phones are typed in.
-func PhoneNumber(raw string) (string, bool) {
-	raw = strings.TrimSpace(raw)
-	if raw == "" {
-		return "", false
-	}
-	if strings.HasPrefix(raw, "+") {
-		number, err := sms.Normalize(raw)
-		return number, err == nil
-	}
-	digits := strings.Map(func(r rune) rune {
-		if r >= '0' && r <= '9' {
-			return r
-		}
-		return -1
-	}, raw)
-	switch {
-	case len(digits) == 10 && digits[0] >= '2':
-		return "+1" + digits, true
-	case len(digits) == 11 && digits[0] == '1':
-		return "+" + digits, true
-	}
-
-	return "", false
-}
-
-// FormatPhone writes a North American number as (616) 555-0100 and leaves others as they are.
-func FormatPhone(number string) string {
-	if len(number) == 12 && strings.HasPrefix(number, "+1") {
-		return fmt.Sprintf("(%s) %s-%s", number[2:5], number[5:8], number[8:])
-	}
-
-	return number
-}
-
 // IncomingText is a text Twilio passed to the webhook.
 type IncomingText struct {
 	SID   string
@@ -168,7 +131,7 @@ var (
 // ReceiveText records an incoming text and turns it into a ticket or a reply, or holds it for
 // triage. Twilio retries a webhook it didn't hear back from, so each message SID is handled once.
 func ReceiveText(ctx context.Context, in IncomingText) (TextMessage, error) {
-	phone, ok := PhoneNumber(in.From)
+	phone, ok := models.PhoneNumber(in.From)
 	if !ok {
 		phone = in.From
 	}
@@ -353,7 +316,7 @@ func contactsWithPhone(ctx context.Context, phone string) ([]models.ClientContac
 	}
 	var found []models.ClientContact
 	for _, contact := range all {
-		if number, ok := PhoneNumber(*contact.Phone); ok && number == phone {
+		if number, ok := models.PhoneNumber(*contact.Phone); ok && number == phone {
 			found = append(found, contact)
 		}
 	}
@@ -516,7 +479,7 @@ func textRecipients(ctx context.Context, ticketID int64) ([]TextRecipient, error
 		} else if err != nil && !db.IsNotFound(err) {
 			return nil, err
 		}
-		recipients = append(recipients, TextRecipient{Name: name, Phone: phone, OptedOut: out, Formatted: FormatPhone(phone)})
+		recipients = append(recipients, TextRecipient{Name: name, Phone: phone, OptedOut: out, Formatted: models.FormatPhone(phone)})
 	}
 
 	return recipients, nil

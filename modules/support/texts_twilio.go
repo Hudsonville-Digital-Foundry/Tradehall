@@ -25,6 +25,7 @@ import (
 	"go.laravel.com/urls"
 
 	"tradehall/core/branding"
+	"tradehall/core"
 	"tradehall/core/settings"
 )
 
@@ -428,4 +429,39 @@ func publicURL(ctx context.Context, path string) string {
 		return strings.TrimSuffix(base, "/") + path
 	}
 	return urls.To(ctx, path)
+}
+
+// CanText makes support core's Texter, so client contacts can get sign-in codes by text.
+func (s *Support) CanText(ctx context.Context) (bool, error) {
+	settings, err := CurrentTextSettings(ctx)
+
+	return settings.Ready() && !s.demo, err
+}
+
+// TextNow sends a text straight away and keeps no record of it, since sign-in codes shouldn't sit
+// on the Texts page.
+func (s *Support) TextNow(ctx context.Context, to, body string) error {
+	if out, err := optedOut(ctx, to); err != nil {
+		return err
+	} else if out {
+		return core.ErrOptedOut
+	}
+	settings, err := CurrentTextSettings(ctx)
+	if err != nil {
+		return err
+	}
+	if !settings.Ready() || s.demo {
+		return core.ErrCantText
+	}
+
+	_, err = sendTwilio(ctx, settings, to, body)
+	var refused *TwilioRefused
+	if errors.As(err, &refused) && refused.Code == twilioUnsubscribed {
+		if err := optOut(ctx, to); err != nil {
+			return err
+		}
+		return core.ErrOptedOut
+	}
+
+	return err
 }

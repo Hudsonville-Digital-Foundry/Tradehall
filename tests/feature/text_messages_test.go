@@ -490,12 +490,12 @@ func TestPhoneNumbersAreReadTheWayPeopleTypeThem(t *testing.T) {
 		"1-616-555-0123":   "+16165550123",
 		"+44 20 7946 0958": "+442079460958",
 	} {
-		if got, ok := support.PhoneNumber(raw); !ok || got != want {
+		if got, ok := models.PhoneNumber(raw); !ok || got != want {
 			t.Errorf("PhoneNumber(%q) = %q, %v; want %q", raw, got, ok, want)
 		}
 	}
 	for _, raw := range []string{"", "555-0123", "ext 12"} {
-		if got, ok := support.PhoneNumber(raw); ok {
+		if got, ok := models.PhoneNumber(raw); ok {
 			t.Errorf("PhoneNumber(%q) = %q, want no number", raw, got)
 		}
 	}

@@ -50,7 +50,9 @@ import (
 	"tradehall/handlers/tour"
 	"tradehall/handlers/twofactor"
 	"tradehall/handlers/twofactorchallenges"
+	"tradehall/handlers/twofactorcodes"
 	"tradehall/handlers/twofactorconfirmations"
+	"tradehall/handlers/twofactortexts"
 	"tradehall/handlers/updatechecks"
 	"tradehall/handlers/updateprogress"
 	"tradehall/handlers/updateruns"
@@ -73,6 +75,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/reset-password", resetpasswords.Store)
 		route.Get("/two-factor-challenge", twofactorchallenges.Create)
 		route.Post("/two-factor-challenge", twofactorchallenges.Store)
+		route.Post("/two-factor-challenge/code", twofactorcodes.Store)
 	})
 
 	route.Get("/invitations/{token}", invitations.Show)
@@ -113,6 +116,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/settings/two-factor", twofactor.Store)
 		route.Delete("/settings/two-factor", twofactor.Destroy)
 		route.Post("/settings/two-factor/confirmation", twofactorconfirmations.Store)
+		route.Post("/settings/two-factor/text", twofactortexts.Store)
 		route.Post("/settings/two-factor/recovery-codes", recoverycodes.Store)
 
 		route.Get("/settings/shortcuts", shortcuts.Edit)

@@ -22,6 +22,7 @@ import (
 	"tradehall/core"
 	"tradehall/core/dashboard"
 	"tradehall/core/fields"
+	"tradehall/core/models"
 	"tradehall/core/signals"
 	"tradehall/core/tools"
 )
@@ -77,7 +78,7 @@ func (s *Support) Register(app *laravel.Registrar) error {
 		MessagingServiceSID: strings.TrimSpace(env.String("TWILIO_MESSAGING_SERVICE_SID", "")),
 	}
 	if from := s.twilio.From; from != "" {
-		number, ok := PhoneNumber(from)
+		number, ok := models.PhoneNumber(from)
 		if !ok {
 			return fmt.Errorf("support: TWILIO_FROM %q must be a phone number such as +16165550100", from)
 		}

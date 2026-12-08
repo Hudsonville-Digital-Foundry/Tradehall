@@ -32,6 +32,15 @@ type User struct {
 	TwoFactorConfirmedAt   *time.Time                 `json:"two_factor_confirmed_at"`
 	// TwoFactorLastStep is the 30-second period of the last code accepted, so no code works twice.
 	TwoFactorLastStep *int64 `json:"-"`
+	// TwoFactorMethod is TwoFactorByText for a user who gets codes by text message at
+	// TwoFactorPhone, and empty for an authenticator app.
+	TwoFactorMethod *string `json:"two_factor_method"`
+	TwoFactorPhone  *string `json:"-"`
+	// TwoFactorCode is the last code texted or emailed, good until TwoFactorCodeExpiresAt for a few
+	// tries.
+	TwoFactorCode          *crypt.Encrypted[string] `json:"-"`
+	TwoFactorCodeExpiresAt *time.Time               `json:"-"`
+	TwoFactorCodeAttempts  int                      `json:"-"`
 
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
@@ -60,9 +69,25 @@ func (u *User) IsServiceAccount() bool {
 	return strings.HasSuffix(u.Email, ".invalid")
 }
 
-// HasTwoFactor is true once the user has confirmed an authenticator app.
+// TwoFactorByText is the two-factor method that texts a code to the user's phone.
+const TwoFactorByText = "text"
+
+// HasTwoFactor is true once the user has confirmed an authenticator app or a phone for texted
+// codes.
 func (u User) HasTwoFactor() bool {
-	return u.TwoFactorConfirmedAt != nil && u.TwoFactorSecret != nil
+	if u.TwoFactorConfirmedAt == nil {
+		return false
+	}
+	if u.TwoFactorByText() {
+		return u.TwoFactorPhone != nil
+	}
+
+	return u.TwoFactorSecret != nil
+}
+
+// TwoFactorByText says the user gets sign-in codes by text message.
+func (u User) TwoFactorByText() bool {
+	return u.TwoFactorMethod != nil && *u.TwoFactorMethod == TwoFactorByText
 }
 
 func (u *User) BelongsToClient(clientID int64) bool {

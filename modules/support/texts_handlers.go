@@ -148,7 +148,7 @@ func textsIndex(r *web.Request) *web.Response {
 		"texts":      withFormattedPhones(texts),
 		"clients":    clients,
 		"ready":      s.Ready(),
-		"number":     FormatPhone(s.From),
+		"number":     models.FormatPhone(s.From),
 		"can_set_up": canSetUp,
 	})
 }
@@ -161,7 +161,7 @@ type listedText struct {
 func withFormattedPhones(texts []TextMessage) []listedText {
 	listed := make([]listedText, 0, len(texts))
 	for _, t := range texts {
-		listed = append(listed, listedText{TextMessage: t, Formatted: FormatPhone(t.Phone)})
+		listed = append(listed, listedText{TextMessage: t, Formatted: models.FormatPhone(t.Phone)})
 	}
 
 	return listed
@@ -240,14 +240,14 @@ func assignText(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 		if contact.Phone == nil || strings.TrimSpace(*contact.Phone) == "" {
-			phone := FormatPhone(text.Phone)
+			phone := models.FormatPhone(text.Phone)
 			if _, err := db.Table("client_contacts").WhereEq("id", contact.ID).Update(r, db.Values{"phone": phone, "updated_at": date.Now(r)}); err != nil {
 				return web.Fail(err)
 			}
 			contact.Phone = &phone
 		}
 	} else {
-		phone := FormatPhone(text.Phone)
+		phone := models.FormatPhone(text.Phone)
 		contact = models.ClientContact{ClientID: *input.ClientID, Name: input.Name, Phone: &phone}
 		if err := actions.SaveContact(r, &contact, false, user); err != nil {
 			return web.Fail(err)
@@ -271,7 +271,7 @@ func assignText(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	inertia.Flash(r, "toast", fmt.Sprintf("Texts from %s now go to %s.", FormatPhone(text.Phone), contact.Name))
+	inertia.Flash(r, "toast", fmt.Sprintf("Texts from %s now go to %s.", models.FormatPhone(text.Phone), contact.Name))
 
 	return web.Redirect("/support/texts")
 }
@@ -353,7 +353,7 @@ func updateTextSettings(r *web.Request) *web.Response {
 		MessagingServiceSID: strings.TrimSpace(input.MessagingServiceSID),
 	}
 	if input.From != "" {
-		number, ok := PhoneNumber(input.From)
+		number, ok := models.PhoneNumber(input.From)
 		if !ok {
 			return invalidField("from", "Enter the Twilio number with its area code, such as (616) 555-0100 or +16165550100.")
 		}
@@ -396,7 +396,7 @@ func testTextSettings(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	to, ok := PhoneNumber(input.To)
+	to, ok := models.PhoneNumber(input.To)
 	if !ok {
 		return invalidField("to", "Enter a phone number with its area code.")
 	}
@@ -414,7 +414,7 @@ func testTextSettings(r *web.Request) *web.Response {
 	if _, err := sendTwilio(r, s, to, "This is a test text from Tradehall. Clients can text this number to open a ticket."); err != nil {
 		return invalidField("to", "The test text didn't send: "+err.Error())
 	}
-	inertia.Flash(r, "toast", "Twilio took the test text for "+FormatPhone(to)+". If it doesn't arrive, check the number's A2P 10DLC registration.")
+	inertia.Flash(r, "toast", "Twilio took the test text for "+models.FormatPhone(to)+". If it doesn't arrive, check the number's A2P 10DLC registration.")
 
 	return web.Back()
 }
