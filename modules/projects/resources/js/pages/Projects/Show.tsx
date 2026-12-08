@@ -1,5 +1,6 @@
 import { Form, Link, router, useForm } from '@inertiajs/react';
 
+import Markdown from '@/components/Markdown';
 import { type CustomFieldPanel, CustomFieldsPanel } from '@/components/CustomFields';
 import { Badge, Button, Cell, Field, PageHeader, Panel, Table, inputClass } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
@@ -24,6 +25,8 @@ interface Props {
     form_requests: ProjectFormRequest[];
     custom_fields: CustomFieldPanel;
     project: Project;
+    /** The project's description, rendered from Markdown. */
+    description_html: string;
     client: Client;
     tasks: Task[];
     milestones: Milestone[];
@@ -36,6 +39,7 @@ export default function ProjectsShow({
     form_requests,
     custom_fields,
     project,
+    description_html,
     client,
     tasks,
     milestones,
@@ -78,11 +82,7 @@ export default function ProjectsShow({
             />
             <CustomFieldsPanel panel={custom_fields} className="mb-6" />
 
-            {project.description && (
-                <p className="mb-6 max-w-3xl text-sm whitespace-pre-line text-muted-foreground">
-                    {project.description}
-                </p>
-            )}
+            {description_html && <Markdown html={description_html} className="mb-6 max-w-3xl text-muted-foreground" />}
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                 {columns.map((column) => {
@@ -134,7 +134,7 @@ export default function ProjectsShow({
                             method="post"
                             resetOnSuccess
                             options={{ preserveScroll: true }}
-                            className="grid grid-cols-1 gap-3 md:grid-cols-[1fr_12rem_10rem_auto_auto] md:items-end"
+                            className="grid grid-cols-1 gap-3 md:grid-cols-[1fr_12rem_10rem_auto_auto] md:items-start"
                         >
                             {({ errors, processing }) => (
                                 <>
@@ -154,10 +154,10 @@ export default function ProjectsShow({
                                     <Field label="Due" error={errors.due_on}>
                                         <input type="date" name="due_on" className={inputClass} />
                                     </Field>
-                                    <label className="flex items-center gap-2 pb-2 text-sm text-foreground">
+                                    <label className="flex items-center gap-2 text-sm text-foreground md:field-offset md:h-9">
                                         <input type="checkbox" name="internal" value="true" /> Staff only
                                     </label>
-                                    <Button type="submit" disabled={processing}>
+                                    <Button type="submit" disabled={processing} className="md:field-offset">
                                         Add
                                     </Button>
                                 </>
@@ -214,7 +214,7 @@ export default function ProjectsShow({
                             method="post"
                             resetOnSuccess
                             options={{ preserveScroll: true }}
-                            className="mt-4 grid gap-3 border-t border-border pt-4 md:grid-cols-[1fr_9rem_10rem_auto] md:items-end"
+                            className="mt-4 grid gap-3 border-t border-border pt-4 md:grid-cols-[1fr_9rem_10rem_auto] md:items-start"
                         >
                             {({ errors, processing }) => (
                                 <>
@@ -232,7 +232,7 @@ export default function ProjectsShow({
                                     <Field label="Due" error={errors.due_on}>
                                         <input type="date" name="due_on" className={inputClass} />
                                     </Field>
-                                    <Button type="submit" disabled={processing}>
+                                    <Button type="submit" disabled={processing} className="md:field-offset">
                                         Add
                                     </Button>
                                 </>

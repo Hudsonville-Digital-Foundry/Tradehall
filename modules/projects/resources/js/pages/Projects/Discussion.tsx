@@ -1,6 +1,7 @@
 import { Form } from '@inertiajs/react';
 import { Paperclip } from 'lucide-react';
 
+import Markdown from '@/components/Markdown';
 import { Button, Field, inputClass } from '@/components/ui';
 import { formatDateTime } from '@/lib/format';
 
@@ -46,7 +47,13 @@ export default function Discussion({
                             </span>
                             <span className="text-xs text-muted-foreground">{formatDateTime(comment.created_at)}</span>
                         </div>
-                        {comment.body && <p className="text-sm whitespace-pre-line text-foreground">{comment.body}</p>}
+                        {comment.body_html ? (
+                            <Markdown html={comment.body_html} />
+                        ) : (
+                            comment.body && (
+                                <p className="text-sm whitespace-pre-line text-foreground">{comment.body}</p>
+                            )
+                        )}
                         {comment.files && comment.files.length > 0 && (
                             <ul className="mt-2 flex flex-wrap gap-2">
                                 {comment.files.map((file) => (

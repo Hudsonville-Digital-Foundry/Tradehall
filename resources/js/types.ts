@@ -134,6 +134,8 @@ export interface ClientContact {
     is_primary: boolean;
     is_billing: boolean;
     portal: 'active' | 'invited' | 'off';
+    /** The notes, rendered from Markdown. */
+    notes_html?: string;
     email_status?: DeliveryStatus | null;
     text_status?: DeliveryStatus | null;
 }

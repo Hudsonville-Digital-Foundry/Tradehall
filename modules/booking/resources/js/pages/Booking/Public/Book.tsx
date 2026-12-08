@@ -1,5 +1,6 @@
 import { useForm } from '@inertiajs/react';
 
+import Markdown from '@/components/Markdown';
 import { Button, Field, Input, Textarea } from '@/components/ui';
 
 import { type Day, duration, formatWhen, PublicPage, type Service, SlotPicker } from '../shared';
@@ -17,7 +18,7 @@ export default function BookingPublicBook({ service, days, timezone }: Props) {
         <PublicPage title={`Book a ${service.name}`}>
             <h1 className="text-xl font-semibold text-foreground">Book a {service.name}</h1>
             <p className="mt-1 text-sm text-muted-foreground">{duration(service.minutes)}</p>
-            {service.description && <p className="mt-3 text-sm text-foreground">{service.description}</p>}
+            {service.description_html && <Markdown html={service.description_html} className="mt-3" />}
             <form
                 className="mt-6 space-y-6"
                 onSubmit={(event) => {

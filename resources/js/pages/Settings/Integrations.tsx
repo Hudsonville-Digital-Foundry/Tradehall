@@ -226,7 +226,7 @@ function IntegrationCard({ integration }: { integration: Integration }) {
                     )}
 
                     {status.connected && (
-                        <form onSubmit={runTest} className="flex flex-wrap items-end gap-3 border-t pt-4">
+                        <form onSubmit={runTest} className="flex flex-wrap items-start gap-3 border-t pt-4">
                             {integration.test_input ? (
                                 <div className="min-w-48 flex-1">
                                     <Field
@@ -246,7 +246,12 @@ function IntegrationCard({ integration }: { integration: Integration }) {
                                     Check the key still works and the webhook still reaches Tradehall.
                                 </p>
                             )}
-                            <Button type="submit" variant="outline" disabled={test.processing}>
+                            <Button
+                                type="submit"
+                                variant="outline"
+                                disabled={test.processing}
+                                className={integration.test_input ? 'field-offset' : undefined}
+                            >
                                 {test.processing ? 'Testing…' : 'Test'}
                             </Button>
                         </form>

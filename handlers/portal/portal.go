@@ -8,7 +8,9 @@ import (
 	"go.laravel.com/web"
 
 	"tradehall/core/activity"
+	"tradehall/core/branding"
 	"tradehall/core/fields"
+	"tradehall/core/markdown"
 	"tradehall/core/models"
 )
 
@@ -31,9 +33,14 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	brand, err := branding.CurrentProfile(r)
+	if err != nil {
+		return web.Fail(err)
+	}
 
 	return inertia.Render("Portal/Home", inertia.Props{
 		"client":        client,
+		"welcome_html":  markdown.NoteOf(brand.PortalWelcome),
 		"activities":    activities,
 		"custom_fields": customFields,
 	})

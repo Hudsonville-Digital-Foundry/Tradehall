@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/web"
 
 	"tradehall/core/access"
+	"tradehall/core/markdown"
 	"tradehall/core/models"
 )
 
@@ -50,7 +51,7 @@ func plansIndex(r *web.Request) *web.Response {
 	rows := make([]map[string]any, len(plans))
 	for i, plan := range plans {
 		rows[i] = map[string]any{
-			"id": plan.ID, "name": plan.Name, "description": plan.Description, "pricing": plan.Pricing, "price": plan.Price,
+			"id": plan.ID, "name": plan.Name, "description": plan.Description, "description_html": markdown.NoteOf(plan.Description), "pricing": plan.Pricing, "price": plan.Price,
 			"included_hours": plan.IncludedHours, "active": plan.Active, "agreements": counts[plan.ID],
 		}
 	}

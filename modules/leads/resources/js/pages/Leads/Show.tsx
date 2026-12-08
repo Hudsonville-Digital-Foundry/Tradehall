@@ -1,8 +1,10 @@
 import { Link, router, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 
+import Markdown from '@/components/Markdown';
 import { type CustomFieldPanel, CustomFieldsPanel } from '@/components/CustomFields';
 import { Badge, Button, ButtonLink, Field, PageHeader, Panel, inputClass } from '@/components/ui';
+import { cn } from '@/lib/utils';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDate, formatDateTime } from '@/lib/format';
 import type { Client } from '@/types';
@@ -12,6 +14,8 @@ import { type Lead, type LeadActivity, type Stage, isDue, isOpen, openStages, so
 
 interface Props {
     lead: Lead;
+    /** The lead's notes, rendered from Markdown. */
+    notes_html: string;
     history: LeadActivity[];
     clients: Client[];
     can_manage: boolean;
@@ -19,7 +23,7 @@ interface Props {
     today: string;
 }
 
-export default function LeadShow({ lead, history, clients, can_manage, custom_fields, today }: Props) {
+export default function LeadShow({ lead, notes_html, history, clients, can_manage, custom_fields, today }: Props) {
     const open = isOpen(lead);
     const remove = () => {
         if (confirm(`Delete ${lead.company} and its history?`)) {
@@ -102,7 +106,7 @@ export default function LeadShow({ lead, history, clients, can_manage, custom_fi
                             <dt className="text-muted-foreground">Added</dt>
                             <dd>{formatDateTime(lead.created_at)}</dd>
                         </dl>
-                        {lead.notes && <p className="mt-4 text-sm whitespace-pre-line">{lead.notes}</p>}
+                        {notes_html && <Markdown html={notes_html} className="mt-4" />}
                         {lead.lost_reason && (
                             <p className="mt-4 text-sm text-muted-foreground">Lost: {lead.lost_reason}</p>
                         )}
@@ -117,7 +121,11 @@ export default function LeadShow({ lead, history, clients, can_manage, custom_fi
                                         {entry.user && <span>· {entry.user.name}</span>}
                                         {entry.to_stage && <span>· {stageLabel(entry.to_stage)}</span>}
                                     </div>
-                                    <p className="mt-0.5 whitespace-pre-line">{entry.body}</p>
+                                    {entry.body_html ? (
+                                        <Markdown html={entry.body_html} className="mt-0.5" />
+                                    ) : (
+                                        <p className="mt-0.5 whitespace-pre-line">{entry.body}</p>
+                                    )}
                                 </li>
                             ))}
                         </ol>
@@ -159,7 +167,7 @@ function NoteForm({ lead }: { lead: Lead }) {
                         placeholder="Called Dana. Their renewal is due in March."
                     />
                 </Field>
-                <div className="flex flex-wrap items-end justify-between gap-3">
+                <div className="flex flex-wrap items-start justify-between gap-3">
                     {isOpen(lead) && (
                         <Field label="Next follow-up">
                             <input
@@ -170,7 +178,7 @@ function NoteForm({ lead }: { lead: Lead }) {
                             />
                         </Field>
                     )}
-                    <Button type="submit" disabled={form.processing}>
+                    <Button type="submit" disabled={form.processing} className={cn(isOpen(lead) && 'field-offset')}>
                         Add note
                     </Button>
                 </div>

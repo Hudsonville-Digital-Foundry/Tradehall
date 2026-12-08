@@ -276,7 +276,7 @@ export default function ThemeEditor({
                                     ))}
                                 </Select>
                             </Field>
-                            <Field label={`Corner radius: ${theme.radius} rem`} error={errors.radius}>
+                            <Field label="Corner radius" error={errors.radius} hint={`${theme.radius} rem`}>
                                 <input
                                     type="range"
                                     min={0}
@@ -284,7 +284,7 @@ export default function ThemeEditor({
                                     step={0.125}
                                     value={theme.radius}
                                     onChange={(event) => update({ radius: Number(event.target.value) })}
-                                    className="h-10 w-full accent-primary"
+                                    className="h-10 w-full accent-primary sm:h-9"
                                 />
                             </Field>
                             <Field

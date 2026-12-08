@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react';
 import { useState } from 'react';
 
+import Markdown from '@/components/Markdown';
 import ActivityFeed from '@/components/ActivityFeed';
 import ContactDialog from '@/components/clients/ContactDialog';
 import ContactList from '@/components/clients/ContactList';
@@ -11,6 +12,7 @@ import type { Activity, Client, ClientContact } from '@/types';
 
 export default function ClientsShow({
     client,
+    notes_html,
     contacts,
     parent,
     shared_contacts,
@@ -21,6 +23,7 @@ export default function ClientsShow({
     can_invite,
 }: {
     client: Client;
+    notes_html: string;
     contacts: ClientContact[];
     parent: Client | null;
     shared_contacts: ClientContact[];
@@ -111,7 +114,7 @@ export default function ClientsShow({
                         </div>
                         <div>
                             <dt className="text-muted-foreground">Notes</dt>
-                            <dd className="whitespace-pre-line">{client.notes ?? 'None'}</dd>
+                            <dd>{notes_html ? <Markdown html={notes_html} /> : 'None'}</dd>
                         </div>
                     </dl>
                 </Panel>
