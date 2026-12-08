@@ -24,8 +24,8 @@ import (
 	"go.laravel.com/queue"
 	"go.laravel.com/urls"
 
-	"tradehall/core/branding"
 	"tradehall/core"
+	"tradehall/core/branding"
 	"tradehall/core/settings"
 )
 
