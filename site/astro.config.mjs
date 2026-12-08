@@ -41,6 +41,7 @@ export default defineConfig({
                         'docs/leads',
                         'docs/booking',
                         'docs/support-tickets',
+                        'docs/agreements',
                         'docs/invoices-and-payments',
                         'docs/projects-and-time',
                         'docs/sending-email',
