@@ -226,7 +226,7 @@ Pages are React components rendered through Inertia. Put them in `modules/<id>/r
 Import the shared building blocks with the `@/` alias:
 
 - `@/layouts/AppLayout` for a normal page, or `@/layouts/ClientLayout` for a client tab (it draws the client header and every module's tabs).
-- `@/components/ui` for panels, tables, buttons, fields, and badges. These are shadcn/ui components (`Button`, `Input`, `Select`, `Textarea`, `Card`, `Badge`, table parts) plus `PageHeader`, `Panel`, `Field`, `Table`, and `Cell`.
+- `@/components/ui` for panels, tables, buttons, fields, and badges. These are shadcn/ui components (`Button`, `Input`, `Select`, `Textarea`, `Card`, `Badge`, table parts) plus `PageHeader`, `Panel`, `Field`, `Table`, and `Cell`. To put `Field`s side by side, align the row to the top (`items-start`, never `items-end`) and give a button or checkbox in the row `field-offset` (with the row's breakpoint, such as `sm:field-offset`), so it lines up with the inputs however many hint or error lines a field has.
 - `@/lib/format` for money and dates.
 
 Known gap: Laravel for Go's `AssertInertia` checks that the page file exists in `resources/js/pages`, so tests check module pages with `tests.Page(res, "Component")`, which compares the component name only. A module published in its own repository will also need a step that copies its pages into the app's build. Both are fine for modules that live in this repository.

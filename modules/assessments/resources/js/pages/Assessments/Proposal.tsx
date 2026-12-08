@@ -127,7 +127,7 @@ export default function AssessmentProposal({ assessment, plans, quantities, titl
                     >
                         <div className="space-y-3">
                             {form.data.lines.map((line, i) => (
-                                <div key={i} className="grid grid-cols-6 items-end gap-2">
+                                <div key={i} className="grid grid-cols-6 items-start gap-2">
                                     <div className="col-span-6 sm:col-span-3">
                                         <Field label="Description" error={errors[`lines.${i}.description`]}>
                                             <Input
@@ -155,7 +155,7 @@ export default function AssessmentProposal({ assessment, plans, quantities, titl
                                             />
                                         </Field>
                                     </div>
-                                    <div className="col-span-1">
+                                    <div className="col-span-1 field-offset">
                                         <Button
                                             type="button"
                                             variant="ghost"

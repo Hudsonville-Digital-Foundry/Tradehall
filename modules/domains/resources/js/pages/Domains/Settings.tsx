@@ -103,7 +103,7 @@ function ConnectionCard({ connection, domains, latest_sync }: Props['connections
             )}
             {editing && (
                 <form
-                    className="grid gap-3 sm:grid-cols-3 sm:items-end"
+                    className="grid gap-3 sm:grid-cols-3 sm:items-start"
                     onSubmit={(event) => {
                         event.preventDefault();
                         form.put(`/settings/domains/connections/${connection.id}`, {
@@ -193,7 +193,7 @@ export default function DomainSettings({ options, connections, permissions, sect
                         </p>
                     </div>
                     <form
-                        className="grid gap-3 sm:grid-cols-3 sm:items-end"
+                        className="grid gap-3 sm:grid-cols-3 sm:items-start"
                         onSubmit={(event) => {
                             event.preventDefault();
                             connect.post('/settings/domains/connections', {

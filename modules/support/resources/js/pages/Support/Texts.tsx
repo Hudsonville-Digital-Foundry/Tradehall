@@ -81,7 +81,7 @@ function Assign({ text, clients }: { text: Text; clients: Client[] }) {
     }
 
     return (
-        <form onSubmit={submit} className="grid gap-3 sm:grid-cols-3 sm:items-end">
+        <form onSubmit={submit} className="grid gap-3 sm:grid-cols-3 sm:items-start">
             <Field label="Client" error={errors.client_id}>
                 <Select
                     value={data.client_id}
@@ -121,7 +121,7 @@ function Assign({ text, clients }: { text: Text; clients: Client[] }) {
                     />
                 </Field>
             ) : (
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs text-muted-foreground sm:field-offset">
                     The number is saved on the contact unless they already have one.
                 </p>
             )}

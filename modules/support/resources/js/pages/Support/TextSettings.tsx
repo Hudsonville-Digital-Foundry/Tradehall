@@ -157,7 +157,7 @@ export default function TextSettings({ settings, ready, webhook_url, status_url 
 
                 {ready && (
                     <Panel title="Send a test text" description="Twilio texts this phone from your number now.">
-                        <form onSubmit={sendTest} className="flex flex-wrap items-end gap-3">
+                        <form onSubmit={sendTest} className="flex flex-wrap items-start gap-3">
                             <div className="min-w-48 flex-1">
                                 <Field label="Phone" error={test.errors.to}>
                                     <Input
@@ -168,7 +168,7 @@ export default function TextSettings({ settings, ready, webhook_url, status_url 
                                     />
                                 </Field>
                             </div>
-                            <Button type="submit" variant="outline" disabled={test.processing}>
+                            <Button type="submit" variant="outline" disabled={test.processing} className="field-offset">
                                 Send test
                             </Button>
                         </form>
