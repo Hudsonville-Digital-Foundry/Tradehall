@@ -30,3 +30,11 @@ Owners may roll back one release if something goes wrong, so a migration must le
 - Backfills that take a while go in a queued job, not the migration, so startup stays quick.
 
 When a release drops support for updating from very old versions (for example, it deletes a compatibility step), raise `MinUpgradeFrom` in `updates/migrations.go` and say in the release notes which version to update through first. `migrate:safely` refuses to start on a database last migrated by an older version.
+
+## Upgrade checks
+
+`.github/workflows/upgrade.yml` checks that an install on an older release can jump straight to this build. For each release in its list, it starts that release's published image on an empty database, which migrates and seeds the demo data. Then it starts this build on the same database and storage, as an update does. The build must migrate with `migrate:safely`, leave no migration pending, record its version under `system.version`, keep every row the old release had, and serve the main staff and portal pages to the demo accounts.
+
+It runs a few spot checks rather than every release: the oldest release this build supports (`MinUpgradeFrom`) and the first release of the latest minor line on PostgreSQL, and the first release with SQLite on SQLite. When a new minor version ships, move the latest-minor entry along; when `MinUpgradeFrom` goes up, move the oldest one. The workflow runs on release pull requests (any change to `updates/updates.go`), nightly when main has new commits, and from Run workflow. It isn't part of the required CI ok check.
+
+To run one locally with Docker, build an image with `docker build -t tradehall:upgrade .`, then run `tests/upgrade/check.sh 0.2.0 postgres tradehall:upgrade` (or `sqlite`).
