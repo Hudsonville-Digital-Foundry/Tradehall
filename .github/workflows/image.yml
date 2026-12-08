@@ -6,6 +6,22 @@ name: Image
 on:
     push:
         branches: [main]
+        # Changes that can't alter the image, such as docs, tests, or repository metadata, build nothing.
+        paths:
+            - '**'
+            - '.env.example'
+            - '.dockerignore'
+            - '!docs/**'
+            - '!site/**'
+            - '!**/*.md'
+            - '!LICENSE'
+            - '!.agents/**'
+            - '!tests/**'
+            - '!deploy/**'
+            - '!render.yaml'
+            - '!.do/**'
+            - '!.github/**'
+            - '.github/workflows/image.yml'
     workflow_dispatch:
 
 permissions:

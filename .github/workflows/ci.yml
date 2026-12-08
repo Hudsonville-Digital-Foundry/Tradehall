@@ -7,14 +7,78 @@ on:
 
 permissions:
     contents: read
+    pull-requests: read
 
 concurrency:
     group: ${{ github.workflow }}-${{ github.ref }}
     cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+    # Finds which parts of the repository changed, so jobs for untouched parts are skipped. A pull
+    # request compares against its base branch, a push against the commit before it.
+    changes:
+        name: Find changes
+        runs-on: ubuntu-latest
+        outputs:
+            go: ${{ steps.filter.outputs.go }}
+            frontend: ${{ steps.filter.outputs.frontend }}
+            site: ${{ steps.filter.outputs.site }}
+        steps:
+            - uses: actions/checkout@v7
+
+            - uses: dorny/paths-filter@v4
+              id: filter
+              with:
+                  predicate-quantifier: some-with-excludes
+                  # Go runs for anything that isn't plainly frontend, docs, or repository metadata, so a
+                  # file nobody listed still gets tested.
+                  filters: |
+                      go:
+                          - '**'
+                          - '!docs/**'
+                          - '!site/**'
+                          - '!**/*.md'
+                          - '!LICENSE'
+                          - '!.agents/**'
+                          - '!.github/*'
+                          - '!.github/ISSUE_TEMPLATE/**'
+                          - '!.github/workflows/image.yml'
+                          - '!.github/workflows/release.yml'
+                          - '!.github/workflows/site.yml'
+                          - '!resources/js/**'
+                          - '!resources/css/**'
+                          - '!modules/*/resources/js/**'
+                          - '!public/**'
+                          - '!package.json'
+                          - '!package-lock.json'
+                          - '!tsconfig.json'
+                          - '!vite.config.ts'
+                          - '!Dockerfile'
+                          - '!.dockerignore'
+                          - '!docker/**'
+                          - '!docker-compose.yml'
+                          - '!render.yaml'
+                          - '!.do/**'
+                      frontend:
+                          - 'resources/js/**'
+                          - 'resources/css/**'
+                          - 'modules/*/resources/js/**'
+                          - 'public/**'
+                          - 'package.json'
+                          - 'package-lock.json'
+                          - 'tsconfig.json'
+                          - 'vite.config.ts'
+                          - '.github/workflows/ci.yml'
+                      site:
+                          - 'site/**'
+                          - 'docs/**'
+                          - '.github/workflows/ci.yml'
+                          - '.github/workflows/site.yml'
+
     go:
         name: Go
+        needs: changes
+        if: needs.changes.outputs.go == 'true'
         runs-on: ubuntu-latest
         services:
             postgres:
@@ -62,6 +126,8 @@ jobs:
 
     frontend:
         name: Frontend
+        needs: changes
+        if: needs.changes.outputs.frontend == 'true'
         runs-on: ubuntu-latest
         steps:
             - uses: actions/checkout@v7
@@ -82,3 +148,47 @@ jobs:
 
             - name: Build assets
               run: npm run build
+
+    # Pull requests build the site to catch broken pages; site.yml builds and publishes it from main.
+    site:
+        name: Site
+        needs: changes
+        if: github.event_name == 'pull_request' && needs.changes.outputs.site == 'true'
+        runs-on: ubuntu-latest
+        defaults:
+            run:
+                working-directory: site
+        steps:
+            - uses: actions/checkout@v7
+
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: 24
+                  cache: npm
+                  cache-dependency-path: site/package-lock.json
+
+            - name: Install dependencies
+              run: npm ci
+
+            - name: Build
+              run: npm run build
+
+    # The one check branch protection requires. It always runs and passes when every job above
+    # passed or was skipped, so a pull request that skips jobs can still merge.
+    ci-ok:
+        name: CI ok
+        if: always()
+        needs: [changes, go, frontend, site]
+        runs-on: ubuntu-latest
+        steps:
+            - name: Check the jobs
+              env:
+                  RESULTS: ${{ join(needs.*.result, ' ') }}
+              run: |
+                  echo "Results: $RESULTS"
+                  for result in $RESULTS; do
+                      case "$result" in
+                          success | skipped) ;;
+                          *) echo "::error::A required job ended as $result."; exit 1 ;;
+                      esac
+                  done
