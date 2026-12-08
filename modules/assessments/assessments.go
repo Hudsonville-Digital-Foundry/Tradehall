@@ -39,8 +39,9 @@ func (*Assessments) Register(app *laravel.Registrar) error {
 	app.Migrations(
 		db.Migration{Name: "2026_12_08_400000_create_assessments_tables", Run: createAssessmentsTables},
 		db.Migration{Name: "2026_12_08_400100_seed_tech_checkup_checklist", Run: seedTechCheckup},
+		db.Migration{Name: "2026_12_08_500000_add_checkup_report_columns", Run: addReportColumns},
 	)
-	app.Listeners(laravel.Listen(attachClient))
+	app.Listeners(laravel.Listen(attachClient), laravel.Listen(startAgreement))
 
 	app.Web(func(route *routing.Router, _ *config.Config) {
 		route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
@@ -55,7 +56,16 @@ func (*Assessments) Register(app *laravel.Registrar) error {
 			route.Post("/checkups/{assessment}/photos", storePhoto)
 			route.Get("/checkups/{assessment}/photos/{photo}", showPhoto)
 			route.Delete("/checkups/{assessment}/photos/{photo}", destroyPhoto)
+			route.Get("/checkups/{assessment}/report", showReport)
+			route.Post("/checkups/{assessment}/sharing", storeSharing)
+			route.Delete("/checkups/{assessment}/sharing", destroySharing)
+			route.Get("/checkups/{assessment}/proposal/create", createProposal)
+			route.Post("/checkups/{assessment}/proposal", storeProposal)
 			route.Get("/clients/{client}/checkups", clientTab)
+
+			route.Get("/portal/checkups", portalIndex)
+			route.Get("/portal/checkups/{assessment}", portalShow)
+			route.Get("/portal/checkups/{assessment}/print", portalPrint)
 
 			route.Get("/settings/checkups", templatesIndex)
 			route.Post("/settings/checkups", storeTemplate)
@@ -72,7 +82,7 @@ func (*Assessments) Manifest() core.Manifest {
 		ID:          "assessments",
 		Name:        "Checkups",
 		Version:     "0.1.0",
-		Description: "Tech Checkups filled in on a phone on site, with photos, and findings rated by risk.",
+		Description: "Tech Checkups filled in on a phone on site, with photos, findings rated by risk, a client report, and a proposal from the findings.",
 	}
 }
 
@@ -96,6 +106,10 @@ func checkupsUnderway(ctx context.Context, _ *models.User) (bool, int, error) {
 	count, err := model.Query[Assessment]().WhereEq("status", InProgress).Count(ctx)
 
 	return true, int(count), err
+}
+
+func (*Assessments) PortalNavigation() []core.NavItem {
+	return []core.NavItem{{Label: "Checkups", Href: "/portal/checkups", Icon: "clipboard-check", Order: 57, Check: portalHasCheckups}}
 }
 
 func (*Assessments) ClientTabs() []core.ClientTab {

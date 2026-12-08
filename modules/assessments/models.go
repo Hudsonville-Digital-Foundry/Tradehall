@@ -125,8 +125,15 @@ type Assessment struct {
 	Sections    db.JSON[[]Section] `json:"sections"`
 	Summary     *string            `json:"summary"`
 	CompletedAt *time.Time         `json:"completed_at"`
-	CreatedAt   time.Time          `json:"created_at"`
-	UpdatedAt   time.Time          `json:"updated_at"`
+	// SharedAt is when the report went into the client's portal.
+	SharedAt *time.Time `json:"shared_at"`
+	// ProposalID, PlanID, and PlanQuantity are the proposal written from the checkup and the plan
+	// it offers, which starts as an agreement when the client accepts.
+	ProposalID   *int64    `json:"proposal_id"`
+	PlanID       *int64    `json:"plan_id"`
+	PlanQuantity *int      `json:"plan_quantity"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
 
 	User *models.User `json:"user,omitzero" model:"belongs_to"`
 }

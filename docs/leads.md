@@ -27,6 +27,8 @@ Set a follow-up date when you add a lead or a note. Leads due today or earlier s
 
 When a lead says yes, choose Make a client on its page. Tradehall creates the client from the lead's name, email, and phone, or links the lead to a client you already added. The lead moves to Won and keeps its history, and the client's timeline notes where they came from and who referred them. Making a client needs the permission to manage clients as well as leads.
 
+A lead can also get a client record before it's won, when you write a proposal from its [checkup](checkups.md): the proposal needs a client to go to. The lead stays open. Sending a proposal to a lead's client moves the lead to Proposal sent, and when the client accepts, the lead is won as that same client.
+
 A won lead can't be deleted, since it's part of its client's history. Deleting a referral partner keeps their leads and drops only the referral.
 
 ## Referral partners

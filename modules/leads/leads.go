@@ -40,6 +40,8 @@ func (*Leads) Register(app *laravel.Registrar) error {
 		laravel.Listen(publishCreated),
 		laravel.Listen(publishMoved),
 		laravel.Listen(publishConverted),
+		laravel.Listen(moveOnProposalSent),
+		laravel.Listen(winOnProposalAccepted),
 	)
 
 	app.Web(func(route *routing.Router, _ *config.Config) {

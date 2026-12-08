@@ -361,10 +361,15 @@ func Convert(ctx context.Context, lead *Lead, clientID *int64, by *models.User) 
 		return models.Client{}, ErrClosed
 	}
 
+	// A lead given a client record for a proposal (LinkClient) becomes that client.
+	if clientID == nil && lead.ClientID != nil {
+		clientID = lead.ClientID
+	}
+
 	var client models.Client
 	err := db.Transaction(ctx, func(ctx context.Context) error {
 		if clientID != nil {
-			taken, err := model.Query[Lead]().WhereEq("client_id", *clientID).Exists(ctx)
+			taken, err := model.Query[Lead]().WhereEq("client_id", *clientID).Where("id", "<>", lead.ID).Exists(ctx)
 			if err != nil {
 				return err
 			}
@@ -406,6 +411,37 @@ func Convert(ctx context.Context, lead *Lead, clientID *int64, by *models.User) 
 		}
 
 		return event.Dispatch(ctx, LeadConverted{Lead: *lead, Client: client})
+	})
+
+	return client, err
+}
+
+// LinkClient gives an open lead a client record without winning it, so a proposal can go to the
+// business before it signs. The lead stays open; Convert later wins it as that client.
+func LinkClient(ctx context.Context, lead *Lead, by *models.User) (models.Client, error) {
+	if lead.ClientID != nil {
+		return model.Find[models.Client](ctx, *lead.ClientID)
+	}
+	if !lead.Stage.IsOpen() {
+		return models.Client{}, ErrClosed
+	}
+
+	client := models.Client{Name: lead.Company, Email: lead.Email, Phone: lead.Phone, Notes: contactNote(*lead)}
+	err := db.Transaction(ctx, func(ctx context.Context) error {
+		if err := core.CreateClient(ctx, &client, fields.Values{}); err != nil {
+			return err
+		}
+		if err := model.Update(ctx, lead, db.Values{"client_id": client.ID}); err != nil {
+			return err
+		}
+		if err := record(ctx, *lead, by, activityNote, "Added "+client.Name+" as a client record, for a proposal. The lead stays open until it's won.", nil, nil); err != nil {
+			return err
+		}
+		_, err := activity.Record(ctx, activity.Entry{
+			ClientID: client.ID, UserID: userID(by), Module: "leads", Description: "Added from a lead, for a proposal.", URL: leadPath(*lead),
+		})
+
+		return err
 	})
 
 	return client, err

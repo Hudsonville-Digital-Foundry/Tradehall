@@ -1,9 +1,9 @@
 import { Link, router, useForm } from '@inertiajs/react';
 import { useRef, useState } from 'react';
 
-import { Badge, Button, Field, Input, PageHeader, Panel, Textarea } from '@/components/ui';
+import { Badge, Button, ButtonLink, Field, Input, PageHeader, Panel, Textarea } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
-import { formatDate } from '@/lib/format';
+import { formatDate, statusLabel } from '@/lib/format';
 
 import {
     type Answer,
@@ -30,6 +30,9 @@ interface Props {
     findings: Finding[];
     lead: { id: number; company: string; stage_label: string } | null;
     can_manage: boolean;
+    can_propose: boolean;
+    shared_at: string | null;
+    proposal: { id: number; number: string; status: string } | null;
 }
 
 const choices = [
@@ -330,6 +333,9 @@ export default function AssessmentShow({
     findings,
     lead,
     can_manage,
+    can_propose,
+    shared_at,
+    proposal,
 }: Props) {
     const editable = can_manage && assessment.status === 'in_progress';
     const finish = useForm({ summary: summary ?? '' });
@@ -450,6 +456,61 @@ export default function AssessmentShow({
                             </div>
                         )}
                     </Panel>
+                    {assessment.status === 'completed' && (
+                        <Panel title="Report and proposal">
+                            <div className="space-y-3">
+                                <ButtonLink
+                                    variant="outline"
+                                    className="w-full"
+                                    href={`/checkups/${assessment.id}/report`}
+                                >
+                                    View the report
+                                </ButtonLink>
+                                {can_manage &&
+                                    (shared_at ? (
+                                        <div className="text-sm text-muted-foreground">
+                                            In the client's portal since {formatDate(shared_at)}.{' '}
+                                            <button
+                                                type="button"
+                                                className="text-primary hover:underline"
+                                                onClick={() => router.delete(`/checkups/${assessment.id}/sharing`)}
+                                            >
+                                                Take it down
+                                            </button>
+                                        </div>
+                                    ) : assessment.client_id ? (
+                                        <Button
+                                            variant="outline"
+                                            className="w-full"
+                                            onClick={() => router.post(`/checkups/${assessment.id}/sharing`)}
+                                        >
+                                            Share in the client's portal
+                                        </Button>
+                                    ) : (
+                                        <p className="text-xs text-muted-foreground">
+                                            A lead has no portal yet. Print the report and send it, or write the
+                                            proposal.
+                                        </p>
+                                    ))}
+                                {proposal && (
+                                    <p className="text-sm">
+                                        <Link
+                                            href={`/proposals/${proposal.id}`}
+                                            className="text-primary hover:underline"
+                                        >
+                                            Proposal {proposal.number}
+                                        </Link>{' '}
+                                        <span className="text-muted-foreground">({statusLabel(proposal.status)})</span>
+                                    </p>
+                                )}
+                                {can_propose && (
+                                    <ButtonLink className="w-full" href={`/checkups/${assessment.id}/proposal/create`}>
+                                        {proposal ? 'Write a new proposal' : 'Write the proposal'}
+                                    </ButtonLink>
+                                )}
+                            </div>
+                        </Panel>
+                    )}
                     {assessment.status === 'completed' ? (
                         <Panel title="Summary">
                             <p className="text-sm whitespace-pre-line text-foreground">
