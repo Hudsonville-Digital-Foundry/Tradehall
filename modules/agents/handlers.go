@@ -361,7 +361,7 @@ func storeRun(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if !configured(r) {
-		return web.Invalid("input", "Set ANTHROPIC_API_KEY before running agents.")
+		return web.Invalid("input", "Connect Claude under Settings > Integrations before running agents.")
 	}
 
 	run, err := startRun(r, agent, start{Trigger: Manual, StartedBy: &user.ID, Input: task.Input})

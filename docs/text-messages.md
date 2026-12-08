@@ -17,8 +17,9 @@ Texting also costs about a cent per text, with carrier fees. Twilio's [10DLC pag
 
 ## Set up Tradehall
 
-1. In Settings, Text messages (permission `support.texts.manage`), enter the account SID and auth token from the Twilio console, and the number. If your campaign is on a messaging service, add its SID (it starts with `MG`) and replies go through it. Tradehall signs in to Twilio before it saves, and keeps the auth token encrypted with `APP_KEY`.
-2. In Twilio, open the number's Messaging configuration and set "A message comes in" to the webhook the settings page shows, `https://your-portal/support/twilio/sms`, with HTTP POST. Tradehall asks for delivery updates at `/support/twilio/status` with each text it sends.
+1. Under **Settings > Integrations** (permissions `system.integrations` and `support.texts.manage`), enter the account SID and auth token from the Twilio console, and the number, on the Twilio card. If your campaign is on a messaging service, add its SID (it starts with `MG`) and replies go through it. Tradehall signs in to Twilio before it saves, and keeps the auth token encrypted with `APP_KEY`. See [Integrations](integrations.md).
+2. Connecting also sets the number's "A message comes in" webhook to `https://your-portal/support/twilio/sms` (HTTP POST), and the messaging service's incoming webhook when you gave one, so there's nothing to set in Twilio. Tradehall asks for delivery updates at `/support/twilio/status` with each text it sends. With `TWILIO_*` in the environment instead, set the webhook in Twilio yourself.
+3. Press **Test** on the card with your own phone to get a test text.
 3. Send a test text from the settings page.
 4. Put a mobile phone on each client contact who will text (Clients, a client, Contacts). Phones are matched however they're typed: `(616) 555-0100`, `616.555.0100`, and `+16165550100` are the same number. Numbers without a country code are read as US or Canadian.
 

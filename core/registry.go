@@ -13,6 +13,8 @@ import (
 	"tradehall/core/catalog"
 	"tradehall/core/dashboard"
 	"tradehall/core/fields"
+	"tradehall/core/integrations"
+	"tradehall/core/mailers"
 	"tradehall/core/models"
 	"tradehall/core/runs"
 	"tradehall/core/search"
@@ -48,6 +50,7 @@ func (r *Registry) Register(app *laravel.Registrar) error {
 	app.Services(fields.NewRegistry(entities))
 	app.Migrations(migrations...)
 	app.Listeners(laravel.Listen(publishFieldChanges))
+	app.Commands(&reencryptCommand{})
 
 	return nil
 }
@@ -324,10 +327,13 @@ func (r *Registry) RunsFor(ctx context.Context, user *models.User) ([]runs.Sourc
 	return permitted(ctx, user, sources, func(source runs.Source) string { return source.Permission })
 }
 
-func (r *Registry) InvoiceActionsFor(invoiceID int64) []Link {
+func (r *Registry) InvoiceActionsFor(ctx context.Context, invoiceID int64) []Link {
 	links := []Link{}
 	for _, module := range r.modules {
 		for _, action := range module.InvoiceActions() {
+			if action.Show != nil && !action.Show(ctx) {
+				continue
+			}
 			links = append(links, Link{
 				Label: action.Label,
 				Href:  strings.ReplaceAll(action.Path, "{invoice}", strconv.FormatInt(invoiceID, 10)),
@@ -377,4 +383,33 @@ func permitted[T any](ctx context.Context, user *models.User, items []T, permiss
 	}
 
 	return allowed, nil
+}
+
+// Integrations are every card for Settings > Integrations: core's, then each module's.
+func (r *Registry) Integrations() []integrations.Integration {
+	all := []integrations.Integration{mailers.Integration()}
+	for _, module := range r.modules {
+		all = append(all, module.Integrations()...)
+	}
+
+	return all
+}
+
+// IntegrationsFor returns the cards the user may see and change.
+func (r *Registry) IntegrationsFor(ctx context.Context, user *models.User) ([]integrations.Integration, error) {
+	return permitted(ctx, user, r.Integrations(), func(i integrations.Integration) string { return i.Permission })
+}
+
+// EncryptedColumns are core's encrypted columns, then each module's.
+func (r *Registry) EncryptedColumns() []EncryptedColumn {
+	columns := []EncryptedColumn{
+		{Table: "users", Column: "two_factor_secret"},
+		{Table: "users", Column: "two_factor_recovery_codes"},
+		{Table: "users", Column: "two_factor_code"},
+	}
+	for _, module := range r.modules {
+		columns = append(columns, module.EncryptedColumns()...)
+	}
+
+	return columns
 }

@@ -15,6 +15,7 @@ func corePermissions() []Permission {
 		{Key: access.CustomFields, Label: "Add, change, and remove custom fields on clients and other records"},
 		{Key: access.Updates, Label: "See which version is running and install updates"},
 		{Key: access.Email, Label: "Set up how Tradehall sends email and read every email it sent (the mail server login can send as your business, so grant only to owners)"},
+		{Key: access.Integrations, Label: "Connect and disconnect Stripe, Twilio, SendGrid, Claude, and other services (their keys can spend money and send as your business, so grant only to owners)"},
 		{Key: access.Storage, Label: "Set up file storage and database backups, and download backups (they hold every record, so grant only to owners)"},
 	}
 }
@@ -54,8 +55,13 @@ func coreSettings() []SettingsSection {
 			Group:       Business, Permission: access.CustomFields, StaffOnly: true,
 		},
 		{
+			Label: "Integrations", Href: "/settings/integrations",
+			Description: "Connect Stripe, Twilio, SendGrid, and Claude. Tradehall checks each key and sets up the webhooks.",
+			Group:       Business, Permission: access.Integrations, StaffOnly: true,
+		},
+		{
 			Label: "Email", Href: "/settings/email",
-			Description: "How Tradehall sends email: an SMTP server such as SendGrid, or SendGrid's API.",
+			Description: "Who Tradehall's email comes from, and an SMTP server if you don't use SendGrid.",
 			Group:       Business, Permission: access.Email, StaffOnly: true,
 		},
 		{

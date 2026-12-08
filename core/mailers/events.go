@@ -30,6 +30,9 @@ const eventsKey = "mail.events"
 // until one is set, so nobody can forge a bounce.
 type EventSettings struct {
 	PublicKey string `json:"public_key"`
+	// WebhookID is the SendGrid webhook Settings > Integrations set up, so it can be checked and
+	// removed. It's empty for a key pasted by hand.
+	WebhookID string `json:"webhook_id"`
 	FromEnv   bool   `json:"from_env"`
 	URL       string `json:"url"`
 }
@@ -43,7 +46,7 @@ func CurrentEvents(ctx context.Context) (EventSettings, error) {
 		return current, nil
 	}
 	saved, _, err := settings.Get[EventSettings](ctx, eventsKey)
-	current.PublicKey = saved.PublicKey
+	current.PublicKey, current.WebhookID = saved.PublicKey, saved.WebhookID
 
 	return current, err
 }
@@ -54,7 +57,11 @@ func SaveEvents(ctx context.Context, key string) error {
 		return settings.Forget(ctx, eventsKey)
 	}
 
-	return settings.Put(ctx, eventsKey, EventSettings{PublicKey: key})
+	return saveEvents(ctx, EventSettings{PublicKey: key})
+}
+
+func saveEvents(ctx context.Context, s EventSettings) error {
+	return settings.Put(ctx, eventsKey, EventSettings{PublicKey: s.PublicKey, WebhookID: s.WebhookID})
 }
 
 // ParsePublicKey reads the verification key SendGrid shows: base64 DER, with or without PEM armour.

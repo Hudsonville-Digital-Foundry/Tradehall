@@ -14,7 +14,8 @@ import (
 	"tradehall/core/models"
 )
 
-// Form is the page's settings. An empty password or API key keeps the saved one.
+// Form is the page's settings. An empty password keeps the saved one. The SendGrid API key is set
+// on Settings > Integrations.
 type Form struct {
 	Mailer      string `json:"mailer"`
 	Host        string `json:"host"`
@@ -22,7 +23,6 @@ type Form struct {
 	Username    string `json:"username"`
 	Password    string `json:"password"`
 	Encryption  string `json:"encryption"`
-	SendGridKey string `json:"sendgrid_key"`
 	FromAddress string `json:"from_address"`
 	FromName    string `json:"from_name"`
 }
@@ -35,14 +35,13 @@ func (f *Form) Rules() validation.Rules {
 		rule.Field(&f.Username, rule.Max(255)),
 		rule.Field(&f.Password, rule.Max(1000)),
 		rule.Field(&f.Encryption, rule.In("", "auto", string(mailers.TLS), string(mailers.StartTLS), string(mailers.None))),
-		rule.Field(&f.SendGridKey, rule.Max(1000)),
 		rule.Field(&f.FromAddress, rule.Required, rule.Email, rule.Max(255)),
 		rule.Field(&f.FromName, rule.Max(100)),
 	)
 }
 
-// Settings returns the form's settings, with the saved password and API key filled in when the
-// form leaves them empty and still points at the same account.
+// Settings returns the form's settings, with the saved SendGrid key, and the saved password when
+// the form leaves it empty and still points at the same account.
 func (f Form) Settings(saved mailers.Settings) mailers.Settings {
 	encryption := mailers.Encryption(f.Encryption)
 	if encryption == "auto" {
@@ -57,15 +56,12 @@ func (f Form) Settings(saved mailers.Settings) mailers.Settings {
 			Password:   f.Password,
 			Encryption: encryption,
 		},
-		SendGridKey: strings.TrimSpace(f.SendGridKey),
+		SendGridKey: saved.SendGridKey,
 		FromAddress: strings.TrimSpace(f.FromAddress),
 		FromName:    strings.TrimSpace(f.FromName),
 	}
 	if s.SMTP.Password == "" && s.SMTP.Host == saved.SMTP.Host && s.SMTP.Username == saved.SMTP.Username {
 		s.SMTP.Password = saved.SMTP.Password
-	}
-	if s.SendGridKey == "" {
-		s.SendGridKey = saved.SendGridKey
 	}
 
 	return s
@@ -100,8 +96,8 @@ func Edit(r *web.Request) *web.Response {
 	}
 
 	return inertia.Render("Settings/Email", inertia.Props{
-		"settings": current,
-		"events":   map[string]any{"url": events.URL, "on": events.PublicKey != "", "from_env": events.FromEnv},
+		"settings":  current,
+		"events_on": events.PublicKey != "",
 	})
 }
 
@@ -124,6 +120,9 @@ func Update(r *web.Request) *web.Response {
 	}
 
 	s := form.Settings(current)
+	if s.Mailer == mailers.SendGrid && s.SendGridKey == "" {
+		return invalid("mailer", "Connect SendGrid under Settings > Integrations first.")
+	}
 	if Changed(s, current) {
 		if err := s.Check(r); err != nil {
 			return invalid("mailer", "Couldn't sign in, so nothing was saved: "+err.Error())

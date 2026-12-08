@@ -42,6 +42,7 @@ var switchedOff = []struct {
 		"settings/email", "settings/email/*", "settings/storage", "settings/storage/*",
 		"settings/backups", "settings/backups/*", "settings/updates/*",
 		"settings/connections", "settings/connections/*",
+		"settings/integrations/*", "settings/integrations/*/test",
 		"settings/automation-secrets", "settings/automation-secrets/*",
 		"settings/domains", "settings/domains/*", "domain-syncs",
 		"settings/branding/theme/import",

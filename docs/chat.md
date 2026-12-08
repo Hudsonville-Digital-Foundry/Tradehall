@@ -24,7 +24,7 @@ An agent answers when someone mentions it. In a thread that was started with an 
 
 An agent works as its own staff account with the tools set on its page, the same as everywhere else. When it wants to use a tool that needs approval, its turn pauses and the request shows in the thread with what it wants to change. A member who could make that change themselves, or who sets up agents, approves or declines it there. The agent then carries on with the result, or learns that it was declined. The same requests also show on the Agents page.
 
-Agent replies need `ANTHROPIC_API_KEY` and a running queue worker, as other agent runs do.
+Agent replies need Claude connected under Settings > Integrations (or `ANTHROPIC_API_KEY`) and a running queue worker, as other agent runs do.
 
 ## Live updates
 
