@@ -31,6 +31,7 @@ const goDefaults: Record<string, string> = {
     '/automations': 'g u',
     '/forms': 'g f',
     '/domains': 'g n',
+    '/leads': 'g l',
     '/settings': 'g s',
     '/portal/tickets': 'g t',
     '/portal/invoices': 'g i',
@@ -52,6 +53,7 @@ const createDefaults: Record<string, string> = {
     'proposals.create': 'n o',
     'contracts.create': 'n k',
     'forms.create': 'n f',
+    'leads.create': 'n l',
 };
 
 /** Every action the user's keyboard can reach, from their sidebar and quick actions. */
