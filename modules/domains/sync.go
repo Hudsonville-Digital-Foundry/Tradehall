@@ -169,28 +169,11 @@ func read(ctx context.Context, connection Connection) (*snapshot, error) {
 	cf := cloudflare{token: connection.Token.Value}
 	snap := &snapshot{domains: map[string]*seen{}, complete: map[string]bool{}, registrationsRead: map[string]bool{}}
 
-	if connection.AccountID != nil && *connection.AccountID != "" {
-		account, err := cf.account(ctx, *connection.AccountID)
-		if err != nil {
-			if _, refused := refusedHint(err, ""); !refused {
-				return nil, err
-			}
-			account = Account{ID: *connection.AccountID, Name: *connection.AccountID}
-		}
-		snap.accounts = []Account{account}
-	} else {
-		accounts, err := cf.accounts(ctx)
-		if err != nil {
-			if hint, refused := refusedHint(err, "Account Settings Read"); refused {
-				return nil, errors.New("Cloudflare refused to list the token's accounts: " + hint)
-			}
-			return nil, err
-		}
-		if len(accounts) == 0 {
-			return nil, errors.New("this token can't see any Cloudflare account. Give it access to the accounts whose domains you want, or enter an account ID")
-		}
-		snap.accounts = accounts
+	accounts, err := discover(ctx, cf, orEmpty(connection.AccountID))
+	if err != nil {
+		return nil, err
 	}
+	snap.accounts = accounts
 
 	for _, account := range snap.accounts {
 		at := func(name string) *seen {
