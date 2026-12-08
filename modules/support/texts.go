@@ -17,6 +17,7 @@ import (
 	"go.laravel.com/sms"
 	"go.laravel.com/str"
 
+	"tradehall/core/branding"
 	"tradehall/core/models"
 )
 
@@ -301,9 +302,32 @@ func routeText(ctx context.Context, record *TextMessage, contact *models.ClientC
 		return err
 	}
 
-	first, _, _ := strings.Cut(contact.Name, " ")
-	return queueText(ctx, record.Phone, &opened.ID, nil,
-		fmt.Sprintf("Thanks %s, we got it. This is ticket #%d, and we'll answer you here.", first, opened.ID))
+	ack, err := acknowledgement(ctx, record.Phone, contact.Name, opened.ID)
+	if err != nil {
+		return err
+	}
+	return queueText(ctx, record.Phone, &opened.ID, nil, ack)
+}
+
+// acknowledgement confirms a new ticket by text. Carriers expect the first text a number gets to
+// name the business and say how to stop, so that one carries the disclosures.
+func acknowledgement(ctx context.Context, phone, name string, ticketID int64) (string, error) {
+	brand, err := branding.Current(ctx)
+	if err != nil {
+		return "", err
+	}
+	first, _, _ := strings.Cut(name, " ")
+	text := fmt.Sprintf("%s: Thanks %s, we got it. This is ticket #%d, and we'll answer you here.", brand.Name, first, ticketID)
+
+	texted, err := model.Query[TextMessage]().WhereEq("phone", phone).WhereEq("direction", Outgoing).Exists(ctx)
+	if err != nil {
+		return "", err
+	}
+	if !texted {
+		text += " Msg & data rates may apply. Reply STOP to opt out, HELP for help."
+	}
+
+	return text, nil
 }
 
 func settle(ctx context.Context, record *TextMessage, outcome Outcome, detail string) error {

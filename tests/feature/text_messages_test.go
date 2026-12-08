@@ -166,6 +166,17 @@ func TestAContactsTextOpensATicketAndTheyHearBackByText(t *testing.T) {
 	if !strings.HasSuffix(sent[0].Get("StatusCallback"), "/support/twilio/status") {
 		t.Errorf("status callback %q", sent[0].Get("StatusCallback"))
 	}
+	// The first text a number gets names the business and says how to stop; later ones don't repeat it.
+	if body := sent[0].Get("Body"); !strings.HasPrefix(body, "Tradehall: Thanks Todd") || !strings.Contains(body, "Msg & data rates may apply. Reply STOP to opt out") {
+		t.Errorf("first acknowledgement %q", body)
+	}
+	if err := support.Change(c.Context(), &ticket, db.Values{"status": support.StatusClosed}); err != nil {
+		t.Fatal(err)
+	}
+	postText(c, "+16165550123", "New problem: the scanner")
+	if again := twilio.texts(); len(again) != 2 || strings.Contains(again[1].Get("Body"), "STOP") {
+		t.Errorf("texts %v, want a second acknowledgement without the disclosures", again)
+	}
 }
 
 func TestTextsThreadOntoTheOpenTicketAndStaffRepliesAreTexted(t *testing.T) {

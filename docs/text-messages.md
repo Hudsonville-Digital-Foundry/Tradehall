@@ -28,7 +28,7 @@ To set the account in the environment instead, set `TWILIO_ACCOUNT_SID`, `TWILIO
 
 ## How texts are routed
 
-- **A known contact's text** opens a ticket for their client, with the first line as the subject. Tradehall texts back the ticket number. Their next texts within a week go on the same ticket while it's open. A text that names a ticket, such as "any news on #42?", goes on ticket 42 if it belongs to their client.
+- **A known contact's text** opens a ticket for their client, with the first line as the subject. Tradehall texts back the ticket number. The first text a number ever gets starts with the business name and adds "Msg & data rates may apply. Reply STOP to opt out, HELP for help.", as carriers expect. Their next texts within a week go on the same ticket while it's open. A text that names a ticket, such as "any news on #42?", goes on ticket 42 if it belongs to their client.
 - **Who wrote it.** A ticket needs an author, so a contact without a portal login gets one that can't sign in. Turning on portal access for the contact later reactivates that same login, and their texted tickets come along. These logins never get ticket emails; they hear back by text.
 - **Unknown numbers** wait under Texts, Needs a client, and the Texts sidebar entry shows how many. Pick the client and either an existing contact or a new one with their name. The number is saved on the contact (unless they already have a phone), the text and any later ones from the number become a ticket, and the next text goes straight through. Dismiss spam instead.
 - **One number at two clients.** A number that belongs to contacts at more than one client waits for staff too, so a text never lands on the wrong client.
