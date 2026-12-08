@@ -6,6 +6,7 @@ import (
 	"tradehall/backups"
 	"tradehall/core"
 	"tradehall/modules/agents"
+	"tradehall/modules/agreements"
 	"tradehall/modules/automations"
 	"tradehall/modules/booking"
 	"tradehall/modules/chat"
@@ -29,6 +30,7 @@ func modules() []laravel.Package {
 	return core.Install(
 		backups.New(),
 		agents.New(),
+		agreements.New(),
 		automations.New(),
 		booking.New(),
 		chat.New(),
