@@ -3,6 +3,7 @@ import { Form, router, usePage } from '@inertiajs/react';
 import BrandingTabs from '@/components/BrandingTabs';
 import { Button, Checkbox, Field, Input, Panel, Textarea } from '@/components/ui';
 import SettingsLayout from '@/layouts/SettingsLayout';
+import { cn } from '@/lib/utils';
 import type { SharedProps } from '@/types';
 
 interface Profile {
@@ -23,11 +24,20 @@ export default function Branding({ profile, default_name }: { profile: Profile; 
             <div className="space-y-6">
                 <ImageUpload
                     title="Logo"
-                    description="Shown in the sidebar, on the login page, and at the top of every email."
+                    description="Shown in the sidebar, on the login page, and at the top of every email. A wide logo that includes your name takes the place of the name in the sidebar."
                     field="logo"
                     action="/settings/branding/logo"
                     url={brand.logo_url}
                     limit="512 KB"
+                />
+                <ImageUpload
+                    title="Dark mode logo"
+                    description="Optional. Shown instead of the logo in dark mode and on a dark sidebar. Use a version with light text on a transparent background. Emails and printed pages always use the logo above."
+                    field="logo_dark"
+                    action="/settings/branding/logo-dark"
+                    url={brand.logo_dark_url}
+                    limit="512 KB"
+                    dark
                 />
                 <ImageUpload
                     title="Favicon"
@@ -135,6 +145,7 @@ function ImageUpload({
     url,
     limit,
     square = false,
+    dark = false,
 }: {
     title: string;
     description: string;
@@ -143,21 +154,26 @@ function ImageUpload({
     url: string | null;
     limit: string;
     square?: boolean;
+    dark?: boolean;
 }) {
     return (
         <Panel title={title} description={description}>
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
                 <div
-                    className={`flex shrink-0 items-center justify-center rounded-md border border-dashed border-input bg-muted ${square ? 'size-20' : 'h-20 w-40'}`}
+                    className={cn(
+                        'flex shrink-0 items-center justify-center rounded-md border border-dashed border-input',
+                        dark ? 'bg-sidebar text-sidebar-foreground' : 'bg-muted',
+                        square ? 'size-20' : 'h-20 w-40',
+                    )}
                 >
                     {url ? (
                         <img
                             src={url}
-                            alt={`Your ${field}`}
+                            alt={`Your ${title.toLowerCase()}`}
                             className={square ? 'size-12 object-contain' : 'max-h-16 max-w-36 object-contain'}
                         />
                     ) : (
-                        <span className="text-sm text-muted-foreground">None</span>
+                        <span className={cn('text-sm', dark ? 'opacity-70' : 'text-muted-foreground')}>None</span>
                     )}
                 </div>
                 <Form action={action} method="post" className="flex-1 space-y-3" resetOnSuccess>

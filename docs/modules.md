@@ -94,7 +94,7 @@ Register the routes yourself under `/settings/<module>`, and render the page wit
 
 ## Branding
 
-Anything a client sees should read the business's name, logo, colour, and support contacts from `branding.Current(ctx)`, not from `APP_NAME`, so installations can white-label Tradehall. Pages get it as the shared `brand` prop. Emails that render `mail::layout` pick up the logo, name, primary colour, and footer on their own.
+Anything a client sees should read the business's name, logo, colour, and support contacts from `branding.Current(ctx)`, not from `APP_NAME`, so installations can white-label Tradehall. Pages get it as the shared `brand` prop. Show the logo with `BrandLogo` (`@/components/BrandLogo`), which switches to the dark mode logo in dark mode. Emails that render `mail::layout` pick up the logo, name, primary colour, and footer on their own.
 
 The owner styles every page in Settings > Theme, which sets the shadcn/ui theme tokens for light and dark mode. So style pages only with token classes (`bg-background`, `bg-card`, `text-foreground`, `text-muted-foreground`, `border-border`, `bg-primary`, `text-primary`, `text-destructive`, `bg-success/15`, `bg-warning/10`, `bg-info/10`, `bg-sidebar`), never palette classes like `text-stone-500` or `bg-white`, which ignore the theme and break dark mode. `node bin/theme-tokens.mjs <files>` rewrites the old palette classes in a page for you.
 

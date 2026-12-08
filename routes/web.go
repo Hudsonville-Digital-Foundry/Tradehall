@@ -14,6 +14,7 @@ import (
 	"tradehall/handlers/backupschedules"
 	"tradehall/handlers/branding"
 	"tradehall/handlers/brandingcode"
+	"tradehall/handlers/brandingdarklogos"
 	"tradehall/handlers/brandingfavicons"
 	"tradehall/handlers/brandinglogos"
 	"tradehall/handlers/brandingthemes"
@@ -82,6 +83,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 	route.Get("/invitations/{token}", invitations.Show)
 	route.Post("/invitations", invitations.Store)
 	route.Get("/branding/logo", brandinglogos.Show)
+	route.Get("/branding/logo-dark", brandingdarklogos.Show)
 	route.Get("/branding/favicon", brandingfavicons.Show)
 
 	route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
@@ -146,6 +148,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Put("/settings/branding", branding.Update)
 		route.Post("/settings/branding/logo", brandinglogos.Store)
 		route.Delete("/settings/branding/logo", brandinglogos.Destroy)
+		route.Post("/settings/branding/logo-dark", brandingdarklogos.Store)
+		route.Delete("/settings/branding/logo-dark", brandingdarklogos.Destroy)
 		route.Post("/settings/branding/favicon", brandingfavicons.Store)
 		route.Delete("/settings/branding/favicon", brandingfavicons.Destroy)
 		route.Get("/settings/branding/theme", brandingthemes.Edit)
