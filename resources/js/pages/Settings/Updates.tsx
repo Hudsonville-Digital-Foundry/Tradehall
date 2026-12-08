@@ -1,6 +1,7 @@
 import { router, useForm } from '@inertiajs/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
+import Markdown from '@/components/Markdown';
 import { Badge, Button, Field, Panel, Select } from '@/components/ui';
 import SettingsLayout from '@/layouts/SettingsLayout';
 import { formatDate, formatDateTime } from '@/lib/format';
@@ -29,6 +30,8 @@ interface Props {
         latest: Release | null;
         error: string | null;
     };
+    /** The newest release's notes, rendered from Markdown. */
+    notes_html: string;
     available: boolean;
     min_upgrade_from: string;
     modules: { id: string; name: string; version: string; description: string }[];
@@ -104,6 +107,7 @@ export default function Updates({
     checks_enabled,
     channel,
     status,
+    notes_html,
     available,
     min_upgrade_from,
     modules,
@@ -183,9 +187,9 @@ export default function Updates({
                                 </p>
                             )}
 
-                            {available && latest && latest.notes && (
-                                <div className="max-h-96 overflow-y-auto rounded-md border border-border bg-muted p-3 text-xs leading-relaxed whitespace-pre-wrap text-foreground">
-                                    {latest.notes}
+                            {available && notes_html && (
+                                <div className="max-h-96 overflow-y-auto rounded-md border border-border bg-muted/40 p-4">
+                                    <Markdown html={notes_html} />
                                 </div>
                             )}
 

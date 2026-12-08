@@ -1,3 +1,4 @@
+import Markdown from '@/components/Markdown';
 import { Field, inputClass } from '@/components/ui';
 import { formatDateTime } from '@/lib/format';
 
@@ -21,7 +22,11 @@ export default function Thread({ replies, attachmentsUrl }: { replies: Reply[]; 
                         </span>
                         <span className="text-xs text-muted-foreground">{formatDateTime(reply.created_at)}</span>
                     </div>
-                    <p className="text-sm whitespace-pre-line text-foreground">{reply.body}</p>
+                    {reply.body_html ? (
+                        <Markdown html={reply.body_html} />
+                    ) : (
+                        <p className="text-sm whitespace-pre-line text-foreground">{reply.body}</p>
+                    )}
                     {reply.attachments && reply.attachments.length > 0 && (
                         <ul className="mt-3 flex flex-wrap gap-2">
                             {reply.attachments.map((file) => (

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 	"time"
+	"tradehall/core/markdown"
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
@@ -50,6 +51,9 @@ func publicIndex(r *web.Request) *web.Response {
 	if len(services) == 1 {
 		return web.Redirect("/book/" + services[0].Slug)
 	}
+	for i, service := range services {
+		services[i].DescriptionHTML = markdown.NoteOf(service.Description)
+	}
 
 	return inertia.Render("Booking/Public/Index", inertia.Props{"services": services})
 }
@@ -62,6 +66,7 @@ func activeService(r *web.Request) (Service, *web.Response) {
 	if err != nil {
 		return service, web.Fail(err)
 	}
+	service.DescriptionHTML = markdown.NoteOf(service.Description)
 
 	return service, nil
 }

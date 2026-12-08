@@ -342,7 +342,7 @@ type messageView struct {
 	ID   int64  `json:"id"`
 	Kind Kind   `json:"kind"`
 	Body string `json:"body"`
-	// HTML is an agent's message rendered from Markdown.
+	// HTML is a message someone wrote, rendered from Markdown.
 	HTML      *template.HTML `json:"html"`
 	Author    *person        `json:"author"`
 	Mine      bool           `json:"mine"`
@@ -462,8 +462,11 @@ func history(r *web.Request, user *models.User, thread Thread, agentAccounts map
 			if i := slices.IndexFunc(authors, func(a models.User) bool { return a.ID == *message.UserID }); i >= 0 {
 				_, isAgent := agentAccounts[authors[i].ID]
 				view.Author = &person{ID: authors[i].ID, Name: authors[i].Name, IsAgent: isAgent}
-				if isAgent && message.Kind == Said {
-					html := markdown.HTML(message.Body)
+				if message.Kind == Said {
+					html := markdown.Note(message.Body)
+					if isAgent {
+						html = markdown.HTML(message.Body)
+					}
 					view.HTML = &html
 				}
 			}

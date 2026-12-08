@@ -3,6 +3,7 @@ package projects
 import (
 	"context"
 	"fmt"
+	"html/template"
 
 	"go.laravel.com/mail"
 	"go.laravel.com/model"
@@ -11,6 +12,7 @@ import (
 	"tradehall/core/activity"
 	"tradehall/core/branding"
 	"tradehall/core/catalog"
+	"tradehall/core/markdown"
 	"tradehall/core/models"
 	"tradehall/core/signals"
 )
@@ -23,6 +25,11 @@ type MessageMail struct {
 	Body     string
 	Files    int
 	URL      string
+}
+
+// BodyHTML is the message rendered from Markdown for the email.
+func (m MessageMail) BodyHTML() template.HTML {
+	return markdown.Note(m.Body)
 }
 
 func (m MessageMail) Build() mail.Message {

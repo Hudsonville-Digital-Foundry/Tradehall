@@ -1,5 +1,6 @@
 import { Link } from '@inertiajs/react';
 
+import Markdown from '@/components/Markdown';
 import { type CustomFieldPanel, PortalCustomFields } from '@/components/CustomFields';
 import { Cell, PageHeader, Panel, Table } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
@@ -20,6 +21,7 @@ import {
 
 export default function PortalProject({
     project,
+    description_html,
     tasks,
     milestones,
     comments,
@@ -27,6 +29,7 @@ export default function PortalProject({
     custom_fields,
 }: {
     project: Project;
+    description_html: string;
     tasks: Task[];
     milestones: Milestone[];
     comments: Comment[];
@@ -70,12 +73,13 @@ export default function PortalProject({
                                     <div className="h-full bg-primary" style={{ width: `${done}%` }} />
                                 </div>
                             )}
-                            {project.description && (
-                                <p
-                                    className={`text-sm whitespace-pre-line text-muted-foreground ${project.portal_tasks ? 'mt-4' : ''}`}
-                                >
-                                    {project.description}
-                                </p>
+                            {description_html && (
+                                <Markdown
+                                    html={description_html}
+                                    className={
+                                        project.portal_tasks ? 'mt-4 text-muted-foreground' : 'text-muted-foreground'
+                                    }
+                                />
                             )}
                         </Panel>
                     )}

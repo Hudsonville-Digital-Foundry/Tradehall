@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"html/template"
 	"net/http"
 	"strings"
 
@@ -20,6 +21,7 @@ import (
 	"tradehall/core/access"
 	corebilling "tradehall/core/billing"
 	"tradehall/core/fields"
+	"tradehall/core/markdown"
 	"tradehall/core/models"
 )
 
@@ -180,6 +182,7 @@ func show(r *web.Request) *web.Response {
 
 	return inertia.Render("Invoicing/Show", inertia.Props{
 		"invoice":       invoice,
+		"notes_html":    markdown.NoteOf(invoice.Notes),
 		"client":        client,
 		"lines":         lines,
 		"payments":      payments,
@@ -272,7 +275,7 @@ type printPage struct {
 	// Paid and Balance are set for an invoice paid in part.
 	Paid    string
 	Balance string
-	Notes   *string
+	Notes   template.HTML
 }
 
 type printDate struct {
@@ -320,7 +323,7 @@ func printable(r *web.Request) *web.Response {
 		Dates:    []printDate{{"Issued", invoice.IssuedOn}, {"Due", invoice.DueOn}},
 		Client:   client,
 		Total:    invoice.Total.Round(2),
-		Notes:    invoice.Notes,
+		Notes:    markdown.NoteOf(invoice.Notes),
 	}
 	if invoice.PartlyPaid() {
 		page.Paid, page.Balance = invoice.AmountPaid.Round(2).String(), invoice.Balance().Round(2).String()
@@ -709,6 +712,7 @@ func portalShow(r *web.Request) *web.Response {
 
 	return inertia.Render("Invoicing/Portal/Show", inertia.Props{
 		"invoice":       invoice,
+		"notes_html":    markdown.NoteOf(invoice.Notes),
 		"lines":         lines,
 		"payments":      payments,
 		"balance":       invoice.Balance().Round(2),

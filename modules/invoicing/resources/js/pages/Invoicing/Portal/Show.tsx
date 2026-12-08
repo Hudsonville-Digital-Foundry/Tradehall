@@ -1,5 +1,6 @@
 import { router } from '@inertiajs/react';
 
+import Markdown from '@/components/Markdown';
 import { type CustomFieldPanel, PortalCustomFields } from '@/components/CustomFields';
 import { Button, PageHeader, Panel } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
@@ -17,6 +18,7 @@ interface Action {
 
 export default function PortalInvoice({
     invoice,
+    notes_html,
     lines,
     payments,
     balance,
@@ -24,6 +26,7 @@ export default function PortalInvoice({
     custom_fields,
 }: {
     invoice: Invoice;
+    notes_html: string;
     lines: InvoiceLine[];
     payments: Payment[];
     balance: string;
@@ -60,9 +63,7 @@ export default function PortalInvoice({
                     lines={lines}
                     paid={isPartlyPaid(invoice) ? { amount: invoice.amount_paid, balance } : undefined}
                 />
-                {invoice.notes && (
-                    <p className="mt-4 text-sm whitespace-pre-line text-muted-foreground">{invoice.notes}</p>
-                )}
+                {notes_html && <Markdown html={notes_html} className="mt-4 text-muted-foreground" />}
                 {invoice.status === 'void' && (
                     <p className="mt-4 text-sm text-muted-foreground">
                         Voided {invoice.voided_at && formatDate(invoice.voided_at)}

@@ -1,5 +1,6 @@
 import { Link, router } from '@inertiajs/react';
 
+import Markdown from '@/components/Markdown';
 import { Button, PageHeader, Panel } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDate, formatDateTime } from '@/lib/format';
@@ -11,6 +12,8 @@ import { type AttachedRecord, type FormRequest, type Question, answeredCount } f
 
 interface Props {
     request: FormRequest;
+    /** The message to the client, rendered from Markdown. */
+    message_html: string;
     questions: Question[];
     client: Client;
     record: AttachedRecord | null;
@@ -18,7 +21,7 @@ interface Props {
     can_send: boolean;
 }
 
-export default function FormRequestShow({ request, questions, client, record, people, can_send }: Props) {
+export default function FormRequestShow({ request, message_html, questions, client, record, people, can_send }: Props) {
     const [answered, asked] = answeredCount(questions, request.answers);
 
     return (
@@ -83,10 +86,10 @@ export default function FormRequestShow({ request, questions, client, record, pe
                                 </Detail>
                             )}
                         </dl>
-                        {request.message && (
+                        {message_html && (
                             <div className="mt-4 border-t border-border pt-3 text-sm">
                                 <p className="mb-1 font-medium text-muted-foreground">Message to the client</p>
-                                <p className="whitespace-pre-line text-foreground">{request.message}</p>
+                                <Markdown html={message_html} />
                             </div>
                         )}
                     </Panel>

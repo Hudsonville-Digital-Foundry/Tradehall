@@ -1,3 +1,4 @@
+import Markdown from '@/components/Markdown';
 import { formatDate } from '@/lib/format';
 import { Badge } from '@/components/ui';
 
@@ -138,6 +139,8 @@ export interface Report {
     performed_on: string;
     prepared_by: string | null;
     summary: string | null;
+    /** The summary rendered from Markdown. */
+    summary_html?: string;
     counts: Partial<Record<Risk, number>>;
     findings: ReportFinding[];
     insurance: { item_key: string; section: string; prompt: string; status: Readiness }[];
@@ -198,10 +201,10 @@ export function ReportView({ report }: { report: Report }) {
                 )}
             </section>
 
-            {report.summary && (
+            {report.summary_html && (
                 <section>
                     <h2 className="mb-2 text-lg font-semibold">Summary</h2>
-                    <p className="text-sm whitespace-pre-line">{report.summary}</p>
+                    <Markdown html={report.summary_html} />
                 </section>
             )}
 

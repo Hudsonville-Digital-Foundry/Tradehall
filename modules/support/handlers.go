@@ -216,7 +216,7 @@ func show(r *web.Request) *web.Response {
 		"texting":       texting,
 		"ticket":        ticket,
 		"client":        client,
-		"replies":       replies,
+		"replies":       rendered(replies),
 		"staff":         staff,
 		"can_manage":    canManage,
 		"custom_fields": customFields,
@@ -393,7 +393,7 @@ func portalShow(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return inertia.Render("Support/Portal/Show", inertia.Props{"ticket": ticket, "replies": replies, "custom_fields": customFields})
+	return inertia.Render("Support/Portal/Show", inertia.Props{"ticket": ticket, "replies": rendered(replies), "custom_fields": customFields})
 }
 
 func portalReply(r *web.Request) *web.Response {

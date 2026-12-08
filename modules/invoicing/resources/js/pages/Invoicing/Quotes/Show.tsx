@@ -1,5 +1,6 @@
 import { Link, router } from '@inertiajs/react';
 
+import Markdown from '@/components/Markdown';
 import { type CustomFieldPanel, CustomFieldsPanel } from '@/components/CustomFields';
 import { Button, PageHeader, Panel } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
@@ -14,6 +15,8 @@ import type { Quote } from './types';
 interface Props {
     custom_fields: CustomFieldPanel;
     quote: Quote;
+    /** The quote's notes, rendered from Markdown. */
+    notes_html: string;
     client: Client;
     lines: InvoiceLine[];
     can_manage: boolean;
@@ -23,7 +26,7 @@ interface Props {
 const linkClass =
     'rounded-md border border-input bg-card px-3 py-2 text-sm font-medium text-foreground hover:bg-accent';
 
-export default function QuotesShow({ custom_fields, quote, client, lines, can_manage, today }: Props) {
+export default function QuotesShow({ custom_fields, quote, notes_html, client, lines, can_manage, today }: Props) {
     return (
         <AppLayout title={quote.number}>
             <PageHeader
@@ -57,7 +60,7 @@ export default function QuotesShow({ custom_fields, quote, client, lines, can_ma
             <CustomFieldsPanel panel={custom_fields} className="mb-6" />
             <Panel title="Line items" actions={<QuoteBadge quote={quote} today={today} />}>
                 <LinesTable invoice={quote} lines={lines} />
-                {quote.notes && <p className="mt-4 text-sm whitespace-pre-line text-muted-foreground">{quote.notes}</p>}
+                {notes_html && <Markdown html={notes_html} className="mt-4 text-muted-foreground" />}
                 {quote.answer_url && (
                     <p className="mt-4 text-sm text-muted-foreground">
                         This quote prices a proposal, so the client accepts or declines it there.

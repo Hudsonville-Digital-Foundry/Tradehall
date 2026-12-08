@@ -2,6 +2,8 @@ import { Link } from '@inertiajs/react';
 
 import { duration, PublicPage, type Service } from '../shared';
 
+import Markdown from '@/components/Markdown';
+
 export default function BookingPublicIndex({ services }: { services: Service[] }) {
     return (
         <PublicPage title="Book a time">
@@ -19,8 +21,8 @@ export default function BookingPublicIndex({ services }: { services: Service[] }
                             >
                                 <span className="font-medium text-foreground">{service.name}</span>
                                 <span className="ml-2 text-sm text-muted-foreground">{duration(service.minutes)}</span>
-                                {service.description && (
-                                    <p className="mt-1 text-sm text-muted-foreground">{service.description}</p>
+                                {service.description_html && (
+                                    <Markdown html={service.description_html} className="mt-1 text-muted-foreground" />
                                 )}
                             </Link>
                         </li>

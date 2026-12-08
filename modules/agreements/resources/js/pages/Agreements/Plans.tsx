@@ -1,12 +1,13 @@
 import { useForm } from '@inertiajs/react';
 import { useState } from 'react';
 
+import Markdown from '@/components/Markdown';
 import { Badge, Button, Checkbox, Field, Input, Panel, Select, Textarea } from '@/components/ui';
 import SettingsLayout from '@/layouts/SettingsLayout';
 
 import { hours, type Plan, planPriceLabel, type Pricing, pricingOptions } from './shared';
 
-type PlanRow = Plan & { agreements: number };
+type PlanRow = Plan & { agreements: number; description_html: string };
 
 function PlanForm({ plan, onDone }: { plan?: PlanRow; onDone: () => void }) {
     const form = useForm({
@@ -129,10 +130,8 @@ export default function AgreementPlans({ plans }: { plans: PlanRow[] }) {
                                         {' · '}
                                         {plan.agreements} active {plan.agreements === 1 ? 'agreement' : 'agreements'}
                                     </div>
-                                    {plan.description && (
-                                        <p className="mt-1 text-sm whitespace-pre-line text-muted-foreground">
-                                            {plan.description}
-                                        </p>
+                                    {plan.description_html && (
+                                        <Markdown html={plan.description_html} className="mt-1 text-muted-foreground" />
                                     )}
                                 </div>
                                 <div className="flex gap-2">
