@@ -15,7 +15,7 @@ export default defineConfig({
         starlight({
             title: 'Tradehall',
             description:
-                'A source available portal for service businesses: clients, invoicing, support, proposals, and projects, on your own server.',
+                'An open source portal for service businesses: clients, invoicing, support, proposals, and projects, on your own server.',
             logo: { src: './src/assets/mark.svg', replacesTitle: false },
             favicon: '/favicon.svg',
             social: [{ icon: 'github', label: 'GitHub', href: repo }],

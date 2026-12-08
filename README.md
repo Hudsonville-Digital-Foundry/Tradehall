@@ -110,12 +110,6 @@ npm run types:check && npm run check
 
 ## License
 
-Tradehall is source available under the [Elastic License 2.0](LICENSE) (ELv2), with an [additional permission](LICENSE-EXCEPTION.md) from Hudsonville Digital Foundry. It is not open source by the OSI definition.
+Tradehall is open source under the [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0). Copyright 2026 Hudsonville Digital Foundry.
 
-In short:
-
-- You can use, copy, and modify Tradehall to run your own business, including giving your clients access to its portal.
-- If you are a consultant, IT provider, or other service business, you can host a separate single-tenant instance for each of your clients, with its own database, and charge for it.
-- You cannot offer Tradehall to the public as a hosted or managed service, run a multi-tenant version of it, or remove its license notices.
-
-This summary is for convenience only. [LICENSE](LICENSE) and [LICENSE-EXCEPTION.md](LICENSE-EXCEPTION.md) are the terms that apply.
+In short, you can use, copy, change, and host Tradehall, for your own business or for anyone else. If you change it and let people use your changed copy over a network, such as your clients in the portal, you must offer them its source code under the same license. [LICENSE](LICENSE) is the text that applies.

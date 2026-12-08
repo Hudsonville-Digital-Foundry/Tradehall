@@ -1,19 +1,20 @@
 ---
 title: License
-description: Tradehall is source available under the Elastic License 2.0, with a permission for consultants who host it for their clients.
+description: Tradehall is open source under the GNU Affero General Public License v3.0.
 ---
 
-Tradehall is source available under the [Elastic License 2.0](https://github.com/Hudsonville-Digital-Foundry/Tradehall/blob/main/LICENSE) (ELv2), with an [additional permission](https://github.com/Hudsonville-Digital-Foundry/Tradehall/blob/main/LICENSE-EXCEPTION.md) from Hudsonville Digital Foundry. You can read, run, and change all of its code. It isn't open source by the OSI definition, because the license limits offering it as a hosted service.
+Tradehall is open source under the [GNU Affero General Public License v3.0](https://github.com/Hudsonville-Digital-Foundry/Tradehall/blob/main/LICENSE) (AGPL-3.0). Copyright 2026 Hudsonville Digital Foundry.
 
 ## What you can do
 
-- Use, copy, and modify Tradehall to run your own business, including giving your clients access to its portal.
-- If you are a consultant, IT provider, or other service business, host a separate single-tenant instance for each of your clients, with its own database, and charge for it.
+- Use, copy, and change Tradehall to run your own business, including giving your clients access to its portal.
+- Host it for others, such as an IT provider running a copy for each of its clients, and charge for that work.
+- Build modules for it and share them.
 
-## What you can't do
+## What the license asks in return
 
-- Offer Tradehall to the public as a hosted or managed service.
-- Run a multi-tenant version of it.
-- Remove or hide its license notices.
+- If you change Tradehall and people use your changed copy over a network, for example clients signing in to the portal, offer them the source code of that copy under the AGPL-3.0.
+- Keep the copyright and license notices.
+- Share changes you distribute under the same license.
 
-This summary is for convenience only. [LICENSE](https://github.com/Hudsonville-Digital-Foundry/Tradehall/blob/main/LICENSE) and [LICENSE-EXCEPTION.md](https://github.com/Hudsonville-Digital-Foundry/Tradehall/blob/main/LICENSE-EXCEPTION.md) are the terms that apply.
+This summary is for convenience only. [LICENSE](https://github.com/Hudsonville-Digital-Foundry/Tradehall/blob/main/LICENSE) is the text that applies.
