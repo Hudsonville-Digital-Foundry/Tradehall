@@ -46,4 +46,4 @@ MCP clients and agents can list, read, open, reply to, and update tickets. The "
 | --- | --- |
 | `support.tickets.view` | See tickets and a client's Tickets tab |
 | `support.tickets.manage` | Open, reply to, and update tickets, and say who sent texts from unknown numbers |
-| `support.texts.manage` | Set up text messages in Settings > Text messages |
+| `support.texts.manage` | Connect Twilio under Settings > Integrations (with `system.integrations`) |

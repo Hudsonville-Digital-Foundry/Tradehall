@@ -26,9 +26,10 @@ import (
 	"tradehall/handlers/customfieldvalues"
 	"tradehall/handlers/dashboard"
 	"tradehall/handlers/email"
-	"tradehall/handlers/emailevents"
 	"tradehall/handlers/emailtests"
 	"tradehall/handlers/forgotpasswords"
+	"tradehall/handlers/integrations"
+	"tradehall/handlers/integrationtests"
 	"tradehall/handlers/invitations"
 	"tradehall/handlers/passwords"
 	"tradehall/handlers/pins"
@@ -161,10 +162,14 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Put("/settings/custom-fields/{field}", customfields.Update)
 		route.Delete("/settings/custom-fields/{field}", customfields.Destroy)
 
+		route.Get("/settings/integrations", integrations.Index)
+		route.Put("/settings/integrations/{integration}", integrations.Update)
+		route.Delete("/settings/integrations/{integration}", integrations.Destroy)
+		route.Post("/settings/integrations/{integration}/test", integrationtests.Store)
+
 		route.Get("/settings/email", email.Edit)
 		route.Put("/settings/email", email.Update)
 		route.Post("/settings/email/test", emailtests.Store)
-		route.Put("/settings/email/events", emailevents.Update)
 		route.Get("/settings/sent-email", sentemails.Index)
 		route.Get("/settings/sent-email/{email}", sentemails.Show)
 		route.Get("/settings/sent-email/{email}/html", sentemails.Body)

@@ -696,7 +696,7 @@ func portalShow(r *web.Request) *web.Response {
 	}
 	actions := []core.Link{}
 	if invoice.IsOpen() {
-		actions = core.RegistryFrom(r).InvoiceActionsFor(invoice.ID)
+		actions = core.RegistryFrom(r).InvoiceActionsFor(r, invoice.ID)
 	}
 	customFields, err := fields.PortalPanelFor(r, "invoice", invoice.ID)
 	if err != nil {

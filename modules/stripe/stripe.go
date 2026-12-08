@@ -6,7 +6,9 @@
 package stripe
 
 import (
+	"cmp"
 	"context"
+	"log/slog"
 	"time"
 
 	laravel "go.laravel.com"
@@ -18,6 +20,8 @@ import (
 	"go.laravel.com/schema"
 
 	"tradehall/core"
+	"tradehall/core/integrations"
+	"tradehall/core/models"
 )
 
 type Config struct {
@@ -36,20 +40,45 @@ type Config struct {
 type Stripe struct {
 	core.Defaults
 
-	config Config
+	// env is the configuration from STRIPE_*. A secret key there wins over Settings > Integrations.
+	env Config
 }
 
 func New() *Stripe {
 	return &Stripe{}
 }
 
+// settings is the configuration in use: the environment's when it sets a secret key, otherwise
+// what Settings > Integrations saved. A saved key that no longer decrypts counts as none.
 func settings(ctx context.Context) Config {
-	return laravel.ServicesOf[*Stripe](ctx).config
+	env := laravel.ServicesOf[*Stripe](ctx).env
+	if env.SecretKey != "" {
+		return env
+	}
+	saved, err := savedConnection(ctx)
+	if err != nil {
+		slog.WarnContext(ctx, "stripe: ignoring the saved connection", "error", err)
+		return env
+	}
+
+	return Config{
+		SecretKey:      saved.SecretKey,
+		WebhookSecret:  saved.WebhookSecret,
+		Currency:       cmp.Or(saved.Currency, env.Currency),
+		Tax:            saved.Tax,
+		PaymentMethods: env.PaymentMethods,
+	}
+}
+
+// configured reports whether a secret key is set. Without one the module hides its buttons and
+// pages.
+func configured(ctx context.Context) bool {
+	return settings(ctx).SecretKey != ""
 }
 
 func (s *Stripe) Register(app *laravel.Registrar) error {
 	env := app.Env()
-	s.config = Config{
+	s.env = Config{
 		SecretKey:      env.String("STRIPE_SECRET", ""),
 		WebhookSecret:  env.String("STRIPE_WEBHOOK_SECRET", ""),
 		Currency:       env.String("STRIPE_CURRENCY", "usd"),
@@ -81,15 +110,9 @@ func (s *Stripe) Register(app *laravel.Registrar) error {
 	return nil
 }
 
-// configured reports whether a secret key is set. Without one the module hides its buttons and
-// pages.
-func (s *Stripe) configured() bool {
-	return s.config.SecretKey != ""
-}
-
 // DeliversInvoices tells invoicing that Stripe emails invoices and receipts, so it sends neither.
-func (s *Stripe) DeliversInvoices(context.Context) bool {
-	return s.configured()
+func (s *Stripe) DeliversInvoices(ctx context.Context) bool {
+	return configured(ctx)
 }
 
 func (*Stripe) Manifest() core.Manifest {
@@ -102,19 +125,18 @@ func (*Stripe) Manifest() core.Manifest {
 }
 
 func (s *Stripe) PortalNavigation() []core.NavItem {
-	if !s.configured() {
-		return nil
-	}
-
-	return []core.NavItem{{Label: "Billing", Href: "/portal/billing", Icon: "credit-card", Order: 70}}
+	return []core.NavItem{{
+		Label: "Billing", Href: "/portal/billing", Icon: "credit-card", Order: 70,
+		Check: func(ctx context.Context, _ *models.User) (bool, int, error) { return configured(ctx), 0, nil },
+	}}
 }
 
 func (s *Stripe) InvoiceActions() []core.InvoiceAction {
-	if !s.configured() {
-		return nil
-	}
+	return []core.InvoiceAction{{Label: "Pay online", Path: "/portal/invoices/{invoice}/pay", Show: configured}}
+}
 
-	return []core.InvoiceAction{{Label: "Pay online", Path: "/portal/invoices/{invoice}/pay"}}
+func (s *Stripe) Integrations() []integrations.Integration {
+	return []integrations.Integration{integration()}
 }
 
 // Customer is the Stripe customer that holds a client's saved cards.
@@ -192,4 +214,8 @@ func createStripeTables(ctx context.Context) error {
 
 		table.Index("invoice_id", "status")
 	})
+}
+
+func servicesOf(ctx context.Context) *Stripe {
+	return laravel.ServicesOf[*Stripe](ctx)
 }

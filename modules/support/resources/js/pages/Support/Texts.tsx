@@ -163,7 +163,7 @@ export default function Texts({ waiting, texts, clients, ready, number, can_set_
                 }
                 actions={
                     can_set_up && (
-                        <ButtonLink href="/settings/texts" variant="outline">
+                        <ButtonLink href="/settings/integrations#twilio" variant="outline">
                             Settings
                         </ButtonLink>
                     )

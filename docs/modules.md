@@ -90,7 +90,13 @@ A module whose work runs in the background, such as automation or agent runs, of
 
 A module adds pages under Settings with `Settings()`. Put the user's own preferences in the account group and business-wide controls in the business group, guarded by a permission. Account sections without a permission show to client contacts too, unless you set `StaffOnly`. MCP's AI connections page is the example.
 
-Register the routes yourself under `/settings/<module>`, and render the page with `@/layouts/SettingsLayout`, which draws the settings menu beside the page on wide screens and a link back to it on phones. To store values an admin changes at runtime, use `settings.Get`, `settings.Put`, and `settings.Forget` from `tradehall/core/settings` with keys named `<module>.<thing>`, rather than a table of your own. Keep secrets such as API keys in environment variables.
+Register the routes yourself under `/settings/<module>`, and render the page with `@/layouts/SettingsLayout`, which draws the settings menu beside the page on wide screens and a link back to it on phones. To store values an admin changes at runtime, use `settings.Get`, `settings.Put`, and `settings.Forget` from `tradehall/core/settings` with keys named `<module>.<thing>`, rather than a table of your own. A secret such as an API key belongs on an integration card (below), encrypted with `crypt.EncryptString` before it's saved, with an environment variable that wins over it.
+
+## Integrations
+
+A module that connects to an outside service adds a card to Settings > Integrations with `Integrations()`, returning `integrations.Integration`s from `tradehall/core/integrations`. Give each a stable `Key`, the `Fields` the owner fills in (`integrations.Secret` fields are never sent back to the page), short `Guide` steps, the `EnvVar` that overrides it, and four functions: `Status` reads what's connected, `Connect` checks the values with the service, sets up its webhooks, and saves, `Test` checks the saved connection, and `Disconnect` undoes `Connect`. Return `integrations.Refuse(field, message)` to show an error under a field, and `integrations.ErrFromEnv` when the environment locks the card. Core logs every connect, test, and disconnect. Keep the settings with `settings.Put`, encrypting secrets, and read them where the module needs them, environment first. `modules/agents/integration.go` is the smallest example, and `modules/stripe/integration.go` sets up a webhook.
+
+Encrypted values in core settings are re-encrypted by `secrets:reencrypt` after a key rotation without help. A module that keeps encrypted values in its own columns lists them in `EncryptedColumns()`.
 
 ## Branding
 

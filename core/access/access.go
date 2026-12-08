@@ -28,6 +28,9 @@ const (
 	// Email covers how Tradehall sends email. The mail server's password can send as the
 	// business, so it's for owners.
 	Email = "system.email"
+	// Integrations connects outside services, such as Stripe and Twilio, whose keys can spend the
+	// business's money and send as it, so it's for owners.
+	Integrations = "system.integrations"
 	// CustomFields adds, changes, and removes the custom fields on every record type.
 	CustomFields = "custom_fields.manage"
 )

@@ -490,7 +490,7 @@ func storeDraft(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if !agents.Configured(r) {
-		return web.Invalid("prompt", "Set ANTHROPIC_API_KEY to have an agent draft automations.")
+		return web.Invalid("prompt", "Connect Claude under Settings > Integrations to have an agent draft automations.")
 	}
 
 	draft := Draft{
@@ -639,7 +639,7 @@ func decideDraft(r *web.Request) *web.Response {
 			return web.Invalid("notes", "Tell the agent what to change.")
 		}
 		if !agents.Configured(r) {
-			return web.Invalid("notes", "Set ANTHROPIC_API_KEY to have an agent revise drafts.")
+			return web.Invalid("notes", "Connect Claude under Settings > Integrations to have an agent revise drafts.")
 		}
 		if err := model.Update(r, &draft, db.Values{"status": Drafting, "notes": notes}); err != nil {
 			return web.Fail(err)

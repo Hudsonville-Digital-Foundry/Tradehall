@@ -39,7 +39,7 @@ const twilioAPI = "https://api.twilio.com/2010-04-01"
 const textSettingsKey = "support.texts"
 
 // TextSettings is the Twilio account and number clients text. The environment's TWILIO_* values,
-// when set, win over what Settings > Text messages saved.
+// when set, win over what the Twilio card on Settings > Integrations saved.
 type TextSettings struct {
 	AccountSID          string `json:"account_sid"`
 	AuthToken           string `json:"-"`
@@ -85,7 +85,7 @@ func CurrentTextSettings(ctx context.Context) (TextSettings, error) {
 	return current, nil
 }
 
-// SaveTextSettings stores Settings > Text messages, encrypting the auth token.
+// SaveTextSettings stores the Twilio card on Settings > Integrations, encrypting the auth token.
 func SaveTextSettings(ctx context.Context, s TextSettings) error {
 	token := ""
 	if s.AuthToken != "" {
@@ -99,6 +99,10 @@ func SaveTextSettings(ctx context.Context, s TextSettings) error {
 	return settings.Put(ctx, textSettingsKey, storedTextSettings{
 		AccountSID: s.AccountSID, AuthToken: token, From: s.From, MessagingServiceSID: s.MessagingServiceSID,
 	})
+}
+
+func forgetTextSettings(ctx context.Context) error {
+	return settings.Forget(ctx, textSettingsKey)
 }
 
 // TwilioRefused is an error Twilio answered with.
@@ -136,12 +140,20 @@ type twilioError struct {
 }
 
 func twilioCall[T any](ctx context.Context, s TextSettings, method, path string, form url.Values) (T, error) {
+	return twilioRequest[T](ctx, s, method, twilioAPI+path, form)
+}
+
+// twilioRequest calls any of Twilio's APIs, such as Messaging's, by full URL.
+func twilioRequest[T any](ctx context.Context, s TextSettings, method, target string, form url.Values) (T, error) {
 	var out T
 	client := httpclient.BasicAuth(s.AccountSID, s.AuthToken).Timeout(20 * time.Second)
-	if form != nil {
+	switch {
+	case form != nil && method == http.MethodGet:
+		client = client.Query(form)
+	case form != nil:
 		client = client.Form(form)
 	}
-	response, err := client.Send(ctx, method, twilioAPI+path)
+	response, err := client.Send(ctx, method, target)
 	if err != nil {
 		return out, fmt.Errorf("couldn't reach Twilio: %w", err)
 	}
@@ -304,7 +316,7 @@ func (j SendText) Handle(ctx context.Context) error {
 		return err
 	}
 	if !s.Ready() {
-		return fail("Twilio isn't set up in Settings > Text messages.")
+		return fail("Twilio isn't connected under Settings > Integrations.")
 	}
 	if servicesOf(ctx).demo {
 		return fail("Held: the demo doesn't send texts.")
