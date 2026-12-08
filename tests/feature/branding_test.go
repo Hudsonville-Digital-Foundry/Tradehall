@@ -139,6 +139,12 @@ func TestTheFaviconIsUploadedAndLinked(t *testing.T) {
 	c := tests.New(t)
 	owner := tests.Owner(c)
 
+	if body := c.NewBrowser().Get("/login").Body; !strings.Contains(body, `<link rel="icon" href="/favicon.svg"`) {
+		t.Error("without an upload, the login page doesn't link the Tradehall favicon")
+	}
+	c.NewBrowser().Get("/favicon.svg").AssertOK()
+	c.NewBrowser().Get("/apple-touch-icon.png").AssertOK()
+
 	c.ActingAs(owner).Upload("/settings/branding/favicon", nil, webtest.FakeImage("favicon", "icon.png", 180, 180)).
 		AssertRedirect("/settings/branding")
 
@@ -150,8 +156,12 @@ func TestTheFaviconIsUploadedAndLinked(t *testing.T) {
 		t.Fatal("no favicon URL after uploading one")
 	}
 	c.NewBrowser().Get(*brand.FaviconURL).AssertOK().AssertHeader("Content-Type", "image/png")
-	if !strings.Contains(c.NewBrowser().Get("/login").Body, `<link rel="icon" href="/branding/favicon?v=`) {
+	login := c.NewBrowser().Get("/login").Body
+	if !strings.Contains(login, `<link rel="icon" href="/branding/favicon?v=`) {
 		t.Error("the login page doesn't link the favicon")
+	}
+	if strings.Contains(login, `href="/favicon.svg"`) {
+		t.Error("the uploaded favicon didn't replace the default one")
 	}
 
 	c.ActingAs(owner).Delete("/settings/branding/favicon")
