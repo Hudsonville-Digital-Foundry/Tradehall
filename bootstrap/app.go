@@ -17,6 +17,7 @@ import (
 	"tradehall/commands"
 	"tradehall/core/branding"
 	"tradehall/core/files"
+	"tradehall/core/impersonation"
 	"tradehall/core/mailers"
 	"tradehall/core/models"
 	"tradehall/core/twofactor"
@@ -51,7 +52,8 @@ func Options() laravel.Options {
 				ErrorPage:      "Error",
 				EncryptHistory: true,
 			})
-			// After Inertia, so its refusals redirect the way Inertia forms expect.
+			// After Inertia, so their refusals redirect the way Inertia forms expect.
+			m.Web.Append(impersonation.Guard{})
 			m.Web.Append(demo.Guard{})
 		},
 		LogHandler: startErrorTracking,

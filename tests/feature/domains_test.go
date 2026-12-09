@@ -36,7 +36,10 @@ type fakeCloudflare struct {
 	records       map[string][]map[string]any
 	// refuse lists paths, such as "/registrar/registrations", that answer 403.
 	refuse []string
-	api    *httpclienttest.Fake
+	// accountless makes the token behave like one without Account Settings Read: Cloudflare lists
+	// no account for it and refuses the account's details.
+	accountless bool
+	api         *httpclienttest.Fake
 }
 
 func cloudflareResult(result any) httpclienttest.Response {
@@ -67,8 +70,16 @@ func (f *fakeCloudflare) answer(req *httpclienttest.Request) httpclienttest.Answ
 		}
 	}
 	switch {
+	case path == "/user/tokens/verify":
+		return cloudflareResult(map[string]any{"id": "tok1", "status": "active"})
+	case f.accountless && path == "/accounts":
+		return cloudflareResult([]map[string]any{})
+	case f.accountless && path == "/accounts/acc1":
+		return httpclienttest.JSON(map[string]any{"success": false, "errors": []map[string]any{{"code": 9109, "message": "Unauthorized to access requested resource"}}}).WithStatus(http.StatusForbidden)
 	case path == "/accounts":
 		return cloudflareResult([]map[string]any{{"id": "acc1", "name": "McNees Media"}})
+	case path == "/accounts/acc1":
+		return cloudflareResult(map[string]any{"id": "acc1", "name": "McNees Media"})
 	case path == "/accounts/acc1/registrar/registrations":
 		return cloudflareResult(f.registrations)
 	case path == "/zones":
@@ -105,7 +116,7 @@ func registrationFor(name string, expires time.Time, autoRenew bool) map[string]
 func zoneFor(id, name string) map[string]any {
 	return map[string]any{
 		"id": id, "name": name, "status": "active", "name_servers": []string{"ada.ns.cloudflare.com", "bob.ns.cloudflare.com"},
-		"original_registrar": nil, "plan": map[string]any{"name": "Free Website"},
+		"original_registrar": nil, "plan": map[string]any{"name": "Free Website"}, "account": map[string]any{"id": "acc1", "name": "McNees Media"},
 	}
 }
 
@@ -197,6 +208,50 @@ func TestConnectingCloudflareChecksTheTokenAndSyncsDomains(t *testing.T) {
 	c.ActingAs(tests.Owner(c)).Get("/search?q=whitf").AssertJSONFragment(map[string]any{"kind": "Domain", "title": "whitfield.com"})
 }
 
+func TestATokenWithoutAccountSettingsReadStillConnects(t *testing.T) {
+	c := tests.New(t)
+	cf := newFakeCloudflare(c)
+	cf.set(func(f *fakeCloudflare) {
+		f.accountless = true
+		f.registrations = []map[string]any{registrationFor("whitfield.com", time.Now().AddDate(0, 0, 200), true)}
+		f.zones = []map[string]any{zoneFor("z1", "whitfield.com")}
+	})
+
+	// Without an account ID, the accounts come from the token's zones.
+	connection := connect(t, c)
+	if len(connection.Accounts.V) != 1 || connection.Accounts.V[0].ID != "acc1" || connection.Accounts.V[0].Name != "McNees Media" {
+		t.Fatalf("the connection found accounts %+v", connection.Accounts.V)
+	}
+	c.AssertDatabaseHas("domain_syncs", db.Values{"connection_id": connection.ID, "status": domains.Succeeded, "found": 1})
+
+	// With an account ID, reading its zones or registrations proves the token reaches it.
+	c.ActingAs(tests.Owner(c)).PostJSON("/settings/domains/connections", map[string]any{"name": "By ID", "token": cfToken, "account_id": "acc1"}).
+		AssertRedirect("/settings/domains")
+	cf.set(func(f *fakeCloudflare) { f.zones = []map[string]any{} })
+	c.ActingAs(tests.Owner(c)).PostJSON("/settings/domains/connections", map[string]any{"name": "Registrar only", "token": cfToken, "account_id": "acc1"}).
+		AssertRedirect("/settings/domains")
+	c.AssertDatabaseCount("domain_connections", 3)
+
+	// A token that reaches nothing says which permissions to add.
+	cf.set(func(f *fakeCloudflare) { f.refuse = []string{"/registrar/registrations"} })
+	res := c.ActingAs(tests.Owner(c)).From("/settings/domains").PostJSON("/settings/domains/connections", map[string]any{"name": "x", "token": cfToken, "account_id": "acc1"})
+	res.AssertInvalid("account_id")
+	if !strings.Contains(res.Body, "Registrar Domains") {
+		t.Fatalf("the refusal didn't name the permission: %s", res.Body)
+	}
+	res = c.ActingAs(tests.Owner(c)).From("/settings/domains").PostJSON("/settings/domains/connections", map[string]any{"name": "x", "token": cfToken})
+	res.AssertInvalid("token")
+	if !strings.Contains(res.Body, "Account Settings") {
+		t.Fatalf("the refusal didn't name the permission: %s", res.Body)
+	}
+	res = c.ActingAs(tests.Owner(c)).From("/settings/domains").PostJSON("/settings/domains/connections", map[string]any{"name": "x", "token": "wrong"})
+	res.AssertInvalid("token")
+	if !strings.Contains(res.Body, "doesn't accept this token") {
+		t.Fatalf("a wrong token was reported as %s", res.Body)
+	}
+	c.AssertDatabaseCount("domain_connections", 3)
+}
+
 func TestSyncsReportChangesWarningsAndMissingDomains(t *testing.T) {
 	c := tests.New(t)
 	events := eventtest.New(c, eventtest.Only(catalog.Event{}))
@@ -235,7 +290,7 @@ func TestSyncsReportChangesWarningsAndMissingDomains(t *testing.T) {
 	}
 
 	// A token Cloudflare stops accepting fails the sync, which monitoring offers to retry.
-	cf.set(func(f *fakeCloudflare) { f.refuse = []string{"/accounts"} })
+	cf.set(func(f *fakeCloudflare) { f.refuse = []string{"/"} })
 	if _, err := domains.QueueSync(c.Context(), connection, "manual", nil); err != nil {
 		t.Fatal(err)
 	}

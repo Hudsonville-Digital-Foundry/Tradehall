@@ -1,6 +1,7 @@
 package domains
 
 import (
+	"errors"
 	"slices"
 	"strings"
 
@@ -18,6 +19,7 @@ import (
 
 // tokenPermissions are what a connection's Cloudflare token needs, all read-only.
 var tokenPermissions = []string{
+	"Account › Account Settings › Read (lists the token's accounts and their names)",
 	"Account › Registrar Domains › Read (registrations, expiry, auto-renew, lock, privacy)",
 	"Zone › Zone › Read (zones and nameservers)",
 	"Zone › Zone Settings › Read (SSL mode)",
@@ -138,29 +140,18 @@ func (f *ConnectionForm) Rules() validation.Rules {
 	)
 }
 
-// check reads the accounts a token reaches, so a mistyped or under-scoped token is caught when
+// check finds the accounts a token reaches, so a mistyped or under-scoped token is caught when
 // it's entered instead of at the next sync.
 func check(r *web.Request, token, accountID string) ([]Account, *web.Response) {
-	cf := cloudflare{token: token}
-	if accountID != "" {
-		account, err := cf.account(r, accountID)
-		if err != nil {
-			if hint, refused := refusedHint(err, "access to that account"); refused {
-				return nil, web.Invalid("account_id", "Cloudflare refused: "+hint)
-			}
-			return nil, web.Invalid("token", "Couldn't reach Cloudflare: "+err.Error())
-		}
-		return []Account{account}, nil
-	}
-	accounts, err := cf.accounts(r)
-	if err != nil {
-		if hint, refused := refusedHint(err, "Account Settings Read"); refused {
-			return nil, web.Invalid("token", "Cloudflare refused this token: "+hint)
-		}
+	accounts, err := discover(r, cloudflare{token: token}, accountID)
+	var unreachable *Unreachable
+	switch {
+	case errors.As(err, &unreachable) && unreachable.OnAccount:
+		return nil, web.Invalid("account_id", unreachable.Message)
+	case errors.As(err, &unreachable):
+		return nil, web.Invalid("token", unreachable.Message)
+	case err != nil:
 		return nil, web.Invalid("token", "Couldn't reach Cloudflare: "+err.Error())
-	}
-	if len(accounts) == 0 {
-		return nil, web.Invalid("token", "This token can't see any Cloudflare account. Enter the account ID, or give the token access to the account.")
 	}
 
 	return accounts, nil
