@@ -191,8 +191,21 @@ func (r *Registry) SettingsFor(ctx context.Context, user *models.User) ([]Settin
 	sections = slices.DeleteFunc(sections, func(section SettingsSection) bool {
 		return !user.IsStaff() && (section.Group != Account || section.StaffOnly)
 	})
+	slices.SortStableFunc(sections, func(a, b SettingsSection) int { return a.Group.rank() - b.Group.rank() })
 
-	return permitted(ctx, user, sections, func(section SettingsSection) string { return section.Permission })
+	sections, err := permitted(ctx, user, sections, func(section SettingsSection) string { return section.Permission })
+	if err != nil {
+		return nil, err
+	}
+
+	// A tab whose parent the user can't open takes the parent's place in the menu.
+	for i, section := range sections {
+		if section.Parent != "" && !slices.ContainsFunc(sections, func(s SettingsSection) bool { return s.Href == section.Parent }) {
+			sections[i].Parent = ""
+		}
+	}
+
+	return sections, nil
 }
 
 // NavigationFor returns the sidebar entries the user may open, core's and the modules', sorted by
@@ -269,6 +282,18 @@ func (r *Registry) Search(ctx context.Context, user *models.User, query string) 
 	sources, err := permitted(ctx, user, sources, func(source search.Source) string { return source.Permission })
 	if err != nil {
 		return nil, err
+	}
+
+	pages, err := r.SettingsFor(ctx, user)
+	if err != nil {
+		return nil, err
+	}
+	matched := 0
+	for _, page := range pages {
+		if matched < search.Limit && page.Matches(query) {
+			results = append(results, search.Result{Kind: "Setting", Title: page.Label, Detail: page.Description, Href: page.Href})
+			matched++
+		}
 	}
 
 	for _, source := range sources {

@@ -77,7 +77,13 @@ export interface SettingsSection {
     label: string;
     href: string;
     description: string;
-    group: 'account' | 'business';
+    /** account, team, workspace, services, connections, system, or a module's own group. */
+    group: string;
+    /** The href of the page this one is a tab of. */
+    parent?: string;
+    /** The page's label on its tabs, when it differs from the menu's. */
+    tab?: string;
+    keywords?: string[];
 }
 
 export interface Role {

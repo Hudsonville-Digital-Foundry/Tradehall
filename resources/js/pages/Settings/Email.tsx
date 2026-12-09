@@ -2,7 +2,7 @@ import { Link, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 
 import { Choice, Code, Notice } from '@/components/SettingsParts';
-import { Badge, Button, ButtonLink, Field, Input, Panel, Select } from '@/components/ui';
+import { Badge, Button, Field, Input, Panel, Select } from '@/components/ui';
 import SettingsLayout from '@/layouts/SettingsLayout';
 
 type Mailer = 'log' | 'smtp' | 'sendgrid';
@@ -103,11 +103,6 @@ export default function Email({ settings, events_on }: Props) {
         <SettingsLayout
             title="Email"
             description="How Tradehall sends invoices, ticket replies, sign-in links, and alerts."
-            actions={
-                <ButtonLink variant="outline" href="/settings/sent-email">
-                    Sent email
-                </ButtonLink>
-            }
         >
             <form onSubmit={submit} className="space-y-6">
                 {locked && (

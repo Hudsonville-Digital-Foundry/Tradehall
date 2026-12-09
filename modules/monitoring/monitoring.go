@@ -127,8 +127,9 @@ func (*Monitoring) Settings() []core.SettingsSection {
 		Label:       "Monitoring",
 		Href:        "/settings/monitoring",
 		Description: "Failure alerts, how long job history is kept, and the health and metrics endpoints.",
-		Group:       core.Business,
+		Group:       core.System,
 		Permission:  ManagePermission,
+		Keywords:    []string{"alerts", "jobs", "health", "metrics", "prometheus"},
 	}}
 }
 
