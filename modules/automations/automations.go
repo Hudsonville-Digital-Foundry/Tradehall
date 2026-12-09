@@ -152,8 +152,9 @@ func (*Automations) Settings() []core.SettingsSection {
 		Label:       "Automation secrets",
 		Href:        "/settings/automation-secrets",
 		Description: "API keys and tokens automations use by name, without ever seeing them.",
-		Group:       core.Business,
+		Group:       core.Connections,
 		Permission:  Permission,
+		Keywords:    []string{"api keys", "tokens", "scripts"},
 	}}
 }
 

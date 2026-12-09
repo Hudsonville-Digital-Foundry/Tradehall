@@ -130,8 +130,9 @@ func (*Domains) Settings() []core.SettingsSection {
 		Label:       "Domains",
 		Href:        "/settings/domains",
 		Description: "Cloudflare accounts to sync domains from, renewal reminders, and what clients see by default.",
-		Group:       core.Business,
+		Group:       core.Services,
 		Permission:  ManagePermission,
+		Keywords:    []string{"cloudflare", "dns", "renewals"},
 	}}
 }
 

@@ -130,8 +130,9 @@ func (*Assessments) Settings() []core.SettingsSection {
 		Label:       "Checkup checklists",
 		Href:        "/settings/checkups",
 		Description: "The questions a Tech Checkup asks, and the finding and advice each failing answer gives.",
-		Group:       core.Business,
+		Group:       core.Services,
 		Permission:  manageTemplates,
+		Keywords:    []string{"tech checkup", "assessment", "questions", "templates"},
 	}}
 }
 

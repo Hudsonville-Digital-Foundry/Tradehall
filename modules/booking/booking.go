@@ -114,8 +114,9 @@ func (*Booking) Settings() []core.SettingsSection {
 		Label:       "Booking",
 		Href:        "/settings/booking",
 		Description: "The public booking page: what can be booked, your hours, and the calendar feed.",
-		Group:       core.Business,
+		Group:       core.Services,
 		Permission:  manageBooking,
+		Keywords:    []string{"appointments", "hours", "calendar", "ics"},
 	}}
 }
 

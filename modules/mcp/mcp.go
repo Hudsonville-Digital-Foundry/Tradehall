@@ -80,6 +80,7 @@ func (*MCP) Settings() []core.SettingsSection {
 		Group:       core.Account,
 		Permission:  Permission,
 		StaffOnly:   true,
+		Keywords:    []string{"mcp", "claude", "oauth", "tokens"},
 	}}
 }
 
