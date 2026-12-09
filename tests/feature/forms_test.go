@@ -317,4 +317,11 @@ func TestAgentsSendFormsAndReadAnswers(t *testing.T) {
 	if _, err := call(tests.StaffWith(c, "clients.view"), "forms_get_request", map[string]any{"request_id": sent.ID}); err == nil {
 		t.Error("reading answers needs forms.requests.view")
 	}
+	if _, err := call(staff, "forms_reopen_request", map[string]any{"request_id": sent.ID}); err != nil {
+		t.Fatal(err)
+	}
+	c.AssertDatabaseHas("form_requests", db.Values{"id": sent.ID, "status": forms.Open, "submitted_at": nil})
+	if _, err := call(staff, "forms_reopen_request", map[string]any{"request_id": sent.ID}); tools.KindOf(err) != tools.KindInvalidInput {
+		t.Errorf("reopening an open form: %v", err)
+	}
 }

@@ -137,6 +137,8 @@ func (*Timesheets) Tools() []tools.Tool {
 - The registry checks `Permission` before `Run`, and only staff ever get tools. Check record-level rules inside `Run`, as a handler would.
 - Call the module's own domain functions so events, activity, and email happen as they do from the UI.
 - Mark a tool `tools.Write` if it changes anything. Agents can be set to hold write tools for a person's approval.
+- Ship a feature's tools with the feature. Anything staff can do in the UI, an assistant should be able to do through a tool, so people can run the business from Claude. `tests/feature/tool_coverage_test.go` lists every staff route that changes something against the tools that do the same (`toolsFor`), and fails on a new route missing from it. Add your tools there, or, for the few actions that should stay with a person (deleting, approving an agent's action, operating the server), say why in `withoutTools`. Give a module that adds a record type tools to list, read, create, and change it, not only the one action you needed first.
+- Say in the description when a tool emails, texts, or invoices a client, or makes something visible in their portal, and ask the model to confirm with the user first, as `invoicing_create_invoice` and `support_reply` do. MCP clients show that to the person before running the tool.
 
 ## Dashboard widgets
 

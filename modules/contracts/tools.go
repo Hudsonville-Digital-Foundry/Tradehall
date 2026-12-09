@@ -2,6 +2,7 @@ package contracts
 
 import (
 	"context"
+	"errors"
 	"strings"
 
 	"go.laravel.com/date"
@@ -64,6 +65,23 @@ func allTools() []tools.Tool {
 				"can't change after this, so confirm it first.",
 			Schema:     object(map[string]any{"contract_id": id}, "contract_id"),
 			Permission: manageContracts, Effect: tools.Write, Run: sendTool,
+		},
+		{
+			Name: "contracts_update", Module: "contracts", Title: "Change a draft contract",
+			Description: "Change a draft contract's title or Markdown text. Leave out what shouldn't change. Only a " +
+				"draft can change; a sent contract's text is fixed.",
+			Schema: object(map[string]any{
+				"contract_id": id,
+				"title":       map[string]any{"type": "string"},
+				"body":        map[string]any{"type": "string", "description": "The full contract in Markdown."},
+			}, "contract_id"),
+			Permission: manageContracts, Effect: tools.Write, Run: updateTool,
+		},
+		{
+			Name: "contracts_withdraw", Module: "contracts", Title: "Withdraw a contract",
+			Description: "Take back a sent contract the client hasn't signed. They can no longer sign it.",
+			Schema:      object(map[string]any{"contract_id": id}, "contract_id"),
+			Permission:  manageContracts, Effect: tools.Write, Run: withdrawTool,
 		},
 	}
 }
@@ -192,6 +210,58 @@ func sendTool(ctx context.Context, call tools.Invocation) (any, error) {
 		return nil, &tools.Error{Kind: tools.KindFailed, Message: contract.Number + " is " + string(contract.Status) + ", and only a draft can be sent."}
 	}
 	if err := Send(ctx, &contract, call.User, true); err != nil {
+		return nil, err
+	}
+
+	return map[string]any{"contract": contract}, nil
+}
+
+type changes struct {
+	ContractID int64   `json:"contract_id"`
+	Title      *string `json:"title"`
+	Body       *string `json:"body"`
+}
+
+func updateTool(ctx context.Context, call tools.Invocation) (any, error) {
+	input, err := tools.Input[changes](call)
+	if err != nil {
+		return nil, err
+	}
+	contract, err := model.Find[Contract](ctx, input.ContractID)
+	if db.IsNotFound(err) {
+		return nil, tools.NotFound("contract")
+	} else if err != nil {
+		return nil, err
+	}
+
+	title, body := contract.Title, contract.Body
+	if input.Title != nil {
+		title = strings.TrimSpace(*input.Title)
+	}
+	if input.Body != nil {
+		body = *input.Body
+	}
+	if title == "" || strings.TrimSpace(body) == "" {
+		return nil, tools.InvalidInput("A contract needs a title and text.")
+	}
+
+	if err := UpdateDraft(ctx, &contract, contract.ClientID, title, body); errors.Is(err, ErrNotDraft) {
+		return nil, tools.InvalidInput(contract.Number + " is " + string(contract.Status) + ", and only a draft can change.")
+	} else if err != nil {
+		return nil, err
+	}
+
+	return map[string]any{"contract": contract}, nil
+}
+
+func withdrawTool(ctx context.Context, call tools.Invocation) (any, error) {
+	contract, err := find(ctx, call)
+	if err != nil {
+		return nil, err
+	}
+	if err := Withdraw(ctx, &contract); errors.Is(err, ErrNotSent) {
+		return nil, tools.InvalidInput("Only a contract waiting on a signature can be withdrawn.")
+	} else if err != nil {
 		return nil, err
 	}
 

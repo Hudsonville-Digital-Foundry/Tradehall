@@ -64,6 +64,17 @@ func allTools() []tools.Tool {
 			},
 			Permission: viewRequests, Effect: tools.Read, Run: getRequestTool,
 		},
+		{
+			Name: "forms_reopen_request", Module: "forms", Title: "Reopen a submitted form",
+			Description: "Let the client change a form they already submitted, such as when an answer is missing. " +
+				"Their answers stay filled in until they submit again. Nothing is emailed; tell them yourself.",
+			Schema: map[string]any{
+				"type":       "object",
+				"properties": map[string]any{"request_id": map[string]any{"type": "integer"}},
+				"required":   []string{"request_id"},
+			},
+			Permission: sendRequests, Effect: tools.Write, Run: reopenRequestTool,
+		},
 	}
 }
 
@@ -174,6 +185,27 @@ func getRequestTool(ctx context.Context, call tools.Invocation) (any, error) {
 	if db.IsNotFound(err) {
 		return nil, tools.NotFound("form request")
 	} else if err != nil {
+		return nil, err
+	}
+
+	return map[string]any{"request": request}, nil
+}
+
+func reopenRequestTool(ctx context.Context, call tools.Invocation) (any, error) {
+	input, err := tools.Input[requestID](call)
+	if err != nil {
+		return nil, err
+	}
+	request, err := model.Find[Request](ctx, input.RequestID)
+	if db.IsNotFound(err) {
+		return nil, tools.NotFound("form request")
+	} else if err != nil {
+		return nil, err
+	}
+	if request.Status == Open {
+		return nil, tools.InvalidInput("That form hasn't been submitted, so it's open already.")
+	}
+	if err := Reopen(ctx, &request); err != nil {
 		return nil, err
 	}
 
