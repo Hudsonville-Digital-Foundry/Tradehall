@@ -5,6 +5,7 @@ import Markdown from '@/components/Markdown';
 import ActivityFeed from '@/components/ActivityFeed';
 import ContactDialog from '@/components/clients/ContactDialog';
 import ContactList from '@/components/clients/ContactList';
+import ViewAsDialog from '@/components/clients/ViewAsDialog';
 import { type CustomFieldPanel, CustomFieldsPanel } from '@/components/CustomFields';
 import { Button, Panel, buttonVariants } from '@/components/ui';
 import ClientLayout from '@/layouts/ClientLayout';
@@ -21,6 +22,7 @@ export default function ClientsShow({
     custom_fields,
     can_manage,
     can_invite,
+    can_view_as,
 }: {
     client: Client;
     notes_html: string;
@@ -32,9 +34,11 @@ export default function ClientsShow({
     custom_fields: CustomFieldPanel;
     can_manage: boolean;
     can_invite: boolean;
+    can_view_as: boolean;
 }) {
     // undefined: closed, null: adding, a contact: editing it.
     const [editing, setEditing] = useState<ClientContact | null | undefined>(undefined);
+    const [viewingAs, setViewingAs] = useState<ClientContact | null>(null);
 
     return (
         <ClientLayout client={client}>
@@ -64,6 +68,7 @@ export default function ClientsShow({
                         }
                         onEdit={can_manage ? setEditing : undefined}
                         canInvite={can_invite}
+                        onViewAs={can_view_as ? setViewingAs : undefined}
                     />
                     {parent && shared_contacts.length > 0 && (
                         <div className="mt-4 border-t pt-4">
@@ -76,7 +81,11 @@ export default function ClientsShow({
                                     {parent.name}
                                 </Link>
                             </h3>
-                            <ContactList contacts={shared_contacts} empty="" />
+                            <ContactList
+                                contacts={shared_contacts}
+                                empty=""
+                                onViewAs={can_view_as ? setViewingAs : undefined}
+                            />
                         </div>
                     )}
                 </Panel>
@@ -176,6 +185,7 @@ export default function ClientsShow({
                     onClose={() => setEditing(undefined)}
                 />
             )}
+            <ViewAsDialog key={viewingAs?.id ?? 'none'} contact={viewingAs} onClose={() => setViewingAs(null)} />
         </ClientLayout>
     );
 }

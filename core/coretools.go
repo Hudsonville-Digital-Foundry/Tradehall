@@ -7,8 +7,10 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
+	"tradehall/core/access"
 	"tradehall/core/activity"
 	"tradehall/core/fields"
+	"tradehall/core/impersonation"
 	"tradehall/core/models"
 	"tradehall/core/tools"
 )
@@ -68,7 +70,45 @@ func coreTools() []tools.Tool {
 			Effect:     tools.Write,
 			Run:        addClient,
 		},
+		{
+			Name: "impersonations_list", Module: "core", Title: "List portal views",
+			Description: "The latest times staff viewed the client portal as a client contact, newest first: who, as whom, " +
+				"which client, the reason given, whether they switched to acting as the contact (and why), when it " +
+				"ended, and each change made while acting. Read-only; viewing as a contact can't be started from here.",
+			Schema: map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"client_id": map[string]any{"type": "integer", "description": "Only views of this client's contacts."},
+					"limit":     map[string]any{"type": "integer", "minimum": 1, "maximum": 100},
+				},
+			},
+			Permission: access.Users,
+			Effect:     tools.Read,
+			Run:        listImpersonations,
+		},
 	}
+}
+
+type impersonationSearch struct {
+	ClientID int64 `json:"client_id"`
+	Limit    int   `json:"limit"`
+}
+
+func listImpersonations(ctx context.Context, call tools.Invocation) (any, error) {
+	input, err := tools.Input[impersonationSearch](call)
+	if err != nil {
+		return nil, err
+	}
+	if input.Limit <= 0 || input.Limit > 100 {
+		input.Limit = 25
+	}
+
+	rows, err := impersonation.Latest(ctx, input.Limit, input.ClientID)
+	if err != nil {
+		return nil, err
+	}
+
+	return map[string]any{"impersonations": rows}, nil
 }
 
 type clientSearch struct {

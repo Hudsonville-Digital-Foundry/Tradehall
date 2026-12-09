@@ -102,9 +102,25 @@ export interface SharedProps {
     status: string | null;
     /** Set on a public demo install: when it starts over and the accounts to try. */
     demo?: Demo | null;
+    /** Set while staff view the portal as a client contact. */
+    impersonation?: Impersonation | null;
     /** The owner's markup slots, sent only to clients and guests. */
-    custom_html?: { portal_header: string; portal_footer: string; login_footer: string } | null;
+    custom_html?: {
+        portal_header: string;
+        portal_footer: string;
+        login_footer: string;
+    } | null;
     [key: string]: unknown;
+}
+
+export interface Impersonation {
+    impersonator_name: string;
+    contact_name: string;
+    client_name: string;
+    /** view is read-only; act saves changes as the contact. */
+    mode: 'view' | 'act';
+    can_act: boolean;
+    ends_at: string;
 }
 
 export interface Demo {
@@ -134,6 +150,8 @@ export interface ClientContact {
     notes: string | null;
     is_primary: boolean;
     is_billing: boolean;
+    /** The contact's portal login, when they have one. */
+    user_id: number | null;
     portal: 'active' | 'invited' | 'off';
     /** The notes, rendered from Markdown. */
     notes_html?: string;

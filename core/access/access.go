@@ -33,6 +33,11 @@ const (
 	Integrations = "system.integrations"
 	// CustomFields adds, changes, and removes the custom fields on every record type.
 	CustomFields = "custom_fields.manage"
+	// Impersonate lets staff view the portal as a client contact, read-only.
+	Impersonate = "users.impersonate"
+	// ImpersonateWrite also lets them switch to acting as the contact, short of paying, signing,
+	// accepting, or changing the contact's sign-in.
+	ImpersonateWrite = "users.impersonate.write"
 )
 
 // Authorize fails with a 403 unless the user holds the permission.

@@ -7,6 +7,7 @@ import { SidebarLogo } from '@/components/BrandLogo';
 import CommandPalette, { openCommandPalette } from '@/components/CommandPalette';
 import CustomHtml from '@/components/CustomHtml';
 import DemoBanner from '@/components/DemoBanner';
+import ImpersonationBanner from '@/components/ImpersonationBanner';
 import { ShortcutHelp, ShortcutPending, useKeyboardShortcuts } from '@/components/KeyboardShortcuts';
 import Toaster from '@/components/Toaster';
 import WelcomeTour from '@/components/WelcomeTour';
@@ -44,11 +45,13 @@ export default function AppLayout({ title, children }: { title: string; children
     const tour = useTour();
     const tourProgress = page.props.tour ?? null;
     const perBrowser = Boolean(page.props.demo);
+    // Staff viewing as a contact don't get, or finish, the contact's tour.
+    const viewingAs = Boolean(page.props.impersonation);
     useEffect(() => {
-        if (auth.user) startTourFor(auth.user.id, tourProgress, perBrowser);
+        if (auth.user && !viewingAs) startTourFor(auth.user.id, tourProgress, perBrowser);
         // Only who is signed in matters; later pages carry progress this tab already knows.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [auth.user?.id, perBrowser]);
+    }, [auth.user?.id, perBrowser, viewingAs]);
     const tourHref = tour.open && tour.index > 0 ? tour.steps[tour.index]?.href : undefined;
 
     const shortcuts = useKeyboardShortcuts({
@@ -97,7 +100,10 @@ export default function AppLayout({ title, children }: { title: string; children
     }, []);
 
     const pinned = pins
-        .map((pin) => ({ pin, item: navigation.find((item) => item.href === pin.href) }))
+        .map((pin) => ({
+            pin,
+            item: navigation.find((item) => item.href === pin.href),
+        }))
         .filter((entry): entry is { pin: PinRecord; item: NavItem } => entry.item !== undefined);
     const pinFor = (href: string) => pins.find((pin) => pin.href === href);
 
@@ -204,136 +210,144 @@ export default function AppLayout({ title, children }: { title: string; children
     );
 
     return (
-        <div className="min-h-screen bg-background text-foreground md:flex">
-            <Head title={title} />
+        <>
+            <ImpersonationBanner />
+            <div className="min-h-screen bg-background text-foreground md:flex">
+                <Head title={title} />
 
-            <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-sidebar-border bg-sidebar px-4 pt-[env(safe-area-inset-top)] text-sidebar-foreground md:hidden">
-                <Link href={home?.href ?? '/'} className="flex min-w-0 items-center gap-2 py-3 text-base font-semibold">
-                    {logo}
-                    <span className={wideLogo ? 'sr-only' : 'truncate'}>{name}</span>
-                </Link>
-                {isStaff && (
-                    <button
-                        type="button"
-                        onClick={openCommandPalette}
-                        className="-mr-2 rounded-md p-2 hover:bg-sidebar-accent"
-                        aria-label="Search"
-                    >
-                        <Search className="size-5" aria-hidden />
-                    </button>
-                )}
-            </header>
-
-            {menuOpen && (
-                <div className="fixed inset-0 z-40 md:hidden" role="dialog" aria-modal="true" aria-label="Menu">
-                    <button
-                        type="button"
-                        className="absolute inset-0 animate-fade-in bg-black/50"
-                        aria-label="Close menu"
-                        onClick={() => setMenuOpen(false)}
-                    />
-                    <aside
-                        id="mobile-menu"
-                        className="absolute inset-y-0 left-0 flex animate-slide-in-left w-72 max-w-[85%] flex-col bg-sidebar pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] text-sidebar-foreground shadow-xl"
-                    >
-                        <div className="flex items-center justify-between px-5 py-4">
-                            <span className="truncate text-lg font-semibold">{name}</span>
-                            <button
-                                type="button"
-                                onClick={() => setMenuOpen(false)}
-                                className="-mr-2 rounded-md p-2 hover:bg-sidebar-accent"
-                                aria-label="Close menu"
-                            >
-                                <X className="size-6" aria-hidden />
-                            </button>
-                        </div>
-                        {sidebar}
-                    </aside>
-                </div>
-            )}
-
-            <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground md:flex">
-                <div className="flex items-center gap-3 px-5 py-5 text-lg font-semibold">
-                    {logo}
-                    <span className={wideLogo ? 'sr-only' : 'min-w-0 truncate'}>{name}</span>
-                </div>
-                {sidebar}
-            </aside>
-
-            <main className="flex min-w-0 flex-1 flex-col px-4 pt-6 pb-[calc(5rem+env(safe-area-inset-bottom))] md:px-8 md:py-8">
-                <DemoBanner className="mb-6" />
-                <CustomHtml slot="portal_header" className="mb-6" />
-                {backTo && (
+                <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-sidebar-border bg-sidebar px-4 pt-[env(safe-area-inset-top)] text-sidebar-foreground md:hidden">
                     <Link
-                        href={backTo.href}
-                        className="mb-3 -ml-1 inline-flex w-fit items-center gap-1 rounded-md px-1 py-1 text-sm text-muted-foreground hover:text-foreground"
+                        href={home?.href ?? '/'}
+                        className="flex min-w-0 items-center gap-2 py-3 text-base font-semibold"
                     >
-                        <ChevronLeft className="size-4" aria-hidden />
-                        {backTo.label}
+                        {logo}
+                        <span className={wideLogo ? 'sr-only' : 'truncate'}>{name}</span>
                     </Link>
-                )}
-                <div key={page.component} className="flex-1 animate-page-in">
-                    {children}
-                </div>
-                <CustomHtml slot="portal_footer" className="mt-10" />
-                {/* Room for the welcome tour's card, so the bottom of the page can scroll above it. */}
-                <div aria-hidden className="shrink-0" style={{ height: 'var(--tour-inset, 0px)' }} />
-            </main>
+                    {isStaff && (
+                        <button
+                            type="button"
+                            onClick={openCommandPalette}
+                            className="-mr-2 rounded-md p-2 hover:bg-sidebar-accent"
+                            aria-label="Search"
+                        >
+                            <Search className="size-5" aria-hidden />
+                        </button>
+                    )}
+                </header>
 
-            {tabs.length > 0 && (
-                <nav
-                    aria-label="Quick"
-                    className="fixed inset-x-0 bottom-0 z-30 grid border-t border-sidebar-border bg-sidebar pb-[env(safe-area-inset-bottom)] text-sidebar-foreground md:hidden"
-                    style={{ gridTemplateColumns: `repeat(${tabs.length + 1}, minmax(0, 1fr))` }}
-                >
-                    {tabs.map((item) => (
-                        <TabLink
-                            key={item.href}
-                            item={item}
-                            active={item.href === activeHref}
-                            highlight={item.href === tourHref}
+                {menuOpen && (
+                    <div className="fixed inset-0 z-40 md:hidden" role="dialog" aria-modal="true" aria-label="Menu">
+                        <button
+                            type="button"
+                            className="absolute inset-0 animate-fade-in bg-black/50"
+                            aria-label="Close menu"
+                            onClick={() => setMenuOpen(false)}
                         />
-                    ))}
-                    <button
-                        type="button"
-                        onClick={() => setMenuOpen(true)}
-                        aria-expanded={menuOpen}
-                        aria-controls="mobile-menu"
-                        className={cn(
-                            'flex flex-col items-center gap-0.5 px-1 pt-2 pb-1.5 text-[11px]',
-                            moreActive ? 'text-sidebar-primary' : 'opacity-75',
-                        )}
-                    >
-                        <span className="relative">
-                            <Ellipsis className="size-5" aria-hidden />
-                            {unreadElsewhere && <UnreadDot />}
-                        </span>
-                        More
-                        {unreadElsewhere && <span className="sr-only">, unread messages</span>}
-                    </button>
-                </nav>
-            )}
+                        <aside
+                            id="mobile-menu"
+                            className="absolute inset-y-0 left-0 flex animate-slide-in-left w-72 max-w-[85%] flex-col bg-sidebar pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] text-sidebar-foreground shadow-xl"
+                        >
+                            <div className="flex items-center justify-between px-5 py-4">
+                                <span className="truncate text-lg font-semibold">{name}</span>
+                                <button
+                                    type="button"
+                                    onClick={() => setMenuOpen(false)}
+                                    className="-mr-2 rounded-md p-2 hover:bg-sidebar-accent"
+                                    aria-label="Close menu"
+                                >
+                                    <X className="size-6" aria-hidden />
+                                </button>
+                            </div>
+                            {sidebar}
+                        </aside>
+                    </div>
+                )}
 
-            <CommandPalette
-                open={paletteOpen}
-                onClose={() => setPaletteOpen(false)}
-                navigation={navigation}
-                quickActions={quickActions}
-                bindings={shortcuts.bindings}
-                userId={userId ?? null}
-                searchRecords={isStaff}
-            />
-            <ShortcutHelp
-                open={helpOpen}
-                onClose={() => setHelpOpen(false)}
-                actions={shortcuts.actions}
-                bindings={shortcuts.bindings}
-                disabled={page.props.shortcuts?.disabled ?? false}
-            />
-            <ShortcutPending step={shortcuts.waitingFor} />
-            <WelcomeTour path={path} hasTabBar={tabs.length > 0} />
-            <Toaster />
-        </div>
+                <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground md:flex">
+                    <div className="flex items-center gap-3 px-5 py-5 text-lg font-semibold">
+                        {logo}
+                        <span className={wideLogo ? 'sr-only' : 'min-w-0 truncate'}>{name}</span>
+                    </div>
+                    {sidebar}
+                </aside>
+
+                <main className="flex min-w-0 flex-1 flex-col px-4 pt-6 pb-[calc(5rem+env(safe-area-inset-bottom))] md:px-8 md:py-8">
+                    <DemoBanner className="mb-6" />
+                    <CustomHtml slot="portal_header" className="mb-6" />
+                    {backTo && (
+                        <Link
+                            href={backTo.href}
+                            className="mb-3 -ml-1 inline-flex w-fit items-center gap-1 rounded-md px-1 py-1 text-sm text-muted-foreground hover:text-foreground"
+                        >
+                            <ChevronLeft className="size-4" aria-hidden />
+                            {backTo.label}
+                        </Link>
+                    )}
+                    <div key={page.component} className="flex-1 animate-page-in">
+                        {children}
+                    </div>
+                    <CustomHtml slot="portal_footer" className="mt-10" />
+                    {/* Room for the welcome tour's card, so the bottom of the page can scroll above it. */}
+                    <div aria-hidden className="shrink-0" style={{ height: 'var(--tour-inset, 0px)' }} />
+                </main>
+
+                {tabs.length > 0 && (
+                    <nav
+                        aria-label="Quick"
+                        className="fixed inset-x-0 bottom-0 z-30 grid border-t border-sidebar-border bg-sidebar pb-[env(safe-area-inset-bottom)] text-sidebar-foreground md:hidden"
+                        style={{
+                            gridTemplateColumns: `repeat(${tabs.length + 1}, minmax(0, 1fr))`,
+                        }}
+                    >
+                        {tabs.map((item) => (
+                            <TabLink
+                                key={item.href}
+                                item={item}
+                                active={item.href === activeHref}
+                                highlight={item.href === tourHref}
+                            />
+                        ))}
+                        <button
+                            type="button"
+                            onClick={() => setMenuOpen(true)}
+                            aria-expanded={menuOpen}
+                            aria-controls="mobile-menu"
+                            className={cn(
+                                'flex flex-col items-center gap-0.5 px-1 pt-2 pb-1.5 text-[11px]',
+                                moreActive ? 'text-sidebar-primary' : 'opacity-75',
+                            )}
+                        >
+                            <span className="relative">
+                                <Ellipsis className="size-5" aria-hidden />
+                                {unreadElsewhere && <UnreadDot />}
+                            </span>
+                            More
+                            {unreadElsewhere && <span className="sr-only">, unread messages</span>}
+                        </button>
+                    </nav>
+                )}
+
+                <CommandPalette
+                    open={paletteOpen}
+                    onClose={() => setPaletteOpen(false)}
+                    navigation={navigation}
+                    quickActions={quickActions}
+                    bindings={shortcuts.bindings}
+                    userId={userId ?? null}
+                    searchRecords={isStaff}
+                />
+                <ShortcutHelp
+                    open={helpOpen}
+                    onClose={() => setHelpOpen(false)}
+                    actions={shortcuts.actions}
+                    bindings={shortcuts.bindings}
+                    disabled={page.props.shortcuts?.disabled ?? false}
+                />
+                <ShortcutPending step={shortcuts.waitingFor} />
+                <WelcomeTour path={path} hasTabBar={tabs.length > 0} />
+                <Toaster />
+            </div>
+        </>
     );
 }
 

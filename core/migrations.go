@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/schema"
 
 	"tradehall/core/deliveries"
+	"tradehall/core/impersonation"
 	"tradehall/core/integrations"
 )
 
@@ -25,6 +26,7 @@ var migrations = []db.Migration{
 	{Name: "2026_12_08_700000_add_texted_two_factor_codes", Run: addTextedTwoFactorCodes},
 	{Name: "2026_12_08_800000_create_delivery_statuses_table", Run: deliveries.Migrate},
 	{Name: "2026_12_08_900000_create_integration_log_table", Run: integrations.Migrate},
+	{Name: "2026_12_09_000000_create_impersonations_tables", Run: impersonation.Migrate},
 }
 
 func createCoreTables(ctx context.Context) error {
