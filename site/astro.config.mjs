@@ -55,6 +55,7 @@ export default defineConfig({
                         'docs/custom-fields',
                         'docs/intake-forms',
                         'docs/themes-and-shortcuts',
+                        'docs/cloudflare',
                         'docs/domains',
                         'docs/websites',
                         'docs/automations',

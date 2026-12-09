@@ -41,8 +41,8 @@ func allTools() []tools.Tool {
 			Name: "websites_get", Module: "websites", Title: "Get a website",
 			Description: "One website's hosting details, last check, certificate, notes, recent outages, and the panels " +
 				"other modules add, such as traffic from Cloudflare.",
-			Schema:      map[string]any{"type": "object", "properties": map[string]any{"website_id": id}, "required": []string{"website_id"}},
-			Permission:  ViewPermission, Effect: tools.Read, Run: getTool,
+			Schema:     map[string]any{"type": "object", "properties": map[string]any{"website_id": id}, "required": []string{"website_id"}},
+			Permission: ViewPermission, Effect: tools.Read, Run: getTool,
 		},
 		{
 			Name: "websites_create", Module: "websites", Title: "Add a website",

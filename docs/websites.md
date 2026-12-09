@@ -40,6 +40,10 @@ Uptime is the share of the last 30 days the site wasn't in an outage, counted fr
 
 Turning checks off closes any open outage and marks the site **Checks off**. Turning them back on starts it over as **Not checked yet**.
 
+## Traffic
+
+When a connected Cloudflare token reaches the zone that serves a website, its page shows a Traffic panel for the last seven days: visitors, page views, a speed rating, requests, bandwidth, cache, and server errors, read nightly. Clients see visitors, page views, and speed in the portal. See [Cloudflare](cloudflare.md).
+
 ## Care plans
 
 Sell care plans as [agreement plans](agreements.md), such as "Website care, $150 flat, 1 hour included", and start an agreement for each web client. The agreement bills every month through invoicing with any time you logged past the included hours.

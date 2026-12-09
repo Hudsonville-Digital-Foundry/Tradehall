@@ -34,6 +34,11 @@ type Integration struct {
 	Fields  []Field `json:"fields"`
 	// TestInput, when set, is one optional value the Test button sends, such as a phone to text.
 	TestInput *Field `json:"test_input"`
+	// ManageHref, when set, is a page of the module's own where the connection is managed, such as
+	// a list of several tokens. The card then links there instead of showing a form, and Connect
+	// and Disconnect may be nil.
+	ManageHref  string `json:"manage_href"`
+	ManageLabel string `json:"manage_label"`
 
 	// Status reads what's connected now.
 	Status func(ctx context.Context) (Status, error) `json:"-"`

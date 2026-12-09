@@ -5,6 +5,7 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
 	"sync"
 	"testing"
@@ -22,6 +23,7 @@ import (
 	"tradehall/core/catalog"
 	"tradehall/core/models"
 	"tradehall/core/tools"
+	"tradehall/modules/cloudflare"
 	"tradehall/modules/domains"
 	"tradehall/tests"
 )
@@ -39,7 +41,9 @@ type fakeCloudflare struct {
 	// accountless makes the token behave like one without Account Settings Read: Cloudflare lists
 	// no account for it and refuses the account's details.
 	accountless bool
-	api         *httpclienttest.Fake
+	// graphql answers the GraphQL Analytics API; nil answers every query as not authorized.
+	graphql func(query string, variables map[string]any) any
+	api     *httpclienttest.Fake
 }
 
 func cloudflareResult(result any) httpclienttest.Response {
@@ -83,7 +87,28 @@ func (f *fakeCloudflare) answer(req *httpclienttest.Request) httpclienttest.Answ
 	case path == "/accounts/acc1/registrar/registrations":
 		return cloudflareResult(f.registrations)
 	case path == "/zones":
-		return cloudflareResult(f.zones)
+		name := ""
+		if parts := strings.SplitN(req.URL, "?", 2); len(parts) == 2 {
+			if query, err := url.ParseQuery(parts[1]); err == nil {
+				name = query.Get("name")
+			}
+		}
+		zones := []map[string]any{}
+		for _, zone := range f.zones {
+			if name == "" || zone["name"] == name {
+				zones = append(zones, zone)
+			}
+		}
+		return cloudflareResult(zones)
+	case path == "/graphql":
+		var body struct {
+			Query     string         `json:"query"`
+			Variables map[string]any `json:"variables"`
+		}
+		if err := json.Unmarshal(req.Body, &body); err != nil || f.graphql == nil {
+			return httpclienttest.JSON(map[string]any{"data": nil, "errors": []map[string]any{{"message": "not authorized for that account"}}})
+		}
+		return httpclienttest.JSON(map[string]any{"data": f.graphql(body.Query, body.Variables), "errors": nil})
 	case strings.HasSuffix(path, "/settings/ssl"):
 		return cloudflareResult(map[string]any{"id": "ssl", "value": "strict"})
 	case strings.HasSuffix(path, "/dnssec"):
@@ -121,11 +146,11 @@ func zoneFor(id, name string) map[string]any {
 }
 
 // connect connects the fake account through the settings page and returns its connection.
-func connect(t *testing.T, c *laraveltest.Client) domains.Connection {
+func connect(t *testing.T, c *laraveltest.Client) cloudflare.Connection {
 	t.Helper()
-	c.ActingAs(tests.Owner(c)).PostJSON("/settings/domains/connections", map[string]any{"name": "McNees Media", "token": cfToken}).
-		AssertRedirect("/settings/domains")
-	connection, err := model.Query[domains.Connection]().OrderByDesc("id").First(c.Context())
+	c.ActingAs(tests.Owner(c)).PostJSON("/settings/cloudflare/connections", map[string]any{"name": "McNees Media", "token": cfToken}).
+		AssertRedirect("/settings/cloudflare")
+	connection, err := model.Query[cloudflare.Connection]().OrderByDesc("id").First(c.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -158,15 +183,15 @@ func TestConnectingCloudflareChecksTheTokenAndSyncsDomains(t *testing.T) {
 		}
 	})
 
-	c.ActingAs(tests.StaffWith(c, domains.ViewPermission)).PostJSON("/settings/domains/connections", map[string]any{"name": "x", "token": cfToken}).AssertForbidden()
-	c.ActingAs(tests.Owner(c)).From("/settings/domains").PostJSON("/settings/domains/connections", map[string]any{"name": "x", "token": "wrong"}).AssertInvalid("token")
-	c.AssertDatabaseCount("domain_connections", 0)
+	c.ActingAs(tests.StaffWith(c, domains.ViewPermission)).PostJSON("/settings/cloudflare/connections", map[string]any{"name": "x", "token": cfToken}).AssertForbidden()
+	c.ActingAs(tests.Owner(c)).From("/settings/cloudflare").PostJSON("/settings/cloudflare/connections", map[string]any{"name": "x", "token": "wrong"}).AssertInvalid("token")
+	c.AssertDatabaseCount("cloudflare_connections", 0)
 
 	connection := connect(t, c)
 	if connection.TokenHint != "1234" || connection.Token.Value != cfToken || len(connection.Accounts.V) != 1 {
 		t.Fatalf("the connection kept %+v", connection)
 	}
-	raw, err := db.Table("domain_connections").Value[string](c.Context(), "token")
+	raw, err := db.Table("cloudflare_connections").Value[string](c.Context(), "token")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -225,31 +250,31 @@ func TestATokenWithoutAccountSettingsReadStillConnects(t *testing.T) {
 	c.AssertDatabaseHas("domain_syncs", db.Values{"connection_id": connection.ID, "status": domains.Succeeded, "found": 1})
 
 	// With an account ID, reading its zones or registrations proves the token reaches it.
-	c.ActingAs(tests.Owner(c)).PostJSON("/settings/domains/connections", map[string]any{"name": "By ID", "token": cfToken, "account_id": "acc1"}).
-		AssertRedirect("/settings/domains")
+	c.ActingAs(tests.Owner(c)).PostJSON("/settings/cloudflare/connections", map[string]any{"name": "By ID", "token": cfToken, "account_id": "acc1"}).
+		AssertRedirect("/settings/cloudflare")
 	cf.set(func(f *fakeCloudflare) { f.zones = []map[string]any{} })
-	c.ActingAs(tests.Owner(c)).PostJSON("/settings/domains/connections", map[string]any{"name": "Registrar only", "token": cfToken, "account_id": "acc1"}).
-		AssertRedirect("/settings/domains")
-	c.AssertDatabaseCount("domain_connections", 3)
+	c.ActingAs(tests.Owner(c)).PostJSON("/settings/cloudflare/connections", map[string]any{"name": "Registrar only", "token": cfToken, "account_id": "acc1"}).
+		AssertRedirect("/settings/cloudflare")
+	c.AssertDatabaseCount("cloudflare_connections", 3)
 
 	// A token that reaches nothing says which permissions to add.
 	cf.set(func(f *fakeCloudflare) { f.refuse = []string{"/registrar/registrations"} })
-	res := c.ActingAs(tests.Owner(c)).From("/settings/domains").PostJSON("/settings/domains/connections", map[string]any{"name": "x", "token": cfToken, "account_id": "acc1"})
+	res := c.ActingAs(tests.Owner(c)).From("/settings/cloudflare").PostJSON("/settings/cloudflare/connections", map[string]any{"name": "x", "token": cfToken, "account_id": "acc1"})
 	res.AssertInvalid("account_id")
 	if !strings.Contains(res.Body, "Registrar Domains") {
 		t.Fatalf("the refusal didn't name the permission: %s", res.Body)
 	}
-	res = c.ActingAs(tests.Owner(c)).From("/settings/domains").PostJSON("/settings/domains/connections", map[string]any{"name": "x", "token": cfToken})
+	res = c.ActingAs(tests.Owner(c)).From("/settings/cloudflare").PostJSON("/settings/cloudflare/connections", map[string]any{"name": "x", "token": cfToken})
 	res.AssertInvalid("token")
 	if !strings.Contains(res.Body, "Account Settings") {
 		t.Fatalf("the refusal didn't name the permission: %s", res.Body)
 	}
-	res = c.ActingAs(tests.Owner(c)).From("/settings/domains").PostJSON("/settings/domains/connections", map[string]any{"name": "x", "token": "wrong"})
+	res = c.ActingAs(tests.Owner(c)).From("/settings/cloudflare").PostJSON("/settings/cloudflare/connections", map[string]any{"name": "x", "token": "wrong"})
 	res.AssertInvalid("token")
 	if !strings.Contains(res.Body, "doesn't accept this token") {
 		t.Fatalf("a wrong token was reported as %s", res.Body)
 	}
-	c.AssertDatabaseCount("domain_connections", 3)
+	c.AssertDatabaseCount("cloudflare_connections", 3)
 }
 
 func TestSyncsReportChangesWarningsAndMissingDomains(t *testing.T) {
@@ -301,12 +326,12 @@ func TestSyncsReportChangesWarningsAndMissingDomains(t *testing.T) {
 	if failed.Status != domains.Failed || failed.Error == nil {
 		t.Fatalf("the refused sync ended %s", failed.Status)
 	}
-	c.AssertDatabaseHas("domain_connections", db.Values{"id": connection.ID, "last_error": *failed.Error})
+	c.AssertDatabaseHas("cloudflare_connections", db.Values{"id": connection.ID, "last_error": *failed.Error})
 
 	cf.set(func(f *fakeCloudflare) { f.refuse = nil })
 	c.ActingAs(tests.Owner(c)).Post(fmt.Sprintf("/monitoring/runs/domains/%d/retries", failed.ID), nil)
 	c.AssertDatabaseHas("domain_syncs", db.Values{"trigger": "retry", "status": domains.Succeeded})
-	c.AssertDatabaseHas("domain_connections", db.Values{"id": connection.ID, "last_error": nil})
+	c.AssertDatabaseHas("cloudflare_connections", db.Values{"id": connection.ID, "last_error": nil})
 }
 
 func TestClientsSeeOnlyTheirVisibleDomainsAndChosenSections(t *testing.T) {

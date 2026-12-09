@@ -1,4 +1,4 @@
-package domains
+package cloudflare
 
 import (
 	"context"
@@ -20,16 +20,17 @@ func (e *Unreachable) Error() string {
 
 const tokenNotAccepted = "Cloudflare doesn't accept this token. Check that it was copied whole and hasn't expired or been revoked."
 
-func refused(err error) bool {
+// IsRefused says whether err is Cloudflare refusing a request, as opposed to not being reached.
+func IsRefused(err error) bool {
 	var r *Refused
 	return errors.As(err, &r)
 }
 
-// discover finds the accounts a connection syncs. Cloudflare only lists or names an account for a
+// Discover finds the accounts a token reaches, or confirms the one accountID names. Cloudflare only lists or names an account for a
 // token with an account-level permission such as Account Settings Read, which the sync doesn't
 // otherwise need, so without it the accounts come from the token's zones, or from the account ID
 // entered once its registrations or zones prove the token reaches it.
-func discover(ctx context.Context, cf cloudflare, accountID string) ([]Account, error) {
+func Discover(ctx context.Context, cf Client, accountID string) ([]Account, error) {
 	if accountID != "" {
 		account, err := reach(ctx, cf, accountID)
 		if err != nil {
@@ -38,15 +39,15 @@ func discover(ctx context.Context, cf cloudflare, accountID string) ([]Account, 
 		return []Account{account}, nil
 	}
 
-	accounts, err := cf.accounts(ctx)
-	if err != nil && !refused(err) {
+	accounts, err := cf.Accounts(ctx)
+	if err != nil && !IsRefused(err) {
 		return nil, err
 	}
 	if len(accounts) > 0 {
 		return accounts, nil
 	}
-	zones, err := cf.zones(ctx, "")
-	if err != nil && !refused(err) {
+	zones, err := cf.Zones(ctx, "")
+	if err != nil && !IsRefused(err) {
 		return nil, err
 	}
 	found := []Account{}
@@ -58,7 +59,7 @@ func discover(ctx context.Context, cf cloudflare, accountID string) ([]Account, 
 	if len(found) > 0 {
 		return found, nil
 	}
-	if !cf.active(ctx, "") {
+	if !cf.Active(ctx, "") {
 		return nil, &Unreachable{Message: tokenNotAccepted}
 	}
 
@@ -66,16 +67,16 @@ func discover(ctx context.Context, cf cloudflare, accountID string) ([]Account, 
 }
 
 // reach confirms the token reaches one account and finds its name.
-func reach(ctx context.Context, cf cloudflare, accountID string) (Account, error) {
-	account, err := cf.account(ctx, accountID)
+func reach(ctx context.Context, cf Client, accountID string) (Account, error) {
+	account, err := cf.Account(ctx, accountID)
 	if err == nil {
 		return account, nil
 	}
-	if !refused(err) {
+	if !IsRefused(err) {
 		return Account{}, err
 	}
-	z, err := cf.firstZone(ctx, accountID)
-	if err != nil && !refused(err) {
+	z, err := cf.FirstZone(ctx, accountID)
+	if err != nil && !IsRefused(err) {
 		return Account{}, err
 	}
 	if z != nil {
@@ -85,14 +86,14 @@ func reach(ctx context.Context, cf cloudflare, accountID string) (Account, error
 		}
 		return Account{ID: accountID, Name: name}, nil
 	}
-	err = cf.readsRegistrar(ctx, accountID)
+	err = cf.ReadsRegistrar(ctx, accountID)
 	if err == nil {
 		return Account{ID: accountID, Name: accountID}, nil
 	}
-	if !refused(err) {
+	if !IsRefused(err) {
 		return Account{}, err
 	}
-	if !cf.active(ctx, accountID) {
+	if !cf.Active(ctx, accountID) {
 		return Account{}, &Unreachable{Message: tokenNotAccepted}
 	}
 

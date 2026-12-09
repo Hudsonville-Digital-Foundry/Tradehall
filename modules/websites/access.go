@@ -59,3 +59,9 @@ func toolWebsite(ctx context.Context, user *models.User, id int64, permission st
 func mayWriteFor(ctx context.Context, user *models.User, clientID int64) (bool, error) {
 	return access.MayUseForClient(ctx, user, ManagePermission, clientID)
 }
+
+// ForTool loads a website for another module's tool, as not found when the caller's grants for the
+// permission don't reach it.
+func ForTool(ctx context.Context, user *models.User, id int64, permission string) (Website, error) {
+	return toolWebsite(ctx, user, id, permission)
+}
