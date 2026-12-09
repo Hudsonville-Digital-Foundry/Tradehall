@@ -199,3 +199,69 @@ func ToolClient(ctx context.Context, user *models.User, clientID int64, permissi
 
 	return client, nil
 }
+
+// AssignedClients lists the clients a staff account is assigned to, by name, without the
+// sub-brands an assignment covers.
+func AssignedClients(ctx context.Context, user models.User) ([]models.Client, error) {
+	ids, err := model.Query[models.ClientStaff]().WhereEq("user_id", user.ID).Pluck[int64](ctx, "client_id")
+	if err != nil || len(ids) == 0 {
+		return []models.Client{}, err
+	}
+
+	return model.Query[models.Client]().WhereIn("id", ids).OrderBy("name").Get(ctx)
+}
+
+// SetAssignedClients makes clientIDs the clients a staff account is assigned to, and notes each
+// change on the client's timeline. It returns a problem to show when one of them isn't a client.
+func SetAssignedClients(ctx context.Context, actor *models.User, user models.User, clientIDs []int64) (string, error) {
+	if !user.IsStaff() {
+		return "Only staff accounts can be assigned to clients.", nil
+	}
+	clientIDs = slices.Compact(slices.Sorted(slices.Values(clientIDs)))
+	if len(clientIDs) > 0 {
+		found, err := model.Query[models.Client]().WhereIn("id", clientIDs).Count(ctx)
+		if err != nil {
+			return "", err
+		}
+		if int(found) != len(clientIDs) {
+			return "One of the clients doesn't exist.", nil
+		}
+	}
+
+	current, err := model.Query[models.ClientStaff]().WhereEq("user_id", user.ID).Pluck[int64](ctx, "client_id")
+	if err != nil {
+		return "", err
+	}
+
+	var actorID *int64
+	if actor != nil {
+		actorID = &actor.ID
+	}
+
+	return "", db.Transaction(ctx, func(ctx context.Context) error {
+		for _, id := range current {
+			if slices.Contains(clientIDs, id) {
+				continue
+			}
+			if _, err := model.Query[models.ClientStaff]().WhereEq("user_id", user.ID).WhereEq("client_id", id).Delete(ctx); err != nil {
+				return err
+			}
+			if _, err := activity.Record(ctx, activity.Entry{ClientID: id, UserID: actorID, Module: "core", Description: "Unassigned " + user.Name}); err != nil {
+				return err
+			}
+		}
+		for _, id := range clientIDs {
+			if slices.Contains(current, id) {
+				continue
+			}
+			if err := model.Create(ctx, &models.ClientStaff{ClientID: id, UserID: user.ID}); err != nil {
+				return err
+			}
+			if _, err := activity.Record(ctx, activity.Entry{ClientID: id, UserID: actorID, Module: "core", Description: "Assigned " + user.Name}); err != nil {
+				return err
+			}
+		}
+
+		return nil
+	})
+}

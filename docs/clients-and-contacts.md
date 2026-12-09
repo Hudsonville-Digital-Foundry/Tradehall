@@ -42,7 +42,7 @@ An area a contact can't see drops out of their portal menu, its pages answer as 
 
 ## Assigned staff
 
-The Assigned staff panel on a client's page lists who on staff looks after the client. Anyone who can edit the client can change it with Change, and Claude can with the `clients_assign_staff` tool. Agents can be assigned too. Each change is noted on the client's timeline.
+The Assigned staff panel on a client's page lists who on staff looks after the client. Anyone who can edit the client can change it with Change, and Claude can with the `clients_assign_staff` tool. Agents can be assigned too. An agent can also be kept to its assigned clients whatever its role allows, from the Clients panel on its form ([Agents](ai-and-mcp.md)). Each change is noted on the client's timeline.
 
 Assignments matter to roles limited to assigned clients. Under Settings > Roles, each client permission (View clients, Add and edit clients) has a choice of **All clients** or **Assigned clients**. With Assigned clients, the people holding the role see only the clients they're assigned to, and those clients' sub-brands, on the Clients list, the client pages, the export, search, the dashboard, and the client tools. Any other client answers as not found. Someone limited this way who adds a client is assigned to it, so they don't lose it.
 

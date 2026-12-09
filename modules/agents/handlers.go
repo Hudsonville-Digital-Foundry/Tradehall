@@ -85,24 +85,51 @@ func formPage(r *web.Request, agent *Agent) *web.Response {
 		return web.Fail(err)
 	}
 
+	all, err := model.Query[models.Client]().OrderBy("name").Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	type clientChoice struct {
+		ID       int64  `json:"id"`
+		Name     string `json:"name"`
+		ParentID *int64 `json:"parent_id"`
+	}
+	clients := []clientChoice{}
+	for _, client := range all {
+		clients = append(clients, clientChoice{ID: client.ID, Name: client.Name, ParentID: client.ParentID})
+	}
+
 	var roleID *int64
+	clientIDs := []int64{}
+	assignedOnly := false
 	if agent != nil {
 		account, err := model.Find[models.User](r, agent.UserID)
 		if err != nil {
 			return web.Fail(err)
 		}
 		roleID = account.RoleID
+		assignedOnly = account.AssignedClientsOnly
+		assigned, err := core.AssignedClients(r, account)
+		if err != nil {
+			return web.Fail(err)
+		}
+		for _, client := range assigned {
+			clientIDs = append(clientIDs, client.ID)
+		}
 	}
 
 	return inertia.Render("Agents/Form", inertia.Props{
-		"agent":   agent,
-		"role_id": roleID,
-		"roles":   roles,
-		"tools":   summaries,
-		"signals": registry.Signals(),
-		"presets": Presets(),
-		"models":  Models,
-		"efforts": Efforts,
+		"agent":                 agent,
+		"role_id":               roleID,
+		"roles":                 roles,
+		"clients":               clients,
+		"client_ids":            clientIDs,
+		"assigned_clients_only": assignedOnly,
+		"tools":                 summaries,
+		"signals":               registry.Signals(),
+		"presets":               Presets(),
+		"models":                Models,
+		"efforts":               Efforts,
 	})
 }
 
@@ -122,6 +149,9 @@ type AgentForm struct {
 	Signals      []string     `json:"signals"`
 	Intake       bool         `json:"intake"`
 	Active       bool         `json:"active"`
+	// ClientIDs are the clients the agent is assigned to, and AssignedClientsOnly keeps it to them.
+	ClientIDs           []int64 `json:"client_ids"`
+	AssignedClientsOnly bool    `json:"assigned_clients_only"`
 }
 
 func (f *AgentForm) Rules() validation.Rules {
@@ -155,6 +185,10 @@ func checked(r *web.Request, form *AgentForm) ([]AgentTool, *web.Response) {
 		}
 	}
 
+	if form.AssignedClientsOnly && len(form.ClientIDs) == 0 {
+		return nil, web.Invalid("client_ids", "Pick the clients it works for, or let it work for any client its role allows.")
+	}
+
 	chosen := []AgentTool{}
 	for _, choice := range form.Tools {
 		tool, ok := registry.Tool(choice.Name)
@@ -165,6 +199,28 @@ func checked(r *web.Request, form *AgentForm) ([]AgentTool, *web.Response) {
 	}
 
 	return chosen, nil
+}
+
+// assignClients assigns the agent's account to the chosen clients and keeps it to them when asked.
+func assignClients(r *web.Request, agent Agent, form *AgentForm) *web.Response {
+	account, err := model.Find[models.User](r, agent.UserID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if account.AssignedClientsOnly != form.AssignedClientsOnly {
+		if _, err := model.Query[models.User]().WhereEq("id", account.ID).Update(r, db.Values{"assigned_clients_only": form.AssignedClientsOnly}); err != nil {
+			return web.Fail(err)
+		}
+	}
+	problem, err := core.SetAssignedClients(r, models.CurrentUser(r), account, form.ClientIDs)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if problem != "" {
+		return web.Invalid("client_ids", problem)
+	}
+
+	return nil
 }
 
 func signalsOf(form *AgentForm) []string {
@@ -207,6 +263,9 @@ func store(r *web.Request) *web.Response {
 	if err := Create(r, &agent, form.RoleID); err != nil {
 		return web.Fail(err)
 	}
+	if invalid := assignClients(r, agent, &form); invalid != nil {
+		return invalid
+	}
 
 	inertia.Flash(r, "toast", "Agent created.")
 
@@ -245,7 +304,7 @@ func update(r *web.Request) *web.Response {
 		if err != nil {
 			return err
 		}
-		if err := model.Update(tx, &account, db.Values{"name": form.Name, "role_id": form.RoleID}); err != nil {
+		if err := model.Update(tx, &account, db.Values{"name": form.Name, "role_id": form.RoleID, "assigned_clients_only": form.AssignedClientsOnly}); err != nil {
 			return err
 		}
 
@@ -263,6 +322,10 @@ func update(r *web.Request) *web.Response {
 	})
 	if err != nil {
 		return web.Fail(err)
+	}
+
+	if invalid := assignClients(r, agent, &form); invalid != nil {
+		return invalid
 	}
 
 	inertia.Flash(r, "toast", "Agent saved.")
@@ -317,6 +380,19 @@ func show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	assigned, err := core.AssignedClients(r, account)
+	if err != nil {
+		return web.Fail(err)
+	}
+	clients := "Any client its role allows"
+	if account.AssignedClientsOnly {
+		names := []string{}
+		for _, client := range assigned {
+			names = append(names, client.Name)
+		}
+		clients = "Only " + strings.Join(names, ", ")
+	}
+
 	var role, intakeURL *string
 	if account.Role != nil {
 		role = &account.Role.Name
@@ -331,6 +407,7 @@ func show(r *web.Request) *web.Response {
 		"instructions_html": markdown.Note(agent.Instructions),
 		"intake_url":        intakeURL,
 		"role":              role,
+		"clients":           clients,
 		"tools":             settings,
 		"runs":              runs,
 		"configured":        configured(r),

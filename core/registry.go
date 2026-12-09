@@ -148,6 +148,16 @@ func init() {
 
 		return keys
 	}
+	models.ClientPermissions = func(ctx context.Context) []string {
+		keys := []string{}
+		for _, permission := range RegistryFrom(ctx).Permissions() {
+			if permission.Resource != "" {
+				keys = append(keys, permission.Key)
+			}
+		}
+
+		return keys
+	}
 }
 
 // Resources are every kind of record a grant's conditions can test: core's, then each module's.
