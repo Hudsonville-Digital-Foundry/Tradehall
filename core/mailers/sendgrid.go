@@ -7,6 +7,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"mime"
 	"net/http"
 	"slices"
 	"strings"
@@ -208,10 +209,20 @@ func sendGridPayload(ctx context.Context, email *mail.Email) (*sendGridMail, err
 		p.Attachments = append(p.Attachments, sendGridAttachment{
 			Content:     base64.StdEncoding.EncodeToString(data),
 			Filename:    file.Name(),
-			Type:        file.ContentType(),
+			Type:        sendGridType(file.ContentType()),
 			Disposition: disposition,
 			ContentID:   file.ContentID(),
 		})
 	}
 	return p, nil
+}
+
+// sendGridType drops a content type's parameters, because SendGrid refuses an attachment type
+// containing ';' or line breaks (such as "text/calendar; charset=utf-8").
+func sendGridType(contentType string) string {
+	mediaType, _, err := mime.ParseMediaType(contentType)
+	if err != nil || mediaType == "" {
+		return "application/octet-stream"
+	}
+	return mediaType
 }

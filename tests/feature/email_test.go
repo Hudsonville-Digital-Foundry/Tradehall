@@ -236,3 +236,35 @@ func TestSendGridAPISendsAndChecksTheKey(t *testing.T) {
 		t.Errorf("err = %v, want a key without the Mail Send permission", err)
 	}
 }
+
+func TestSendGridAttachmentTypesLeaveOutParameters(t *testing.T) {
+	c := tests.New(t)
+	sendgrid := httpclienttest.New(c).Respond("api.sendgrid.com/v3/mail/send", httpclienttest.Status(202))
+
+	email := testEmail(t)
+	email.Attachments = []mail.Attachment{
+		mail.AttachData([]byte("BEGIN:VCALENDAR"), "invite.ics").WithMime("text/calendar; charset=utf-8"),
+		mail.AttachData([]byte("notes"), "notes.txt").WithMime("text/plain;\r\n charset=utf-8"),
+		mail.AttachData([]byte("?"), "blob").WithMime("not a type;"),
+	}
+	if err := (&mailers.SendGridTransport{Key: "SG.key"}).Send(c.Context(), email); err != nil {
+		t.Fatal(err)
+	}
+	sendgrid.AssertSent(func(req *httpclienttest.Request) bool {
+		var body struct {
+			Attachments []struct {
+				Type string `json:"type"`
+			} `json:"attachments"`
+		}
+		if json.Unmarshal(req.Body, &body) != nil || len(body.Attachments) != 3 {
+			return false
+		}
+		want := []string{"text/calendar", "text/plain", "application/octet-stream"}
+		for i, a := range body.Attachments {
+			if a.Type != want[i] {
+				t.Errorf("attachment %d type %q, want %q", i, a.Type, want[i])
+			}
+		}
+		return true
+	})
+}
