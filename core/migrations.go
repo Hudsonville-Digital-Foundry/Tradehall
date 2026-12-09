@@ -31,6 +31,7 @@ var migrations = []db.Migration{
 	{Name: "2026_12_09_200000_add_reply_channel_to_client_contacts", Run: addReplyChannelToContacts},
 	{Name: "2026_12_09_300000_create_client_staff_table", Run: createClientStaffTable},
 	{Name: "2026_12_09_600000_create_portal_permissions_table", Run: createPortalPermissionsTable},
+	{Name: "2026_12_09_700000_add_assigned_clients_only_to_users", Run: addAssignedClientsOnlyToUsers},
 }
 
 func createCoreTables(ctx context.Context) error {
@@ -331,5 +332,11 @@ func createPortalPermissionsTable(ctx context.Context) error {
 		table.String("effect").Default("allow")
 		table.JSON("conditions").Nullable()
 		table.Timestamps()
+	})
+}
+
+func addAssignedClientsOnlyToUsers(ctx context.Context) error {
+	return schema.Alter(ctx, "users", func(table *schema.Blueprint) {
+		table.Boolean("assigned_clients_only").Default(false)
 	})
 }

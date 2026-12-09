@@ -21,13 +21,24 @@ interface Props {
     /** The agent's instructions, rendered from Markdown. */
     instructions_html: string;
     role: string | null;
+    /** Which clients the agent works for, in words. */
+    clients: string;
     tools: ToolRow[];
     runs: AgentRun[];
     intake_url: string | null;
     configured: boolean;
 }
 
-export default function AgentShow({ agent, instructions_html, role, tools, runs, intake_url, configured }: Props) {
+export default function AgentShow({
+    agent,
+    instructions_html,
+    role,
+    clients,
+    tools,
+    runs,
+    intake_url,
+    configured,
+}: Props) {
     return (
         <AppLayout title={agent.name}>
             <PageHeader
@@ -91,6 +102,7 @@ export default function AgentShow({ agent, instructions_html, role, tools, runs,
                         <dl className="space-y-2 text-sm">
                             <Row label="Status">{agent.active ? 'Active' : 'Paused'}</Row>
                             <Row label="Works as role">{role ?? 'No role'}</Row>
+                            <Row label="Clients">{clients}</Row>
                             <Row label="Model">
                                 {agent.model}, {agent.effort} effort
                             </Row>

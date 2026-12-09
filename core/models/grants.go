@@ -8,6 +8,10 @@ import (
 	"go.laravel.com/model"
 )
 
+// ClientPermissions lists the permissions that guard a client's records (those with a Resource).
+// core sets it, since the modules declare them.
+var ClientPermissions func(ctx context.Context) []string
+
 type grantCacheKey struct{}
 
 type grantCache struct {
@@ -63,6 +67,13 @@ func GrantsOf(ctx context.Context, u *User) ([]Grant, error) {
 	}
 	for _, row := range rows {
 		grants = append(grants, grantFrom(row.Permission, row.Effect, row.Conditions))
+	}
+	if u.IsStaff() && u.AssignedClientsOnly && ClientPermissions != nil {
+		for _, permission := range ClientPermissions(ctx) {
+			grants = append(grants, Grant{Permission: permission, Effect: Deny, Conditions: []Condition{
+				{Attribute: "record.client_id", Op: "not_in", Value: "$subject.assigned_client_ids"},
+			}})
+		}
 	}
 
 	if cache != nil {

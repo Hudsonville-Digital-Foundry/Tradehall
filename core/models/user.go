@@ -23,6 +23,9 @@ type User struct {
 	ClientID        *int64     `json:"client_id"`
 	RoleID          *int64     `json:"role_id"`
 	DeactivatedAt   *time.Time `json:"deactivated_at"`
+	// AssignedClientsOnly keeps a staff account, such as an agent's, to the clients it's assigned
+	// to on every permission that guards a client's records, whatever its role allows.
+	AssignedClientsOnly bool `json:"assigned_clients_only"`
 
 	// TwoFactorSecret is the authenticator key. It is set while two-factor is being set up and
 	// only counts once TwoFactorConfirmedAt is set.

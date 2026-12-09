@@ -27,6 +27,9 @@ interface Props {
     agent: Agent | null;
     role_id: number | null;
     roles: { id: number; name: string }[];
+    clients: { id: number; name: string; parent_id: number | null }[];
+    client_ids: number[];
+    assigned_clients_only: boolean;
     tools: ToolSummary[];
     signals: { key: string; label: string }[];
     presets: Preset[];
@@ -34,7 +37,19 @@ interface Props {
     efforts: string[];
 }
 
-export default function AgentForm({ agent, role_id, roles, tools, signals, presets, models, efforts }: Props) {
+export default function AgentForm({
+    agent,
+    role_id,
+    roles,
+    clients,
+    client_ids,
+    assigned_clients_only,
+    tools,
+    signals,
+    presets,
+    models,
+    efforts,
+}: Props) {
     const form = useForm({
         name: agent?.name ?? '',
         description: agent?.description ?? '',
@@ -46,6 +61,8 @@ export default function AgentForm({ agent, role_id, roles, tools, signals, prese
         signals: agent?.signals ?? ([] as string[]),
         intake: agent ? agent.intake_key !== null : false,
         active: agent?.active ?? true,
+        client_ids: client_ids,
+        assigned_clients_only: assigned_clients_only,
     });
     const { data, setData, errors, processing } = form;
 
@@ -71,6 +88,8 @@ export default function AgentForm({ agent, role_id, roles, tools, signals, prese
             'tools',
             data.tools.map((tool) => (tool.name === name ? { ...tool, approval } : tool)),
         );
+    const toggleClient = (id: number, on: boolean) =>
+        setData('client_ids', on ? [...data.client_ids, id] : data.client_ids.filter((chosen) => chosen !== id));
     const toggleSignal = (key: string, on: boolean) =>
         setData('signals', on ? [...data.signals, key] : data.signals.filter((signal) => signal !== key));
 
@@ -177,6 +196,43 @@ export default function AgentForm({ agent, role_id, roles, tools, signals, prese
                             />
                             Active
                         </label>
+                    </div>
+                </Panel>
+
+                <Panel title="Clients">
+                    <div className="space-y-3 text-sm">
+                        <select
+                            value={data.assigned_clients_only ? 'assigned' : 'any'}
+                            onChange={(event) => setData('assigned_clients_only', event.target.value === 'assigned')}
+                            className={inputClass}
+                        >
+                            <option value="any">Any client its role allows</option>
+                            <option value="assigned">Only the clients it's assigned to</option>
+                        </select>
+                        <p className="text-xs text-muted-foreground">
+                            Assigned clients include their sub-brands. Limited to them, the agent can't see or change
+                            another client's records, whatever its role allows.
+                        </p>
+                        {errors.client_ids && <p className="text-sm text-destructive">{errors.client_ids}</p>}
+                        {clients.length === 0 ? (
+                            <p className="text-xs text-muted-foreground">No clients yet.</p>
+                        ) : (
+                            <div className="max-h-64 space-y-2 overflow-y-auto rounded-md border border-border p-3">
+                                {clients.map((client) => (
+                                    <label
+                                        key={client.id}
+                                        className={`flex items-center gap-2 ${client.parent_id ? 'pl-6' : ''}`}
+                                    >
+                                        <input
+                                            type="checkbox"
+                                            checked={data.client_ids.includes(client.id)}
+                                            onChange={(event) => toggleClient(client.id, event.target.checked)}
+                                        />
+                                        {client.name}
+                                    </label>
+                                ))}
+                            </div>
+                        )}
                     </div>
                 </Panel>
 
