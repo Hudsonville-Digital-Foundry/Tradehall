@@ -92,8 +92,8 @@ func (*Proposals) Manifest() core.Manifest {
 
 func (*Proposals) Permissions() []core.Permission {
 	return []core.Permission{
-		{Key: viewProposals, Label: "View proposals"},
-		{Key: manageProposals, Label: "Write and send proposals"},
+		{Key: viewProposals, Label: "View proposals", Resource: proposalResource.Type},
+		{Key: manageProposals, Label: "Write and send proposals", Resource: proposalResource.Type},
 	}
 }
 

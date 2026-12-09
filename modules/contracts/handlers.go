@@ -57,8 +57,12 @@ func index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	visible, err := visibleContracts(r, user, viewContracts)
+	if err != nil {
+		return web.Fail(err)
+	}
 	filters := fields.ListFrom(r.URL.Query())
-	contracts, err := fields.Apply(r, model.Query[Contract]().With("client"), "contract", filters)
+	contracts, err := fields.Apply(r, model.Query[Contract]().Scope(visible).With("client"), "contract", filters)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -87,7 +91,11 @@ func index(r *web.Request) *web.Response {
 }
 
 func formProps(r *web.Request) (inertia.Props, error) {
-	clients, err := model.Query[models.Client]().OrderBy("name").Get(r)
+	choices, err := clientChoices(r, models.CurrentUser(r))
+	if err != nil {
+		return nil, err
+	}
+	clients, err := model.Query[models.Client]().Scope(choices).OrderBy("name").Get(r)
 	if err != nil {
 		return nil, err
 	}
@@ -126,6 +134,11 @@ func store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if allowed, err := mayWriteFor(r, user, input.ClientID); err != nil {
+		return web.Fail(err)
+	} else if !allowed {
+		return web.Invalid("client_id", "Pick a client you look after.")
+	}
 
 	contract, err := CreateDraft(r, input.ClientID, input.Title, input.Body)
 	if err != nil {
@@ -148,11 +161,11 @@ func show(r *web.Request) *web.Response {
 	if err := access.Authorize(r, user, viewContracts); err != nil {
 		return web.Fail(err)
 	}
-	contract, err := model.Query[Contract]().With("client").Find(r, r.PathValue("contract"))
+	contract, err := staffContract(r, viewContracts)
 	if err != nil {
 		return web.Fail(err)
 	}
-	canManage, err := user.Can(r, manageContracts)
+	canManage, err := access.Allows(r, user, manageContracts, contractRecord(contract))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -179,7 +192,7 @@ func edit(r *web.Request) *web.Response {
 	if err := access.Authorize(r, models.CurrentUser(r), manageContracts); err != nil {
 		return web.Fail(err)
 	}
-	contract, err := model.FromRoute[Contract](r, "contract")
+	contract, err := staffContract(r, manageContracts)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -201,13 +214,18 @@ func update(r *web.Request) *web.Response {
 	if err := access.Authorize(r, user, manageContracts); err != nil {
 		return web.Fail(err)
 	}
-	contract, err := model.FromRoute[Contract](r, "contract")
+	contract, err := staffContract(r, manageContracts)
 	if err != nil {
 		return web.Fail(err)
 	}
 	input, err := r.Validate[ContractForm]()
 	if err != nil {
 		return web.Fail(err)
+	}
+	if allowed, err := mayWriteFor(r, user, input.ClientID); err != nil {
+		return web.Fail(err)
+	} else if !allowed {
+		return web.Invalid("client_id", "Pick a client you look after.")
 	}
 
 	if err := UpdateDraft(r, &contract, input.ClientID, input.Title, input.Body); errors.Is(err, ErrNotDraft) {
@@ -231,7 +249,7 @@ func destroy(r *web.Request) *web.Response {
 	if err := access.Authorize(r, models.CurrentUser(r), manageContracts); err != nil {
 		return web.Fail(err)
 	}
-	contract, err := model.FromRoute[Contract](r, "contract")
+	contract, err := staffContract(r, manageContracts)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -255,7 +273,7 @@ func send(r *web.Request) *web.Response {
 	if err := access.Authorize(r, user, manageContracts); err != nil {
 		return web.Fail(err)
 	}
-	contract, err := model.FromRoute[Contract](r, "contract")
+	contract, err := staffContract(r, manageContracts)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -274,7 +292,7 @@ func withdraw(r *web.Request) *web.Response {
 	if err := access.Authorize(r, models.CurrentUser(r), manageContracts); err != nil {
 		return web.Fail(err)
 	}
-	contract, err := model.FromRoute[Contract](r, "contract")
+	contract, err := staffContract(r, manageContracts)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -309,7 +327,7 @@ func printable(r *web.Request) *web.Response {
 	}
 
 	if user.IsStaff() {
-		if err := access.Authorize(r, user, viewContracts); err != nil {
+		if err := access.AuthorizeRecord(r, user, viewContracts, contractRecord(contract)); err != nil {
 			return web.Fail(err)
 		}
 	} else if !user.BelongsToClient(contract.ClientID) || contract.Status == Draft || contract.Status == Withdrawn {
@@ -365,11 +383,20 @@ func clientIndex(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	list, err := model.Query[Contract]().WhereEq("client_id", client.ID).OrderByDesc("id").Get(r)
+	if allowed, err := access.MayUseForClient(r, user, viewContracts, client.ID); err != nil {
+		return web.Fail(err)
+	} else if !allowed {
+		return web.Fail(&web.Error{Status: 404})
+	}
+	visible, err := visibleContracts(r, user, viewContracts)
 	if err != nil {
 		return web.Fail(err)
 	}
-	canManage, err := user.Can(r, manageContracts)
+	list, err := model.Query[Contract]().Scope(visible).WhereEq("client_id", client.ID).OrderByDesc("id").Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	canManage, err := mayWriteFor(r, user, client.ID)
 	if err != nil {
 		return web.Fail(err)
 	}

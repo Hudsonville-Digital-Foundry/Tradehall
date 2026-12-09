@@ -123,7 +123,11 @@ func listTool(ctx context.Context, call tools.Invocation) (any, error) {
 		return nil, err
 	}
 
-	query := model.Query[Proposal]().With("client").OrderByDesc("id").Limit(50)
+	visible, err := visibleProposals(ctx, call.User, viewProposals)
+	if err != nil {
+		return nil, err
+	}
+	query := model.Query[Proposal]().Scope(visible).With("client").OrderByDesc("id").Limit(50)
 	if input.ClientID != nil {
 		query = query.WhereEq("client_id", *input.ClientID)
 	}
@@ -145,21 +149,17 @@ type lookup struct {
 	ProposalID int64 `json:"proposal_id"`
 }
 
-func find(ctx context.Context, call tools.Invocation) (Proposal, error) {
+func find(ctx context.Context, call tools.Invocation, permission string) (Proposal, error) {
 	input, err := tools.Input[lookup](call)
 	if err != nil {
 		return Proposal{}, err
 	}
-	proposal, err := model.Query[Proposal]().With("client").Find(ctx, input.ProposalID)
-	if db.IsNotFound(err) {
-		return proposal, tools.NotFound("proposal")
-	}
 
-	return proposal, err
+	return toolProposal(ctx, call.User, input.ProposalID, permission)
 }
 
 func getTool(ctx context.Context, call tools.Invocation) (any, error) {
-	proposal, err := find(ctx, call)
+	proposal, err := find(ctx, call, viewProposals)
 	if err != nil {
 		return nil, err
 	}
@@ -192,7 +192,7 @@ func draftTool(ctx context.Context, call tools.Invocation) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	draft, err := content(ctx, input)
+	draft, err := content(ctx, call.User, input)
 	if err != nil {
 		return nil, err
 	}
@@ -215,16 +215,14 @@ func updateTool(ctx context.Context, call tools.Invocation) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	proposal, err := model.Find[Proposal](ctx, input.ProposalID)
-	if db.IsNotFound(err) {
-		return nil, tools.NotFound("proposal")
-	} else if err != nil {
+	proposal, err := toolProposal(ctx, call.User, input.ProposalID, manageProposals)
+	if err != nil {
 		return nil, err
 	}
 	if proposal.Status != Draft {
 		return nil, tools.InvalidInput(proposal.Number + " is " + string(proposal.Status) + ", and only a draft can change.")
 	}
-	draft, err := content(ctx, input.draftRequest)
+	draft, err := content(ctx, call.User, input.draftRequest)
 	if err != nil {
 		return nil, err
 	}
@@ -236,11 +234,16 @@ func updateTool(ctx context.Context, call tools.Invocation) (any, error) {
 }
 
 // content checks a draft the model sent and fills in its defaults.
-func content(ctx context.Context, input draftRequest) (Content, error) {
+func content(ctx context.Context, user *models.User, input draftRequest) (Content, error) {
 	if _, err := model.Find[models.Client](ctx, input.ClientID); db.IsNotFound(err) {
 		return Content{}, tools.NotFound("client")
 	} else if err != nil {
 		return Content{}, err
+	}
+	if allowed, err := mayWriteFor(ctx, user, input.ClientID); err != nil {
+		return Content{}, err
+	} else if !allowed {
+		return Content{}, tools.NotFound("client")
 	}
 	if strings.TrimSpace(input.Title) == "" || strings.TrimSpace(input.Body) == "" {
 		return Content{}, tools.InvalidInput("title and body are required.")
@@ -280,7 +283,7 @@ func content(ctx context.Context, input draftRequest) (Content, error) {
 }
 
 func sendTool(ctx context.Context, call tools.Invocation) (any, error) {
-	proposal, err := find(ctx, call)
+	proposal, err := find(ctx, call, manageProposals)
 	if err != nil {
 		return nil, err
 	}
@@ -298,7 +301,7 @@ func sendTool(ctx context.Context, call tools.Invocation) (any, error) {
 }
 
 func withdrawTool(ctx context.Context, call tools.Invocation) (any, error) {
-	proposal, err := find(ctx, call)
+	proposal, err := find(ctx, call, manageProposals)
 	if err != nil {
 		return nil, err
 	}

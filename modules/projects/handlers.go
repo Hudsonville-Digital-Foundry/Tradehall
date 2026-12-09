@@ -87,7 +87,11 @@ func index(r *web.Request) *web.Response {
 	}
 
 	list := fields.ListFrom(r.URL.Query())
-	query, err := fields.Apply(r, model.Query[Project]().With("client"), "project", list)
+	visible, err := visibleProjects(r, user, viewProjects)
+	if err != nil {
+		return web.Fail(err)
+	}
+	query, err := fields.Apply(r, model.Query[Project]().Scope(visible).With("client"), "project", list)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -120,7 +124,11 @@ func create(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	clients, err := model.Query[models.Client]().OrderBy("name").Get(r)
+	choices, err := access.ScopeClients(r, models.CurrentUser(r), manageProjects)
+	if err != nil {
+		return web.Fail(err)
+	}
+	clients, err := model.Query[models.Client]().Scope(choices).OrderBy("name").Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -137,6 +145,11 @@ func store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if allowed, err := access.MayUseForClient(r, models.CurrentUser(r), manageProjects, input.ClientID); err != nil {
+		return web.Fail(err)
+	} else if !allowed {
+		return web.Invalid("client_id", "Pick a client you look after.")
+	}
 
 	project := Project{ClientID: input.ClientID, Name: input.Name, Description: input.Description, DueOn: input.DueOn}
 	if err := CreateProject(r, &project); err != nil {
@@ -152,7 +165,7 @@ func show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	project, err := model.FromRoute[Project](r, "project")
+	project, err := staffProject(r, viewProjects)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -172,7 +185,7 @@ func show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	canManage, err := user.Can(r, manageProjects)
+	canManage, err := access.Allows(r, user, manageProjects, projectRecord(project))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -209,7 +222,7 @@ func update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	project, err := model.FromRoute[Project](r, "project")
+	project, err := staffProject(r, manageProjects)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -229,7 +242,7 @@ func storeTask(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	project, err := model.FromRoute[Project](r, "project")
+	project, err := staffProject(r, manageProjects)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -261,6 +274,9 @@ func updateTask(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if err := authorizeProjectID(r, manageProjects, task.ProjectID); err != nil {
+		return web.Fail(err)
+	}
 	input, err := r.Validate[TaskChanges]()
 	if err != nil {
 		return web.Fail(err)
@@ -277,7 +293,7 @@ func storeMilestone(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	project, err := model.FromRoute[Project](r, "project")
+	project, err := staffProject(r, manageProjects)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -305,6 +321,9 @@ func completeMilestone(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if err := authorizeProjectID(r, manageProjects, milestone.ProjectID); err != nil {
+		return web.Fail(err)
+	}
 	if err := CompleteMilestone(r, &milestone, user); err != nil {
 		return web.Fail(err)
 	}
@@ -327,7 +346,16 @@ func clientIndex(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	projects, err := model.Query[Project]().WhereEq("client_id", client.ID).OrderByDesc("id").Get(r)
+	if allowed, err := access.MayUseForClient(r, user, viewProjects, client.ID); err != nil {
+		return web.Fail(err)
+	} else if !allowed {
+		return web.Fail(&web.Error{Status: 404})
+	}
+	visible, err := visibleProjects(r, user, viewProjects)
+	if err != nil {
+		return web.Fail(err)
+	}
+	projects, err := model.Query[Project]().Scope(visible).WhereEq("client_id", client.ID).OrderByDesc("id").Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}

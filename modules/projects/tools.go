@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/numeric"
 
+	"tradehall/core/access"
 	"tradehall/core/models"
 	"tradehall/core/tools"
 )
@@ -158,7 +159,11 @@ func listTool(ctx context.Context, call tools.Invocation) (any, error) {
 		return nil, err
 	}
 
-	query := model.Query[Project]().With("client").OrderBy("due_on")
+	visible, err := visibleProjects(ctx, call.User, viewProjects)
+	if err != nil {
+		return nil, err
+	}
+	query := model.Query[Project]().Scope(visible).With("client").OrderBy("due_on")
 	if input.ClientID != nil {
 		query = query.WhereEq("client_id", *input.ClientID)
 	}
@@ -177,15 +182,6 @@ func listTool(ctx context.Context, call tools.Invocation) (any, error) {
 	return map[string]any{"projects": projects}, nil
 }
 
-func findProject(ctx context.Context, id int64) (Project, error) {
-	project, err := model.Find[Project](ctx, id)
-	if db.IsNotFound(err) {
-		return project, tools.NotFound("project")
-	}
-
-	return project, err
-}
-
 type projectID struct {
 	ProjectID int64 `json:"project_id"`
 }
@@ -195,7 +191,7 @@ func getTool(ctx context.Context, call tools.Invocation) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	project, err := findProject(ctx, input.ProjectID)
+	project, err := findProject(ctx, call.User, input.ProjectID, viewProjects)
 	if err != nil {
 		return nil, err
 	}
@@ -230,7 +226,7 @@ func addTaskTool(ctx context.Context, call tools.Invocation) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	project, err := findProject(ctx, input.ProjectID)
+	project, err := findProject(ctx, call.User, input.ProjectID, manageProjects)
 	if err != nil {
 		return nil, err
 	}
@@ -269,6 +265,9 @@ func moveTaskTool(ctx context.Context, call tools.Invocation) (any, error) {
 	} else if err != nil {
 		return nil, err
 	}
+	if _, err := findProject(ctx, call.User, task.ProjectID, manageProjects); err != nil {
+		return nil, tools.NotFound("task")
+	}
 
 	if err := MoveTask(ctx, &task, input.Status); err != nil {
 		return nil, err
@@ -297,6 +296,11 @@ func createTool(ctx context.Context, call tools.Invocation) (any, error) {
 	} else if err != nil {
 		return nil, err
 	}
+	if allowed, err := access.MayUseForClient(ctx, call.User, manageProjects, input.ClientID); err != nil {
+		return nil, err
+	} else if !allowed {
+		return nil, tools.NotFound("client")
+	}
 
 	project := Project{ClientID: input.ClientID, Name: strings.TrimSpace(input.Name), Description: input.Description, DueOn: input.DueOn}
 	if err := CreateProject(ctx, &project); err != nil {
@@ -322,7 +326,7 @@ func updateTool(ctx context.Context, call tools.Invocation) (any, error) {
 	if input.Status != nil && *input.Status != Active && *input.Status != Completed {
 		return nil, tools.InvalidInput("status must be active or completed.")
 	}
-	project, err := findProject(ctx, input.ProjectID)
+	project, err := findProject(ctx, call.User, input.ProjectID, manageProjects)
 	if err != nil {
 		return nil, err
 	}
@@ -369,7 +373,7 @@ func addMilestoneTool(ctx context.Context, call tools.Invocation) (any, error) {
 	if input.Amount.Sign() < 0 {
 		return nil, tools.InvalidInput("amount can't be negative.")
 	}
-	project, err := findProject(ctx, input.ProjectID)
+	project, err := findProject(ctx, call.User, input.ProjectID, manageProjects)
 	if err != nil {
 		return nil, err
 	}
@@ -397,6 +401,9 @@ func completeMilestoneTool(ctx context.Context, call tools.Invocation) (any, err
 	} else if err != nil {
 		return nil, err
 	}
+	if _, err := findProject(ctx, call.User, milestone.ProjectID, manageProjects); err != nil {
+		return nil, tools.NotFound("milestone")
+	}
 	if milestone.CompletedAt != nil {
 		return nil, tools.InvalidInput("That milestone is already complete.")
 	}
@@ -422,7 +429,7 @@ func commentTool(ctx context.Context, call tools.Invocation) (any, error) {
 	if strings.TrimSpace(input.Body) == "" {
 		return nil, tools.InvalidInput("The comment is empty.")
 	}
-	project, err := findProject(ctx, input.ProjectID)
+	project, err := findProject(ctx, call.User, input.ProjectID, manageProjects)
 	if err != nil {
 		return nil, err
 	}

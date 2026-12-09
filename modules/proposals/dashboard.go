@@ -13,8 +13,12 @@ import (
 )
 
 // loadDashboard is the value of proposals waiting on clients, and those to follow up first.
-func loadDashboard(ctx context.Context, _ *models.User) ([]dashboard.Widget, error) {
-	waiting, err := model.Query[Proposal]().With("client").WhereEq("status", Sent).OrderBy("expires_on").Get(ctx)
+func loadDashboard(ctx context.Context, user *models.User) ([]dashboard.Widget, error) {
+	visible, err := visibleProposals(ctx, user, viewProposals)
+	if err != nil {
+		return nil, err
+	}
+	waiting, err := model.Query[Proposal]().Scope(visible).With("client").WhereEq("status", Sent).OrderBy("expires_on").Get(ctx)
 	if err != nil {
 		return nil, err
 	}

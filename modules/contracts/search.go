@@ -15,9 +15,13 @@ func (*Contracts) Search() []search.Source {
 }
 
 // findContracts matches a contract's number or title.
-func findContracts(ctx context.Context, _ *models.User, query string) ([]search.Result, error) {
+func findContracts(ctx context.Context, user *models.User, query string) ([]search.Result, error) {
+	visible, err := visibleContracts(ctx, user, viewContracts)
+	if err != nil {
+		return nil, err
+	}
 	pattern := search.Pattern(query)
-	found, err := model.Query[Contract]().With("client").
+	found, err := model.Query[Contract]().Scope(visible).With("client").
 		WhereGroup(func(q *model.Builder[Contract]) *model.Builder[Contract] {
 			return q.WhereLike("number", pattern, false).OrWhereLike("title", pattern, false)
 		}).

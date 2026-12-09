@@ -101,8 +101,8 @@ func (*Projects) Manifest() core.Manifest {
 
 func (*Projects) Permissions() []core.Permission {
 	return []core.Permission{
-		{Key: viewProjects, Label: "View projects"},
-		{Key: manageProjects, Label: "Manage projects, tasks, and milestones"},
+		{Key: viewProjects, Label: "View projects", Resource: projectResource.Type},
+		{Key: manageProjects, Label: "Manage projects, tasks, and milestones", Resource: projectResource.Type},
 	}
 }
 
