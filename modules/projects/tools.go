@@ -3,11 +3,14 @@ package projects
 import (
 	"context"
 	"slices"
+	"strings"
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
+	"go.laravel.com/numeric"
 
+	"tradehall/core/models"
 	"tradehall/core/tools"
 )
 
@@ -64,6 +67,82 @@ func allTools() []tools.Tool {
 				"required": []string{"task_id", "status"},
 			},
 			Permission: manageProjects, Effect: tools.Write, Run: moveTaskTool,
+		},
+		{
+			Name: "projects_create", Module: "projects", Title: "Start a project",
+			Description: "Start a project for a client. The client doesn't see it in the portal until " +
+				"projects_update turns portal_visible on.",
+			Schema: map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"client_id":   map[string]any{"type": "integer"},
+					"name":        map[string]any{"type": "string"},
+					"description": map[string]any{"type": "string"},
+					"due_on":      map[string]any{"type": "string", "description": "YYYY-MM-DD"},
+				},
+				"required": []string{"client_id", "name"},
+			},
+			Permission: manageProjects, Effect: tools.Write, Run: createTool,
+		},
+		{
+			Name: "projects_update", Module: "projects", Title: "Update a project",
+			Description: "Mark a project active or completed, and choose what the client sees of it in the portal: " +
+				"the project itself, its task board, and its milestones. Leave out what shouldn't change.",
+			Schema: map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"project_id":        map[string]any{"type": "integer"},
+					"status":            map[string]any{"type": "string", "enum": []string{"active", "completed"}},
+					"portal_visible":    map[string]any{"type": "boolean"},
+					"portal_tasks":      map[string]any{"type": "boolean"},
+					"portal_milestones": map[string]any{"type": "boolean"},
+				},
+				"required": []string{"project_id"},
+			},
+			Permission: manageProjects, Effect: tools.Write, Run: updateTool,
+		},
+		{
+			Name: "projects_add_milestone", Module: "projects", Title: "Add a milestone",
+			Description: "Add a milestone to a project. When it's completed, its amount goes to the client's " +
+				"unbilled work for the next invoice. Use 0 for a milestone that isn't billed.",
+			Schema: map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"project_id": map[string]any{"type": "integer"},
+					"name":       map[string]any{"type": "string"},
+					"amount":     map[string]any{"type": "string", "description": "Fee in dollars, such as 1500.00."},
+					"due_on":     map[string]any{"type": "string", "description": "YYYY-MM-DD"},
+				},
+				"required": []string{"project_id", "name", "amount"},
+			},
+			Permission: manageProjects, Effect: tools.Write, Run: addMilestoneTool,
+		},
+		{
+			Name: "projects_complete_milestone", Module: "projects", Title: "Complete a milestone",
+			Description: "Mark a milestone complete. Its fee goes to the client's unbilled work, and the client " +
+				"sees the milestone completed on their portal home. Nothing is emailed or invoiced yet.",
+			Schema: map[string]any{
+				"type":       "object",
+				"properties": map[string]any{"milestone_id": map[string]any{"type": "integer"}},
+				"required":   []string{"milestone_id"},
+			},
+			Permission: manageProjects, Effect: tools.Write, Run: completeMilestoneTool,
+		},
+		{
+			Name: "projects_add_comment", Module: "projects", Title: "Comment on a project",
+			Description: "Post to a project's discussion. When the project is visible in the portal, the client's " +
+				"contacts are emailed the message, so confirm the wording with the user first. Set internal to " +
+				"true for a note only staff see, which emails no one.",
+			Schema: map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"project_id": map[string]any{"type": "integer"},
+					"body":       map[string]any{"type": "string"},
+					"internal":   map[string]any{"type": "boolean", "default": false},
+				},
+				"required": []string{"project_id", "body"},
+			},
+			Permission: manageProjects, Effect: tools.Write, Run: commentTool,
 		},
 	}
 }
@@ -130,7 +209,12 @@ func getTool(ctx context.Context, call tools.Invocation) (any, error) {
 		return nil, err
 	}
 
-	return map[string]any{"project": project, "tasks": tasks, "milestones": milestones}, nil
+	comments, err := discussion(ctx, project.ID, true)
+	if err != nil {
+		return nil, err
+	}
+
+	return map[string]any{"project": project, "tasks": tasks, "milestones": milestones, "comments": comments}, nil
 }
 
 type newTask struct {
@@ -191,4 +275,162 @@ func moveTaskTool(ctx context.Context, call tools.Invocation) (any, error) {
 	}
 
 	return map[string]any{"task": task}, nil
+}
+
+type newProject struct {
+	ClientID    int64      `json:"client_id"`
+	Name        string     `json:"name"`
+	Description *string    `json:"description"`
+	DueOn       *date.Date `json:"due_on"`
+}
+
+func createTool(ctx context.Context, call tools.Invocation) (any, error) {
+	input, err := tools.Input[newProject](call)
+	if err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(input.Name) == "" {
+		return nil, tools.InvalidInput("A project needs a name.")
+	}
+	if _, err := model.Find[models.Client](ctx, input.ClientID); db.IsNotFound(err) {
+		return nil, tools.NotFound("client")
+	} else if err != nil {
+		return nil, err
+	}
+
+	project := Project{ClientID: input.ClientID, Name: strings.TrimSpace(input.Name), Description: input.Description, DueOn: input.DueOn}
+	if err := CreateProject(ctx, &project); err != nil {
+		return nil, err
+	}
+
+	return map[string]any{"project": project}, nil
+}
+
+type projectChanges struct {
+	ProjectID        int64          `json:"project_id"`
+	Status           *ProjectStatus `json:"status"`
+	PortalVisible    *bool          `json:"portal_visible"`
+	PortalTasks      *bool          `json:"portal_tasks"`
+	PortalMilestones *bool          `json:"portal_milestones"`
+}
+
+func updateTool(ctx context.Context, call tools.Invocation) (any, error) {
+	input, err := tools.Input[projectChanges](call)
+	if err != nil {
+		return nil, err
+	}
+	if input.Status != nil && *input.Status != Active && *input.Status != Completed {
+		return nil, tools.InvalidInput("status must be active or completed.")
+	}
+	project, err := findProject(ctx, input.ProjectID)
+	if err != nil {
+		return nil, err
+	}
+
+	if input.PortalVisible != nil || input.PortalTasks != nil || input.PortalMilestones != nil {
+		portal := Portal{Visible: project.PortalVisible, Tasks: project.PortalTasks, Milestones: project.PortalMilestones}
+		if input.PortalVisible != nil {
+			portal.Visible = *input.PortalVisible
+		}
+		if input.PortalTasks != nil {
+			portal.Tasks = *input.PortalTasks
+		}
+		if input.PortalMilestones != nil {
+			portal.Milestones = *input.PortalMilestones
+		}
+		if err := SetPortal(ctx, &project, portal); err != nil {
+			return nil, err
+		}
+	}
+	if input.Status != nil {
+		if err := SetStatus(ctx, &project, *input.Status); err != nil {
+			return nil, err
+		}
+	}
+
+	return map[string]any{"project": project}, nil
+}
+
+type newMilestone struct {
+	ProjectID int64           `json:"project_id"`
+	Name      string          `json:"name"`
+	Amount    numeric.Decimal `json:"amount"`
+	DueOn     *date.Date      `json:"due_on"`
+}
+
+func addMilestoneTool(ctx context.Context, call tools.Invocation) (any, error) {
+	input, err := tools.Input[newMilestone](call)
+	if err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(input.Name) == "" {
+		return nil, tools.InvalidInput("A milestone needs a name.")
+	}
+	if input.Amount.Sign() < 0 {
+		return nil, tools.InvalidInput("amount can't be negative.")
+	}
+	project, err := findProject(ctx, input.ProjectID)
+	if err != nil {
+		return nil, err
+	}
+
+	milestone := Milestone{ProjectID: project.ID, Name: strings.TrimSpace(input.Name), Amount: input.Amount.Round(2), DueOn: input.DueOn}
+	if err := model.Create(ctx, &milestone); err != nil {
+		return nil, err
+	}
+
+	return map[string]any{"milestone": milestone}, nil
+}
+
+type milestoneID struct {
+	MilestoneID int64 `json:"milestone_id"`
+}
+
+func completeMilestoneTool(ctx context.Context, call tools.Invocation) (any, error) {
+	input, err := tools.Input[milestoneID](call)
+	if err != nil {
+		return nil, err
+	}
+	milestone, err := model.Find[Milestone](ctx, input.MilestoneID)
+	if db.IsNotFound(err) {
+		return nil, tools.NotFound("milestone")
+	} else if err != nil {
+		return nil, err
+	}
+	if milestone.CompletedAt != nil {
+		return nil, tools.InvalidInput("That milestone is already complete.")
+	}
+
+	if err := CompleteMilestone(ctx, &milestone, call.User); err != nil {
+		return nil, err
+	}
+
+	return map[string]any{"milestone": milestone, "billed": milestone.BillableItemID != nil}, nil
+}
+
+type newComment struct {
+	ProjectID int64  `json:"project_id"`
+	Body      string `json:"body"`
+	Internal  bool   `json:"internal"`
+}
+
+func commentTool(ctx context.Context, call tools.Invocation) (any, error) {
+	input, err := tools.Input[newComment](call)
+	if err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(input.Body) == "" {
+		return nil, tools.InvalidInput("The comment is empty.")
+	}
+	project, err := findProject(ctx, input.ProjectID)
+	if err != nil {
+		return nil, err
+	}
+
+	comment, err := PostComment(ctx, project, *call.User, input.Body, input.Internal, nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return map[string]any{"comment": comment, "emailed_client": !comment.Internal && project.PortalVisible}, nil
 }

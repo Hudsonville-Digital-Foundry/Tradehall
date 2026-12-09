@@ -51,14 +51,17 @@ func coreTools() []tools.Tool {
 		},
 		{
 			Name: "clients_create", Module: "core", Title: "Add a client",
-			Description: "Add a new client business. Search first so you don't add one that already exists.",
+			Description: "Add a new client business. Search first so you don't add one that already exists. Set " +
+				"parent_id to add it as a sub-brand of another client, such as one shop of an owner's several. " +
+				"clients_add_contact adds its people.",
 			Schema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
-					"name":  map[string]any{"type": "string"},
-					"email": map[string]any{"type": "string"},
-					"phone": map[string]any{"type": "string"},
-					"notes": map[string]any{"type": "string"},
+					"name":      map[string]any{"type": "string"},
+					"email":     map[string]any{"type": "string"},
+					"phone":     map[string]any{"type": "string"},
+					"notes":     map[string]any{"type": "string"},
+					"parent_id": map[string]any{"type": "integer", "description": "The client this one is a sub-brand of."},
 					"custom_fields": map[string]any{
 						"type":        "object",
 						"description": "Custom field keys to values. custom_fields_list names the fields and their types.",
@@ -246,10 +249,7 @@ func contactsFor(ctx context.Context, clientID int64) ([]map[string]any, error) 
 	}
 	rows := []map[string]any{}
 	for _, contact := range contacts {
-		rows = append(rows, map[string]any{
-			"id": contact.ID, "name": contact.Name, "title": contact.Title, "email": contact.Email, "phone": contact.Phone,
-			"notes": contact.Notes, "is_primary": contact.IsPrimary, "is_billing": contact.IsBilling, "portal": contact.HasPortal(),
-		})
+		rows = append(rows, contactRow(contact))
 	}
 
 	return rows, nil
@@ -260,6 +260,7 @@ type newClient struct {
 	Email        *string        `json:"email"`
 	Phone        *string        `json:"phone"`
 	Notes        *string        `json:"notes"`
+	ParentID     *int64         `json:"parent_id"`
 	CustomFields map[string]any `json:"custom_fields"`
 }
 
@@ -273,6 +274,21 @@ func addClient(ctx context.Context, call tools.Invocation) (any, error) {
 		return nil, tools.InvalidInput("A client needs a name.")
 	}
 
+	if input.ParentID != nil {
+		if _, err := model.Find[models.Client](ctx, *input.ParentID); db.IsNotFound(err) {
+			return nil, tools.NotFound("parent client")
+		} else if err != nil {
+			return nil, err
+		}
+		problem, err := models.ParentProblem(ctx, 0, input.ParentID)
+		if err != nil {
+			return nil, err
+		}
+		if problem != "" {
+			return nil, tools.InvalidInput(problem)
+		}
+	}
+
 	values, invalid, err := fields.Validate(ctx, "client", input.CustomFields, true)
 	if err != nil {
 		return nil, err
@@ -281,7 +297,7 @@ func addClient(ctx context.Context, call tools.Invocation) (any, error) {
 		return nil, tools.InvalidInput(problems(invalid))
 	}
 
-	client := models.Client{Name: strings.TrimSpace(input.Name), Email: input.Email, Phone: input.Phone, Notes: input.Notes}
+	client := models.Client{Name: strings.TrimSpace(input.Name), Email: input.Email, Phone: input.Phone, Notes: input.Notes, ParentID: input.ParentID}
 	if err := CreateClient(ctx, &client, values); err != nil {
 		return nil, err
 	}

@@ -101,7 +101,71 @@ func (*Timesheets) Tools() []tools.Tool {
 		Permission: logTime,
 		Effect:     tools.Write,
 		Run:        logTool,
+	}, {
+		Name: "timesheets_list_time", Module: "timesheets", Title: "List logged time",
+		Description: "Time logged, newest first, with who logged it and the total hours. Filter by client, by " +
+			"date range, or to your own entries.",
+		Schema: map[string]any{
+			"type": "object",
+			"properties": map[string]any{
+				"client_id": map[string]any{"type": "integer"},
+				"from":      map[string]any{"type": "string", "description": "YYYY-MM-DD, the first day to include."},
+				"to":        map[string]any{"type": "string", "description": "YYYY-MM-DD, the last day to include."},
+				"mine":      map[string]any{"type": "boolean"},
+			},
+		},
+		Permission: logTime,
+		Effect:     tools.Read,
+		Run:        listTool,
 	}}
+}
+
+type timeFilter struct {
+	ClientID *int64     `json:"client_id"`
+	From     *date.Date `json:"from"`
+	To       *date.Date `json:"to"`
+	Mine     bool       `json:"mine"`
+}
+
+func listTool(ctx context.Context, call tools.Invocation) (any, error) {
+	input, err := tools.Input[timeFilter](call)
+	if err != nil {
+		return nil, err
+	}
+
+	query := model.Query[TimeEntry]().With("user").OrderByDesc("worked_on").OrderByDesc("id")
+	if input.ClientID != nil {
+		query = query.WhereEq("client_id", *input.ClientID)
+	}
+	if input.From != nil {
+		query = query.Where("worked_on", ">=", *input.From)
+	}
+	if input.To != nil {
+		query = query.Where("worked_on", "<=", *input.To)
+	}
+	if input.Mine {
+		query = query.WhereEq("user_id", call.User.ID)
+	}
+	entries, err := query.Limit(200).Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	total := numeric.FromInt(0)
+	listed := make([]map[string]any, 0, len(entries))
+	for _, entry := range entries {
+		total = total.Add(entry.Hours)
+		row := map[string]any{
+			"id": entry.ID, "client_id": entry.ClientID, "worked_on": entry.WorkedOn, "hours": entry.Hours,
+			"description": entry.Description,
+		}
+		if entry.User != nil {
+			row["user"] = map[string]any{"id": entry.User.ID, "name": entry.User.Name}
+		}
+		listed = append(listed, row)
+	}
+
+	return map[string]any{"entries": listed, "total_hours": total}, nil
 }
 
 func (*Timesheets) Events() []catalog.Kind {

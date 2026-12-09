@@ -16,6 +16,7 @@ import (
 	"go.laravel.com/schema"
 	"go.laravel.com/str"
 
+	"tradehall/actions"
 	"tradehall/core/branding"
 	"tradehall/core/deliveries"
 	"tradehall/core/models"
@@ -504,4 +505,55 @@ func copyOptOuts(ctx context.Context) error {
 	}
 
 	return nil
+}
+
+// AssignText says who sent a text from an unknown number. It saves the number on that contact,
+// adding them to the client when they're new, so their next text finds them, and puts the text and
+// any earlier ones from the number still waiting on a ticket.
+func AssignText(ctx context.Context, text TextMessage, to TextAssignment, by *models.User) (models.ClientContact, error) {
+	phone := models.FormatPhone(text.Phone)
+	var contact models.ClientContact
+	if to.ContactID != nil {
+		found, err := model.Find[models.ClientContact](ctx, *to.ContactID)
+		if err != nil {
+			return found, err
+		}
+		contact = found
+		if contact.Phone == nil || strings.TrimSpace(*contact.Phone) == "" {
+			if _, err := db.Table("client_contacts").WhereEq("id", contact.ID).Update(ctx, db.Values{"phone": phone, "updated_at": date.Now(ctx)}); err != nil {
+				return contact, err
+			}
+			contact.Phone = &phone
+		}
+	} else {
+		contact = models.ClientContact{ClientID: *to.ClientID, Name: to.Name, Phone: &phone}
+		if err := actions.SaveContact(ctx, &contact, false, by); err != nil {
+			return contact, err
+		}
+	}
+
+	err := db.Transaction(ctx, func(ctx context.Context) error {
+		pending, err := model.Query[TextMessage]().WhereEq("phone", text.Phone).WhereEq("outcome", Triage).WhereNull("resolved_at").OrderBy("id").Get(ctx)
+		if err != nil {
+			return err
+		}
+		for i := range pending {
+			if err := routeText(ctx, &pending[i], &contact); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+
+	return contact, err
+}
+
+// DismissText sets aside a text waiting in triage, such as spam, without a ticket.
+func DismissText(ctx context.Context, text TextMessage, by *models.User) error {
+	now := date.Now(ctx)
+	_, err := db.Table("text_messages").WhereEq("id", text.ID).Update(ctx, db.Values{
+		"outcome": Ignored, "detail": "Dismissed by " + by.Name + ".", "resolved_at": now, "media": "", "updated_at": now,
+	})
+
+	return err
 }

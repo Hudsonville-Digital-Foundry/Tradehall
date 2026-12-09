@@ -9,8 +9,6 @@ import (
 	"strings"
 
 	"go.laravel.com/config"
-	"go.laravel.com/date"
-	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/urls"
@@ -18,7 +16,6 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
-	"tradehall/actions"
 	"tradehall/core/access"
 	"tradehall/core/models"
 )
@@ -234,39 +231,7 @@ func assignText(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	var contact models.ClientContact
-	if input.ContactID != nil {
-		if contact, err = model.Find[models.ClientContact](r, *input.ContactID); err != nil {
-			return web.Fail(err)
-		}
-		if contact.Phone == nil || strings.TrimSpace(*contact.Phone) == "" {
-			phone := models.FormatPhone(text.Phone)
-			if _, err := db.Table("client_contacts").WhereEq("id", contact.ID).Update(r, db.Values{"phone": phone, "updated_at": date.Now(r)}); err != nil {
-				return web.Fail(err)
-			}
-			contact.Phone = &phone
-		}
-	} else {
-		phone := models.FormatPhone(text.Phone)
-		contact = models.ClientContact{ClientID: *input.ClientID, Name: input.Name, Phone: &phone}
-		if err := actions.SaveContact(r, &contact, false, user); err != nil {
-			return web.Fail(err)
-		}
-	}
-
-	err = db.Transaction(r, func(ctx context.Context) error {
-		// Earlier texts from the number that are still waiting go on the ticket too, in order.
-		pending, err := model.Query[TextMessage]().WhereEq("phone", text.Phone).WhereEq("outcome", Triage).WhereNull("resolved_at").OrderBy("id").Get(ctx)
-		if err != nil {
-			return err
-		}
-		for i := range pending {
-			if err := routeText(ctx, &pending[i], &contact); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
+	contact, err := AssignText(r, text, input, user)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -286,11 +251,7 @@ func dismissText(r *web.Request) *web.Response {
 		return res
 	}
 
-	now := date.Now(r)
-	_, err := db.Table("text_messages").WhereEq("id", text.ID).Update(r, db.Values{
-		"outcome": Ignored, "detail": "Dismissed by " + user.Name + ".", "resolved_at": now, "media": "", "updated_at": now,
-	})
-	if err != nil {
+	if err := DismissText(r, text, user); err != nil {
 		return web.Fail(err)
 	}
 

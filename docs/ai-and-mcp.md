@@ -13,7 +13,9 @@ Tradehall serves an MCP server at `/mcp`. A connected client works as a staff me
 claude mcp add --transport http tradehall https://your-host/mcp --header "Authorization: Bearer <token>"
 ```
 
-Every module adds its own tools, so a client can work with tickets, clients, invoices, projects, and the rest without extra setup. AI connections lists every connected app and token, and disconnects any of them.
+Every module adds its own tools, so a client can work with tickets, clients, invoices, projects, and the rest without extra setup. Anything staff do day to day has a tool: adding clients and sub-brands, managing contacts and their portal access, triaging texts, running projects and milestones, recurring invoices, quotes, contracts, proposals, leads, agreements, and Tech Checkups from start to proposal. A tool only runs for someone whose role allows the same thing in the UI. Deleting records, approving agents' actions, and operating the server stay in the UI on purpose. AI connections lists every connected app and token, and disconnects any of them.
+
+Tools that email, text, or invoice a client say so, and ask Claude to check with you before running them.
 
 ### Importing past invoices
 

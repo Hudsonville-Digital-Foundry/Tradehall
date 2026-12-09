@@ -192,7 +192,7 @@ func (*Invoicing) Dashboard() []dashboard.Source {
 }
 
 func (*Invoicing) Tools() []tools.Tool {
-	return allTools()
+	return append(allTools(), planTools()...)
 }
 
 func createInvoicingTables(ctx context.Context) error {
