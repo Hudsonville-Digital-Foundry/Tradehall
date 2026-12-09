@@ -211,7 +211,7 @@ func TestOwnersCheckSomeonesAccessOverMCP(t *testing.T) {
 	registry := core.RegistryFrom(c.Context())
 	call := func(user *models.User, input map[string]any) (map[string]any, error) {
 		encoded, _ := json.Marshal(input)
-		result, err := registry.Call(c.Context(), user, "access_check", tools.Invocation{Arguments: jsontext.Value(encoded)})
+		result, err := registry.Call(c.Context(), user, "users_check_access", tools.Invocation{Arguments: jsontext.Value(encoded)})
 		if err != nil {
 			return nil, err
 		}
@@ -220,11 +220,11 @@ func TestOwnersCheckSomeonesAccessOverMCP(t *testing.T) {
 
 	result, err := call(owner, map[string]any{"user_id": tech.ID, "permission": "clients.view", "record": map[string]any{"client_id": 3}})
 	if err != nil || result["allowed"] != true {
-		t.Errorf("access_check gave %v, %v", result, err)
+		t.Errorf("users_check_access gave %v, %v", result, err)
 	}
 	result, err = call(owner, map[string]any{"user_id": tech.ID, "permission": "clients.manage"})
 	if err != nil || result["allowed"] != false {
-		t.Errorf("access_check gave %v, %v", result, err)
+		t.Errorf("users_check_access gave %v, %v", result, err)
 	}
 	if _, err := call(tech, map[string]any{"user_id": owner.ID, "permission": "clients.view"}); err == nil {
 		t.Error("only people who manage roles can check others' access")

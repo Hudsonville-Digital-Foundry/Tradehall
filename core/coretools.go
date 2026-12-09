@@ -90,7 +90,7 @@ func coreTools() []tools.Tool {
 			Run:        listImpersonations,
 		},
 		{
-			Name: "access_check", Module: "core", Title: "Check access",
+			Name: "users_check_access", Module: "core", Title: "Check access",
 			Description: "Whether a person may use a permission, either at all or on one record described by its " +
 				"attributes (such as {\"client_id\": 4, \"assignee_id\": 7}), with the grants from their role and their " +
 				"own that bear on it. Use it to explain why someone can or can't see something.",
