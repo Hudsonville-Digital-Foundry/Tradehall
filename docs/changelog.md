@@ -4,7 +4,7 @@ What changed in each release, for the people running Tradehall. Each section ope
 
 ## 0.7.0
 
-Every module now follows a role's assigned clients, the portal can be narrowed to billing or primary contacts and rolled up across sub-brands, agents can be kept to their own clients, and Settings > Check access explains why someone can or can't do something.
+Every module now follows a role's assigned clients, the portal can be narrowed to billing or primary contacts and rolled up across sub-brands, agents can be kept to their own clients, and Settings > Check access explains why someone can or can't do something. Booking invites sent through SendGrid go out again.
 
 ### New
 
@@ -15,17 +15,18 @@ Every module now follows a role's assigned clients, the portal can be narrowed t
 
 ### Fixed
 
-- **SendGrid attachments** with a parameter in their type, such as a calendar invite (`text/calendar; charset=utf-8`), no longer make SendGrid refuse the whole email.
+- **Booking emails through SendGrid.** With email going through SendGrid's API (Settings > Integrations), booking confirmations, changes, cancellations, and reminders failed with "The attachment type cannot contain ';', or CRLF characters" because of their calendar invite, so the person who booked got nothing. Attachments now send with a plain type such as `text/calendar`. SMTP wasn't affected.
 
 ### After you update
 
-1. **Narrow roles** (optional). Roles already limited to assigned clients keep covering clients only. To limit their tickets, invoices, projects, and the rest too, set each permission to Assigned clients under Settings > Roles. Use Check access to confirm.
-2. **Portal access** (optional). Nothing changes until you edit Settings > Portal access. Mark billing and primary contacts on each client's Contacts tab before narrowing a part to them.
-3. **Agents** (optional). To keep an agent to some clients, open it, tick its clients, and choose Only the clients it's assigned to.
+1. **Resend failed booking invites.** If you send email through SendGrid, look under Monitoring > History for failed booking emails. Those people didn't get their confirmation or calendar invite, so send them their time yourself (the staff notice and the lead have their details). Reminders send normally from now on.
+2. **Narrow roles** (optional). Roles already limited to assigned clients keep covering clients only. To limit their tickets, invoices, projects, and the rest too, set each permission to Assigned clients under Settings > Roles. Use Check access to confirm.
+3. **Portal access** (optional). Nothing changes until you edit Settings > Portal access. Mark billing and primary contacts on each client's Contacts tab before narrowing a part to them.
+4. **Agents** (optional). To keep an agent to some clients, open it, tick its clients, and choose Only the clients it's assigned to.
 
 ### Before you update
 
-- Two migrations run on start: the portal access table and the agents' client limit on accounts. Rolling back to 0.6.0 is safe until you narrow portal access or keep an agent to its clients: 0.6.0 ignores both, so every contact would see the whole portal and the agent would reach every client its role allows.
+- Two migrations run on start: the portal access table and the agents' client limit on accounts. Rolling back to 0.6.0 is safe until you narrow portal access, keep an agent to its clients, or limit a module permission to assigned clients: 0.6.0 ignores all three, so every contact would see the whole portal, the agent would reach every client its role allows, and the role would see every client's tickets, invoices, and other records.
 
 ## 0.6.0
 
