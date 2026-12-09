@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"html/template"
+	"net/http"
 	"strconv"
 	"strings"
 
@@ -116,7 +117,11 @@ func index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	requests := model.Query[Request]().With("client").OrderByDesc("id").Limit(100)
+	visible, err := visibleRequests(r, user, viewRequests)
+	if err != nil {
+		return web.Fail(err)
+	}
+	requests := model.Query[Request]().Scope(visible).With("client").OrderByDesc("id").Limit(100)
 	if query.Status == string(Open) || query.Status == string(Submitted) {
 		requests = requests.WhereEq("status", query.Status)
 	}
@@ -366,6 +371,12 @@ func storeRequest(r *web.Request) *web.Response {
 		return web.Fail(fieldError("form_id", "That form is archived."))
 	}
 
+	if allowed, err := maySendTo(r, user, input.ClientID); err != nil {
+		return web.Fail(err)
+	} else if !allowed {
+		return web.Fail(fieldError("client_id", "Pick a client you look after."))
+	}
+
 	destination, ok := parseDestination(input.Record)
 	if !ok {
 		return web.Fail(fieldError("record", "Choose a record from the list."))
@@ -403,7 +414,7 @@ func showRequest(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	request, err := model.FromRoute[Request](r, "request")
+	request, err := staffRequest(r, viewRequests)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -419,7 +430,7 @@ func showRequest(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	canSend, err := user.Can(r, sendRequests)
+	canSend, err := access.Allows(r, user, sendRequests, requestRecord(request))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -460,7 +471,7 @@ func reopenRequest(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	request, err := model.FromRoute[Request](r, "request")
+	request, err := staffRequest(r, sendRequests)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -478,7 +489,7 @@ func destroyRequest(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	request, err := model.FromRoute[Request](r, "request")
+	request, err := staffRequest(r, sendRequests)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -496,7 +507,7 @@ func showFile(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	request, err := model.FromRoute[Request](r, "request")
+	request, err := staffRequest(r, viewRequests)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -528,7 +539,16 @@ func clientIndex(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	requests, err := model.Query[Request]().WhereEq("client_id", client.ID).OrderByDesc("id").Get(r)
+	if allowed, err := access.MayUseForClient(r, user, viewRequests, client.ID); err != nil {
+		return web.Fail(err)
+	} else if !allowed {
+		return web.Fail(&web.Error{Status: http.StatusNotFound})
+	}
+	visible, err := visibleRequests(r, user, viewRequests)
+	if err != nil {
+		return web.Fail(err)
+	}
+	requests, err := model.Query[Request]().Scope(visible).WhereEq("client_id", client.ID).OrderByDesc("id").Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -540,7 +560,7 @@ func clientIndex(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	canSend, err := user.Can(r, sendRequests)
+	canSend, err := maySendTo(r, user, client.ID)
 	if err != nil {
 		return web.Fail(err)
 	}

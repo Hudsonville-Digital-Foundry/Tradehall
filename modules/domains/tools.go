@@ -77,7 +77,11 @@ func listTool(ctx context.Context, call tools.Invocation) (any, error) {
 		return nil, err
 	}
 
-	query := model.Query[Domain]().With("client").OrderByRaw("expires_on is null").OrderBy("expires_on").OrderBy("name").Limit(200)
+	visible, err := visibleDomains(ctx, call.User, ViewPermission)
+	if err != nil {
+		return nil, err
+	}
+	query := model.Query[Domain]().Scope(visible).With("client").OrderByRaw("expires_on is null").OrderBy("expires_on").OrderBy("name").Limit(200)
 	if input.ClientID != nil {
 		query = query.WhereEq("client_id", *input.ClientID)
 	}
@@ -137,6 +141,9 @@ func getTool(ctx context.Context, call tools.Invocation) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := reachable(ctx, call.User, ViewPermission, domain); err != nil {
+		return nil, err
+	}
 
 	out := payload(domain)
 	out["dns_records"] = domain.DNSRecords.V
@@ -167,11 +174,19 @@ func assignTool(ctx context.Context, call tools.Invocation) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := reachable(ctx, call.User, ManagePermission, domain); err != nil {
+		return nil, err
+	}
 	if input.ClientID != nil {
 		if _, err := model.Find[models.Client](ctx, *input.ClientID); db.IsNotFound(err) {
 			return nil, tools.NotFound("client")
 		} else if err != nil {
 			return nil, err
+		}
+		if allowed, err := mayAssignTo(ctx, call.User, input.ClientID); err != nil {
+			return nil, err
+		} else if !allowed {
+			return nil, tools.NotFound("client")
 		}
 	}
 	visible := domain.PortalVisible

@@ -16,8 +16,12 @@ func (*Domains) Search() []search.Source {
 }
 
 // findDomains matches a domain's name.
-func findDomains(ctx context.Context, _ *models.User, query string) ([]search.Result, error) {
-	found, err := model.Query[Domain]().With("client").
+func findDomains(ctx context.Context, user *models.User, query string) ([]search.Result, error) {
+	visible, err := visibleDomains(ctx, user, ViewPermission)
+	if err != nil {
+		return nil, err
+	}
+	found, err := model.Query[Domain]().Scope(visible).With("client").
 		WhereLike("name", search.Pattern(strings.ToLower(query)), false).
 		OrderBy("name").Limit(search.Limit).Get(ctx)
 	if err != nil {

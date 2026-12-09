@@ -13,12 +13,12 @@ import (
 )
 
 // loadDashboard shows monthly agreement revenue and the clients past their included hours.
-func loadDashboard(ctx context.Context, _ *models.User) ([]dashboard.Widget, error) {
-	active, err := activeAgreements(ctx)
+func loadDashboard(ctx context.Context, user *models.User) ([]dashboard.Widget, error) {
+	active, err := activeAgreements(ctx, user)
 	if err != nil || len(active) == 0 {
 		return nil, err
 	}
-	monthly, err := MonthlyRevenue(ctx)
+	monthly, err := MonthlyRevenue(ctx, user)
 	if err != nil {
 		return nil, err
 	}
@@ -45,9 +45,13 @@ func loadDashboard(ctx context.Context, _ *models.User) ([]dashboard.Widget, err
 	}, nil
 }
 
-// activeAgreements are the agreements billing today, with their clients and add-ons.
-func activeAgreements(ctx context.Context) ([]Agreement, error) {
-	found, err := model.Query[Agreement]().With("client").With("lines").WhereNotNull("next_bill_on").OrderBy("id").Get(ctx)
+// activeAgreements are the agreements the user may see that are billing today, with their clients and add-ons.
+func activeAgreements(ctx context.Context, user *models.User) ([]Agreement, error) {
+	visible, err := visibleAgreements(ctx, user, viewAgreements)
+	if err != nil {
+		return nil, err
+	}
+	found, err := model.Query[Agreement]().Scope(visible).With("client").With("lines").WhereNotNull("next_bill_on").OrderBy("id").Get(ctx)
 	if err != nil {
 		return nil, err
 	}

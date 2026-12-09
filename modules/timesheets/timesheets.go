@@ -23,6 +23,7 @@ import (
 	"go.laravel.com/schema"
 
 	"tradehall/core"
+	"tradehall/core/access"
 	"tradehall/core/billing"
 	"tradehall/core/catalog"
 	"tradehall/core/dashboard"
@@ -76,7 +77,15 @@ func (*Timesheets) Manifest() core.Manifest {
 }
 
 func (*Timesheets) Permissions() []core.Permission {
-	return []core.Permission{{Key: logTime, Label: "Log time"}}
+	return []core.Permission{{Key: logTime, Label: "Log time", Resource: entryResource.Type}}
+}
+
+// entryResource is what grant conditions on logging time can test, so a role can be limited to
+// the clients someone looks after.
+var entryResource = access.Resource{Type: "time_entry", Columns: map[string]string{"client_id": "client_id"}}
+
+func (*Timesheets) Resources() []access.Resource {
+	return []access.Resource{entryResource}
 }
 
 func (*Timesheets) ClientTabs() []core.ClientTab {
@@ -133,7 +142,11 @@ func listTool(ctx context.Context, call tools.Invocation) (any, error) {
 		return nil, err
 	}
 
-	query := model.Query[TimeEntry]().With("user").OrderByDesc("worked_on").OrderByDesc("id")
+	visible, err := access.Scope[TimeEntry](ctx, call.User, logTime, entryResource)
+	if err != nil {
+		return nil, err
+	}
+	query := model.Query[TimeEntry]().Scope(visible).With("user").OrderByDesc("worked_on").OrderByDesc("id")
 	if input.ClientID != nil {
 		query = query.WhereEq("client_id", *input.ClientID)
 	}
@@ -318,6 +331,11 @@ func logTool(ctx context.Context, call tools.Invocation) (any, error) {
 		return nil, tools.NotFound("client")
 	} else if err != nil {
 		return nil, err
+	}
+	if allowed, err := access.MayUseForClient(ctx, call.User, logTime, input.ClientID); err != nil {
+		return nil, err
+	} else if !allowed {
+		return nil, tools.NotFound("client")
 	}
 
 	entry, err := Log(ctx, call.User, input.ClientID, workedOn, input.Hours, input.Description)

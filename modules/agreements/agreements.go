@@ -75,8 +75,8 @@ func (*Agreements) Manifest() core.Manifest {
 
 func (*Agreements) Permissions() []core.Permission {
 	return []core.Permission{
-		{Key: viewAgreements, Label: "View agreements and plans"},
-		{Key: manageAgreements, Label: "Start, change, and end agreements, and edit plans"},
+		{Key: viewAgreements, Label: "View agreements and plans", Resource: agreementResource.Type},
+		{Key: manageAgreements, Label: "Start, change, and end agreements, and edit plans", Resource: agreementResource.Type},
 	}
 }
 

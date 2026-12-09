@@ -52,7 +52,11 @@ func index(r *web.Request) *web.Response {
 	search := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("q")))
 	today := date.Today(r)
 
-	query := model.Query[Domain]().With("client")
+	visible, err := visibleDomains(r, user, ViewPermission)
+	if err != nil {
+		return web.Fail(err)
+	}
+	query := model.Query[Domain]().Scope(visible).With("client")
 	switch view {
 	case "renewals":
 		query = query.WhereNotNull("expires_on").WhereNull("missing_since").
@@ -78,7 +82,7 @@ func index(r *web.Request) *web.Response {
 
 	counts := map[string]int{}
 	for _, v := range views {
-		q := model.Query[Domain]()
+		q := model.Query[Domain]().Scope(visible)
 		switch v {
 		case "renewals":
 			q = q.WhereNotNull("expires_on").WhereNull("missing_since").Where("expires_on", "<=", today.AddDays(renewalWindow))
@@ -112,7 +116,7 @@ func show(r *web.Request) *web.Response {
 	if err := access.Authorize(r, user, ViewPermission); err != nil {
 		return web.Fail(err)
 	}
-	domain, err := model.FromRoute[Domain](r, "domain")
+	domain, err := staffDomain(r, ViewPermission)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -123,13 +127,17 @@ func show(r *web.Request) *web.Response {
 		}
 		domain.Client = &client
 	}
-	canManage, err := user.Can(r, ManagePermission)
+	canManage, err := access.Allows(r, user, ManagePermission, domainRecord(domain))
 	if err != nil {
 		return web.Fail(err)
 	}
 	clients := []map[string]any{}
 	if canManage {
-		all, err := model.Query[models.Client]().OrderBy("name").Get(r)
+		choices, err := access.ScopeClients(r, user, ManagePermission)
+		if err != nil {
+			return web.Fail(err)
+		}
+		all, err := model.Query[models.Client]().Scope(choices).OrderBy("name").Get(r)
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -196,13 +204,18 @@ func update(r *web.Request) *web.Response {
 	if err := access.Authorize(r, user, ManagePermission); err != nil {
 		return web.Fail(err)
 	}
-	domain, err := model.FromRoute[Domain](r, "domain")
+	domain, err := staffDomain(r, ManagePermission)
 	if err != nil {
 		return web.Fail(err)
 	}
 	form, err := r.Validate[DomainChanges]()
 	if err != nil {
 		return web.Fail(err)
+	}
+	if allowed, err := mayAssignTo(r, user, form.ClientID); err != nil {
+		return web.Fail(err)
+	} else if !allowed {
+		return web.Invalid("client_id", "Pick a client you look after.")
 	}
 	chosen := []string{}
 	for _, section := range form.PortalFields {
@@ -266,7 +279,7 @@ func destroy(r *web.Request) *web.Response {
 	if err := access.Authorize(r, models.CurrentUser(r), ManagePermission); err != nil {
 		return web.Fail(err)
 	}
-	domain, err := model.FromRoute[Domain](r, "domain")
+	domain, err := staffDomain(r, ManagePermission)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -299,12 +312,18 @@ func syncAll(r *web.Request) *web.Response {
 }
 
 func clientTab(r *web.Request) *web.Response {
-	if err := access.Authorize(r, models.CurrentUser(r), ViewPermission); err != nil {
+	user := models.CurrentUser(r)
+	if err := access.Authorize(r, user, ViewPermission); err != nil {
 		return web.Fail(err)
 	}
 	client, err := model.FromRoute[models.Client](r, "client")
 	if err != nil {
 		return web.Fail(err)
+	}
+	if allowed, err := access.MayUseForClient(r, user, ViewPermission, client.ID); err != nil {
+		return web.Fail(err)
+	} else if !allowed {
+		return web.Fail(&web.Error{Status: http.StatusNotFound})
 	}
 	found, err := model.Query[Domain]().WhereEq("client_id", client.ID).OrderBy("name").Get(r)
 	if err != nil {

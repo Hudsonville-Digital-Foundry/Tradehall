@@ -8,14 +8,21 @@ import (
 
 	"go.laravel.com/date"
 	"go.laravel.com/model"
+	"go.laravel.com/numeric"
 
 	"tradehall/core"
+	"tradehall/core/models"
 	"tradehall/core/tools"
+	"tradehall/modules/agreements"
+	"tradehall/modules/assessments"
 	"tradehall/modules/contracts"
+	"tradehall/modules/domains"
+	"tradehall/modules/forms"
 	"tradehall/modules/invoicing"
 	"tradehall/modules/projects"
 	"tradehall/modules/proposals"
 	"tradehall/modules/support"
+	"tradehall/modules/timesheets"
 	"tradehall/tests"
 )
 
@@ -216,6 +223,141 @@ func TestProjectsProposalsAndContractsFollowAssignedClients(t *testing.T) {
 	for tool, input := range refused {
 		if _, err := call(tool, input); err == nil {
 			t.Errorf("%s should refuse a client they aren't assigned to", tool)
+		}
+	}
+}
+
+func TestServiceModulesFollowAssignedClients(t *testing.T) {
+	c := tests.New(t)
+	owner := tests.Owner(c)
+	tech := limitedToAssigned(t, c, owner,
+		"agreements.agreements.view", "agreements.agreements.manage",
+		"forms.requests.view", "forms.requests.send",
+		"assessments.assessments.view", "assessments.assessments.manage",
+		"domains.domains.view", "domains.domains.manage",
+		"timesheets.time.log")
+	mine := tests.Client(c)
+	theirs := tests.Client(c)
+	assign(c, owner, mine, tech)
+	ctx := c.Context()
+	today := date.Today(ctx)
+
+	agreementFor := func(client int64, name string) agreements.Agreement {
+		agreement, err := agreements.Start(ctx, client, agreements.Terms{
+			Name: name, Pricing: agreements.Flat, Price: numeric.FromInt(300), Quantity: 1, StartsOn: today,
+		}, owner)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return agreement
+	}
+	myAgreement, theirAgreement := agreementFor(mine.ID, "Essentials"), agreementFor(theirs.ID, "Premier")
+
+	form := buildForm(t, c, map[string]any{"name": "Onboarding", "questions": []map[string]any{{"label": "Office hours", "type": "text"}}})
+	requestFor := func(client int64) forms.Request {
+		request, err := forms.Send(ctx, form, forms.NewRequest{ClientID: client}, *owner)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return request
+	}
+	myRequest, theirRequest := requestFor(mine.ID), requestFor(theirs.ID)
+
+	checkupFor := func(client *models.Client) assessments.Assessment {
+		assessment, err := assessments.Start(ctx, techCheckup(t, c), assessments.Subject{ClientID: &client.ID, Company: client.Name}, today, owner)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return assessment
+	}
+	myCheckup, theirCheckup := checkupFor(mine), checkupFor(theirs)
+
+	domainFor := func(client *int64, name string) domains.Domain {
+		domain := domains.Domain{Name: name, ClientID: client, Registrar: domains.Elsewhere}
+		if err := model.Create(ctx, &domain); err != nil {
+			t.Fatal(err)
+		}
+		return domain
+	}
+	myDomain, theirDomain := domainFor(&mine.ID, "mine.test"), domainFor(&theirs.ID, "zeta-theirs.test")
+	domainFor(nil, "nobody.test")
+
+	for _, client := range []int64{mine.ID, theirs.ID} {
+		if _, err := timesheets.Log(ctx, owner, client, today, numeric.FromInt(1), "Switch swap"); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	as := c.ActingAs(tech)
+	as.Get("/agreements").AssertOK().AssertProp("agreements.0.id", float64(myAgreement.ID)).AssertPropMissing("agreements.1").
+		AssertProp("monthly_revenue", "300.00")
+	as.Get("/agreements/" + itoa(theirAgreement.ID)).AssertNotFound()
+	as.PostJSON("/agreements", map[string]any{
+		"client_id": theirs.ID, "name": "Sneaky", "pricing": "flat", "price": "10", "quantity": 1, "starts_on": today.String(),
+	}).AssertInvalid("client_id")
+
+	as.Get("/forms").AssertOK().AssertProp("requests.0.id", float64(myRequest.ID)).AssertPropMissing("requests.1")
+	as.Get("/form-requests/" + itoa(theirRequest.ID)).AssertNotFound()
+	as.PostJSON("/form-requests", map[string]any{"form_id": form.ID, "client_id": theirs.ID}).AssertInvalid("client_id")
+
+	as.Get("/checkups").AssertOK().AssertProp("assessments.0.id", float64(myCheckup.ID)).AssertPropMissing("assessments.1")
+	as.Get("/checkups/" + itoa(theirCheckup.ID)).AssertNotFound()
+	as.PostJSON("/checkups", map[string]any{
+		"template_id": techCheckup(t, c).ID, "client_id": theirs.ID, "performed_on": today.String(),
+	}).AssertInvalid("client_id")
+
+	as.Get("/domains").AssertOK().AssertProp("domains.0.id", float64(myDomain.ID)).AssertPropMissing("domains.1")
+	as.Get("/domains/" + itoa(theirDomain.ID)).AssertNotFound()
+	as.Get("/search?q=zeta").AssertJSONPath("results", []any{})
+
+	as.Get("/clients/" + itoa(mine.ID) + "/time").AssertOK().AssertPropMissing("entries.1")
+	for _, tab := range []string{"agreements", "forms", "checkups", "domains", "time"} {
+		as.Get("/clients/" + itoa(theirs.ID) + "/" + tab).AssertNotFound()
+	}
+
+	registry := core.RegistryFrom(ctx)
+	call := func(tool string, input map[string]any) (map[string]any, error) {
+		encoded, _ := json.Marshal(input)
+		result, err := registry.Call(ctx, tech, tool, tools.Invocation{Arguments: jsontext.Value(encoded)})
+		if err != nil {
+			return nil, err
+		}
+		raw, _ := json.Marshal(result)
+		var out map[string]any
+		_ = json.Unmarshal(raw, &out)
+		return out, nil
+	}
+	for tool, key := range map[string]string{
+		"agreements_list": "agreements", "forms_list_requests": "requests", "assessments_list": "assessments",
+		"domains_list": "domains", "timesheets_list_time": "entries",
+	} {
+		listed, err := call(tool, map[string]any{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		records, _ := listed[key].([]any)
+		if len(records) != 1 || int64(records[0].(map[string]any)["client_id"].(float64)) != mine.ID {
+			t.Errorf("%s found %v", tool, records)
+		}
+	}
+	refused := map[string]map[string]any{
+		"agreements_get":      {"agreement_id": theirAgreement.ID},
+		"agreements_create":   {"client_id": theirs.ID, "name": "Sneaky", "starts_on": today.String()},
+		"forms_get_request":   {"request_id": theirRequest.ID},
+		"forms_send":          {"form_id": form.ID, "client_id": theirs.ID},
+		"assessments_get":     {"assessment_id": theirCheckup.ID},
+		"assessments_create":  {"client_id": theirs.ID},
+		"domains_get":         {"domain_id": theirDomain.ID},
+		"domains_assign":      {"domain_id": myDomain.ID, "client_id": theirs.ID},
+		"timesheets_log_time": {"client_id": theirs.ID, "hours": "1", "description": "Sneaky"},
+	}
+	for tool, input := range refused {
+		if _, err := call(tool, input); err == nil {
+			t.Errorf("%s should refuse a client they aren't assigned to", tool)
+		}
+		encoded, _ := json.Marshal(input)
+		if _, err := registry.Call(ctx, owner, tool, tools.Invocation{Arguments: jsontext.Value(encoded)}); err != nil {
+			t.Errorf("%s should work for the owner: %v", tool, err)
 		}
 	}
 }

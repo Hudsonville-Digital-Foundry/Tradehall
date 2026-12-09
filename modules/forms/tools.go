@@ -113,6 +113,11 @@ func sendTool(ctx context.Context, call tools.Invocation) (any, error) {
 	} else if err != nil {
 		return nil, err
 	}
+	if allowed, err := maySendTo(ctx, call.User, input.ClientID); err != nil {
+		return nil, err
+	} else if !allowed {
+		return nil, tools.NotFound("client")
+	}
 
 	request := NewRequest{ClientID: input.ClientID, DueOn: input.DueOn, Message: input.Message}
 	if input.RecordType != "" {
@@ -142,7 +147,11 @@ func listRequestsTool(ctx context.Context, call tools.Invocation) (any, error) {
 		return nil, err
 	}
 
-	query := model.Query[Request]().OrderByDesc("id").Limit(100)
+	visible, err := visibleRequests(ctx, call.User, viewRequests)
+	if err != nil {
+		return nil, err
+	}
+	query := model.Query[Request]().Scope(visible).OrderByDesc("id").Limit(100)
 	if input.ClientID != nil {
 		query = query.WhereEq("client_id", *input.ClientID)
 	}
@@ -181,10 +190,8 @@ func getRequestTool(ctx context.Context, call tools.Invocation) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	request, err := model.Find[Request](ctx, input.RequestID)
-	if db.IsNotFound(err) {
-		return nil, tools.NotFound("form request")
-	} else if err != nil {
+	request, err := toolRequest(ctx, call.User, input.RequestID, viewRequests)
+	if err != nil {
 		return nil, err
 	}
 
@@ -196,10 +203,8 @@ func reopenRequestTool(ctx context.Context, call tools.Invocation) (any, error) 
 	if err != nil {
 		return nil, err
 	}
-	request, err := model.Find[Request](ctx, input.RequestID)
-	if db.IsNotFound(err) {
-		return nil, tools.NotFound("form request")
-	} else if err != nil {
+	request, err := toolRequest(ctx, call.User, input.RequestID, sendRequests)
+	if err != nil {
 		return nil, err
 	}
 	if request.Status == Open {

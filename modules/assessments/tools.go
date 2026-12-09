@@ -129,7 +129,11 @@ func listTool(ctx context.Context, call tools.Invocation) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	query := model.Query[Assessment]().With("user").OrderByDesc("performed_on").OrderByDesc("id").Limit(50)
+	visible, err := visibleAssessments(ctx, call.User, viewAssessments)
+	if err != nil {
+		return nil, err
+	}
+	query := model.Query[Assessment]().Scope(visible).With("user").OrderByDesc("performed_on").OrderByDesc("id").Limit(50)
 	if input.ClientID != nil {
 		query = query.WhereEq("client_id", *input.ClientID)
 	}
@@ -157,10 +161,8 @@ func getTool(ctx context.Context, call tools.Invocation) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	assessment, err := model.Query[Assessment]().With("user").WhereEq("id", input.AssessmentID).First(ctx)
-	if db.IsNotFound(err) {
-		return nil, tools.NotFound("assessment")
-	} else if err != nil {
+	assessment, err := toolAssessment(ctx, call.User, input.AssessmentID, viewAssessments)
+	if err != nil {
 		return nil, err
 	}
 	answers, err := model.Query[Answer]().WhereEq("assessment_id", assessment.ID).Get(ctx)
@@ -246,6 +248,12 @@ func createTool(ctx context.Context, call tools.Invocation) (any, error) {
 		return nil, tools.InvalidInput("Give the lead_id or client_id the checkup is for.")
 	}
 
+	if allowed, err := mayStartFor(ctx, call.User, subject.ClientID); err != nil {
+		return nil, err
+	} else if !allowed {
+		return nil, tools.NotFound("client")
+	}
+
 	on := date.Today(ctx)
 	if input.PerformedOn != nil {
 		on = *input.PerformedOn
@@ -263,12 +271,7 @@ func findAssessment(ctx context.Context, call tools.Invocation) (Assessment, err
 	if err != nil {
 		return Assessment{}, err
 	}
-	assessment, err := model.Find[Assessment](ctx, input.AssessmentID)
-	if db.IsNotFound(err) {
-		return assessment, tools.NotFound("assessment")
-	}
-
-	return assessment, err
+	return toolAssessment(ctx, call.User, input.AssessmentID, manageAssessments)
 }
 
 type answerRequest struct {

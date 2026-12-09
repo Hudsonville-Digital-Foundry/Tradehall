@@ -16,9 +16,13 @@ const renewalWindow = 60
 
 // loadDashboard is the domains expiring in the next 60 days, soonest first, flagging the ones
 // that won't renew by themselves.
-func loadDashboard(ctx context.Context, _ *models.User) ([]dashboard.Widget, error) {
+func loadDashboard(ctx context.Context, user *models.User) ([]dashboard.Widget, error) {
+	visible, err := visibleDomains(ctx, user, ViewPermission)
+	if err != nil {
+		return nil, err
+	}
 	today := date.Today(ctx)
-	upcoming, err := model.Query[Domain]().With("client").
+	upcoming, err := model.Query[Domain]().Scope(visible).With("client").
 		WhereNotNull("expires_on").WhereNull("missing_since").
 		Where("expires_on", "<=", today.AddDays(renewalWindow)).
 		OrderBy("expires_on").Get(ctx)

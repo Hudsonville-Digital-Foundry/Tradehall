@@ -10,12 +10,16 @@ import (
 )
 
 // loadDashboard is the forms clients sent back most recently, and how many are still out.
-func loadDashboard(ctx context.Context, _ *models.User) ([]dashboard.Widget, error) {
-	submitted, err := model.Query[Request]().With("client").WhereEq("status", Submitted).OrderByDesc("submitted_at").Limit(5).Get(ctx)
+func loadDashboard(ctx context.Context, user *models.User) ([]dashboard.Widget, error) {
+	visible, err := visibleRequests(ctx, user, viewRequests)
 	if err != nil {
 		return nil, err
 	}
-	waiting, err := model.Query[Request]().WhereEq("status", Open).WhereNotNull("requested_by").Count(ctx)
+	submitted, err := model.Query[Request]().Scope(visible).With("client").WhereEq("status", Submitted).OrderByDesc("submitted_at").Limit(5).Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	waiting, err := model.Query[Request]().Scope(visible).WhereEq("status", Open).WhereNotNull("requested_by").Count(ctx)
 	if err != nil {
 		return nil, err
 	}
