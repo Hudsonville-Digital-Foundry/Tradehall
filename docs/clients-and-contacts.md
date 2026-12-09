@@ -35,4 +35,6 @@ Assignments matter to roles limited to assigned clients. Under Settings > Roles,
 
 The same choice appears on the ticket and invoicing permissions (View tickets, Open, reply to, and update tickets, View invoices and quotes, Create invoices and quotes). Limited to assigned clients, they cover the Tickets and Invoices and Quotes lists, each record's page, the client's Tickets and Invoices tabs, search, the dashboard widgets, and the support and invoicing tools. Totals such as Outstanding, Collected this month, and recurring revenue count only those clients. New tickets, invoices, and quotes can only be made for them.
 
-Other modules (projects, proposals, contracts, agreements, forms, checkups, domains, timesheets) don't offer the choice yet, so their permissions still reach every client.
+Projects, proposals, and contracts offer it too (View projects; Manage projects, tasks, and milestones; View proposals; Write and send proposals; View contracts; Write and send contracts and templates). Limited to assigned clients, they cover each list, each record's page with its tasks, milestones, discussion, and files, the client's tabs, search, the dashboard widgets, and the projects, proposals, and contracts tools. New projects, proposals, and contracts can only be made for those clients.
+
+Other modules (agreements, forms, checkups, domains, timesheets) don't offer the choice yet, so their permissions still reach every client.

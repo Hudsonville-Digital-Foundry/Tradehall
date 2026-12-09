@@ -12,8 +12,12 @@ import (
 )
 
 // loadDashboard lists contracts still waiting on a client's signature, oldest first.
-func loadDashboard(ctx context.Context, _ *models.User) ([]dashboard.Widget, error) {
-	waiting, err := model.Query[Contract]().With("client").WhereEq("status", Sent).OrderBy("sent_at").Get(ctx)
+func loadDashboard(ctx context.Context, user *models.User) ([]dashboard.Widget, error) {
+	visible, err := visibleContracts(ctx, user, viewContracts)
+	if err != nil {
+		return nil, err
+	}
+	waiting, err := model.Query[Contract]().Scope(visible).With("client").WhereEq("status", Sent).OrderBy("sent_at").Get(ctx)
 	if err != nil {
 		return nil, err
 	}

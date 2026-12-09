@@ -101,8 +101,8 @@ func (*Contracts) Manifest() core.Manifest {
 
 func (*Contracts) Permissions() []core.Permission {
 	return []core.Permission{
-		{Key: viewContracts, Label: "View contracts"},
-		{Key: manageContracts, Label: "Write and send contracts and templates"},
+		{Key: viewContracts, Label: "View contracts", Resource: contractResource.Type},
+		{Key: manageContracts, Label: "Write and send contracts and templates", Resource: contractResource.Type},
 	}
 }
 

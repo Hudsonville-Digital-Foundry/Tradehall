@@ -75,8 +75,12 @@ func index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	visible, err := visibleProposals(r, user, viewProposals)
+	if err != nil {
+		return web.Fail(err)
+	}
 	filters := fields.ListFrom(r.URL.Query())
-	proposals, err := fields.Apply(r, model.Query[Proposal]().With("client"), "proposal", filters)
+	proposals, err := fields.Apply(r, model.Query[Proposal]().Scope(visible).With("client"), "proposal", filters)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -106,11 +110,16 @@ func index(r *web.Request) *web.Response {
 }
 
 func formProps(r *web.Request) (inertia.Props, error) {
-	clients, err := model.Query[models.Client]().OrderBy("name").Get(r)
+	choices, err := clientChoices(r, models.CurrentUser(r))
+	if err != nil {
+		return nil, err
+	}
+	clients, err := model.Query[models.Client]().Scope(choices).OrderBy("name").Get(r)
 	if err != nil {
 		return nil, err
 	}
 	open, err := model.Query[contracts.Contract]().
+		WhereIn("client_id", model.Query[models.Client]().Scope(choices).Select("id")).
 		WhereIn("status", []any{contracts.Draft, contracts.Sent, contracts.Signed}).
 		OrderByDesc("id").
 		Get(r)
@@ -152,7 +161,7 @@ func edit(r *web.Request) *web.Response {
 	if err := access.Authorize(r, models.CurrentUser(r), manageProposals); err != nil {
 		return web.Fail(err)
 	}
-	proposal, err := model.FromRoute[Proposal](r, "proposal")
+	proposal, err := staffProposal(r, manageProposals)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -176,7 +185,7 @@ func edit(r *web.Request) *web.Response {
 }
 
 func update(r *web.Request) *web.Response {
-	proposal, err := model.FromRoute[Proposal](r, "proposal")
+	proposal, err := staffProposal(r, manageProposals)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -193,6 +202,11 @@ func save(r *web.Request, proposal Proposal) *web.Response {
 	input, err := r.Validate[ProposalForm]()
 	if err != nil {
 		return web.Fail(err)
+	}
+	if allowed, err := mayWriteFor(r, user, input.ClientID); err != nil {
+		return web.Fail(err)
+	} else if !allowed {
+		return web.Invalid("client_id", "Pick a client you look after.")
 	}
 	if input.ContractID != nil {
 		contract, err := model.Find[contracts.Contract](r, *input.ContractID)
@@ -237,7 +251,7 @@ func show(r *web.Request) *web.Response {
 	if err := access.Authorize(r, user, viewProposals); err != nil {
 		return web.Fail(err)
 	}
-	proposal, err := model.Query[Proposal]().With("client").Find(r, r.PathValue("proposal"))
+	proposal, err := staffProposal(r, viewProposals)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -249,7 +263,7 @@ func show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	canManage, err := user.Can(r, manageProposals)
+	canManage, err := access.Allows(r, user, manageProposals, proposalRecord(proposal))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -273,7 +287,7 @@ func destroy(r *web.Request) *web.Response {
 	if err := access.Authorize(r, models.CurrentUser(r), manageProposals); err != nil {
 		return web.Fail(err)
 	}
-	proposal, err := model.FromRoute[Proposal](r, "proposal")
+	proposal, err := staffProposal(r, manageProposals)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -297,7 +311,7 @@ func send(r *web.Request) *web.Response {
 	if err := access.Authorize(r, user, manageProposals); err != nil {
 		return web.Fail(err)
 	}
-	proposal, err := model.FromRoute[Proposal](r, "proposal")
+	proposal, err := staffProposal(r, manageProposals)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -309,7 +323,7 @@ func withdraw(r *web.Request) *web.Response {
 	if err := access.Authorize(r, models.CurrentUser(r), manageProposals); err != nil {
 		return web.Fail(err)
 	}
-	proposal, err := model.FromRoute[Proposal](r, "proposal")
+	proposal, err := staffProposal(r, manageProposals)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -350,11 +364,20 @@ func clientIndex(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	list, err := model.Query[Proposal]().WhereEq("client_id", client.ID).OrderByDesc("id").Get(r)
+	if allowed, err := access.MayUseForClient(r, user, viewProposals, client.ID); err != nil {
+		return web.Fail(err)
+	} else if !allowed {
+		return web.Fail(&web.Error{Status: 404})
+	}
+	visible, err := visibleProposals(r, user, viewProposals)
 	if err != nil {
 		return web.Fail(err)
 	}
-	canManage, err := user.Can(r, manageProposals)
+	list, err := model.Query[Proposal]().Scope(visible).WhereEq("client_id", client.ID).OrderByDesc("id").Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	canManage, err := mayWriteFor(r, user, client.ID)
 	if err != nil {
 		return web.Fail(err)
 	}

@@ -97,7 +97,11 @@ func listTool(ctx context.Context, call tools.Invocation) (any, error) {
 		return nil, err
 	}
 
-	query := model.Query[Contract]().With("client").OrderByDesc("id").Limit(50)
+	visible, err := visibleContracts(ctx, call.User, viewContracts)
+	if err != nil {
+		return nil, err
+	}
+	query := model.Query[Contract]().Scope(visible).With("client").OrderByDesc("id").Limit(50)
 	if input.ClientID != nil {
 		query = query.WhereEq("client_id", *input.ClientID)
 	}
@@ -119,21 +123,17 @@ type lookup struct {
 	ContractID int64 `json:"contract_id"`
 }
 
-func find(ctx context.Context, call tools.Invocation) (Contract, error) {
+func find(ctx context.Context, call tools.Invocation, permission string) (Contract, error) {
 	input, err := tools.Input[lookup](call)
 	if err != nil {
 		return Contract{}, err
 	}
-	contract, err := model.Query[Contract]().With("client").Find(ctx, input.ContractID)
-	if db.IsNotFound(err) {
-		return contract, tools.NotFound("contract")
-	}
 
-	return contract, err
+	return toolContract(ctx, call.User, input.ContractID, permission)
 }
 
 func getTool(ctx context.Context, call tools.Invocation) (any, error) {
-	contract, err := find(ctx, call)
+	contract, err := find(ctx, call, viewContracts)
 	if err != nil {
 		return nil, err
 	}
@@ -169,6 +169,11 @@ func draftTool(ctx context.Context, call tools.Invocation) (any, error) {
 	} else if err != nil {
 		return nil, err
 	}
+	if allowed, err := mayWriteFor(ctx, call.User, client.ID); err != nil {
+		return nil, err
+	} else if !allowed {
+		return nil, tools.NotFound("client")
+	}
 	if strings.TrimSpace(input.Title) == "" {
 		return nil, tools.InvalidInput("title is required.")
 	}
@@ -202,7 +207,7 @@ func draftTool(ctx context.Context, call tools.Invocation) (any, error) {
 }
 
 func sendTool(ctx context.Context, call tools.Invocation) (any, error) {
-	contract, err := find(ctx, call)
+	contract, err := find(ctx, call, manageContracts)
 	if err != nil {
 		return nil, err
 	}
@@ -227,10 +232,8 @@ func updateTool(ctx context.Context, call tools.Invocation) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	contract, err := model.Find[Contract](ctx, input.ContractID)
-	if db.IsNotFound(err) {
-		return nil, tools.NotFound("contract")
-	} else if err != nil {
+	contract, err := toolContract(ctx, call.User, input.ContractID, manageContracts)
+	if err != nil {
 		return nil, err
 	}
 
@@ -255,7 +258,7 @@ func updateTool(ctx context.Context, call tools.Invocation) (any, error) {
 }
 
 func withdrawTool(ctx context.Context, call tools.Invocation) (any, error) {
-	contract, err := find(ctx, call)
+	contract, err := find(ctx, call, manageContracts)
 	if err != nil {
 		return nil, err
 	}

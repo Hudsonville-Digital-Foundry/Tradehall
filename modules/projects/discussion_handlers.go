@@ -40,7 +40,7 @@ func storeComment(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	project, err := model.FromRoute[Project](r, "project")
+	project, err := staffProject(r, manageProjects)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -87,7 +87,7 @@ func updatePortal(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	project, err := model.FromRoute[Project](r, "project")
+	project, err := staffProject(r, manageProjects)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -111,7 +111,7 @@ func showFile(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	project, err := model.FromRoute[Project](r, "project")
+	project, err := staffProject(r, viewProjects)
 	if err != nil {
 		return web.Fail(err)
 	}

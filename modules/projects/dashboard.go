@@ -17,7 +17,11 @@ func loadDashboard(ctx context.Context, user *models.User) ([]dashboard.Widget, 
 	today := date.Of(date.Now(ctx))
 	weekOut := today.AddDays(7)
 
-	active, err := model.Query[Project]().WhereEq("status", Active).Get(ctx)
+	visible, err := visibleProjects(ctx, user, viewProjects)
+	if err != nil {
+		return nil, err
+	}
+	active, err := model.Query[Project]().Scope(visible).WhereEq("status", Active).Get(ctx)
 	if err != nil {
 		return nil, err
 	}

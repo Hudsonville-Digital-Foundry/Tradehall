@@ -15,9 +15,13 @@ func (*Proposals) Search() []search.Source {
 }
 
 // findProposals matches a proposal's number or title.
-func findProposals(ctx context.Context, _ *models.User, query string) ([]search.Result, error) {
+func findProposals(ctx context.Context, user *models.User, query string) ([]search.Result, error) {
+	visible, err := visibleProposals(ctx, user, viewProposals)
+	if err != nil {
+		return nil, err
+	}
 	pattern := search.Pattern(query)
-	found, err := model.Query[Proposal]().With("client").
+	found, err := model.Query[Proposal]().Scope(visible).With("client").
 		WhereGroup(func(q *model.Builder[Proposal]) *model.Builder[Proposal] {
 			return q.WhereLike("number", pattern, false).OrWhereLike("title", pattern, false)
 		}).

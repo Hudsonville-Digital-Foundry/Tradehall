@@ -6,11 +6,15 @@ import (
 	"net/url"
 	"testing"
 
+	"go.laravel.com/date"
 	"go.laravel.com/model"
 
 	"tradehall/core"
 	"tradehall/core/tools"
+	"tradehall/modules/contracts"
 	"tradehall/modules/invoicing"
+	"tradehall/modules/projects"
+	"tradehall/modules/proposals"
 	"tradehall/modules/support"
 	"tradehall/tests"
 )
@@ -114,5 +118,104 @@ func TestInvoicesFollowAssignedClients(t *testing.T) {
 	still, err := model.Find[invoicing.Invoice](ctx, theirInvoice.ID)
 	if err != nil || still.Status != invoicing.Open {
 		t.Errorf("their invoice is %v (%v)", still.Status, err)
+	}
+}
+
+func TestProjectsProposalsAndContractsFollowAssignedClients(t *testing.T) {
+	c := tests.New(t)
+	owner := tests.Owner(c)
+	tech := limitedToAssigned(t, c, owner,
+		"projects.projects.view", "projects.projects.manage",
+		"proposals.proposals.view", "proposals.proposals.manage",
+		"contracts.contracts.view", "contracts.contracts.manage")
+	mine := tests.Client(c)
+	theirs := tests.Client(c)
+	assign(c, owner, mine, tech)
+	ctx := c.Context()
+
+	myProject := projects.Project{ClientID: mine.ID, Name: "Office move"}
+	theirProject := projects.Project{ClientID: theirs.ID, Name: "Firewall swap"}
+	for _, project := range []*projects.Project{&myProject, &theirProject} {
+		if err := projects.CreateProject(ctx, project); err != nil {
+			t.Fatal(err)
+		}
+	}
+	myContract, err := contracts.CreateDraft(ctx, mine.ID, "Managed services", "Terms.")
+	if err != nil {
+		t.Fatal(err)
+	}
+	theirContract, err := contracts.CreateDraft(ctx, theirs.ID, "Camera install", "Terms.")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var myProposal, theirProposal proposals.Proposal
+	for _, draft := range []struct {
+		proposal *proposals.Proposal
+		client   int64
+		title    string
+	}{{&myProposal, mine.ID, "Network refresh"}, {&theirProposal, theirs.ID, "Door access"}} {
+		if err := proposals.Save(ctx, draft.proposal, proposals.Content{ClientID: draft.client, Title: draft.title, Body: "Scope.", ExpiresOn: date.Today(ctx).AddDays(30)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	as := c.ActingAs(tech)
+	as.Get("/projects").AssertOK().AssertProp("projects.0.id", float64(myProject.ID)).AssertPropMissing("projects.1")
+	as.Get("/projects/" + itoa(myProject.ID)).AssertOK()
+	as.Get("/projects/" + itoa(theirProject.ID)).AssertNotFound()
+	as.Post("/projects/"+itoa(theirProject.ID)+"/tasks", url.Values{"title": {"Run cable"}}).AssertNotFound()
+	as.Post("/projects", url.Values{"client_id": {itoa(theirs.ID)}, "name": {"Sneaky"}}).AssertInvalid("client_id")
+
+	as.Get("/proposals").AssertOK().AssertProp("proposals.0.id", float64(myProposal.ID)).AssertPropMissing("proposals.1")
+	as.Get("/proposals/" + itoa(myProposal.ID)).AssertOK()
+	as.Get("/proposals/" + itoa(theirProposal.ID)).AssertNotFound()
+	as.Get("/clients/" + itoa(theirs.ID) + "/proposals").AssertNotFound()
+	as.Get("/clients/" + itoa(theirs.ID) + "/projects").AssertNotFound()
+	as.Get("/clients/" + itoa(theirs.ID) + "/contracts").AssertNotFound()
+
+	as.Get("/contracts").AssertOK().AssertProp("contracts.0.id", float64(myContract.ID)).AssertPropMissing("contracts.1")
+	as.Get("/contracts/" + itoa(myContract.ID)).AssertOK()
+	as.Get("/contracts/" + itoa(theirContract.ID)).AssertNotFound()
+	as.Post("/contracts", url.Values{"client_id": {itoa(theirs.ID)}, "title": {"Sneaky"}, "body": {"Terms."}}).AssertInvalid("client_id")
+
+	for _, q := range []string{"Firewall", "Camera", "Door"} {
+		as.Get("/search?q="+q).AssertJSONPath("results", []any{})
+	}
+
+	registry := core.RegistryFrom(ctx)
+	call := func(tool string, input map[string]any) (map[string][]map[string]any, error) {
+		encoded, _ := json.Marshal(input)
+		result, err := registry.Call(ctx, tech, tool, tools.Invocation{Arguments: jsontext.Value(encoded)})
+		if err != nil {
+			return nil, err
+		}
+		raw, _ := json.Marshal(result)
+		var listed map[string][]map[string]any
+		_ = json.Unmarshal(raw, &listed)
+		return listed, nil
+	}
+	for tool, want := range map[string]int64{"projects_list": myProject.ID, "proposals_list": myProposal.ID, "contracts_list": myContract.ID} {
+		listed, err := call(tool, map[string]any{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, records := range listed {
+			if len(records) != 1 || int64(records[0]["id"].(float64)) != want {
+				t.Errorf("%s found %v", tool, records)
+			}
+		}
+	}
+	refused := map[string]map[string]any{
+		"projects_get":    {"project_id": theirProject.ID},
+		"projects_create": {"client_id": theirs.ID, "name": "Sneaky"},
+		"proposals_get":   {"proposal_id": theirProposal.ID},
+		"proposals_draft": {"client_id": theirs.ID, "title": "Sneaky", "body": "Scope."},
+		"contracts_get":   {"contract_id": theirContract.ID},
+		"contracts_draft": {"client_id": theirs.ID, "title": "Sneaky", "body": "Terms."},
+	}
+	for tool, input := range refused {
+		if _, err := call(tool, input); err == nil {
+			t.Errorf("%s should refuse a client they aren't assigned to", tool)
+		}
 	}
 }
