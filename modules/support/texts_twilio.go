@@ -346,29 +346,6 @@ func (j SendText) Handle(ctx context.Context) error {
 	return err
 }
 
-// textReply texts a staff reply to everyone who texted the ticket.
-func textReply(ctx context.Context, e TicketReplied) error {
-	if !e.Author.IsStaff() {
-		return nil
-	}
-	phones, err := textedPhones(ctx, e.Ticket.ID)
-	if err != nil || len(phones) == 0 {
-		return err
-	}
-
-	body, err := replyText(ctx, e)
-	if err != nil {
-		return err
-	}
-	for _, phone := range phones {
-		if err := queueText(ctx, phone, &e.Ticket.ID, &e.Author.ID, body); err != nil {
-			return err
-		}
-	}
-
-	return nil
-}
-
 // Twilio takes up to 1,600 characters; a long reply is cut a little short of that so the
 // signature still fits.
 const textLimit = 1400

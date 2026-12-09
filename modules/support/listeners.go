@@ -97,61 +97,16 @@ func recordReply(ctx context.Context, e TicketReplied) error {
 	return err
 }
 
-func emailOtherSide(ctx context.Context, e TicketReplied) error {
-	if !e.Author.IsStaff() {
-		return emailStaff(ctx, e.Ticket, e.Author, e.Reply.Body, false)
+func emailStaffOnReply(ctx context.Context, e TicketReplied) error {
+	if e.Author.IsStaff() {
+		return nil
 	}
 
-	// Each contact gets their own copy, so each has their own reply address.
-	var recipients []models.User
-	opener, err := model.Find[models.User](ctx, e.Ticket.UserID)
-	if err == nil && !opener.IsActive() {
-		// Someone who texted without a portal login hears back by text instead.
-		texted, err := textedPhones(ctx, e.Ticket.ID)
-		if err != nil || len(texted) > 0 {
-			return err
-		}
-	}
-	switch {
-	case err == nil && opener.BelongsToClient(e.Ticket.ClientID):
-		recipients = []models.User{opener}
-	case err != nil && !db.IsNotFound(err):
-		return err
-	default:
-		contacts, err := model.Query[models.User]().
-			WhereEq("client_id", e.Ticket.ClientID).
-			WhereNull("deactivated_at").
-			Get(ctx)
-		if err != nil {
-			return err
-		}
-		recipients = contacts
-	}
+	return emailStaff(ctx, e.Ticket, e.Author, e.Reply.Body, false)
+}
 
-	message := ClientReplyMail{
-		TicketID: e.Ticket.ID,
-		Subject:  e.Ticket.Subject,
-		Author:   e.Author.Name,
-		Body:     e.Reply.Body,
-		URL:      urls.To(ctx, fmt.Sprintf("/portal/tickets/%d", e.Ticket.ID)),
-	}
-	if len(recipients) == 0 {
-		// A client with no portal logins hears at its own address, which can't reply by email.
-		fallback, err := models.Recipients(ctx, e.Ticket.ClientID)
-		if err != nil || len(fallback) == 0 {
-			return err
-		}
-
-		return mail.To(fallback...).Queue(ctx, message)
-	}
-
-	for _, contact := range recipients {
-		if err := send(ctx, e.Ticket.ID, contact.ID, contact.MailAddress(), message); err != nil {
-			return err
-		}
-	}
-
-	return nil
+func portalURL(ctx context.Context, ticket Ticket) string {
+	return urls.To(ctx, fmt.Sprintf("/portal/tickets/%d", ticket.ID))
 }
 
 // emailStaff tells the assignee about client activity. Unassigned tickets go to

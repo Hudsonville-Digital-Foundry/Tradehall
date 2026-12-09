@@ -110,6 +110,7 @@ func (s *Support) Register(app *laravel.Registrar) error {
 		db.Migration{Name: "2026_12_06_210000_create_ticket_attachments_table", Run: createTicketAttachmentsTable},
 		db.Migration{Name: "2026_12_08_600000_create_text_messages_tables", Run: createTextTables},
 		db.Migration{Name: "2026_12_08_800001_copy_text_opt_outs_to_delivery_statuses", Run: copyOptOuts},
+		db.Migration{Name: "2026_12_09_000001_add_channel_to_tickets", Run: addTicketChannels},
 	)
 	app.Jobs(SendText{})
 
@@ -129,11 +130,13 @@ func (s *Support) Register(app *laravel.Registrar) error {
 		laravel.Listen(emailStaffOnOpen),
 		laravel.Listen(signalOpened),
 		laravel.Listen(recordReply),
-		laravel.Listen(emailOtherSide),
+		laravel.Listen(emailStaffOnReply),
+		laravel.Listen(replyToClient),
+		laravel.Listen(noticeAskOnOpen),
+		laravel.Listen(noticeAskOnReply),
 		laravel.Listen(signalClientReply),
 		laravel.Listen(publishOpened),
 		laravel.Listen(publishReplied),
-		laravel.Listen(textReply),
 	)
 
 	app.Web(func(route *routing.Router, _ *config.Config) {
@@ -143,6 +146,7 @@ func (s *Support) Register(app *laravel.Registrar) error {
 			route.Post("/tickets", store)
 			route.Get("/tickets/{ticket}", show)
 			route.Patch("/tickets/{ticket}", update)
+			route.Put("/tickets/{ticket}/channel", updateChannel)
 			route.Post("/tickets/{ticket}/replies", storeReply)
 			route.Get("/tickets/{ticket}/attachments/{attachment}", showAttachment)
 
@@ -158,6 +162,7 @@ func (s *Support) Register(app *laravel.Registrar) error {
 			route.Post("/portal/tickets", portalStore)
 			route.Get("/portal/tickets/{ticket}", portalShow)
 			route.Post("/portal/tickets/{ticket}/replies", portalReply)
+			route.Put("/portal/tickets/{ticket}/channel", portalUpdateChannel)
 			route.Get("/portal/tickets/{ticket}/attachments/{attachment}", portalAttachment)
 		})
 	})

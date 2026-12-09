@@ -28,6 +28,11 @@ func contactTools() []tools.Tool {
 		"name": text, "title": text, "email": text, "phone": text, "notes": text,
 		"is_primary": map[string]any{"type": "boolean", "description": "The client's main contact. Setting it moves it from anyone else."},
 		"is_billing": map[string]any{"type": "boolean", "description": "Gets invoices and billing email."},
+		"reply_channel": map[string]any{
+			"type": "string", "enum": models.ReplyChannels,
+			"description": "How they hear back on tickets they open in the portal or staff open for them. " +
+				"Tickets they text or email in stay on that channel. text needs a phone that takes texts.",
+		},
 		"portal": map[string]any{
 			"type": "boolean",
 			"description": "Can sign in to the client portal. Turning it on emails them an invitation to choose a " +
@@ -196,6 +201,8 @@ type contactInput struct {
 	IsPrimary *bool   `json:"is_primary"`
 	IsBilling *bool   `json:"is_billing"`
 	Portal    *bool   `json:"portal"`
+
+	ReplyChannel *models.ReplyChannel `json:"reply_channel"`
 }
 
 func addContact(ctx context.Context, call tools.Invocation) (any, error) {
@@ -278,6 +285,9 @@ func fillContact(contact *models.ClientContact, input contactInput) {
 	if input.IsBilling != nil {
 		contact.IsBilling = *input.IsBilling
 	}
+	if input.ReplyChannel != nil {
+		contact.ReplyChannel = *input.ReplyChannel
+	}
 }
 
 type contactID struct {
@@ -340,7 +350,7 @@ func contactRow(contact models.ClientContact) map[string]any {
 	return map[string]any{
 		"id": contact.ID, "client_id": contact.ClientID, "name": contact.Name, "title": contact.Title, "email": contact.Email,
 		"phone": contact.Phone, "notes": contact.Notes, "is_primary": contact.IsPrimary, "is_billing": contact.IsBilling,
-		"portal": contact.HasPortal(),
+		"portal": contact.HasPortal(), "reply_channel": contact.ReplyChannel,
 	}
 }
 

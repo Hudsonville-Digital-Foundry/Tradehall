@@ -348,8 +348,10 @@ func TestStopOptsOutAndStartOptsBackIn(t *testing.T) {
 	if len(twilio.texts()) != before {
 		t.Fatal("texted a number that replied STOP")
 	}
-	if out := lastText(t, c, support.Outgoing); out.Status != support.TextFailed || !strings.Contains(out.Detail, "STOP") {
-		t.Errorf("outgoing %+v, want failed because of STOP", out)
+	// With no email address either, the ticket page says the reply reached nobody.
+	res := c.ActingAs(staff).Get("/tickets/" + itoa(ticketID))
+	if note := tests.Page(res, "Support/Show").Prop[map[string]any]("reach")["note"].(string); !strings.Contains(note, "replied STOP") {
+		t.Errorf("reach note %q, want it to say they replied STOP", note)
 	}
 
 	postText(c, "+16165550123", "start")

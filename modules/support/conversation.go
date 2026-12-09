@@ -12,9 +12,20 @@ import (
 	"tradehall/core/models"
 )
 
-// OpenTicket opens a ticket from either side of the counter, with its first message.
+// OpenTicket opens a ticket from either side of the counter, with its first message. Replies go
+// out the way the client prefers.
 func OpenTicket(ctx context.Context, clientID int64, author *models.User, subject, body string, priority Priority, attachments ...NewAttachment) (Ticket, error) {
-	ticket := Ticket{ClientID: clientID, UserID: author.ID, Subject: subject, Priority: priority}
+	channel, err := preferredChannel(ctx, clientID, author)
+	if err != nil {
+		return Ticket{}, err
+	}
+
+	return openTicket(ctx, channel, clientID, author, subject, body, priority, attachments...)
+}
+
+// openTicket opens a ticket whose replies go out on channel, such as one that came in by text.
+func openTicket(ctx context.Context, channel models.ReplyChannel, clientID int64, author *models.User, subject, body string, priority Priority, attachments ...NewAttachment) (Ticket, error) {
+	ticket := Ticket{ClientID: clientID, UserID: author.ID, Subject: subject, Priority: priority, Channel: channel}
 
 	err := db.Transaction(ctx, func(ctx context.Context) error {
 		if err := model.Create(ctx, &ticket); err != nil {
@@ -66,7 +77,7 @@ func addReply(ctx context.Context, ticket *Ticket, author *models.User, body str
 	return reply, nil
 }
 
-// Change sets a ticket's status, priority, or assignee, and announces what changed as the
+// Change sets a ticket's status, priority, assignee, or channel, and announces what changed as the
 // support.ticket_updated event, so automations can act on a ticket being closed or reassigned.
 func Change(ctx context.Context, ticket *Ticket, values db.Values) error {
 	if len(values) == 0 {
@@ -83,6 +94,9 @@ func Change(ctx context.Context, ticket *Ticket, values db.Values) error {
 	}
 	if before.Priority != ticket.Priority {
 		changes["priority"] = map[string]any{"from": before.Priority, "to": ticket.Priority}
+	}
+	if before.Channel != ticket.Channel {
+		changes["channel"] = map[string]any{"from": before.Channel, "to": ticket.Channel}
 	}
 	if !sameID(before.AssigneeID, ticket.AssigneeID) {
 		changes["assignee_id"] = map[string]any{"from": before.AssigneeID, "to": ticket.AssigneeID}

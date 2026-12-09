@@ -46,16 +46,21 @@ var (
 )
 
 type Ticket struct {
-	ID          int64      `json:"id"`
-	ClientID    int64      `json:"client_id"`
-	UserID      int64      `json:"user_id"`
-	AssigneeID  *int64     `json:"assignee_id"`
-	Subject     string     `json:"subject"`
-	Status      Status     `json:"status" db:",default"`
-	Priority    Priority   `json:"priority" db:",default"`
-	LastReplyAt *time.Time `json:"last_reply_at"`
-	CreatedAt   time.Time  `json:"created_at"`
-	UpdatedAt   time.Time  `json:"updated_at"`
+	ID         int64    `json:"id"`
+	ClientID   int64    `json:"client_id"`
+	UserID     int64    `json:"user_id"`
+	AssigneeID *int64   `json:"assignee_id"`
+	Subject    string   `json:"subject"`
+	Status     Status   `json:"status" db:",default"`
+	Priority   Priority `json:"priority" db:",default"`
+	// Channel is how replies reach the client. A ticket stays on the channel it came in on.
+	Channel models.ReplyChannel `json:"channel" db:",default"`
+	// ChannelRequest is a channel the client seemed to ask for in a longer message, waiting for
+	// staff to confirm.
+	ChannelRequest *models.ReplyChannel `json:"channel_request"`
+	LastReplyAt    *time.Time           `json:"last_reply_at"`
+	CreatedAt      time.Time            `json:"created_at"`
+	UpdatedAt      time.Time            `json:"updated_at"`
 
 	Client *models.Client `json:"client,omitzero" model:"belongs_to"`
 	User   *models.User   `json:"user,omitzero" model:"belongs_to"`

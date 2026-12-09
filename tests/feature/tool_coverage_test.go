@@ -73,6 +73,7 @@ var toolsFor = map[string][]string{
 	"POST /proposals/{proposal}/withdraw":      {"proposals_withdraw"},
 	"POST /tickets":                            {"support_open_ticket"},
 	"PATCH /tickets/{ticket}":                  {"support_update_ticket"},
+	"PUT /tickets/{ticket}/channel":            {"support_set_channel"},
 	"POST /tickets/{ticket}/replies":           {"support_reply"},
 	"POST /support/texts/{text}/assignment":    {"support_assign_text"},
 	"POST /support/texts/{text}/dismissal":     {"support_dismiss_text"},

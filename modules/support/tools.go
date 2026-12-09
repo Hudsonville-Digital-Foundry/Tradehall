@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"errors"
 	"slices"
 	"strings"
 
@@ -36,7 +37,8 @@ func allTools() []tools.Tool {
 		},
 		{
 			Name: "support_get_ticket", Module: "support", Title: "Read a ticket",
-			Description: "A ticket with its full conversation, including internal notes the client can't see.",
+			Description: "A ticket with its full conversation, including internal notes the client can't see, and " +
+				"reach: who a staff reply goes to and whether by email or text.",
 			Schema: map[string]any{
 				"type":       "object",
 				"properties": map[string]any{"ticket_id": map[string]any{"type": "integer"}},
@@ -46,8 +48,9 @@ func allTools() []tools.Tool {
 		},
 		{
 			Name: "support_reply", Module: "support", Title: "Reply to a ticket",
-			Description: "Reply on a ticket. A reply is emailed to the client and moves the ticket to waiting on " +
-				"the client. Set internal to true for a note only staff see.",
+			Description: "Reply on a ticket. A reply is emailed or texted to the client, on the ticket's channel, " +
+				"and moves the ticket to waiting on the client, so confirm the wording with the user first. Set " +
+				"internal to true for a note only staff see.",
 			Schema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
@@ -73,6 +76,22 @@ func allTools() []tools.Tool {
 				"required": []string{"client_id", "subject", "body"},
 			},
 			Permission: manageTickets, Effect: tools.Write, Run: openTool,
+		},
+		{
+			Name: "support_set_channel", Module: "support", Title: "Switch how a ticket's replies go out",
+			Description: "Move a ticket's replies to email or text messages, such as when the client asks to be " +
+				"emailed instead of texted. It also clears a switch the client seemed to ask for that's waiting " +
+				"for staff (channel_request on the ticket); pass the ticket's current channel to keep it. Refused " +
+				"when nobody on the ticket has an address for that channel or their number replied STOP.",
+			Schema: map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"ticket_id": map[string]any{"type": "integer"},
+					"channel":   map[string]any{"type": "string", "enum": models.ReplyChannels},
+				},
+				"required": []string{"ticket_id", "channel"},
+			},
+			Permission: manageTickets, Effect: tools.Write, Run: channelTool,
 		},
 		{
 			Name: "support_update_ticket", Module: "support", Title: "Update a ticket",
@@ -181,7 +200,12 @@ func getTool(ctx context.Context, call tools.Invocation) (any, error) {
 		return nil, err
 	}
 
-	return map[string]any{"ticket": ticket, "client": client, "replies": replies}, nil
+	reach, err := reachFor(ctx, ticket)
+	if err != nil {
+		return nil, err
+	}
+
+	return map[string]any{"ticket": ticket, "client": client, "replies": replies, "reach": reach}, nil
 }
 
 type replyInput struct {
@@ -301,4 +325,32 @@ func changeTool(ctx context.Context, call tools.Invocation) (any, error) {
 	}
 
 	return map[string]any{"ticket": ticket}, nil
+}
+
+type channelInput struct {
+	TicketID int64               `json:"ticket_id"`
+	Channel  models.ReplyChannel `json:"channel"`
+}
+
+func channelTool(ctx context.Context, call tools.Invocation) (any, error) {
+	input, err := tools.Input[channelInput](call)
+	if err != nil {
+		return nil, err
+	}
+	ticket, err := find(ctx, input.TicketID)
+	if err != nil {
+		return nil, err
+	}
+	err = SetChannel(ctx, &ticket, input.Channel, call.User)
+	if problem, ok := errors.AsType[*ChannelProblem](err); ok {
+		return nil, tools.InvalidInput(problem.Message)
+	} else if err != nil {
+		return nil, err
+	}
+	reach, err := reachFor(ctx, ticket)
+	if err != nil {
+		return nil, err
+	}
+
+	return map[string]any{"ticket": ticket, "reach": reach}, nil
 }

@@ -28,6 +28,7 @@ var migrations = []db.Migration{
 	{Name: "2026_12_08_900000_create_integration_log_table", Run: integrations.Migrate},
 	{Name: "2026_12_09_000000_create_impersonations_tables", Run: impersonation.Migrate},
 	{Name: "2026_12_09_100000_add_conditions_to_grants", Run: addConditionsToGrants},
+	{Name: "2026_12_09_200000_add_reply_channel_to_client_contacts", Run: addReplyChannelToContacts},
 }
 
 func createCoreTables(ctx context.Context) error {
@@ -269,6 +270,12 @@ func createClientContactsTable(ctx context.Context) error {
 	}
 
 	return nil
+}
+
+func addReplyChannelToContacts(ctx context.Context) error {
+	return schema.Alter(ctx, "client_contacts", func(table *schema.Blueprint) {
+		table.String("reply_channel").Default("email")
+	})
 }
 
 func addParentToClients(ctx context.Context) error {

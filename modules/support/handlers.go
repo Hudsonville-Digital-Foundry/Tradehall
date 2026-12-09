@@ -1,6 +1,7 @@
 package support
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 
@@ -33,6 +34,14 @@ func (f *TicketChanges) Rules() validation.Rules {
 		rule.Field(&f.Priority, rule.Required, rule.In(priorities...)),
 		rule.Field(&f.AssigneeID, model.Exists[models.User]()),
 	)
+}
+
+type TicketChannel struct {
+	Channel models.ReplyChannel `json:"channel"`
+}
+
+func (f *TicketChannel) Rules() validation.Rules {
+	return validation.For(f, rule.Field(&f.Channel, rule.Required, rule.In(models.ReplyChannels...)))
 }
 
 type StaffReply struct {
@@ -207,13 +216,13 @@ func show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	texting, err := textRecipients(r, ticket.ID)
+	reach, err := reachFor(r, ticket)
 	if err != nil {
 		return web.Fail(err)
 	}
 
 	return inertia.Render("Support/Show", inertia.Props{
-		"texting":       texting,
+		"reach":         reach,
 		"ticket":        ticket,
 		"client":        client,
 		"replies":       rendered(replies),
@@ -259,6 +268,40 @@ func update(r *web.Request) *web.Response {
 	inertia.Flash(r, "toast", "Ticket updated.")
 
 	return web.Redirect(ticketPath(ticket))
+}
+
+// updateChannel moves a ticket's replies to email or text, or keeps them where they are when staff
+// turn down a switch the client seemed to ask for.
+func updateChannel(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+	if err := access.Authorize(r, user, manageTickets); err != nil {
+		return web.Fail(err)
+	}
+	ticket, err := model.FromRoute[Ticket](r, "ticket")
+	if err != nil {
+		return web.Fail(err)
+	}
+	input, err := r.Validate[TicketChannel]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	if failed := setChannel(r, &ticket, input.Channel, user); failed != nil {
+		return failed
+	}
+
+	return web.Redirect(ticketPath(ticket))
+}
+
+func setChannel(r *web.Request, ticket *Ticket, channel models.ReplyChannel, by *models.User) *web.Response {
+	err := SetChannel(r, ticket, channel, by)
+	if problem, ok := errors.AsType[*ChannelProblem](err); ok {
+		return web.Invalid("channel", problem.Message)
+	} else if err != nil {
+		return web.Fail(err)
+	}
+	inertia.Flash(r, "toast", "Replies on this ticket now go by "+channelWords(channel)+".")
+
+	return nil
 }
 
 func storeReply(r *web.Request) *web.Response {
@@ -393,7 +436,55 @@ func portalShow(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return inertia.Render("Support/Portal/Show", inertia.Props{"ticket": ticket, "replies": rendered(replies), "custom_fields": customFields})
+	reach, err := reachFor(r, ticket)
+	if err != nil {
+		return web.Fail(err)
+	}
+	canText, err := servicesOf(r).CanText(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("Support/Portal/Show", inertia.Props{
+		"ticket": ticket, "replies": rendered(replies), "custom_fields": customFields,
+		"reach": portalReach(reach), "can_text": canText,
+	})
+}
+
+// portalReach tells the client how they'll hear back, without other people's addresses.
+func portalReach(reach Reach) map[string]any {
+	to := []string{}
+	for _, e := range reach.Emails {
+		to = append(to, e.Address)
+	}
+	for _, t := range reach.Texts {
+		to = append(to, t.Formatted)
+	}
+
+	return map[string]any{"channel": reach.Channel, "to": to}
+}
+
+func portalUpdateChannel(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+	ticket, failed := portalTicket(r, user)
+	if failed != nil {
+		return failed
+	}
+	input, err := r.Validate[TicketChannel]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	err = SetChannel(r, &ticket, input.Channel, user)
+	if _, ok := errors.AsType[*ChannelProblem](err); ok && input.Channel == models.ReplyByText {
+		return web.Invalid("channel", "We can't text you about this ticket. Add a mobile number under Settings > Profile, or keep email.")
+	} else if ok {
+		return web.Invalid("channel", "We don't have an email address for you. Add one under Settings > Profile.")
+	} else if err != nil {
+		return web.Fail(err)
+	}
+	inertia.Flash(r, "toast", "We'll reply by "+channelWords(input.Channel)+".")
+
+	return web.Redirect(portalTicketPath(ticket))
 }
 
 func portalReply(r *web.Request) *web.Response {

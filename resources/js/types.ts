@@ -140,6 +140,8 @@ export interface Client {
     created_at: string;
 }
 
+export type ReplyChannel = 'email' | 'text';
+
 export interface ClientContact {
     id: number;
     client_id: number;
@@ -153,6 +155,8 @@ export interface ClientContact {
     /** The contact's portal login, when they have one. */
     user_id: number | null;
     portal: 'active' | 'invited' | 'off';
+    /** How they hear back on tickets they open in the portal or staff open for them. */
+    reply_channel: ReplyChannel;
     /** The notes, rendered from Markdown. */
     notes_html?: string;
     email_status?: DeliveryStatus | null;

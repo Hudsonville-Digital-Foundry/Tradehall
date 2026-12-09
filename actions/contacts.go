@@ -39,6 +39,15 @@ func SaveContact(ctx context.Context, contact *models.ClientContact, portal bool
 	if portal && contact.Email == nil {
 		return &ContactProblem{"email", "A portal login needs an email address."}
 	}
+	if contact.ReplyChannel == "" {
+		contact.ReplyChannel = models.ReplyByEmail
+	}
+	if !contact.ReplyChannel.Valid() {
+		return &ContactProblem{"reply_channel", "Choose email or text."}
+	}
+	if contact.ReplyChannel == models.ReplyByText && !contact.HasMobile() {
+		return &ContactProblem{"reply_channel", "Add a phone number that takes texts to hear back by text."}
+	}
 
 	var account *models.User
 	if contact.UserID != nil {
@@ -128,6 +137,7 @@ func SaveContact(ctx context.Context, contact *models.ClientContact, portal bool
 			"updated_at": date.Now(ctx),
 			"user_id":    contact.UserID, "name": contact.Name, "title": contact.Title, "email": contact.Email,
 			"phone": contact.Phone, "notes": contact.Notes, "is_primary": contact.IsPrimary, "is_billing": contact.IsBilling,
+			"reply_channel": contact.ReplyChannel,
 		})
 
 		return err
