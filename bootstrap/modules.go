@@ -10,6 +10,7 @@ import (
 	"tradehall/modules/assessments"
 	"tradehall/modules/automations"
 	"tradehall/modules/booking"
+	"tradehall/modules/bugsink"
 	"tradehall/modules/chat"
 	"tradehall/modules/cloudflare"
 	"tradehall/modules/contracts"
@@ -24,6 +25,7 @@ import (
 	"tradehall/modules/stripe"
 	"tradehall/modules/support"
 	"tradehall/modules/timesheets"
+	"tradehall/modules/umami"
 	"tradehall/modules/websites"
 )
 
@@ -37,6 +39,7 @@ func modules() []laravel.Package {
 		assessments.New(),
 		automations.New(),
 		booking.New(),
+		bugsink.New(),
 		chat.New(),
 		cloudflare.New(),
 		contracts.New(),
@@ -51,6 +54,7 @@ func modules() []laravel.Package {
 		stripe.New(),
 		support.New(),
 		timesheets.New(),
+		umami.New(),
 		websites.New(),
 	)
 }
