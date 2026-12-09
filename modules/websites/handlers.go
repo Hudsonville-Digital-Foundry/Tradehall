@@ -237,6 +237,7 @@ func show(r *web.Request) *web.Response {
 
 	return inertia.Render("Websites/Show", inertia.Props{
 		"website": row, "outages": outages, "can_manage": canManage, "custom_fields": panel,
+		"panels": panelsFor(r, user, website, false),
 	})
 }
 
@@ -397,6 +398,7 @@ func portalIndex(r *web.Request) *web.Response {
 			"id": website.ID, "name": website.Name, "url": website.URL, "status": website.Status,
 			"last_checked_at": website.LastCheckedAt, "down_since": website.DownSince, "uptime_30d": row["uptime_30d"],
 			"cert_expires_at": website.CertExpiresAt, "custom_fields": panel,
+			"panels": panelsFor(r, user, website, true),
 		}
 	}
 

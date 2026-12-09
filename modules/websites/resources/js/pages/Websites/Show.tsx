@@ -6,6 +6,7 @@ import { Button, ButtonLink, Cell, PageHeader, Panel, Table } from '@/components
 import AppLayout from '@/layouts/AppLayout';
 import { formatDate, formatDateTime } from '@/lib/format';
 
+import WebsitePanels, { type WebsitePanel } from './Panels';
 import { hostLabel, StatusBadge, uptimeLabel, type WebsiteRow } from './shared';
 
 interface Outage {
@@ -26,6 +27,7 @@ interface Props {
     outages: Outage[];
     can_manage: boolean;
     custom_fields: CustomFieldPanel;
+    panels: WebsitePanel[];
 }
 
 function Detail({ label, children }: { label: string; children: React.ReactNode }) {
@@ -53,7 +55,7 @@ function lasted(outage: Outage): string {
     return outage.ended_at ? text : `${text} so far`;
 }
 
-export default function WebsiteShow({ website, outages, can_manage, custom_fields }: Props) {
+export default function WebsiteShow({ website, outages, can_manage, custom_fields, panels }: Props) {
     const errors = usePage().props.errors as Record<string, string | undefined>;
     const remove = () => {
         if (confirm(`Remove ${website.name}? Its checks and outage history go too.`)) {
@@ -144,6 +146,7 @@ export default function WebsiteShow({ website, outages, can_manage, custom_field
                             </p>
                         )}
                     </Panel>
+                    <WebsitePanels panels={panels} />
                     <Panel title="Outages">
                         <Table headers={['Started', 'Lasted', 'Why']} hideOnPhones={[3]} empty="No outages recorded.">
                             {outages.map((outage) => (

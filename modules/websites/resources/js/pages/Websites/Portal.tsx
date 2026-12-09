@@ -3,6 +3,7 @@ import { PageHeader, Panel } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDate, formatDateTime } from '@/lib/format';
 
+import WebsitePanels, { type WebsitePanel } from './Panels';
 import { type Status, StatusBadge, uptimeLabel } from './shared';
 
 interface PortalWebsite {
@@ -15,6 +16,7 @@ interface PortalWebsite {
     uptime_30d: number | null;
     cert_expires_at: string | null;
     custom_fields: CustomFieldPanel;
+    panels: WebsitePanel[];
 }
 
 export default function PortalWebsites({ websites }: { websites: PortalWebsite[] }) {
@@ -73,6 +75,7 @@ export default function PortalWebsites({ websites }: { websites: PortalWebsite[]
                                 )}
                             </dl>
                             <PortalCustomFields panel={website.custom_fields} />
+                            <WebsitePanels panels={website.panels} />
                         </Panel>
                     ))}
                 </div>

@@ -39,7 +39,8 @@ func allTools() []tools.Tool {
 		},
 		{
 			Name: "websites_get", Module: "websites", Title: "Get a website",
-			Description: "One website's hosting details, last check, certificate, notes, and recent outages.",
+			Description: "One website's hosting details, last check, certificate, notes, recent outages, and the panels " +
+				"other modules add, such as traffic from Cloudflare.",
 			Schema:      map[string]any{"type": "object", "properties": map[string]any{"website_id": id}, "required": []string{"website_id"}},
 			Permission:  ViewPermission, Effect: tools.Read, Run: getTool,
 		},
@@ -121,10 +122,16 @@ func getTool(ctx context.Context, call tools.Invocation) (any, error) {
 		return nil, err
 	}
 
-	return detail(ctx, website)
+	result, err := detail(ctx, website)
+	if err != nil {
+		return nil, err
+	}
+	result["panels"] = panelsFor(ctx, call.User, website, false)
+
+	return result, nil
 }
 
-func detail(ctx context.Context, website Website) (any, error) {
+func detail(ctx context.Context, website Website) (map[string]any, error) {
 	row, err := summary(ctx, website)
 	if err != nil {
 		return nil, err
