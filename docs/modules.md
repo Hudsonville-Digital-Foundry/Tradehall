@@ -139,6 +139,12 @@ Register the routes yourself under `/settings/<module>`, and render the page wit
 
 A module that connects to an outside service adds a card to Settings > Integrations with `Integrations()`, returning `integrations.Integration`s from `tradehall/core/integrations`. Give each a stable `Key`, the `Fields` the owner fills in (`integrations.Secret` fields are never sent back to the page), short `Guide` steps, the `EnvVar` that overrides it, and four functions: `Status` reads what's connected, `Connect` checks the values with the service, sets up its webhooks, and saves, `Test` checks the saved connection, and `Disconnect` undoes `Connect`. Return `integrations.Refuse(field, message)` to show an error under a field, and `integrations.ErrFromEnv` when the environment locks the card. Core logs every connect, test, and disconnect. Keep the settings with `settings.Put`, encrypting secrets, and read them where the module needs them, environment first. `modules/agents/integration.go` is the smallest example, and `modules/stripe/integration.go` sets up a webhook.
 
+A card for a service whose connections need a page of their own, like Cloudflare's several tokens, sets `ManageHref` and `ManageLabel` instead of `Fields`, `Connect`, and `Disconnect`, and the card links there.
+
+## Website panels
+
+A module adds a section to every website's page by implementing `websites.PanelProvider`: `WebsitePanels()` returns `websites.Panel`s, each with a `Key`, `Title`, `Order` (Cloudflare traffic is 10), and a `Load` function that gets the signed-in user and the website and returns `*websites.PanelData` (a row of `Stat`s with a `Tone`, a list of `Row`s, a note, and a link) or nil to stay hidden. Set `Portal` to show it to clients too; `Load` then runs for contacts, so return only what a client may see when `user.ClientID` is set. Panels also come back from `websites_get`. A panel that fails is logged and left out. `modules/cloudflare/panels.go` is the example.
+
 Encrypted values in core settings are re-encrypted by `secrets:reencrypt` after a key rotation without help. A module that keeps encrypted values in its own columns lists them in `EncryptedColumns()`.
 
 ## Branding
@@ -185,7 +191,7 @@ func (*Timesheets) Tools() []tools.Tool {
 
 ## Dashboard widgets
 
-The staff dashboard is built from `Dashboard()`. Return one or more `dashboard.Source`s, each with an `Order` (core's unbilled-work stat is 25; support 10, booking 14, leads 15, invoicing 20, agreements 22, projects 30, forms 35, domains 37, timesheets 40, agents 50), the `Permission` a user needs to see it, and a `Load` function that gets the signed-in user and returns widgets:
+The staff dashboard is built from `Dashboard()`. Return one or more `dashboard.Source`s, each with an `Order` (core's unbilled-work stat is 25; support 10, booking 14, leads 15, invoicing 20, agreements 22, projects 30, forms 35, websites 36, domains 37, timesheets 40, agents 50), the `Permission` a user needs to see it, and a `Load` function that gets the signed-in user and returns widgets:
 
 - `dashboard.Count`, `dashboard.MoneyStat`, or `dashboard.HoursStat` for a headline number, with `.WithDetail(..)` for one line under it, `.WithHref(..)` to link the card, and `.AttentionIf(..)` when someone should act on it.
 - `dashboard.NewList(title, emptyText, items)` for up to five records to act on, each a `dashboard.NewItem(title, detail, href)` with an optional `.WithBadge(..)`. Add `.WithHref(..)` for "View all".
@@ -249,6 +255,8 @@ Modules talk to each other through events, never through each other's tables. A 
 | Booking | `booking.AppointmentBooked` (with `Moved` set to the old start when it was moved), `booking.AppointmentCancelled` (with `ByStaff`) |
 | Leads | `leads.LeadCreated`, `leads.LeadMoved` (with the stage it left), `leads.LeadConverted` (with the client) |
 | Domains | `domains.DomainFound`, `domains.DomainChanged`, `domains.DomainExpiring`, `domains.DomainExpired`, `domains.DomainRenewed`, `domains.DomainAssigned` |
+| Cloudflare | `cloudflare.ConnectionAdded`, `cloudflare.ConnectionChanged` |
+| Websites | `websites.WebsiteAdded`, `websites.WebsiteDown`, `websites.WebsiteUp`, `websites.CertificateExpiring` |
 
 To react to another module's event, import its package and register a listener in `Register`. Projects does this to mark milestones paid when their invoice is paid:
 

@@ -10,6 +10,7 @@ import (
 
 	"tradehall/core/models"
 	"tradehall/core/runs"
+	"tradehall/modules/cloudflare"
 )
 
 func runSources() []runs.Source {
@@ -114,7 +115,7 @@ func retryRun(ctx context.Context, id int64, by *models.User) error {
 	if run.Status != Failed {
 		return runs.ErrNotAllowed
 	}
-	connection, err := model.Find[Connection](ctx, run.ConnectionID)
+	connection, err := model.Find[cloudflare.Connection](ctx, run.ConnectionID)
 	if err != nil {
 		return err
 	}

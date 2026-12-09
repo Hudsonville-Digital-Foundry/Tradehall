@@ -17,6 +17,7 @@ import (
 	"tradehall/core/access"
 	"tradehall/core/fields"
 	"tradehall/core/models"
+	"tradehall/modules/cloudflare"
 )
 
 // row is a domain as lists show it, without its DNS records.
@@ -96,7 +97,7 @@ func index(r *web.Request) *web.Response {
 		}
 	}
 
-	connected, err := model.Query[Connection]().Exists(r)
+	connected, err := model.Query[cloudflare.Connection]().Exists(r)
 	if err != nil {
 		return web.Fail(err)
 	}

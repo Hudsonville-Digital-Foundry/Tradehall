@@ -4,25 +4,11 @@ The domains module shows staff and clients the domains a business looks after in
 
 ## Connecting Cloudflare
 
-An owner connects Cloudflare in Settings > Domains with an API token. Create one in the Cloudflare dashboard under My Profile › API Tokens (or Manage Account › API Tokens for an account-owned token) with these read-only permissions:
-
-| Permission | What Tradehall reads |
-| --- | --- |
-| Account › Account Settings › Read | The accounts the token reaches and their names |
-| Account › Registrar Domains › Read | Registrations: status, registration and expiry dates, auto-renew, transfer lock, WHOIS privacy |
-| Zone › Zone › Read | Zones, their status, plan, and nameservers |
-| Zone › Zone Settings › Read | The SSL/TLS encryption mode |
-| Zone › DNS › Read | DNS records and DNSSEC |
-
-Cloudflare only lists a token's accounts, or names one, when the token has Account Settings Read. Without it, Tradehall finds the accounts through the token's zones, and an account with registrations but no zones needs its account ID entered (the part after `dash.cloudflare.com/` in the dashboard's address). Account Settings Read is the simplest way to avoid that.
-
-Limit the token to the accounts and zones you want synced. One token can reach several accounts, and you can connect as many tokens as you need, such as one for each Cloudflare account you manage. To sync only one account of a token that reaches several, enter its account ID.
-
-Tradehall checks the token when you save it and runs the first sync straight away. If Cloudflare refuses it, the error says whether the token isn't accepted at all (mistyped, expired, or revoked) or which permission to add. The token is encrypted with `APP_KEY` and never shown again, sent to the browser, or shared with clients. If a token lacks one of the zone permissions, the sync still runs and lists what it couldn't read on the settings page.
+Domains reads through the tokens in Settings > Cloudflare; see [Cloudflare](cloudflare.md) for the permissions each needs. Domains uses Account Settings Read, Registrar Domains Read, Zone Read, Zone Settings Read, and DNS Read. A token that lacks one of the zone permissions still syncs, and the Domains settings page lists what it couldn't read. Connecting a token runs its first sync straight away.
 
 ## Syncing
 
-Every connection syncs every six hours (`domains:sync`), and staff with the manage permission can sync from the Domains page or a connection's settings. A domain appears when it's registered with Cloudflare Registrar, has a Cloudflare zone, or both:
+Every connection syncs every six hours (`domains:sync`), and staff with the manage permission can sync from the Domains page or a token's card in Settings > Domains. A domain appears when it's registered with Cloudflare Registrar, has a Cloudflare zone, or both:
 
 - **Registered with Cloudflare.** Dates, auto-renew, lock, and privacy come from Cloudflare Registrar.
 - **Registered elsewhere, DNS on Cloudflare.** Tradehall shows the zone, nameservers, SSL mode, and DNS records. Cloudflare doesn't know the renewal date, so staff enter it on the domain's page, and reminders use it.
@@ -85,7 +71,7 @@ Nothing is billed when billing is off, the domain is unticked for billing (for e
 | Permission | Allows |
 | --- | --- |
 | `domains.domains.view` | Seeing every domain, the Domains page, and the client tab |
-| `domains.domains.manage` | Connecting Cloudflare, syncing, assigning domains, choosing what clients see, removing domains |
+| `domains.domains.manage` | Syncing, assigning domains, choosing what clients see, removing domains |
 
 ## What Cloudflare's API doesn't offer
 

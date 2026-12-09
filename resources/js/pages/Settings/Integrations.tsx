@@ -4,7 +4,7 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 
 import { Code, Notice } from '@/components/SettingsParts';
-import { Badge, Button, Checkbox, Dialog, Field, Input, Panel } from '@/components/ui';
+import { Badge, Button, ButtonLink, Checkbox, Dialog, Field, Input, Panel } from '@/components/ui';
 import SettingsLayout from '@/layouts/SettingsLayout';
 import { formatDateTime } from '@/lib/format';
 import { navIcon } from '@/lib/icons';
@@ -37,6 +37,8 @@ interface Integration {
     docs_url: string;
     fields: IntegrationField[];
     test_input: IntegrationField | null;
+    manage_href: string;
+    manage_label: string;
     status: {
         connected: boolean;
         from_env: boolean;
@@ -160,7 +162,13 @@ function IntegrationCard({ integration }: { integration: Integration }) {
 
                     {!locked && <Guide integration={integration} open={!status.connected} />}
 
-                    {!locked && (
+                    {!locked && integration.manage_href && (
+                        <div className="flex justify-end">
+                            <ButtonLink href={integration.manage_href}>{integration.manage_label}</ButtonLink>
+                        </div>
+                    )}
+
+                    {!locked && !integration.manage_href && (
                         <form onSubmit={connect} className="space-y-4">
                             <div className="grid gap-4 sm:grid-cols-2">
                                 {integration.fields.map((field) =>

@@ -1,0 +1,9 @@
+{{template "mail::layout" .}}
+
+{{define "content"}}
+<h1>{{.Headline}}</h1>
+<p>{{.Detail}}</p>
+<p><strong>{{.Website.Name}}</strong>{{if .Website.Client}} for {{.Website.Client.Name}}{{end}}<br>{{.Website.URL}}</p>
+
+{{template "mail::button" (dict "Label" "Open the website" "URL" .URL)}}
+{{end}}

@@ -30,6 +30,7 @@ import (
 	"tradehall/core/runs"
 	"tradehall/core/signals"
 	"tradehall/core/tools"
+	"tradehall/modules/cloudflare"
 )
 
 const (
@@ -62,6 +63,7 @@ func (*Domains) Register(app *laravel.Registrar) error {
 		laravel.Listen(signalExpiring),
 		laravel.Listen(signalExpired),
 		laravel.Listen(recordAssigned),
+		laravel.Listen(syncConnected),
 	)
 	app.Commands(&syncCommand{}, &remindCommand{})
 	app.Schedule(func(_ context.Context, s *schedule.Schedule) {
@@ -83,9 +85,6 @@ func (*Domains) Register(app *laravel.Registrar) error {
 
 			route.Get("/settings/domains", editSettings)
 			route.Put("/settings/domains", updateSettings)
-			route.Post("/settings/domains/connections", storeConnection)
-			route.Put("/settings/domains/connections/{connection}", updateConnection)
-			route.Delete("/settings/domains/connections/{connection}", destroyConnection)
 			route.Post("/settings/domains/connections/{connection}/syncs", syncConnection)
 		})
 	})
@@ -129,10 +128,10 @@ func (*Domains) Settings() []core.SettingsSection {
 	return []core.SettingsSection{{
 		Label:       "Domains",
 		Href:        "/settings/domains",
-		Description: "Cloudflare accounts to sync domains from, renewal reminders, and what clients see by default.",
+		Description: "Renewal reminders and billing, and what clients see of their domains by default.",
 		Group:       core.Services,
 		Permission:  ManagePermission,
-		Keywords:    []string{"cloudflare", "dns", "renewals"},
+		Keywords:    []string{"renewals", "registrar", "dns"},
 	}}
 }
 
@@ -206,6 +205,9 @@ func domainPath(domain Domain) string {
 	return fmt.Sprintf("/domains/%d", domain.ID)
 }
 
-func (*Domains) EncryptedColumns() []core.EncryptedColumn {
-	return []core.EncryptedColumn{{Table: "domain_connections", Column: "token"}}
+// syncConnected reads a newly connected Cloudflare token's domains at once.
+func syncConnected(ctx context.Context, e cloudflare.ConnectionAdded) error {
+	_, err := QueueSync(ctx, e.Connection, "connected", e.By)
+
+	return err
 }

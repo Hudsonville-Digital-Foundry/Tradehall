@@ -1,11 +1,9 @@
 package domains
 
 import (
-	"errors"
 	"slices"
 	"strings"
 
-	"go.laravel.com/crypt"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
@@ -15,16 +13,8 @@ import (
 
 	"tradehall/core/access"
 	"tradehall/core/models"
+	"tradehall/modules/cloudflare"
 )
-
-// tokenPermissions are what a connection's Cloudflare token needs, all read-only.
-var tokenPermissions = []string{
-	"Account › Account Settings › Read (lists the token's accounts and their names)",
-	"Account › Registrar Domains › Read (registrations, expiry, auto-renew, lock, privacy)",
-	"Zone › Zone › Read (zones and nameservers)",
-	"Zone › Zone Settings › Read (SSL mode)",
-	"Zone › DNS › Read (DNS records and DNSSEC)",
-}
 
 func editSettings(r *web.Request) *web.Response {
 	if err := access.Authorize(r, models.CurrentUser(r), ManagePermission); err != nil {
@@ -34,7 +24,7 @@ func editSettings(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	connections, err := model.Query[Connection]().OrderBy("name").Get(r)
+	connections, err := model.Query[cloudflare.Connection]().OrderBy("name").Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -51,11 +41,11 @@ func editSettings(r *web.Request) *web.Response {
 		} else if !db.IsNotFound(err) {
 			return web.Fail(err)
 		}
-		list[i] = map[string]any{"connection": connection, "domains": count, "latest_sync": latest}
+		list[i] = map[string]any{"connection": connection, "domains": count, "latest_sync": latest, "missing": cloudflare.Missing(connection)}
 	}
 
 	return inertia.Render("Domains/Settings", inertia.Props{
-		"options": options, "connections": list, "permissions": tokenPermissions, "sections": portalSections,
+		"options": options, "connections": list, "sections": portalSections,
 	})
 }
 
@@ -126,152 +116,12 @@ func updateSettings(r *web.Request) *web.Response {
 	return web.Redirect("/settings/domains")
 }
 
-type ConnectionForm struct {
-	Name      string `json:"name"`
-	Token     string `json:"token"`
-	AccountID string `json:"account_id"`
-}
-
-func (f *ConnectionForm) Rules() validation.Rules {
-	return validation.For(f,
-		rule.Field(&f.Name, rule.Required, rule.Max(100)),
-		rule.Field(&f.Token, rule.Max(200)),
-		rule.Field(&f.AccountID, rule.Max(64)),
-	)
-}
-
-// check finds the accounts a token reaches, so a mistyped or under-scoped token is caught when
-// it's entered instead of at the next sync.
-func check(r *web.Request, token, accountID string) ([]Account, *web.Response) {
-	accounts, err := discover(r, cloudflare{token: token}, accountID)
-	var unreachable *Unreachable
-	switch {
-	case errors.As(err, &unreachable) && unreachable.OnAccount:
-		return nil, web.Invalid("account_id", unreachable.Message)
-	case errors.As(err, &unreachable):
-		return nil, web.Invalid("token", unreachable.Message)
-	case err != nil:
-		return nil, web.Invalid("token", "Couldn't reach Cloudflare: "+err.Error())
-	}
-
-	return accounts, nil
-}
-
-func hint(token string) string {
-	if len(token) <= 4 {
-		return token
-	}
-
-	return token[len(token)-4:]
-}
-
-func storeConnection(r *web.Request) *web.Response {
-	user := models.CurrentUser(r)
-	if err := access.Authorize(r, user, ManagePermission); err != nil {
-		return web.Fail(err)
-	}
-	form, err := r.Validate[ConnectionForm]()
-	if err != nil {
-		return web.Fail(err)
-	}
-	token, accountID := strings.TrimSpace(form.Token), strings.TrimSpace(form.AccountID)
-	if token == "" {
-		return web.Invalid("token", "Paste a Cloudflare API token.")
-	}
-	accounts, failed := check(r, token, accountID)
-	if failed != nil {
-		return failed
-	}
-
-	connection := Connection{
-		Name: strings.TrimSpace(form.Name), Token: crypt.NewEncrypted(token), TokenHint: hint(token),
-		Accounts: db.NewJSON(accounts), CreatedBy: &user.ID,
-	}
-	if accountID != "" {
-		connection.AccountID = &accountID
-	}
-	if err := model.Create(r, &connection); err != nil {
-		return web.Fail(err)
-	}
-	if _, err := QueueSync(r, connection, "connected", &user.ID); err != nil {
-		return web.Fail(err)
-	}
-	inertia.Flash(r, "toast", "Connected. Domains appear once the first sync finishes.")
-
-	return web.Redirect("/settings/domains")
-}
-
-// updateConnection renames a connection, and replaces its token when a new one is pasted.
-func updateConnection(r *web.Request) *web.Response {
-	if err := access.Authorize(r, models.CurrentUser(r), ManagePermission); err != nil {
-		return web.Fail(err)
-	}
-	connection, err := model.FromRoute[Connection](r, "connection")
-	if err != nil {
-		return web.Fail(err)
-	}
-	form, err := r.Validate[ConnectionForm]()
-	if err != nil {
-		return web.Fail(err)
-	}
-	accountID := strings.TrimSpace(form.AccountID)
-	values := db.Values{"name": strings.TrimSpace(form.Name), "account_id": nullable(accountID)}
-	token := strings.TrimSpace(form.Token)
-	current := connection.Token.Value
-	if token != "" {
-		current = token
-	}
-	if token != "" || accountID != orEmpty(connection.AccountID) {
-		accounts, failed := check(r, current, accountID)
-		if failed != nil {
-			return failed
-		}
-		values["accounts"] = db.NewJSON(accounts)
-	}
-	if token != "" {
-		values["token"] = crypt.NewEncrypted(token)
-		values["token_hint"] = hint(token)
-		values["last_error"] = nil
-	}
-	if err := model.Update(r, &connection, values); err != nil {
-		return web.Fail(err)
-	}
-	inertia.Flash(r, "toast", "Connection saved.")
-
-	return web.Redirect("/settings/domains")
-}
-
-func orEmpty(s *string) string {
-	if s == nil {
-		return ""
-	}
-
-	return *s
-}
-
-// destroyConnection disconnects an account. Its domains stay, with their clients, until removed.
-func destroyConnection(r *web.Request) *web.Response {
-	if err := access.Authorize(r, models.CurrentUser(r), ManagePermission); err != nil {
-		return web.Fail(err)
-	}
-	connection, err := model.FromRoute[Connection](r, "connection")
-	if err != nil {
-		return web.Fail(err)
-	}
-	if err := model.Delete(r, &connection); err != nil {
-		return web.Fail(err)
-	}
-	inertia.Flash(r, "toast", connection.Name+" disconnected. Its domains stay until you remove them.")
-
-	return web.Redirect("/settings/domains")
-}
-
 func syncConnection(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
 	if err := access.Authorize(r, user, ManagePermission); err != nil {
 		return web.Fail(err)
 	}
-	connection, err := model.FromRoute[Connection](r, "connection")
+	connection, err := model.FromRoute[cloudflare.Connection](r, "connection")
 	if err != nil {
 		return web.Fail(err)
 	}

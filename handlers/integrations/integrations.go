@@ -112,6 +112,9 @@ func Update(r *web.Request) *web.Response {
 		}
 	}
 
+	if integration.Connect == nil {
+		return web.Abort(http.StatusNotFound)
+	}
 	message, err := integration.Connect(r, values)
 	if res := Logged(r, integration, integrations.Connected, message, err); res != nil {
 		return res
@@ -127,6 +130,9 @@ func Destroy(r *web.Request) *web.Response {
 		return res
 	}
 
+	if integration.Disconnect == nil {
+		return web.Abort(http.StatusNotFound)
+	}
 	message, err := integration.Disconnect(r)
 	if res := Logged(r, integration, integrations.Disconnected, message, err); res != nil {
 		return res

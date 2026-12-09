@@ -1,7 +1,6 @@
 import { router, useForm } from '@inertiajs/react';
-import { useState } from 'react';
 
-import { Badge, Button, Checkbox, Field, Input, Panel } from '@/components/ui';
+import { Badge, Button, ButtonLink, Checkbox, Field, Input, Panel } from '@/components/ui';
 import SettingsLayout from '@/layouts/SettingsLayout';
 import { formatDateTime } from '@/lib/format';
 
@@ -33,19 +32,12 @@ interface Props {
         renewal_price: string;
         renewal_markup: string;
     };
-    connections: { connection: Connection; domains: number; latest_sync: SyncRun | null }[];
-    permissions: string[];
+    connections: { connection: Connection; domains: number; latest_sync: SyncRun | null; missing: string[] }[];
     sections: string[];
 }
 
-function ConnectionCard({ connection, domains, latest_sync }: Props['connections'][number]) {
-    const [editing, setEditing] = useState(false);
-    const form = useForm({ name: connection.name, token: '', account_id: connection.account_id ?? '' });
-    const disconnect = () => {
-        if (confirm(`Disconnect ${connection.name}? Its domains stay, with their clients, until you remove them.`)) {
-            router.delete(`/settings/domains/connections/${connection.id}`, { preserveScroll: true });
-        }
-    };
+function ConnectionCard({ connection, domains, latest_sync, missing }: Props['connections'][number]) {
+    const registrar = missing.find((permission) => permission.includes('Registrar'));
 
     return (
         <div className="space-y-3 rounded-lg border p-4">
@@ -53,7 +45,7 @@ function ConnectionCard({ connection, domains, latest_sync }: Props['connections
                 <div className="min-w-0">
                     <div className="font-medium text-foreground">{connection.name}</div>
                     <div className="text-xs text-muted-foreground">
-                        Token ending {connection.token_hint} · {plural(domains, 'domain')}
+                        {plural(domains, 'domain')}
                         {connection.synced_at && <> · Synced {formatDateTime(connection.synced_at)}</>}
                     </div>
                     <div className="mt-1.5 flex flex-wrap gap-1">
@@ -64,31 +56,28 @@ function ConnectionCard({ connection, domains, latest_sync }: Props['connections
                         ))}
                     </div>
                 </div>
-                <div className="flex flex-wrap gap-2">
-                    <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() =>
-                            router.post(
-                                `/settings/domains/connections/${connection.id}/syncs`,
-                                {},
-                                { preserveScroll: true },
-                            )
-                        }
-                    >
-                        Sync now
-                    </Button>
-                    <Button size="sm" variant="outline" onClick={() => setEditing(!editing)}>
-                        {editing ? 'Cancel' : 'Edit'}
-                    </Button>
-                    <Button size="sm" variant="ghost" onClick={disconnect}>
-                        Disconnect
-                    </Button>
-                </div>
+                <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() =>
+                        router.post(
+                            `/settings/domains/connections/${connection.id}/syncs`,
+                            {},
+                            { preserveScroll: true },
+                        )
+                    }
+                >
+                    Sync now
+                </Button>
             </div>
             {connection.last_error && (
                 <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
                     The last sync failed: {connection.last_error}
+                </p>
+            )}
+            {registrar && (
+                <p className="rounded-md bg-warning/10 px-3 py-2 text-sm text-warning">
+                    This token can't read {registrar}, so expiry dates and renewals are missing.
                 </p>
             )}
             {latest_sync && ['queued', 'running'].includes(latest_sync.status) && (
@@ -101,47 +90,11 @@ function ConnectionCard({ connection, domains, latest_sync }: Props['connections
                     ))}
                 </ul>
             )}
-            {editing && (
-                <form
-                    className="grid gap-3 sm:grid-cols-3 sm:items-start"
-                    onSubmit={(event) => {
-                        event.preventDefault();
-                        form.put(`/settings/domains/connections/${connection.id}`, {
-                            preserveScroll: true,
-                            onSuccess: () => setEditing(false),
-                        });
-                    }}
-                >
-                    <Field label="Name" error={form.errors.name}>
-                        <Input value={form.data.name} onChange={(event) => form.setData('name', event.target.value)} />
-                    </Field>
-                    <Field label="New token" error={form.errors.token} hint="Leave empty to keep the current one.">
-                        <Input
-                            type="password"
-                            autoComplete="off"
-                            value={form.data.token}
-                            onChange={(event) => form.setData('token', event.target.value)}
-                        />
-                    </Field>
-                    <Field label="Account ID" error={form.errors.account_id} hint="Empty syncs every account.">
-                        <Input
-                            value={form.data.account_id}
-                            onChange={(event) => form.setData('account_id', event.target.value)}
-                        />
-                    </Field>
-                    <div>
-                        <Button type="submit" disabled={form.processing}>
-                            Save
-                        </Button>
-                    </div>
-                </form>
-            )}
         </div>
     );
 }
 
-export default function DomainSettings({ options, connections, permissions, sections }: Props) {
-    const connect = useForm({ name: '', token: '', account_id: '' });
+export default function DomainSettings({ options, connections, sections }: Props) {
     const settings = useForm({
         reminder_days: options.reminder_days.join(', '),
         portal_fields: options.portal_fields,
@@ -153,86 +106,28 @@ export default function DomainSettings({ options, connections, permissions, sect
     return (
         <SettingsLayout
             title="Domains"
-            description="Cloudflare accounts to sync domains from, renewal reminders, and what clients see by default."
+            description="Renewal reminders and billing, and what clients see of their domains by default."
         >
             <div className="space-y-6">
                 <Panel
-                    title="Cloudflare accounts"
-                    description="Domains sync every six hours. Each connection is one API token, which can reach several accounts."
+                    title="Cloudflare tokens"
+                    description="Domains sync from every connected token every six hours."
+                    actions={
+                        <ButtonLink variant="outline" href="/settings/cloudflare">
+                            Manage tokens
+                        </ButtonLink>
+                    }
                 >
                     <div className="space-y-3">
                         {connections.length === 0 && (
-                            <p className="text-sm text-muted-foreground">No Cloudflare account is connected yet.</p>
+                            <p className="text-sm text-muted-foreground">
+                                No Cloudflare token is connected yet. Add one in Settings › Cloudflare.
+                            </p>
                         )}
                         {connections.map((entry) => (
                             <ConnectionCard key={entry.connection.id} {...entry} />
                         ))}
                     </div>
-                </Panel>
-                <Panel title="Connect a Cloudflare account">
-                    <div className="mb-4 rounded-md bg-muted px-3 py-3 text-sm text-muted-foreground">
-                        <p className="mb-1.5">
-                            Create a token in Cloudflare under{' '}
-                            <a
-                                href="https://dash.cloudflare.com/profile/api-tokens"
-                                target="_blank"
-                                rel="noreferrer"
-                                className="text-primary hover:underline"
-                            >
-                                My Profile › API Tokens
-                            </a>{' '}
-                            with these read-only permissions, for the accounts and zones you want:
-                        </p>
-                        <ul className="list-disc space-y-0.5 pl-5">
-                            {permissions.map((permission) => (
-                                <li key={permission}>{permission}</li>
-                            ))}
-                        </ul>
-                        <p className="mt-1.5">
-                            The token is encrypted here and never shown again or shared with clients.
-                        </p>
-                    </div>
-                    <form
-                        className="grid gap-3 sm:grid-cols-3 sm:items-start"
-                        onSubmit={(event) => {
-                            event.preventDefault();
-                            connect.post('/settings/domains/connections', {
-                                preserveScroll: true,
-                                onSuccess: () => connect.reset(),
-                            });
-                        }}
-                    >
-                        <Field label="Name" error={connect.errors.name}>
-                            <Input
-                                placeholder="McNees Media"
-                                value={connect.data.name}
-                                onChange={(event) => connect.setData('name', event.target.value)}
-                            />
-                        </Field>
-                        <Field label="API token" error={connect.errors.token}>
-                            <Input
-                                type="password"
-                                autoComplete="off"
-                                value={connect.data.token}
-                                onChange={(event) => connect.setData('token', event.target.value)}
-                            />
-                        </Field>
-                        <Field
-                            label="Account ID (optional)"
-                            error={connect.errors.account_id}
-                            hint="Empty syncs every account the token reaches."
-                        >
-                            <Input
-                                value={connect.data.account_id}
-                                onChange={(event) => connect.setData('account_id', event.target.value)}
-                            />
-                        </Field>
-                        <div>
-                            <Button type="submit" disabled={connect.processing}>
-                                Connect
-                            </Button>
-                        </div>
-                    </form>
                 </Panel>
                 <Panel title="Reminders, portal and billing">
                     <form

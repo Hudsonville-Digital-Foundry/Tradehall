@@ -15,6 +15,8 @@ import (
 	"go.laravel.com/event"
 	"go.laravel.com/model"
 	"go.laravel.com/queue"
+
+	"tradehall/modules/cloudflare"
 )
 
 // SyncDomains runs one queued sync.
@@ -42,7 +44,7 @@ func (j SyncDomains) Handle(ctx context.Context) error {
 
 // QueueSync queues a sync of one connection. trigger says why: schedule, manual, connected, or
 // retry.
-func QueueSync(ctx context.Context, connection Connection, trigger string, by *int64) (Sync, error) {
+func QueueSync(ctx context.Context, connection cloudflare.Connection, trigger string, by *int64) (Sync, error) {
 	run := Sync{ConnectionID: connection.ID, Status: Queued, Trigger: trigger, RequestedBy: by, Warnings: db.NewJSON([]string{})}
 	if err := model.Create(ctx, &run); err != nil {
 		return run, err
@@ -54,7 +56,7 @@ func QueueSync(ctx context.Context, connection Connection, trigger string, by *i
 
 // QueueAll queues a sync of every connection.
 func QueueAll(ctx context.Context, trigger string, by *int64) ([]Sync, error) {
-	connections, err := model.Query[Connection]().OrderBy("id").Get(ctx)
+	connections, err := model.Query[cloudflare.Connection]().OrderBy("id").Get(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -81,7 +83,7 @@ func RunSync(ctx context.Context, run *Sync) error {
 	if err := model.Update(ctx, run, db.Values{"status": Running, "started_at": started}); err != nil {
 		return err
 	}
-	connection, err := model.Find[Connection](ctx, run.ConnectionID)
+	connection, err := model.Find[cloudflare.Connection](ctx, run.ConnectionID)
 	if err != nil {
 		return finish(ctx, run, nil, 0, 0, nil, err)
 	}
@@ -95,7 +97,7 @@ func RunSync(ctx context.Context, run *Sync) error {
 	return finish(ctx, run, &connection, found, added, snapshot.warnings, err)
 }
 
-func finish(ctx context.Context, run *Sync, connection *Connection, found, added int, warnings []string, failure error) error {
+func finish(ctx context.Context, run *Sync, connection *cloudflare.Connection, found, added int, warnings []string, failure error) error {
 	now := time.Now()
 	if warnings == nil {
 		warnings = []string{}
@@ -114,21 +116,14 @@ func finish(ctx context.Context, run *Sync, connection *Connection, found, added
 		return nil
 	}
 
-	update := db.Values{"last_error": nil}
-	if failure != nil {
-		update["last_error"] = failure.Error()
-	} else {
-		update["synced_at"] = now
-	}
-
-	return model.Update(ctx, connection, update)
+	return cloudflare.Report(ctx, connection.ID, failure)
 }
 
 // seen is what one sync learned about one domain.
 type seen struct {
 	account      Account
-	registration *registration
-	zone         *zone
+	registration *cloudflare.Registration
+	zone         *cloudflare.Zone
 	ssl, dnssec  *string
 	records      []Record
 	recordsRead  bool
@@ -154,7 +149,7 @@ func (s *snapshot) warn(message string) {
 // refusedHint explains a refusal Cloudflare gave, naming the token permission the sync needed.
 // It reports false for errors that aren't Cloudflare's answer, such as a network failure.
 func refusedHint(err error, permission string) (string, bool) {
-	var refused *Refused
+	var refused *cloudflare.Refused
 	if !errors.As(err, &refused) {
 		return "", false
 	}
@@ -165,11 +160,11 @@ func refusedHint(err error, permission string) (string, bool) {
 	return refused.Message, true
 }
 
-func read(ctx context.Context, connection Connection) (*snapshot, error) {
-	cf := cloudflare{token: connection.Token.Value}
+func read(ctx context.Context, connection cloudflare.Connection) (*snapshot, error) {
+	cf := connection.Client()
 	snap := &snapshot{domains: map[string]*seen{}, complete: map[string]bool{}, registrationsRead: map[string]bool{}}
 
-	accounts, err := discover(ctx, cf, orEmpty(connection.AccountID))
+	accounts, err := cloudflare.Discover(ctx, cf, orEmpty(connection.AccountID))
 	if err != nil {
 		return nil, err
 	}
@@ -185,7 +180,7 @@ func read(ctx context.Context, connection Connection) (*snapshot, error) {
 		}
 
 		complete := true
-		registrations, err := cf.registrations(ctx, account.ID)
+		registrations, err := cf.Registrations(ctx, account.ID)
 		if err != nil {
 			hint, refused := refusedHint(err, "Account › Registrar Domains › Read")
 			if !refused {
@@ -201,7 +196,7 @@ func read(ctx context.Context, connection Connection) (*snapshot, error) {
 			at(r.DomainName).registration = &r
 		}
 
-		zones, err := cf.zones(ctx, account.ID)
+		zones, err := cf.Zones(ctx, account.ID)
 		if err != nil {
 			hint, refused := refusedHint(err, "Zone › Zone › Read")
 			if !refused {
@@ -214,21 +209,21 @@ func read(ctx context.Context, connection Connection) (*snapshot, error) {
 			z := z
 			s := at(z.Name)
 			s.zone = &z
-			if mode, err := cf.sslMode(ctx, z.ID); err == nil {
+			if mode, err := cf.SSLMode(ctx, z.ID); err == nil {
 				s.ssl = &mode
 			} else if hint, refused := refusedHint(err, "Zone › Zone Settings › Read"); refused {
 				snap.warn("Couldn't read SSL modes: " + hint)
 			} else {
 				return nil, err
 			}
-			if status, err := cf.dnssec(ctx, z.ID); err == nil {
+			if status, err := cf.DNSSEC(ctx, z.ID); err == nil {
 				s.dnssec = &status
 			} else if hint, refused := refusedHint(err, "Zone › DNS › Read"); refused {
 				snap.warn("Couldn't read DNSSEC: " + hint)
 			} else {
 				return nil, err
 			}
-			if records, err := cf.records(ctx, z.ID); err == nil {
+			if records, err := cf.Records(ctx, z.ID); err == nil {
 				s.records, s.recordsRead = records, true
 			} else if hint, refused := refusedHint(err, "Zone › DNS › Read"); refused {
 				snap.warn("Couldn't read DNS records: " + hint)
@@ -243,11 +238,8 @@ func read(ctx context.Context, connection Connection) (*snapshot, error) {
 }
 
 // apply saves what a sync saw: new domains, changed ones, and ones that went missing.
-func apply(ctx context.Context, connection Connection, snap *snapshot) (found, added int, err error) {
+func apply(ctx context.Context, connection cloudflare.Connection, snap *snapshot) (found, added int, err error) {
 	now := time.Now()
-	if err := model.Update(ctx, &connection, db.Values{"accounts": db.NewJSON(snap.accounts)}); err != nil {
-		return 0, 0, err
-	}
 
 	names := slices.Sorted(maps.Keys(snap.domains))
 	for _, name := range names {
@@ -436,4 +428,12 @@ func (*syncCommand) Run(ctx context.Context, out *console.Console) error {
 	out.Info(fmt.Sprintf("Queued %d syncs.", len(queued)))
 
 	return nil
+}
+
+func orEmpty(s *string) string {
+	if s == nil {
+		return ""
+	}
+
+	return *s
 }

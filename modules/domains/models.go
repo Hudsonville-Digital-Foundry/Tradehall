@@ -4,39 +4,17 @@ import (
 	"context"
 	"time"
 
-	"go.laravel.com/crypt"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/numeric"
 	"go.laravel.com/schema"
 
 	"tradehall/core/models"
+	"tradehall/modules/cloudflare"
 )
 
-// Connection is a Cloudflare API token and the accounts it reaches.
-type Connection struct {
-	ID   int64  `json:"id"`
-	Name string `json:"name"`
-	// Token is a read-only Cloudflare API token, encrypted with APP_KEY. It never leaves the server.
-	Token crypt.Encrypted[string] `json:"-"`
-	// TokenHint is the token's last four characters, so people can tell tokens apart.
-	TokenHint string `json:"token_hint"`
-	// AccountID limits the connection to one Cloudflare account. Empty syncs every account the
-	// token can see.
-	AccountID *string            `json:"account_id"`
-	Accounts  db.JSON[[]Account] `json:"accounts"`
-	SyncedAt  *time.Time         `json:"synced_at"`
-	LastError *string            `json:"last_error"`
-	CreatedBy *int64             `json:"created_by"`
-	CreatedAt time.Time          `json:"created_at"`
-	UpdatedAt time.Time          `json:"updated_at"`
-}
-
 // Account is a Cloudflare account a connection reaches.
-type Account struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-}
+type Account = cloudflare.Account
 
 // Registrar says who a domain is registered with.
 type Registrar string
@@ -108,18 +86,12 @@ type Domain struct {
 	CreatedAt    time.Time  `json:"created_at"`
 	UpdatedAt    time.Time  `json:"updated_at"`
 
-	Client     *models.Client `json:"client,omitzero" model:"belongs_to"`
-	Connection *Connection    `json:"connection,omitzero" model:"belongs_to"`
+	Client     *models.Client         `json:"client,omitzero" model:"belongs_to"`
+	Connection *cloudflare.Connection `json:"connection,omitzero" model:"belongs_to"`
 }
 
 // Record is one DNS record in a domain's zone.
-type Record struct {
-	Type    string `json:"type"`
-	Name    string `json:"name"`
-	Content string `json:"content"`
-	Proxied bool   `json:"proxied"`
-	TTL     int    `json:"ttl"`
-}
+type Record = cloudflare.DNSRecord
 
 // DaysLeft is the days until the domain expires, negative once it has, or false when the expiry
 // date isn't known.
@@ -169,12 +141,10 @@ type Sync struct {
 	CreatedAt    time.Time         `json:"created_at"`
 	UpdatedAt    time.Time         `json:"updated_at"`
 
-	Connection *Connection `json:"connection,omitzero" model:"belongs_to"`
+	Connection *cloudflare.Connection `json:"connection,omitzero" model:"belongs_to"`
 }
 
 func (Sync) TableName() string { return "domain_syncs" }
-
-func (Connection) TableName() string { return "domain_connections" }
 
 // Reminder records a renewal reminder already sent, so each fires once per expiry date.
 type Reminder struct {
