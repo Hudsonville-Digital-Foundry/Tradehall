@@ -23,6 +23,7 @@ import (
 	"tradehall/modules/stripe"
 	"tradehall/modules/support"
 	"tradehall/modules/timesheets"
+	"tradehall/modules/websites"
 )
 
 // modules are the modules this build of Tradehall ships with. To add one, import its package
@@ -48,5 +49,6 @@ func modules() []laravel.Package {
 		stripe.New(),
 		support.New(),
 		timesheets.New(),
+		websites.New(),
 	)
 }

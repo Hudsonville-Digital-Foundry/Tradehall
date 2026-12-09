@@ -56,6 +56,7 @@ export default defineConfig({
                         'docs/intake-forms',
                         'docs/themes-and-shortcuts',
                         'docs/domains',
+                        'docs/websites',
                         'docs/automations',
                         'docs/ai-and-mcp',
                         'docs/chat',
