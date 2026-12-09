@@ -6,6 +6,7 @@ import (
 
 	"go.laravel.com/model"
 
+	"tradehall/core/access"
 	"tradehall/core/models"
 	"tradehall/core/search"
 )
@@ -33,9 +34,13 @@ func coreSearch() []search.Source {
 	return []search.Source{{Permission: "clients.view", Find: findClients}, {Permission: "clients.view", Find: findContacts}}
 }
 
-func findClients(ctx context.Context, _ *models.User, query string) ([]search.Result, error) {
+func findClients(ctx context.Context, user *models.User, query string) ([]search.Result, error) {
+	visible, err := access.ScopeClients(ctx, user, "clients.view")
+	if err != nil {
+		return nil, err
+	}
 	pattern := search.Pattern(query)
-	clients, err := model.Query[models.Client]().
+	clients, err := model.Query[models.Client]().Scope(visible).
 		WhereGroup(func(q *model.Builder[models.Client]) *model.Builder[models.Client] {
 			return q.WhereLike("name", pattern, false).OrWhereLike("email", pattern, false).OrWhereLike("phone", pattern, false)
 		}).
@@ -57,9 +62,13 @@ func findClients(ctx context.Context, _ *models.User, query string) ([]search.Re
 }
 
 // findContacts finds the people at clients, so staff can look someone up by name, email, or phone.
-func findContacts(ctx context.Context, _ *models.User, query string) ([]search.Result, error) {
+func findContacts(ctx context.Context, user *models.User, query string) ([]search.Result, error) {
+	visible, err := access.Scope[models.ClientContact](ctx, user, "clients.view", access.ClientOwned)
+	if err != nil {
+		return nil, err
+	}
 	pattern := search.Pattern(query)
-	contacts, err := model.Query[models.ClientContact]().
+	contacts, err := model.Query[models.ClientContact]().Scope(visible).
 		WhereGroup(func(q *model.Builder[models.ClientContact]) *model.Builder[models.ClientContact] {
 			return q.WhereLike("name", pattern, false).OrWhereLike("email", pattern, false).OrWhereLike("phone", pattern, false)
 		}).

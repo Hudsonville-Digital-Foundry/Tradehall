@@ -116,10 +116,8 @@ func updateClient(ctx context.Context, call tools.Invocation) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	client, err := model.Find[models.Client](ctx, input.ClientID)
-	if db.IsNotFound(err) {
-		return nil, tools.NotFound("client")
-	} else if err != nil {
+	client, err := ToolClient(ctx, call.User, input.ClientID, "clients.manage")
+	if err != nil {
 		return nil, err
 	}
 
@@ -141,10 +139,8 @@ func updateClient(ctx context.Context, call tools.Invocation) (any, error) {
 			return nil, tools.InvalidInput("parent_id must be a client ID or null.")
 		}
 		if parentID != nil {
-			if _, err := model.Find[models.Client](ctx, *parentID); db.IsNotFound(err) {
-				return nil, tools.NotFound("parent client")
-			} else if err != nil {
-				return nil, err
+			if _, err := ToolClient(ctx, call.User, *parentID, "clients.manage"); err != nil {
+				return nil, parentNotFound(err)
 			}
 		}
 		problem, err := models.ParentProblem(ctx, client.ID, parentID)
@@ -172,9 +168,7 @@ func listContacts(ctx context.Context, call tools.Invocation) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if _, err := model.Find[models.Client](ctx, input.ClientID); db.IsNotFound(err) {
-		return nil, tools.NotFound("client")
-	} else if err != nil {
+	if _, err := ToolClient(ctx, call.User, input.ClientID, "clients.view"); err != nil {
 		return nil, err
 	}
 	contacts, err := contactsFor(ctx, input.ClientID)
@@ -203,9 +197,7 @@ func addContact(ctx context.Context, call tools.Invocation) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if _, err := model.Find[models.Client](ctx, input.ClientID); db.IsNotFound(err) {
-		return nil, tools.NotFound("client")
-	} else if err != nil {
+	if _, err := ToolClient(ctx, call.User, input.ClientID, "clients.manage"); err != nil {
 		return nil, err
 	}
 	if input.Name == nil || strings.TrimSpace(*input.Name) == "" {
@@ -224,7 +216,7 @@ func updateContact(ctx context.Context, call tools.Invocation) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	contact, err := findContact(ctx, input.ContactID)
+	contact, err := findContact(ctx, call.User, input.ContactID, "clients.manage")
 	if err != nil {
 		return nil, err
 	}
@@ -289,7 +281,7 @@ func removeContact(ctx context.Context, call tools.Invocation) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	contact, err := findContact(ctx, input.ContactID)
+	contact, err := findContact(ctx, call.User, input.ContactID, "clients.manage")
 	if err != nil {
 		return nil, err
 	}
@@ -312,7 +304,7 @@ func inviteContact(ctx context.Context, call tools.Invocation) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	contact, err := findContact(ctx, input.ContactID)
+	contact, err := findContact(ctx, call.User, input.ContactID, "clients.view")
 	if err != nil {
 		return nil, err
 	}
@@ -326,14 +318,33 @@ func inviteContact(ctx context.Context, call tools.Invocation) (any, error) {
 	return map[string]any{"invited": contact.User.Email}, nil
 }
 
-// findContact loads a contact with their portal account.
-func findContact(ctx context.Context, id int64) (models.ClientContact, error) {
+// findContact loads a contact with their portal account, as not found when the user's grants for
+// the permission don't reach the contact's client.
+func findContact(ctx context.Context, user *models.User, id int64, permission string) (models.ClientContact, error) {
 	contact, err := model.Query[models.ClientContact]().With("user").Find(ctx, id)
 	if db.IsNotFound(err) {
 		return contact, tools.NotFound("contact")
 	}
+	if err != nil {
+		return contact, err
+	}
+	if _, err := ToolClient(ctx, user, contact.ClientID, permission); err != nil {
+		if _, ok := errors.AsType[*tools.Error](err); ok {
+			return contact, tools.NotFound("contact")
+		}
+		return contact, err
+	}
 
-	return contact, err
+	return contact, nil
+}
+
+// parentNotFound names the parent in a client lookup's not found.
+func parentNotFound(err error) error {
+	if _, ok := errors.AsType[*tools.Error](err); ok {
+		return tools.NotFound("parent client")
+	}
+
+	return err
 }
 
 func contactRow(contact models.ClientContact) map[string]any {

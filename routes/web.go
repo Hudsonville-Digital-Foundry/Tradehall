@@ -22,6 +22,7 @@ import (
 	"tradehall/handlers/clientcontacts"
 	"tradehall/handlers/clientexports"
 	"tradehall/handlers/clients"
+	"tradehall/handlers/clientstaff"
 	"tradehall/handlers/customfieldorders"
 	"tradehall/handlers/customfields"
 	"tradehall/handlers/customfieldvalues"
@@ -108,6 +109,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/clients/{client}", clients.Show).Name("clients.show")
 		route.Get("/clients/{client}/edit", clients.Edit)
 		route.Put("/clients/{client}", clients.Update)
+		route.Put("/clients/{client}/staff", clientstaff.Update)
 		route.Post("/clients/{client}/contacts", clientcontacts.Store)
 		route.Put("/clients/{client}/contacts/{contact}", clientcontacts.Update)
 		route.Delete("/clients/{client}/contacts/{contact}", clientcontacts.Destroy)

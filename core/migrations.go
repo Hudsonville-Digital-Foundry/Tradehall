@@ -28,6 +28,7 @@ var migrations = []db.Migration{
 	{Name: "2026_12_08_900000_create_integration_log_table", Run: integrations.Migrate},
 	{Name: "2026_12_09_000000_create_impersonations_tables", Run: impersonation.Migrate},
 	{Name: "2026_12_09_100000_add_conditions_to_grants", Run: addConditionsToGrants},
+	{Name: "2026_12_09_200000_create_client_staff_table", Run: createClientStaffTable},
 }
 
 func createCoreTables(ctx context.Context) error {
@@ -299,6 +300,18 @@ func addConditionsToGrants(ctx context.Context) error {
 		table.JSON("conditions").Nullable()
 		table.Timestamps()
 
+		table.Index("user_id")
+	})
+}
+
+func createClientStaffTable(ctx context.Context) error {
+	return schema.Create(ctx, "client_staff", func(table *schema.Blueprint) {
+		table.ID()
+		table.ForeignID("client_id").Constrained().CascadeOnDelete()
+		table.ForeignID("user_id").Constrained().CascadeOnDelete()
+		table.Timestamps()
+
+		table.Unique("client_id", "user_id")
 		table.Index("user_id")
 	})
 }

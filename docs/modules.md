@@ -81,6 +81,16 @@ Checks:
 
 A module describes what its conditions can test with `Resources()`, returning an `access.Resource` per kind of record: its `Type` and the column each attribute reads. Set `Resource` on each `core.Permission` that guards that kind of record. A condition on an attribute the resource doesn't map fails closed: an allow grant with one matches nothing, and a deny grant with one hides everything. Name the client column `client_id` wherever a record belongs to a client, so one condition on `record.client_id` covers every module.
 
+### Assigned clients
+
+Staff are assigned to clients on the client page (or with the `clients_assign_staff` tool), and an assignment covers the client's sub-brands. Conditions read the list as `subject.assigned_client_ids`. The Roles page offers each permission whose `Resource` is set a scope: **All clients** (a plain grant) or **Assigned clients**, which stores:
+
+```json
+{"attribute": "record.client_id", "op": "in", "value": "$subject.assigned_client_ids"}
+```
+
+A grant whose conditions match neither shows as **Custom conditions**, and saving the role leaves it as it is. Set `Resource` on a permission only once the module checks records with `access.AuthorizeRecord` and scopes its lists with `access.Scope`; until then the Roles page doesn't offer a scope for it, because `user.Can` alone would still let the person see every record. For lists of records that belong to a client, `access.ClientOwned` maps `client_id` and nothing else.
+
 ## Sidebar
 
 `Navigation()` returns the module's staff sidebar entries and `PortalNavigation()` its client portal entries. Give each staff entry:

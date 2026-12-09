@@ -61,7 +61,7 @@ func AuthorizeClient(ctx context.Context, user *models.User, clientID int64, per
 	}
 
 	if user.IsStaff() {
-		allowed, err := user.Can(ctx, permission)
+		allowed, err := Allows(ctx, user, permission, Record{"id": clientID, "client_id": clientID})
 		if err != nil {
 			return err
 		}

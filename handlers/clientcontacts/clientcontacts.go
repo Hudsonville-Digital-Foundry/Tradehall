@@ -45,6 +45,9 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if err := access.AuthorizeClientRecord(r, user, client, "clients.manage"); err != nil {
+		return web.Fail(err)
+	}
 	form, err := r.Validate[ContactForm]()
 	if err != nil {
 		return web.Fail(err)
@@ -75,7 +78,7 @@ func Update(r *web.Request) *web.Response {
 	if err := access.Authorize(r, user, "clients.manage"); err != nil {
 		return web.Fail(err)
 	}
-	contact, err := Find(r)
+	contact, err := Find(r, "clients.manage")
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -109,7 +112,7 @@ func Destroy(r *web.Request) *web.Response {
 	if err := access.Authorize(r, user, "clients.manage"); err != nil {
 		return web.Fail(err)
 	}
-	contact, err := Find(r)
+	contact, err := Find(r, "clients.manage")
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -127,8 +130,9 @@ func Destroy(r *web.Request) *web.Response {
 	return web.Back()
 }
 
-// Find loads the contact the route names, which must belong to the route's client.
-func Find(r *web.Request) (models.ClientContact, error) {
+// Find loads the contact the route names, which must belong to the route's client, one the user
+// may use the permission on.
+func Find(r *web.Request, permission string) (models.ClientContact, error) {
 	contact, err := model.FromRoute[models.ClientContact](r, "contact")
 	if err != nil {
 		return contact, err
@@ -136,6 +140,13 @@ func Find(r *web.Request) (models.ClientContact, error) {
 	clientID, err := r.PathInt("client")
 	if err != nil || contact.ClientID != int64(clientID) {
 		return contact, &web.Error{Status: http.StatusNotFound}
+	}
+	client, err := model.Find[models.Client](r, contact.ClientID)
+	if err != nil {
+		return contact, err
+	}
+	if err := access.AuthorizeClientRecord(r, models.CurrentUser(r), client, permission); err != nil {
+		return contact, err
 	}
 	if contact.UserID != nil {
 		account, err := model.Find[models.User](r, *contact.UserID)

@@ -149,7 +149,15 @@ func searchClients(ctx context.Context, call tools.Invocation) (any, error) {
 		limit = 25
 	}
 
-	query, err := fields.Apply(ctx, model.Query[models.Client](), "client", fields.List{Filters: input.CustomFields})
+	query := model.Query[models.Client]()
+	if call.User != nil {
+		visible, err := access.ScopeClients(ctx, call.User, "clients.view")
+		if err != nil {
+			return nil, err
+		}
+		query = query.Scope(visible)
+	}
+	query, err = fields.Apply(ctx, query, "client", fields.List{Filters: input.CustomFields})
 	if err != nil {
 		return nil, err
 	}
@@ -196,10 +204,7 @@ func getClient(ctx context.Context, call tools.Invocation) (any, error) {
 		return nil, err
 	}
 
-	client, err := model.Find[models.Client](ctx, input.ClientID)
-	if db.IsNotFound(err) {
-		return nil, tools.NotFound("client")
-	}
+	client, err := ToolClient(ctx, call.User, input.ClientID, "clients.view")
 	if err != nil {
 		return nil, err
 	}
@@ -208,11 +213,23 @@ func getClient(ctx context.Context, call tools.Invocation) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	subBrands, err := model.Query[models.Client]().WhereEq("parent_id", client.ID).OrderBy("name").Get(ctx)
+	subBrands := model.Query[models.Client]().WhereEq("parent_id", client.ID).OrderBy("name")
+	if call.User != nil {
+		visible, err := access.ScopeClients(ctx, call.User, "clients.view")
+		if err != nil {
+			return nil, err
+		}
+		subBrands = subBrands.Scope(visible)
+	}
+	brands, err := subBrands.Get(ctx)
 	if err != nil {
 		return nil, err
 	}
-	result := map[string]any{"client": client, "contacts": contacts, "sub_brands": subBrands}
+	staff, err := ClientStaff(ctx, client.ID)
+	if err != nil {
+		return nil, err
+	}
+	result := map[string]any{"client": client, "contacts": contacts, "sub_brands": brands, "assigned_staff": staff}
 	if client.ParentID != nil {
 		parent, err := model.Find[models.Client](ctx, *client.ParentID)
 		if err != nil {
@@ -275,10 +292,8 @@ func addClient(ctx context.Context, call tools.Invocation) (any, error) {
 	}
 
 	if input.ParentID != nil {
-		if _, err := model.Find[models.Client](ctx, *input.ParentID); db.IsNotFound(err) {
-			return nil, tools.NotFound("parent client")
-		} else if err != nil {
-			return nil, err
+		if _, err := ToolClient(ctx, call.User, *input.ParentID, "clients.manage"); err != nil {
+			return nil, parentNotFound(err)
 		}
 		problem, err := models.ParentProblem(ctx, 0, input.ParentID)
 		if err != nil {
@@ -299,6 +314,9 @@ func addClient(ctx context.Context, call tools.Invocation) (any, error) {
 
 	client := models.Client{Name: strings.TrimSpace(input.Name), Email: input.Email, Phone: input.Phone, Notes: input.Notes, ParentID: input.ParentID}
 	if err := CreateClient(ctx, &client, values); err != nil {
+		return nil, err
+	}
+	if err := AssignCreator(ctx, call.User, client); err != nil {
 		return nil, err
 	}
 

@@ -66,7 +66,7 @@ func TestAConditionNarrowsAGrantToSomeRecords(t *testing.T) {
 		t.Error("the condition should hide other clients")
 	}
 
-	scope, err := access.Scope[models.Client](ctx, tech, "clients.view", core.ClientResource)
+	scope, err := access.Scope[models.Client](ctx, tech, "clients.view", access.Clients)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,7 +96,7 @@ func TestADenyGrantWinsOverAnAllow(t *testing.T) {
 	if ok, _ := access.Allows(ctx, tech, "clients.view", access.Record{"client_id": hidden.ID}); ok {
 		t.Error("the deny grant should hide that client")
 	}
-	scope, err := access.Scope[models.Client](ctx, tech, "clients.view", core.ClientResource)
+	scope, err := access.Scope[models.Client](ctx, tech, "clients.view", access.Clients)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -172,7 +172,7 @@ func TestAConditionOnAnUnknownAttributeFailsClosed(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	scope, err := access.Scope[models.Client](ctx, tech, "clients.view", core.ClientResource)
+	scope, err := access.Scope[models.Client](ctx, tech, "clients.view", access.Clients)
 	if err != nil {
 		t.Fatal(err)
 	}
