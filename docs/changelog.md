@@ -2,6 +2,31 @@
 
 What changed in each release, for the people running Tradehall. Each section opens that release's notes on GitHub and under Settings > About and updates.
 
+## 0.7.0
+
+Every module now follows a role's assigned clients, the portal can be narrowed to billing or primary contacts and rolled up across sub-brands, agents can be kept to their own clients, and Settings > Check access explains why someone can or can't do something.
+
+### New
+
+- **Assigned clients reach every module.** A role limited to assigned clients now covers tickets, invoices, quotes, recurring invoices, projects, proposals, contracts, agreements, form requests, checkups, domains, and logged time, on each list, record page, client tab, search, dashboard widget, total, and tool. On Settings > Roles each of these permissions offers **All clients** or **Assigned clients**. Agreement plans, forms, checkup checklists, and Cloudflare connections belong to no client and follow the role alone; a lead's checkup and a domain no client has yet need All clients. See [Assigned staff](clients-and-contacts.md#assigned-staff).
+- **Portal access.** Settings > Portal access picks who among a client's contacts sees each part of the portal: Every contact (the default, as before), Billing contacts, Primary contact, or No one. **With sub-brands** lets a main client's contacts see that part for its sub-brands too, with each record labelled by brand. Hidden parts leave the portal menu and home page. Emails still go where they did. Claude can read and change it with `clients_get_portal_access` and `clients_set_portal_access`. See [Portal access](clients-and-contacts.md#portal-access).
+- **Agents kept to their clients.** The agent form has a Clients panel: assign the agent to clients and choose **Any client its role allows** or **Only the clients it's assigned to**. Kept to its clients, an agent's tools can't find or change another client's records, whatever its role allows. See [Agents](ai-and-mcp.md#agents).
+- **Check access.** Settings > Check access takes a person, agent, or contact, a permission (portal parts included), and optionally a client, and answers Allowed or Not allowed with every grant behind it: where it comes from, its conditions in words, whether it applies, and which one decides. `users_check_access` gives Claude the same answer and now takes `client_id`. See [Checking someone's access](clients-and-contacts.md#checking-someones-access).
+
+### Fixed
+
+- **SendGrid attachments** with a parameter in their type, such as a calendar invite (`text/calendar; charset=utf-8`), no longer make SendGrid refuse the whole email.
+
+### After you update
+
+1. **Narrow roles** (optional). Roles already limited to assigned clients keep covering clients only. To limit their tickets, invoices, projects, and the rest too, set each permission to Assigned clients under Settings > Roles. Use Check access to confirm.
+2. **Portal access** (optional). Nothing changes until you edit Settings > Portal access. Mark billing and primary contacts on each client's Contacts tab before narrowing a part to them.
+3. **Agents** (optional). To keep an agent to some clients, open it, tick its clients, and choose Only the clients it's assigned to.
+
+### Before you update
+
+- Two migrations run on start: the portal access table and the agents' client limit on accounts. Rolling back to 0.6.0 is safe until you narrow portal access or keep an agent to its clients: 0.6.0 ignores both, so every contact would see the whole portal and the agent would reach every client its role allows.
+
 ## 0.6.0
 
 Staff can now see the portal the way a client contact does, roles can be limited to the clients their staff are assigned to, and every ticket replies on one channel, text or email. Claude and agents can do nearly everything staff do on a page, and errors can go to a Sentry-compatible tracker.
