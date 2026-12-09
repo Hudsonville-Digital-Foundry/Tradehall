@@ -15,6 +15,7 @@ interface Tenant {
     gdap_expires_on: string | null;
     notes: string | null;
     portal_visible: boolean;
+    seats_follow_microsoft: boolean;
 }
 
 interface Props {
@@ -33,6 +34,7 @@ export default function TenantForm({ tenant, clients, client_id }: Props) {
         gdap_expires_on: tenant?.gdap_expires_on ?? '',
         notes: tenant?.notes ?? '',
         portal_visible: tenant?.portal_visible ?? true,
+        seats_follow_microsoft: tenant?.seats_follow_microsoft ?? false,
     });
     const errors = form.errors as Record<string, string | undefined>;
 
@@ -138,6 +140,21 @@ export default function TenantForm({ tenant, clients, client_id }: Props) {
                             <span className="block text-muted-foreground">
                                 They see each license, how many seats are in use, and when it renews. Costs and notes
                                 stay private.
+                            </span>
+                        </span>
+                    </label>
+                    <label className="mt-4 flex items-start gap-3 text-sm">
+                        <Checkbox
+                            className="mt-0.5"
+                            checked={form.data.seats_follow_microsoft}
+                            onChange={(event) => form.setData('seats_follow_microsoft', event.target.checked)}
+                        />
+                        <span>
+                            <span className="font-medium text-foreground">Let syncs set seats from Microsoft</span>
+                            <span className="block text-muted-foreground">
+                                Once the tenant is connected, each sync sets every subscription's seats to what
+                                Microsoft reports, and any agreement they bill follows. Off, syncs only fill in seats in
+                                use.
                             </span>
                         </span>
                     </label>

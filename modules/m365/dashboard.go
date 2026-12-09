@@ -42,6 +42,14 @@ func loadDashboard(ctx context.Context, user *models.User) ([]dashboard.Widget, 
 				add(tenant, "GDAP ends in "+days(left))
 			}
 		}
+		if tenant.GraphError != nil {
+			add(tenant, "Microsoft sync failed")
+		}
+		if users, err := usersOf(ctx, tenant); err != nil {
+			return nil, err
+		} else if missing := userSummary(users)["without_mfa"].(int); missing > 0 {
+			add(tenant, fmt.Sprintf("%d licensed %s without MFA", missing, plural(missing, "user", "users")))
+		}
 		for _, subscription := range tenant.Subscriptions {
 			seats += subscription.Seats
 			if n, ok := subscription.Unused(); ok {
@@ -65,4 +73,12 @@ func loadDashboard(ctx context.Context, user *models.User) ([]dashboard.Widget, 
 	}
 
 	return []dashboard.Widget{stat, dashboard.NewList("Microsoft 365 needing a look", "", items).WithHref("/m365")}, nil
+}
+
+func plural(n int, one, many string) string {
+	if n == 1 {
+		return one
+	}
+
+	return many
 }

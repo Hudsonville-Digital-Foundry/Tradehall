@@ -41,15 +41,22 @@ func New() *M365 {
 }
 
 func (*M365) Register(app *laravel.Registrar) error {
-	app.Migrations(db.Migration{Name: "2026_12_09_530000_create_m365_tables", Run: createTables})
-	app.Commands(&remindCommand{})
+	app.Migrations(
+		db.Migration{Name: "2026_12_09_530000_create_m365_tables", Run: createTables},
+		db.Migration{Name: "2026_12_09_540000_add_m365_graph", Run: addGraphColumns},
+	)
+	app.Commands(&remindCommand{}, &syncCommand{})
 	app.Schedule(func(_ context.Context, s *schedule.Schedule) {
 		s.Command("m365:remind").DailyAt("07:10").WithoutOverlapping()
+		s.Command("m365:sync").DailyAt("06:20").WithoutOverlapping()
 	})
 	app.Web(func(route *routing.Router, _ *config.Config) {
 		route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
 			route.Get("/m365", index)
 			route.Get("/m365/create", create)
+			route.Get(ConsentPath, consented)
+			route.Get("/m365/{tenant}/consent", consent)
+			route.Post("/m365/{tenant}/syncs", storeSync)
 			route.Post("/m365", store)
 			route.Get("/m365/{tenant}", show)
 			route.Get("/m365/{tenant}/edit", edit)

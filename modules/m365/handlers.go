@@ -33,6 +33,7 @@ type TenantForm struct {
 	GDAPExpiresOn *date.Date `json:"gdap_expires_on"`
 	Notes         *string    `json:"notes"`
 	PortalVisible bool       `json:"portal_visible"`
+	SeatsFollow   bool       `json:"seats_follow_microsoft"`
 }
 
 func (f *TenantForm) Rules() validation.Rules {
@@ -49,7 +50,7 @@ func (f *TenantForm) Rules() validation.Rules {
 func (f TenantForm) details() Details {
 	return Details{
 		Name: f.Name, Domain: f.Domain, TenantID: f.TenantID, AdminAccess: AdminAccess(f.AdminAccess),
-		GDAPExpiresOn: f.GDAPExpiresOn, Notes: f.Notes, PortalVisible: f.PortalVisible,
+		GDAPExpiresOn: f.GDAPExpiresOn, Notes: f.Notes, PortalVisible: f.PortalVisible, SeatsFollowMicrosoft: f.SeatsFollow,
 	}
 }
 
@@ -113,6 +114,7 @@ func subscriptionRow(ctx context.Context, subscription Subscription, staff bool)
 		row["unused"] = unused
 	}
 	if staff {
+		row["microsoft_seats"] = subscription.MicrosoftSeats
 		row["sku"], row["cost"], row["agreement_id"], row["bills_as"], row["line"] = subscription.SKU, subscription.Cost,
 			subscription.AgreementID, subscription.BillsAs, subscription.Line
 		row["billing"] = billing(ctx, subscription)
@@ -141,6 +143,8 @@ func summary(ctx context.Context, tenant Tenant) map[string]any {
 		"tenant_id": tenant.TenantID, "admin_access": tenant.AdminAccess, "gdap_expires_on": tenant.GDAPExpiresOn,
 		"portal_visible": tenant.PortalVisible, "subscriptions": subscriptions, "seats": seats, "unused": unused,
 		"billing_mismatches": mismatched, "gdap_days_left": nil,
+		"graph_consented_at": tenant.GraphConsentedAt, "graph_synced_at": tenant.GraphSyncedAt, "graph_error": tenant.GraphError,
+		"seats_follow_microsoft": tenant.SeatsFollowMicrosoft,
 	}
 	if tenant.GDAPExpiresOn != nil {
 		row["gdap_days_left"] = date.Today(ctx).DaysUntil(*tenant.GDAPExpiresOn)
@@ -282,8 +286,12 @@ func show(r *web.Request) *web.Response {
 	}
 	row := summary(r, tenant)
 	row["notes"], row["notes_html"] = tenant.Notes, markdown.NoteOf(tenant.Notes)
+	graph, err := graphProps(r, tenant, user, canManage)
+	if err != nil {
+		return web.Fail(err)
+	}
 
-	return inertia.Render("M365/Show", inertia.Props{"tenant": row, "can_manage": canManage, "agreements": options})
+	return inertia.Render("M365/Show", inertia.Props{"tenant": row, "can_manage": canManage, "agreements": options, "graph": graph})
 }
 
 func edit(r *web.Request) *web.Response {
@@ -504,4 +512,26 @@ func portalIndex(r *web.Request) *web.Response {
 	}
 
 	return inertia.Render("M365/Portal", inertia.Props{"tenants": rows})
+}
+
+// graphProps is the tenant's Microsoft Graph connection and its users as the last sync read them.
+func graphProps(ctx context.Context, tenant Tenant, user *models.User, canManage bool) (map[string]any, error) {
+	_, connected, err := savedApp(ctx)
+	if err != nil {
+		return nil, err
+	}
+	users, err := usersOf(ctx, tenant)
+	if err != nil {
+		return nil, err
+	}
+	props := map[string]any{"app_connected": connected, "consent_url": nil, "summary": userSummary(users), "users": users}
+	if canManage && connected {
+		link, err := ConsentLink(ctx, tenant, user)
+		if err != nil {
+			return nil, err
+		}
+		props["consent_url"] = link
+	}
+
+	return props, nil
 }

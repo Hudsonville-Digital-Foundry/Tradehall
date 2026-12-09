@@ -1,12 +1,16 @@
 package feature_test
 
 import (
+	"encoding/base64"
+	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/httpclienttest"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 	"go.laravel.com/numeric"
@@ -212,4 +216,116 @@ func TestM365FollowsAssignedClientsAndHasTools(t *testing.T) {
 	}
 	c.ActingAs(tech).Get("/m365/" + itoa(theirTenant.ID)).AssertNotFound()
 	c.ActingAs(tech).Get("/m365").AssertPropMissing("tenants.1")
+}
+
+// fakeMicrosoft answers the sign-in and Graph calls a sync makes for one client tenant.
+func fakeMicrosoft(c *laraveltest.Client, mfa bool) *httpclienttest.Fake {
+	return httpclienttest.New(c).PreventStrayRequests().
+		Respond("login.microsoftonline.com/*", httpclienttest.AnswerFunc(func(req *httpclienttest.Request) httpclienttest.Answer {
+			if req.Data()["client_secret"] != "app-secret" {
+				return httpclienttest.JSON(map[string]any{"error": "invalid_client", "error_description": "AADSTS7000215: Invalid client secret provided.\r\nTrace ID: x"}).WithStatus(http.StatusUnauthorized)
+			}
+			if strings.Contains(req.URL, "/nobody.onmicrosoft.com/") {
+				return httpclienttest.JSON(map[string]any{"error": "unauthorized_client", "error_description": "AADSTS700016: Application with identifier 'app-id' was not found in the directory."}).WithStatus(http.StatusBadRequest)
+			}
+			claims := base64.RawURLEncoding.EncodeToString([]byte(`{"tid":"aaaa-bbbb"}`))
+			return httpclienttest.JSON(map[string]any{"access_token": "header." + claims + ".signature", "token_type": "Bearer"})
+		})).
+		Respond("graph.microsoft.com/v1.0/subscribedSkus*", httpclienttest.JSON(map[string]any{"value": []any{
+			map[string]any{"skuId": "sku-spb", "skuPartNumber": "SPB", "appliesTo": "User", "capabilityStatus": "Enabled", "consumedUnits": 3, "prepaidUnits": map[string]any{"enabled": 5}},
+			map[string]any{"skuId": "sku-exch", "skuPartNumber": "EXCHANGESTANDARD", "appliesTo": "User", "capabilityStatus": "Enabled", "consumedUnits": 1, "prepaidUnits": map[string]any{"enabled": 1}},
+			map[string]any{"skuId": "sku-flow", "skuPartNumber": "FLOW_FREE", "appliesTo": "User", "capabilityStatus": "Enabled", "consumedUnits": 2, "prepaidUnits": map[string]any{"enabled": 10000}},
+		}})).
+		Respond("graph.microsoft.com/v1.0/users*", httpclienttest.JSON(map[string]any{"value": []any{
+			map[string]any{"id": "u1", "displayName": "Ada", "userPrincipalName": "ada@craft.example", "accountEnabled": true, "userType": "Member", "assignedLicenses": []any{map[string]any{"skuId": "sku-spb"}}},
+			map[string]any{"id": "u2", "displayName": "Bob", "userPrincipalName": "bob@craft.example", "accountEnabled": true, "userType": "Member", "assignedLicenses": []any{map[string]any{"skuId": "sku-spb"}, map[string]any{"skuId": "sku-exch"}}},
+			map[string]any{"id": "u3", "displayName": "Cy", "userPrincipalName": "cy@craft.example", "accountEnabled": false, "userType": "Member", "assignedLicenses": []any{map[string]any{"skuId": "sku-spb"}}},
+			map[string]any{"id": "g1", "displayName": "Guest", "userPrincipalName": "guest#EXT#@craft.example", "accountEnabled": true, "userType": "Guest", "assignedLicenses": []any{}},
+		}})).
+		Respond("graph.microsoft.com/v1.0/reports/*", httpclienttest.AnswerFunc(func(*httpclienttest.Request) httpclienttest.Answer {
+			if !mfa {
+				return httpclienttest.JSON(map[string]any{"error": map[string]any{"code": "Authentication_RequestFromNonPremiumTenantOrB2CTenant", "message": "Neither tenant is B2C or tenant doesn't have premium license"}}).WithStatus(http.StatusForbidden)
+			}
+			return httpclienttest.JSON(map[string]any{"value": []any{
+				map[string]any{"id": "u1", "isMfaRegistered": true, "isAdmin": true},
+				map[string]any{"id": "u2", "isMfaRegistered": false, "isAdmin": false},
+			}})
+		}))
+}
+
+func TestATenantConnectsThroughConsentAndSyncsLicensesUsersAndMFA(t *testing.T) {
+	c := tests.New(t)
+	fakeMicrosoft(c, true)
+	owner := tests.Owner(c)
+	client := tests.Client(c)
+	agreement := perUserAgreement(t, c, client)
+	tenant := addTenant(t, c, owner, client, map[string]any{"seats_follow_microsoft": true})
+	c.ActingAs(owner).PostJSON("/m365/"+itoa(tenant.ID)+"/subscriptions", map[string]any{
+		"product": "Business Premium", "sku": "spb", "seats": 4, "term": "annual", "agreement_id": agreement.ID, "bills_as": "users",
+	}).AssertRedirect("/m365/" + itoa(tenant.ID))
+
+	c.ActingAs(owner).From("/settings/integrations").PutJSON("/settings/integrations/m365", map[string]any{"values": map[string]string{
+		"client_id": "app-id", "home_tenant": "hdf.onmicrosoft.com", "client_secret": "wrong",
+	}}).AssertInvalid("m365.client_secret")
+	c.ActingAs(owner).PutJSON("/settings/integrations/m365", map[string]any{"values": map[string]string{
+		"client_id": "app-id", "home_tenant": "hdf.onmicrosoft.com", "client_secret": "app-secret",
+	}}).AssertRedirect("/settings/integrations")
+
+	show := tests.Page(c.ActingAs(owner).Get("/m365/"+itoa(tenant.ID)), "M365/Show")
+	link := show.Prop[string]("graph.consent_url")
+	if !strings.HasPrefix(link, "https://login.microsoftonline.com/craftcoffee.onmicrosoft.com/adminconsent?") || !strings.Contains(link, "client_id=app-id") {
+		t.Fatalf("the consent link is %q", link)
+	}
+	parsed, err := url.Parse(link)
+	if err != nil {
+		t.Fatal(err)
+	}
+	state := parsed.Query().Get("state")
+	c.ActingAs(tests.Owner(c)).Get("/m365/consent?admin_consent=True&tenant=AAAA-BBBB&state=" + url.QueryEscape(state)).AssertRedirect("/m365")
+	c.AssertDatabaseHas("m365_tenants", db.Values{"id": tenant.ID, "graph_consented_at": nil})
+
+	c.ActingAs(owner).Get("/m365/consent?admin_consent=True&tenant=AAAA-BBBB&state=" + url.QueryEscape(state)).AssertRedirect("/m365/" + itoa(tenant.ID))
+	c.AssertDatabaseHas("m365_tenants", db.Values{"id": tenant.ID, "tenant_id": "aaaa-bbbb", "graph_error": nil})
+	c.AssertDatabaseCount("m365_users", 3)
+	c.AssertDatabaseHas("m365_subscriptions", db.Values{"tenant_id": tenant.ID, "sku": "spb", "seats": 5, "assigned": 3, "microsoft_seats": 5})
+	c.AssertDatabaseHas("m365_subscriptions", db.Values{"tenant_id": tenant.ID, "sku": "EXCHANGESTANDARD", "product": "Exchange Online (Plan 1)", "seats": 1, "bills_as": "none"})
+	c.AssertDatabaseMissing("m365_subscriptions", db.Values{"sku": "FLOW_FREE"})
+	if got := agreementNow(t, c, agreement.ID).Quantity; got != 5 {
+		t.Fatalf("the agreement bills %d users after the sync, want Microsoft's 5", got)
+	}
+
+	users := runTool(t, c, owner, "m365_list_users", map[string]any{"tenant_id": tenant.ID, "without_mfa": true})
+	if !strings.Contains(users, "bob@craft.example") || strings.Contains(users, "ada@craft.example") || !strings.Contains(users, `"disabled_licensed":1`) {
+		t.Fatalf("m365_list_users = %s", users)
+	}
+	if dashboard := c.ActingAs(owner).Get("/"); !strings.Contains(dashboard.Body, "1 licensed user without MFA") {
+		t.Fatal("the dashboard didn't flag the user without MFA")
+	}
+}
+
+func TestASyncWithoutEntraP1StillReadsLicenses(t *testing.T) {
+	c := tests.New(t)
+	fakeMicrosoft(c, false)
+	owner := tests.Owner(c)
+	tenant := addTenant(t, c, owner, tests.Client(c), nil)
+	c.ActingAs(owner).PutJSON("/settings/integrations/m365", map[string]any{"values": map[string]string{
+		"client_id": "app-id", "home_tenant": "hdf.onmicrosoft.com", "client_secret": "app-secret",
+	}}).AssertRedirect("/settings/integrations")
+
+	stranger := addTenant(t, c, owner, tests.Client(c), map[string]any{"name": "Nobody", "domain": "nobody.onmicrosoft.com"})
+	if _, err := callTool(c, owner, "m365_sync", map[string]any{"tenant_id": stranger.ID}); err == nil || !strings.Contains(err.Error(), "AADSTS700016") {
+		t.Fatalf("a tenant nobody consented for synced: %v", err)
+	}
+	c.AssertDatabaseHas("m365_tenants", db.Values{"id": stranger.ID, "graph_consented_at": nil})
+
+	// The client's admin approved through a sent link, so the first sync finds the consent.
+	synced, err := m365.Sync(c.Context(), tenant, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.AssertDatabaseHas("m365_tenants", db.Values{"id": tenant.ID, "tenant_id": "aaaa-bbbb"})
+	if synced.MFAKnown || synced.Users != 3 || synced.Licenses != 2 || synced.Added != 2 {
+		t.Fatalf("the sync found %+v", synced)
+	}
+	c.AssertDatabaseHas("m365_users", db.Values{"user_principal_name": "bob@craft.example", "mfa_registered": nil})
 }
