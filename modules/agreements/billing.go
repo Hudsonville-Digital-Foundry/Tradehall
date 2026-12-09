@@ -398,3 +398,63 @@ func (*billCommand) Run(ctx context.Context, out *console.Console) error {
 
 	return nil
 }
+
+// ErrNoSuchLine is returned by SetSeats when the agreement has no add-on with that description.
+var ErrNoSuchLine = errors.New("the agreement has no add-on with that description")
+
+// ErrFlatPrice is returned by SetSeats for a user count on an agreement with a flat price.
+var ErrFlatPrice = errors.New("the agreement has a flat price, so it has no user count")
+
+// Seats is how many an agreement bills of something another module counts, such as Microsoft 365
+// licenses: the user or device count when line is empty, or the quantity of the add-on whose
+// description matches line.
+func Seats(ctx context.Context, agreementID int64, line string) (Agreement, int, error) {
+	agreement, err := model.Query[Agreement]().With("lines").Find(ctx, agreementID)
+	if err != nil {
+		return agreement, 0, err
+	}
+	if line == "" {
+		if agreement.Pricing == Flat {
+			return agreement, 0, ErrFlatPrice
+		}
+		return agreement, agreement.Quantity, nil
+	}
+	for _, l := range agreement.Lines {
+		if strings.EqualFold(strings.TrimSpace(l.Description), strings.TrimSpace(line)) {
+			return agreement, int(l.Quantity.Round(0).Float64()), nil
+		}
+	}
+
+	return agreement, 0, ErrNoSuchLine
+}
+
+// SetSeats changes what an agreement bills of something another module counts, from the next
+// bill, and says whether it changed anything. See Seats for what line names.
+func SetSeats(ctx context.Context, agreementID int64, line string, seats int, by *models.User) (bool, error) {
+	agreement, current, err := Seats(ctx, agreementID, line)
+	if err != nil || current == seats {
+		return false, err
+	}
+	terms := termsOf(agreement)
+	if line == "" {
+		terms.Quantity = max(seats, 1)
+	} else {
+		for i, l := range terms.Lines {
+			if strings.EqualFold(strings.TrimSpace(l.Description), strings.TrimSpace(line)) {
+				terms.Lines[i].Quantity = numeric.FromInt(int64(seats))
+			}
+		}
+	}
+
+	return true, Change(ctx, &agreement, terms, by)
+}
+
+// Active is a client's agreements that haven't ended, with their add-ons.
+func Active(ctx context.Context, clientID int64) ([]Agreement, error) {
+	today := date.Today(ctx)
+
+	return model.Query[Agreement]().With("lines").WhereEq("client_id", clientID).
+		WhereGroup(func(q *model.Builder[Agreement]) *model.Builder[Agreement] {
+			return q.WhereNull("ends_on").OrWhere("ends_on", ">=", today)
+		}).OrderBy("name").Get(ctx)
+}
