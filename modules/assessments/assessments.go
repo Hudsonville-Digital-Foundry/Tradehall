@@ -88,8 +88,8 @@ func (*Assessments) Manifest() core.Manifest {
 
 func (*Assessments) Permissions() []core.Permission {
 	return []core.Permission{
-		{Key: viewAssessments, Label: "View checkups and their findings"},
-		{Key: manageAssessments, Label: "Run checkups: start, fill in, add photos, and finish them"},
+		{Key: viewAssessments, Label: "View checkups and their findings", Resource: assessmentResource.Type},
+		{Key: manageAssessments, Label: "Run checkups: start, fill in, add photos, and finish them", Resource: assessmentResource.Type},
 		{Key: manageTemplates, Label: "Edit checkup checklists"},
 	}
 }
@@ -102,8 +102,12 @@ func (*Assessments) Navigation() []core.NavItem {
 }
 
 // checkupsUnderway badges the nav with checkups started and not yet finished.
-func checkupsUnderway(ctx context.Context, _ *models.User) (bool, int, error) {
-	count, err := model.Query[Assessment]().WhereEq("status", InProgress).Count(ctx)
+func checkupsUnderway(ctx context.Context, user *models.User) (bool, int, error) {
+	visible, err := visibleAssessments(ctx, user, viewAssessments)
+	if err != nil {
+		return false, 0, err
+	}
+	count, err := model.Query[Assessment]().Scope(visible).WhereEq("status", InProgress).Count(ctx)
 
 	return true, int(count), err
 }

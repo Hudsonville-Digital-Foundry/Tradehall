@@ -103,8 +103,8 @@ func (*Domains) Manifest() core.Manifest {
 
 func (*Domains) Permissions() []core.Permission {
 	return []core.Permission{
-		{Key: ViewPermission, Label: "See domains"},
-		{Key: ManagePermission, Label: "Connect Cloudflare, assign domains, and choose what clients see"},
+		{Key: ViewPermission, Label: "See domains", Resource: domainResource.Type},
+		{Key: ManagePermission, Label: "Connect Cloudflare, assign domains, and choose what clients see", Resource: domainResource.Type},
 	}
 }
 

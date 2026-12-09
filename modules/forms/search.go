@@ -14,8 +14,12 @@ func (*Forms) Search() []search.Source {
 	return []search.Source{{Permission: viewRequests, Find: findRequests}}
 }
 
-func findRequests(ctx context.Context, _ *models.User, query string) ([]search.Result, error) {
-	requests, err := model.Query[Request]().With("client").
+func findRequests(ctx context.Context, user *models.User, query string) ([]search.Result, error) {
+	visible, err := visibleRequests(ctx, user, viewRequests)
+	if err != nil {
+		return nil, err
+	}
+	requests, err := model.Query[Request]().Scope(visible).With("client").
 		WhereLike("title", search.Pattern(query), false).
 		OrderByDesc("updated_at").Limit(search.Limit).Get(ctx)
 	if err != nil {

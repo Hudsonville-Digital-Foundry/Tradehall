@@ -46,7 +46,11 @@ func index(r *web.Request) *web.Response {
 	if query.Status != nil && slices.Contains(listStatuses, *query.Status) {
 		status = *query.Status
 	}
-	builder := model.Query[Assessment]().With("user").OrderByDesc("performed_on").OrderByDesc("id")
+	visible, err := visibleAssessments(r, user, viewAssessments)
+	if err != nil {
+		return web.Fail(err)
+	}
+	builder := model.Query[Assessment]().Scope(visible).With("user").OrderByDesc("performed_on").OrderByDesc("id")
 	if status != "all" {
 		builder = builder.WhereEq("status", status)
 	}
@@ -143,7 +147,11 @@ func create(r *web.Request) *web.Response {
 	for i, lead := range open {
 		leadOptions[i] = map[string]any{"id": lead.ID, "company": lead.Company, "stage": lead.Stage, "stage_label": lead.Stage.Label()}
 	}
-	clients, err := model.Query[models.Client]().OrderBy("name").Get(r)
+	choices, err := access.ScopeClients(r, models.CurrentUser(r), manageAssessments)
+	if err != nil {
+		return web.Fail(err)
+	}
+	clients, err := model.Query[models.Client]().Scope(choices).OrderBy("name").Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -215,6 +223,11 @@ func store(r *web.Request) *web.Response {
 	default:
 		return web.Back().WithError("lead_id", "Pick the lead or client the checkup is for.")
 	}
+	if allowed, err := mayStartFor(r, user, subject.ClientID); err != nil {
+		return web.Fail(err)
+	} else if !allowed {
+		return web.Back().WithError("client_id", "Pick a client you look after.")
+	}
 	assessment, err := Start(r, template, subject, input.PerformedOn, user)
 	if err != nil {
 		return web.Fail(err)
@@ -223,21 +236,12 @@ func store(r *web.Request) *web.Response {
 	return web.Redirect(assessmentPath(assessment))
 }
 
-func find(r *web.Request) (Assessment, error) {
-	found, err := model.FromRoute[Assessment](r, "assessment")
-	if err != nil {
-		return found, err
-	}
-
-	return model.Query[Assessment]().With("user").WhereEq("id", found.ID).First(r)
-}
-
 func show(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
 	if err := access.Authorize(r, user, viewAssessments); err != nil {
 		return web.Fail(err)
 	}
-	assessment, err := find(r)
+	assessment, err := staffAssessment(r, viewAssessments)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -253,7 +257,7 @@ func show(r *web.Request) *web.Response {
 	for _, answer := range answers {
 		byKey[answer.ItemKey] = answer
 	}
-	canManage, err := user.Can(r, manageAssessments)
+	canManage, err := access.Allows(r, user, manageAssessments, assessmentRecord(assessment))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -293,7 +297,7 @@ func destroy(r *web.Request) *web.Response {
 	if err := access.Authorize(r, models.CurrentUser(r), manageAssessments); err != nil {
 		return web.Fail(err)
 	}
-	assessment, err := find(r)
+	assessment, err := staffAssessment(r, manageAssessments)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -326,7 +330,7 @@ func updateAnswer(r *web.Request) *web.Response {
 	if err := access.Authorize(r, models.CurrentUser(r), manageAssessments); err != nil {
 		return web.Fail(err)
 	}
-	assessment, err := find(r)
+	assessment, err := staffAssessment(r, manageAssessments)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -363,7 +367,7 @@ func storeCompletion(r *web.Request) *web.Response {
 	if err := access.Authorize(r, user, manageAssessments); err != nil {
 		return web.Fail(err)
 	}
-	assessment, err := find(r)
+	assessment, err := staffAssessment(r, manageAssessments)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -384,7 +388,7 @@ func destroyCompletion(r *web.Request) *web.Response {
 	if err := access.Authorize(r, models.CurrentUser(r), manageAssessments); err != nil {
 		return web.Fail(err)
 	}
-	assessment, err := find(r)
+	assessment, err := staffAssessment(r, manageAssessments)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -416,7 +420,7 @@ func storePhoto(r *web.Request) *web.Response {
 	if err := access.Authorize(r, models.CurrentUser(r), manageAssessments); err != nil {
 		return web.Fail(err)
 	}
-	assessment, err := find(r)
+	assessment, err := staffAssessment(r, manageAssessments)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -453,7 +457,7 @@ func showPhoto(r *web.Request) *web.Response {
 	if err := access.Authorize(r, models.CurrentUser(r), viewAssessments); err != nil {
 		return web.Fail(err)
 	}
-	assessment, err := find(r)
+	assessment, err := staffAssessment(r, viewAssessments)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -476,7 +480,7 @@ func destroyPhoto(r *web.Request) *web.Response {
 	if err := access.Authorize(r, models.CurrentUser(r), manageAssessments); err != nil {
 		return web.Fail(err)
 	}
-	assessment, err := find(r)
+	assessment, err := staffAssessment(r, manageAssessments)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -500,7 +504,16 @@ func clientTab(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	found, err := model.Query[Assessment]().With("user").WhereEq("client_id", client.ID).OrderByDesc("performed_on").OrderByDesc("id").Get(r)
+	if allowed, err := access.MayUseForClient(r, user, viewAssessments, client.ID); err != nil {
+		return web.Fail(err)
+	} else if !allowed {
+		return web.Fail(&web.Error{Status: http.StatusNotFound})
+	}
+	visible, err := visibleAssessments(r, user, viewAssessments)
+	if err != nil {
+		return web.Fail(err)
+	}
+	found, err := model.Query[Assessment]().Scope(visible).With("user").WhereEq("client_id", client.ID).OrderByDesc("performed_on").OrderByDesc("id").Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -508,7 +521,7 @@ func clientTab(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	canManage, err := user.Can(r, manageAssessments)
+	canManage, err := access.MayUseForClient(r, user, manageAssessments, client.ID)
 	if err != nil {
 		return web.Fail(err)
 	}

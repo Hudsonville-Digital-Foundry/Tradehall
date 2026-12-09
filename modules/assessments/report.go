@@ -140,7 +140,7 @@ func showReport(r *web.Request) *web.Response {
 	if err := access.Authorize(r, models.CurrentUser(r), viewAssessments); err != nil {
 		return web.Fail(err)
 	}
-	assessment, err := find(r)
+	assessment, err := staffAssessment(r, viewAssessments)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -158,7 +158,7 @@ func storeSharing(r *web.Request) *web.Response {
 	if err := access.Authorize(r, user, manageAssessments); err != nil {
 		return web.Fail(err)
 	}
-	assessment, err := find(r)
+	assessment, err := staffAssessment(r, manageAssessments)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -181,7 +181,7 @@ func destroySharing(r *web.Request) *web.Response {
 	if err := access.Authorize(r, models.CurrentUser(r), manageAssessments); err != nil {
 		return web.Fail(err)
 	}
-	assessment, err := find(r)
+	assessment, err := staffAssessment(r, manageAssessments)
 	if err != nil {
 		return web.Fail(err)
 	}

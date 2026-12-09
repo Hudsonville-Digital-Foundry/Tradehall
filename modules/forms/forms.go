@@ -109,8 +109,8 @@ func (*Forms) Manifest() core.Manifest {
 func (*Forms) Permissions() []core.Permission {
 	return []core.Permission{
 		{Key: manageForms, Label: "Build intake forms"},
-		{Key: viewRequests, Label: "View clients' form answers"},
-		{Key: sendRequests, Label: "Send forms to clients"},
+		{Key: viewRequests, Label: "View clients' form answers", Resource: requestResource.Type},
+		{Key: sendRequests, Label: "Send forms to clients", Resource: requestResource.Type},
 	}
 }
 

@@ -11,8 +11,12 @@ import (
 )
 
 // loadDashboard lists checkups started and not yet finished.
-func loadDashboard(ctx context.Context, _ *models.User) ([]dashboard.Widget, error) {
-	open, err := model.Query[Assessment]().WhereEq("status", InProgress).OrderBy("performed_on").Limit(5).Get(ctx)
+func loadDashboard(ctx context.Context, user *models.User) ([]dashboard.Widget, error) {
+	visible, err := visibleAssessments(ctx, user, viewAssessments)
+	if err != nil {
+		return nil, err
+	}
+	open, err := model.Query[Assessment]().Scope(visible).WhereEq("status", InProgress).OrderBy("performed_on").Limit(5).Get(ctx)
 	if err != nil || len(open) == 0 {
 		return nil, err
 	}

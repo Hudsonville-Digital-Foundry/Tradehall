@@ -362,9 +362,14 @@ func hours(n numeric.Decimal) string {
 	return text + " hours"
 }
 
-// MonthlyRevenue is what the agreements billing today bring in each month.
-func MonthlyRevenue(ctx context.Context) (numeric.Decimal, error) {
-	active, err := model.Query[Agreement]().With("lines").WhereNotNull("next_bill_on").Get(ctx)
+// MonthlyRevenue is what the agreements billing today bring in each month, from the clients
+// whose agreements the user may see.
+func MonthlyRevenue(ctx context.Context, user *models.User) (numeric.Decimal, error) {
+	visible, err := visibleAgreements(ctx, user, viewAgreements)
+	if err != nil {
+		return numeric.Decimal{}, err
+	}
+	active, err := model.Query[Agreement]().Scope(visible).With("lines").WhereNotNull("next_bill_on").Get(ctx)
 	if err != nil {
 		return numeric.Decimal{}, err
 	}

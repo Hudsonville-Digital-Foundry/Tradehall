@@ -1,6 +1,7 @@
 package timesheets
 
 import (
+	"net/http"
 	"strconv"
 
 	"go.laravel.com/date"
@@ -29,12 +30,27 @@ func (f *NewEntry) Rules() validation.Rules {
 	)
 }
 
+// clientFor loads the route's client for someone who may log time for it.
+func clientFor(r *web.Request) (models.Client, error) {
+	client, err := model.FromRoute[models.Client](r, "client")
+	if err != nil {
+		return client, err
+	}
+	if allowed, err := access.MayUseForClient(r, models.CurrentUser(r), logTime, client.ID); err != nil {
+		return client, err
+	} else if !allowed {
+		return client, &web.Error{Status: http.StatusNotFound}
+	}
+
+	return client, nil
+}
+
 func index(r *web.Request) *web.Response {
 	if err := access.Authorize(r, models.CurrentUser(r), logTime); err != nil {
 		return web.Fail(err)
 	}
 
-	client, err := model.FromRoute[models.Client](r, "client")
+	client, err := clientFor(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -63,7 +79,7 @@ func store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	client, err := model.FromRoute[models.Client](r, "client")
+	client, err := clientFor(r)
 	if err != nil {
 		return web.Fail(err)
 	}

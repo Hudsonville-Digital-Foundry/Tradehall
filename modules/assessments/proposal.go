@@ -61,7 +61,7 @@ func createProposal(r *web.Request) *web.Response {
 	if err := authorizeProposal(r); err != nil {
 		return web.Fail(err)
 	}
-	assessment, err := find(r)
+	assessment, err := staffAssessment(r, manageAssessments)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -125,7 +125,7 @@ func storeProposal(r *web.Request) *web.Response {
 	if err := authorizeProposal(r); err != nil {
 		return web.Fail(err)
 	}
-	assessment, err := find(r)
+	assessment, err := staffAssessment(r, manageAssessments)
 	if err != nil {
 		return web.Fail(err)
 	}

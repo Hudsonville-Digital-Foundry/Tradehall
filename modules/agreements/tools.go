@@ -109,7 +109,11 @@ func listTool(ctx context.Context, call tools.Invocation) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	query := model.Query[Agreement]().With("client").With("lines").OrderBy("id")
+	visible, err := visibleAgreements(ctx, call.User, viewAgreements)
+	if err != nil {
+		return nil, err
+	}
+	query := model.Query[Agreement]().Scope(visible).With("client").With("lines").OrderBy("id")
 	if input.ClientID != nil {
 		query = query.WhereEq("client_id", *input.ClientID)
 	} else {
@@ -134,21 +138,18 @@ type agreementRequest struct {
 	Quantity    int   `json:"quantity"`
 }
 
-func findAgreement(ctx context.Context, call tools.Invocation) (Agreement, agreementRequest, error) {
+func findAgreement(ctx context.Context, call tools.Invocation, permission string) (Agreement, agreementRequest, error) {
 	input, err := tools.Input[agreementRequest](call)
 	if err != nil {
 		return Agreement{}, input, err
 	}
-	agreement, err := model.Query[Agreement]().With("client").With("lines").WhereEq("id", input.AgreementID).First(ctx)
-	if db.IsNotFound(err) {
-		return agreement, input, tools.NotFound("agreement")
-	}
+	agreement, err := toolAgreement(ctx, call.User, input.AgreementID, permission)
 
 	return agreement, input, err
 }
 
 func getTool(ctx context.Context, call tools.Invocation) (any, error) {
-	agreement, _, err := findAgreement(ctx, call)
+	agreement, _, err := findAgreement(ctx, call, viewAgreements)
 	if err != nil {
 		return nil, err
 	}
@@ -175,7 +176,7 @@ func plansTool(ctx context.Context, _ tools.Invocation) (any, error) {
 }
 
 func setQuantityTool(ctx context.Context, call tools.Invocation) (any, error) {
-	agreement, input, err := findAgreement(ctx, call)
+	agreement, input, err := findAgreement(ctx, call, manageAgreements)
 	if err != nil {
 		return nil, err
 	}
@@ -253,6 +254,13 @@ func createTool(ctx context.Context, call tools.Invocation) (any, error) {
 	} else if err != nil {
 		return nil, err
 	}
+	if call.User != nil {
+		if allowed, err := mayWriteFor(ctx, call.User, input.ClientID); err != nil {
+			return nil, err
+		} else if !allowed {
+			return nil, tools.NotFound("client")
+		}
+	}
 
 	terms := Terms{Pricing: Flat, Quantity: 1, StartsOn: input.StartsOn, EndsOn: input.EndsOn, Notes: input.Notes}
 	if input.PlanID != nil {
@@ -315,7 +323,7 @@ type ending struct {
 }
 
 func endTool(ctx context.Context, call tools.Invocation) (any, error) {
-	agreement, _, err := findAgreement(ctx, call)
+	agreement, _, err := findAgreement(ctx, call, manageAgreements)
 	if err != nil {
 		return nil, err
 	}

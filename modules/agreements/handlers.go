@@ -103,7 +103,11 @@ func index(r *web.Request) *web.Response {
 	if query.Status != nil && slices.Contains(statuses, *query.Status) {
 		status = *query.Status
 	}
-	found, err := model.Query[Agreement]().With("client").With("lines").OrderBy("id").Get(r)
+	visible, err := visibleAgreements(r, user, viewAgreements)
+	if err != nil {
+		return web.Fail(err)
+	}
+	found, err := model.Query[Agreement]().Scope(visible).With("client").With("lines").OrderBy("id").Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -121,7 +125,7 @@ func index(r *web.Request) *web.Response {
 		}
 		rows = append(rows, row)
 	}
-	monthly, err := MonthlyRevenue(r)
+	monthly, err := MonthlyRevenue(r, user)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -136,7 +140,11 @@ func index(r *web.Request) *web.Response {
 }
 
 func formProps(r *web.Request) (inertia.Props, error) {
-	clients, err := model.Query[models.Client]().OrderBy("name").Get(r)
+	choices, err := clientChoices(r, models.CurrentUser(r))
+	if err != nil {
+		return nil, err
+	}
+	clients, err := model.Query[models.Client]().Scope(choices).OrderBy("name").Get(r)
 	if err != nil {
 		return nil, err
 	}
@@ -178,6 +186,11 @@ func store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if allowed, err := mayWriteFor(r, user, input.ClientID); err != nil {
+		return web.Fail(err)
+	} else if !allowed {
+		return web.Invalid("client_id", "Pick a client you look after.")
+	}
 	agreement, err := Start(r, input.ClientID, input.terms(), user)
 	if err != nil {
 		return web.Fail(err)
@@ -187,21 +200,12 @@ func store(r *web.Request) *web.Response {
 	return web.Redirect(agreementPath(agreement))
 }
 
-func find(r *web.Request) (Agreement, error) {
-	id, err := model.FromRoute[Agreement](r, "agreement")
-	if err != nil {
-		return id, err
-	}
-
-	return model.Query[Agreement]().With("client").With("lines").WhereEq("id", id.ID).First(r)
-}
-
 func show(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
 	if err := access.Authorize(r, user, viewAgreements); err != nil {
 		return web.Fail(err)
 	}
-	agreement, err := find(r)
+	agreement, err := staffAgreement(r, viewAgreements)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -213,7 +217,7 @@ func show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	canManage, err := user.Can(r, manageAgreements)
+	canManage, err := access.Allows(r, user, manageAgreements, agreementRecord(agreement))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -228,7 +232,7 @@ func edit(r *web.Request) *web.Response {
 	if err := access.Authorize(r, models.CurrentUser(r), manageAgreements); err != nil {
 		return web.Fail(err)
 	}
-	agreement, err := find(r)
+	agreement, err := staffAgreement(r, manageAgreements)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -246,7 +250,7 @@ func update(r *web.Request) *web.Response {
 	if err := access.Authorize(r, user, manageAgreements); err != nil {
 		return web.Fail(err)
 	}
-	agreement, err := find(r)
+	agreement, err := staffAgreement(r, manageAgreements)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -281,7 +285,7 @@ func storeEnding(r *web.Request) *web.Response {
 	if err := access.Authorize(r, user, manageAgreements); err != nil {
 		return web.Fail(err)
 	}
-	agreement, err := find(r)
+	agreement, err := staffAgreement(r, manageAgreements)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -309,7 +313,16 @@ func clientTab(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	found, err := model.Query[Agreement]().With("lines").WhereEq("client_id", client.ID).OrderByDesc("id").Get(r)
+	if allowed, err := access.MayUseForClient(r, user, viewAgreements, client.ID); err != nil {
+		return web.Fail(err)
+	} else if !allowed {
+		return web.Fail(&web.Error{Status: http.StatusNotFound})
+	}
+	visible, err := visibleAgreements(r, user, viewAgreements)
+	if err != nil {
+		return web.Fail(err)
+	}
+	found, err := model.Query[Agreement]().Scope(visible).With("lines").WhereEq("client_id", client.ID).OrderByDesc("id").Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -319,7 +332,7 @@ func clientTab(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 	}
-	canManage, err := user.Can(r, manageAgreements)
+	canManage, err := mayWriteFor(r, user, client.ID)
 	if err != nil {
 		return web.Fail(err)
 	}
