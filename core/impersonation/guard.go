@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/validation"
 	"go.laravel.com/web"
 
+	"tradehall/core/access"
 	"tradehall/core/models"
 )
 
@@ -55,6 +56,7 @@ func (Guard) Handle(r *web.Request, next web.Next) *web.Response {
 
 		return web.Redirect(BackTo(current))
 	}
+	r = r.WithContext(access.WithEnv(r, "impersonating", true))
 
 	switch r.Method {
 	case http.MethodGet, http.MethodHead, http.MethodOptions:

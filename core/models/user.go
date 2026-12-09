@@ -8,7 +8,6 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/crypt"
 	"go.laravel.com/mail"
-	"go.laravel.com/model"
 )
 
 // EveryPermission is the grant that passes every permission check. The owner's role holds it.
@@ -94,16 +93,30 @@ func (u *User) BelongsToClient(clientID int64) bool {
 	return u.ClientID != nil && *u.ClientID == clientID
 }
 
-// Can reports whether the user's role grants the permission, or every permission.
+// Can says whether the user holds the permission for at least some records: an allow grant for it,
+// whatever its conditions, and no deny grant without conditions. core/access checks a particular
+// record.
 func (u *User) Can(ctx context.Context, permission string) (bool, error) {
-	if u.RoleID == nil || !u.IsActive() {
-		return false, nil
+	grants, err := GrantsOf(ctx, u)
+	if err != nil {
+		return false, err
 	}
 
-	return model.Query[RolePermission]().
-		WhereEq("role_id", *u.RoleID).
-		WhereIn("permission", []string{permission, EveryPermission}).
-		Exists(ctx)
+	allowed := false
+	for _, grant := range grants {
+		if !grant.Covers(permission) {
+			continue
+		}
+		if grant.Effect == Deny {
+			if len(grant.Conditions) == 0 {
+				return false, nil
+			}
+			continue
+		}
+		allowed = true
+	}
+
+	return allowed, nil
 }
 
 func (u User) MailAddress() mail.Address {

@@ -46,7 +46,7 @@ func (*Timesheets) ClientTabs() []core.ClientTab {
 
 ## Rules
 
-- **Permissions.** Name keys `<module>.<thing>.<verb>`, such as `invoicing.invoices.manage`. Check them in every staff handler with `access.Authorize(r, models.CurrentUser(r), "...")`. A role holding `*` passes every check.
+- **Permissions.** Name keys `<module>.<thing>.<verb>`, such as `invoicing.invoices.manage`. Check them in every staff handler with `access.Authorize(r, models.CurrentUser(r), "...")`, and check the record itself with `access.AuthorizeRecord` and lists with `access.Scope` (see Grants and conditions). A role holding `*` passes every check.
 - **Client portal.** Portal users are `models.User`s with a `ClientID`. Check ownership with `user.BelongsToClient(record.ClientID)` and answer `404`, not `403`, so a contact can't probe for other clients' records.
 - **Routes.** Wrap them in `route.Middleware(auth.Authenticate{}).Group(...)`. Put portal routes under `/portal/` and client tabs under `/clients/{client}/`. Go's `net/http` patterns refuse two routes that overlap where neither is more specific, such as `/agents/runs/{run}` and `/agents/{agent}/edit`, so the app fails to start; pick paths that don't overlap.
 - **Tables.** Register migrations in `Register` with `app.Migrations(db.Migration{Name: ..., Run: ...})`, written with the schema builder. Name them with a timestamp after core's `2026_12_02_000000` so they run after the tables they reference. A model's field whose name has an initialism other than `ID`, such as `RedirectURIs`, needs an explicit `db:"redirect_uris"` tag.
@@ -55,6 +55,31 @@ func (*Timesheets) ClientTabs() []core.ClientTab {
 - **Activity.** Record what happened to a client with `activity.Record`. Staff see every entry on the client page; set `VisibleToClient` for entries the client should see on their portal home.
 - **Files.** Store uploads with `files.Uploads(ctx)` from `tradehall/core/files`, under a folder named for your module, and keep the path in your table. It writes to the storage volume or the bucket, whichever the owner chose, and finds files from before a switch. Serve them through a handler that checks access, with `disk.Download`. `modules/support/attachments.go` is the example.
 - **Config.** Read environment variables in `Register` with `app.Env().String`, `.Int`, or `.Bool`, and return an error there for a bad value so the app fails at start.
+
+## Grants and conditions
+
+A role holds grants, and a person can hold grants of their own on top of their role. Each grant names a permission, says `allow` or `deny`, and may carry conditions that narrow it. Existing roles hold plain allow grants, so nothing changes until an owner narrows one.
+
+A condition is an attribute, an operator, and a value, stored as JSON on the grant:
+
+```json
+{"attribute": "record.client_id", "op": "in", "value": [4, 9]}
+{"attribute": "record.assignee_id", "op": "eq", "value": "$subject.id"}
+{"attribute": "env.impersonating", "op": "eq", "value": true}
+```
+
+- `record.*` reads the record being checked, `subject.*` the person (`id`, `client_id`, `is_staff`), and `env.*` the request (set with `access.WithEnv`). A value starting with `$` reads one of these too.
+- Operators: `eq`, `ne`, `in`, `not_in`, `lt`, `le`, `gt`, `ge`, `null`, `not_null`.
+- All of a grant's conditions must hold. Grant the same permission twice to allow either of two cases.
+- A deny grant whose conditions hold wins over every allow. A deny grant with no conditions takes the permission away.
+
+Checks:
+
+- `access.Authorize` and `user.Can` stay the coarse gate: they pass when the person holds the permission for at least some records.
+- `access.AuthorizeRecord(ctx, user, permission, access.Record{"client_id": ticket.ClientID, "assignee_id": ticket.AssigneeID})` checks one record, and answers `404` when it's outside the person's grants.
+- `access.Scope[T](ctx, user, permission, resource)` returns a query scope with the same rules, for index pages, search, dashboard widgets, exports, and list tools. Pass it to `model.Query[T]().Scope(...)`. A list that skips it shows records a check would refuse, so scope every list.
+
+A module describes what its conditions can test with `Resources()`, returning an `access.Resource` per kind of record: its `Type` and the column each attribute reads. Set `Resource` on each `core.Permission` that guards that kind of record. A condition on an attribute the resource doesn't map fails closed: an allow grant with one matches nothing, and a deny grant with one hides everything. Name the client column `client_id` wherever a record belongs to a client, so one condition on `record.client_id` covers every module.
 
 ## Sidebar
 

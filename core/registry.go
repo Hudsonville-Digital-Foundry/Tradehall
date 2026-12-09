@@ -10,6 +10,7 @@ import (
 
 	laravel "go.laravel.com"
 
+	"tradehall/core/access"
 	"tradehall/core/catalog"
 	"tradehall/core/dashboard"
 	"tradehall/core/fields"
@@ -94,6 +95,16 @@ func (r *Registry) Permissions() []Permission {
 	}
 
 	return permissions
+}
+
+// Resources are every kind of record a grant's conditions can test: core's, then each module's.
+func (r *Registry) Resources() []access.Resource {
+	resources := coreResources()
+	for _, module := range r.modules {
+		resources = append(resources, module.Resources()...)
+	}
+
+	return resources
 }
 
 // PermissionGroups are the permissions grouped by who declared them, for the role form.
