@@ -40,6 +40,10 @@ Tick **With sub-brands** to let the same contacts of a main client see the area 
 
 An area a contact can't see drops out of their portal menu, its pages answer as not found, and its activity leaves their portal home. Emails still go to the people they always did: billing contacts get invoices whatever the portal shows. Changing who sees an area needs the permission to create and edit roles, and Claude can do it with the `clients_get_portal_access` and `clients_set_portal_access` tools.
 
+## Checking someone's access
+
+Settings > Check access answers whether a person, agent, or contact can use a permission, either for at least some records or for one client's records. Pick who, the permission (staff permissions and the client portal areas are both listed), and optionally a client. The answer lists every grant that bears on it: where it comes from (their role, a grant of their own, Portal access, or an agent kept to its assigned clients), its conditions in words, whether it applies, and which one decides. Deny grants win over allow grants. It needs the permission to create and edit roles, and Claude can ask the same thing with the `users_check_access` tool.
+
 ## Assigned staff
 
 The Assigned staff panel on a client's page lists who on staff looks after the client. Anyone who can edit the client can change it with Change, and Claude can with the `clients_assign_staff` tool. Agents can be assigned too. An agent can also be kept to its assigned clients whatever its role allows, from the Clients panel on its form ([Agents](ai-and-mcp.md)). Each change is noted on the client's timeline.

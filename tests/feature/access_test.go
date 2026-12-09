@@ -208,23 +208,28 @@ func TestOwnersCheckSomeonesAccessOverMCP(t *testing.T) {
 	c := tests.New(t)
 	owner := tests.Owner(c)
 	tech := tests.StaffWith(c, "clients.view")
+	client := tests.Client(c)
 	registry := core.RegistryFrom(c.Context())
-	call := func(user *models.User, input map[string]any) (map[string]any, error) {
+	call := func(user *models.User, input map[string]any) (access.Explanation, error) {
 		encoded, _ := json.Marshal(input)
 		result, err := registry.Call(c.Context(), user, "users_check_access", tools.Invocation{Arguments: jsontext.Value(encoded)})
 		if err != nil {
-			return nil, err
+			return access.Explanation{}, err
 		}
-		return result.(map[string]any), nil
+		return result.(access.Explanation), nil
 	}
 
 	result, err := call(owner, map[string]any{"user_id": tech.ID, "permission": "clients.view", "record": map[string]any{"client_id": 3}})
-	if err != nil || result["allowed"] != true {
+	if err != nil || !result.Allowed {
 		t.Errorf("users_check_access gave %v, %v", result, err)
 	}
+	result, err = call(owner, map[string]any{"user_id": tech.ID, "permission": "clients.view", "client_id": client.ID})
+	if err != nil || !result.Allowed || len(result.Reasons) != 1 || result.Reasons[0].From != models.FromRole || !result.Reasons[0].Decides {
+		t.Errorf("users_check_access gave %+v, %v", result, err)
+	}
 	result, err = call(owner, map[string]any{"user_id": tech.ID, "permission": "clients.manage"})
-	if err != nil || result["allowed"] != false {
-		t.Errorf("users_check_access gave %v, %v", result, err)
+	if err != nil || result.Allowed || len(result.Reasons) != 0 {
+		t.Errorf("users_check_access gave %+v, %v", result, err)
 	}
 	if _, err := call(tech, map[string]any{"user_id": owner.ID, "permission": "clients.view"}); err == nil {
 		t.Error("only people who manage roles can check others' access")

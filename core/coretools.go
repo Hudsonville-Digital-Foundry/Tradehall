@@ -91,14 +91,18 @@ func coreTools() []tools.Tool {
 		},
 		{
 			Name: "users_check_access", Module: "core", Title: "Check access",
-			Description: "Whether a person may use a permission, either at all or on one record described by its " +
-				"attributes (such as {\"client_id\": 4, \"assignee_id\": 7}), with the grants from their role and their " +
-				"own that bear on it. Use it to explain why someone can or can't see something.",
+			Description: "Whether a person (staff, agent, or client contact) may use a permission, either at all or for " +
+				"one client's records (client_id) or one record described by its attributes (such as {\"client_id\": 4, " +
+				"\"assignee_id\": 7}). Returns each grant that bears on it: where it comes from (role, person, portal, " +
+				"assigned_clients_only), its conditions in words, whether it holds, and which one decides. Use it to " +
+				"explain why someone can or can't see something. Permission keys come from Settings > Roles and " +
+				"Settings > Portal access, such as clients.view or support.portal.tickets.",
 			Schema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
 					"user_id":    map[string]any{"type": "integer"},
 					"permission": map[string]any{"type": "string", "description": "A permission key, such as clients.view."},
+					"client_id":  map[string]any{"type": "integer", "description": "Ask about this client's records."},
 					"record":     map[string]any{"type": "object", "description": "The record's attributes. Leave out to ask about the permission at all."},
 				},
 				"required": []string{"user_id", "permission"},
@@ -326,6 +330,7 @@ func addClient(ctx context.Context, call tools.Invocation) (any, error) {
 type accessCheck struct {
 	UserID     int64          `json:"user_id"`
 	Permission string         `json:"permission"`
+	ClientID   int64          `json:"client_id"`
 	Record     map[string]any `json:"record"`
 }
 
@@ -341,26 +346,34 @@ func checkAccess(ctx context.Context, call tools.Invocation) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	record, err := recordToCheck(ctx, input.ClientID, input.Record)
+	if err != nil {
+		return nil, err
+	}
 
-	var allowed bool
-	if input.Record == nil {
-		allowed, err = user.Can(ctx, input.Permission)
-	} else {
-		allowed, err = access.Allows(ctx, &user, input.Permission, access.Record(input.Record))
+	return access.Explain(ctx, &user, input.Permission, record)
+}
+
+// recordToCheck is the record an access check is about: a client's, its attributes overridden by
+// any given, or nil to ask about the permission at all.
+func recordToCheck(ctx context.Context, clientID int64, attributes map[string]any) (access.Record, error) {
+	if clientID == 0 && attributes == nil {
+		return nil, nil
 	}
-	if err != nil {
-		return nil, err
-	}
-	grants, err := models.GrantsOf(ctx, &user)
-	if err != nil {
-		return nil, err
-	}
-	relevant := []models.Grant{}
-	for _, grant := range grants {
-		if grant.Covers(input.Permission) {
-			relevant = append(relevant, grant)
+	record := access.Record{}
+	if clientID != 0 {
+		client, err := model.Find[models.Client](ctx, clientID)
+		if db.IsNotFound(err) {
+			return nil, tools.NotFound("client")
 		}
+		if err != nil {
+			return nil, err
+		}
+		record = access.ClientRecord(client)
+	}
+	for key, value := range attributes {
+		record[key] = value
 	}
 
-	return map[string]any{"allowed": allowed, "active": user.IsActive(), "grants": relevant}, nil
+	return record, nil
 }
