@@ -2,6 +2,35 @@
 
 What changed in each release, for the people running Tradehall. Each section opens that release's notes on GitHub and under Settings > About and updates.
 
+## 0.6.0
+
+Staff can now see the portal the way a client contact does, roles can be limited to the clients their staff are assigned to, and every ticket replies on one channel, text or email. Claude and agents can do nearly everything staff do on a page, and errors can go to a Sentry-compatible tracker.
+
+### New
+
+- **Viewing the portal as a contact.** Each contact with a portal login has **View as** on the client page. Give a reason and confirm your password to see their portal, read-only. Roles holding `users.impersonate.write` can switch to **Act as them** to reply to tickets, comment on projects, or fill in forms for the contact. Paying, signing, accepting, and their settings always stay off. A view ends after 60 minutes, and every view, its reason, and what was changed is logged under Settings > Portal views. The contact isn't emailed. See [Viewing the portal as a contact](portal-views.md).
+- **Assigned staff and assigned-clients roles.** The client page has an Assigned staff panel, and assigning a client covers its sub-brands. On Settings > Roles, View clients and Add and edit clients can each cover **All clients** or **Assigned clients**. A role limited to assigned clients sees only those in the client list, client pages, contacts, the CSV export, Ctrl+K search, the dashboard, and the client tools; anyone it adds a client for is assigned to it. Tickets, invoices, projects, and other module records don't follow this scope yet. See [Assigned staff](clients-and-contacts.md#assigned-staff).
+- **One reply channel per ticket.** A ticket replies by text or by email, never both. Texted-in tickets stay on text and emailed-in tickets on email; portal and staff tickets start on the contact's preference, set in the contact dialog ("Ticket replies by") or by the client under Settings > Profile, which now has a Mobile number. Staff can switch it on the ticket, clients can press **Text me instead** or **Email me instead**, and a message that only asks to switch does it. A text ticket whose number sent STOP goes to email, and an email ticket whose address bounced goes to text when there's a mobile. The reply box says who gets the reply and how. See [Replies](text-messages.md#replies).
+- **AI tools for staff actions.** 37 new MCP and agent tools cover contacts and sub-brands, text triage, projects and milestones, recurring invoices, withdrawing quotes, contracts, and proposals, leads, agreements, checkups from start to proposal, and more, plus `users_list`, `integrations_list`, `impersonations_list`, `users_check_access`, `clients_assign_staff`, and `support_set_channel`. Tools that email, text, or invoice a client ask the model to confirm with you first. See [AI agents and MCP](ai-and-mcp.md).
+- **Error tracking.** Set `SENTRY_DSN` to send server and browser errors to Sentry or a tracker you host that takes Sentry's SDKs, such as Bugsink or GlitchTip. Without it, nothing is sent and pages load no tracking script. See [Error tracking](monitoring.md#error-tracking).
+- **Grants with conditions.** Role grants can now deny a permission or carry conditions, and a person can hold grants of their own on top of their role. Assigned clients is the first use; see [Grants and conditions](modules.md#grants-and-conditions).
+
+### Fixed
+
+- **Cloudflare tokens for Domains** connect and sync without the Account Settings Read permission. A token with only the documented zone, DNS, and registrar permissions used to fail with "can't see any Cloudflare account" or "Unauthorized". When a token really can't reach anything, the message now says whether Cloudflare refused it or which permission to add.
+
+### After you update
+
+1. **Check roles.** Owners have everything. To let others view the portal as a contact, give their role `users.impersonate` (read-only) or `users.impersonate.write` (can act as them); they also need `clients.view`. The Portal views log needs `users.manage`.
+2. **Assign staff** (optional). To limit a role to some clients, assign staff on each client page first, then set the role's View clients and Add and edit clients to Assigned clients under Settings > Roles.
+3. **Error tracking** (optional). Set `SENTRY_DSN` in `.env` (and `SENTRY_ENVIRONMENT` if you run more than one install), then restart. An invalid DSN stops Tradehall from starting.
+4. **Reply channels.** Existing tickets with incoming texts now reply by text only, and every other ticket by email. Contacts default to email; set "Ticket replies by" on contacts who'd rather get texts.
+5. **Cloudflare** (optional). If you added Account Settings Read to your Domains token only to get it connected, you can remove it.
+
+### Before you update
+
+- Five migrations run on start: the ticket channel (with its backfill), the contact reply preference, grant conditions with personal grants, the portal view log, and assigned staff. Rolling back to 0.5.1 is safe until you limit a role to assigned clients: 0.5.1 ignores grant conditions, so that role would see every client again.
+
 ## 0.5.1
 
 A small release for branding: a separate logo for dark mode, and Tradehall's own icon in the browser tab until you upload a favicon.
