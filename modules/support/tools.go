@@ -144,7 +144,11 @@ func listTool(ctx context.Context, call tools.Invocation) (any, error) {
 		return nil, err
 	}
 
-	query := model.Query[Ticket]().With("client").OrderByDesc("updated_at")
+	visible, err := visibleTickets(ctx, call.User, viewTickets)
+	if err != nil {
+		return nil, err
+	}
+	query := model.Query[Ticket]().Scope(visible).With("client").OrderByDesc("updated_at")
 	if input.Status != nil {
 		query = query.WhereEq("status", *input.Status)
 	}
@@ -168,15 +172,6 @@ func listTool(ctx context.Context, call tools.Invocation) (any, error) {
 	return map[string]any{"tickets": tickets}, nil
 }
 
-func find(ctx context.Context, id int64) (Ticket, error) {
-	ticket, err := model.Find[Ticket](ctx, id)
-	if db.IsNotFound(err) {
-		return ticket, tools.NotFound("ticket")
-	}
-
-	return ticket, err
-}
-
 type ticketID struct {
 	TicketID int64 `json:"ticket_id"`
 }
@@ -186,7 +181,7 @@ func getTool(ctx context.Context, call tools.Invocation) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	ticket, err := find(ctx, input.TicketID)
+	ticket, err := find(ctx, call.User, input.TicketID, viewTickets)
 	if err != nil {
 		return nil, err
 	}
@@ -219,7 +214,7 @@ func replyTool(ctx context.Context, call tools.Invocation) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	ticket, err := find(ctx, input.TicketID)
+	ticket, err := find(ctx, call.User, input.TicketID, manageTickets)
 	if err != nil {
 		return nil, err
 	}
@@ -255,6 +250,11 @@ func openTool(ctx context.Context, call tools.Invocation) (any, error) {
 	} else if err != nil {
 		return nil, err
 	}
+	if allowed, err := mayOpenFor(ctx, call.User, input.ClientID); err != nil {
+		return nil, err
+	} else if !allowed {
+		return nil, tools.NotFound("client")
+	}
 
 	priority := Normal
 	if input.Priority != nil {
@@ -289,7 +289,7 @@ func changeTool(ctx context.Context, call tools.Invocation) (any, error) {
 		return nil, err
 	}
 
-	ticket, err := find(ctx, input.TicketID)
+	ticket, err := find(ctx, call.User, input.TicketID, manageTickets)
 	if err != nil {
 		return nil, err
 	}
@@ -337,7 +337,7 @@ func channelTool(ctx context.Context, call tools.Invocation) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	ticket, err := find(ctx, input.TicketID)
+	ticket, err := find(ctx, call.User, input.TicketID, manageTickets)
 	if err != nil {
 		return nil, err
 	}

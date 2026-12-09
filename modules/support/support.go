@@ -176,8 +176,8 @@ func (*Support) Manifest() core.Manifest {
 
 func (*Support) Permissions() []core.Permission {
 	return []core.Permission{
-		{Key: viewTickets, Label: "View tickets"},
-		{Key: manageTickets, Label: "Open, reply to, and update tickets"},
+		{Key: viewTickets, Label: "View tickets", Resource: ticketResource.Type},
+		{Key: manageTickets, Label: "Open, reply to, and update tickets", Resource: ticketResource.Type},
 		{Key: manageTexting, Label: "Set up text messages (Twilio)"},
 	}
 }

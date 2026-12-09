@@ -17,8 +17,12 @@ func (*Invoicing) Search() []search.Source {
 	}
 }
 
-func findInvoices(ctx context.Context, _ *models.User, query string) ([]search.Result, error) {
-	invoices, err := model.Query[Invoice]().With("client").
+func findInvoices(ctx context.Context, user *models.User, query string) ([]search.Result, error) {
+	visible, err := visibleInvoices(ctx, user, viewInvoices)
+	if err != nil {
+		return nil, err
+	}
+	invoices, err := model.Query[Invoice]().Scope(visible).With("client").
 		WhereLike("number", search.Pattern(query), false).
 		OrderByDesc("id").Limit(search.Limit).Get(ctx)
 	if err != nil {
@@ -38,8 +42,12 @@ func findInvoices(ctx context.Context, _ *models.User, query string) ([]search.R
 	return results, nil
 }
 
-func findQuotes(ctx context.Context, _ *models.User, query string) ([]search.Result, error) {
-	quotes, err := model.Query[Quote]().With("client").
+func findQuotes(ctx context.Context, user *models.User, query string) ([]search.Result, error) {
+	visible, err := visibleQuotes(ctx, user, viewInvoices)
+	if err != nil {
+		return nil, err
+	}
+	quotes, err := model.Query[Quote]().Scope(visible).With("client").
 		WhereLike("number", search.Pattern(query), false).
 		OrderByDesc("id").Limit(search.Limit).Get(ctx)
 	if err != nil {

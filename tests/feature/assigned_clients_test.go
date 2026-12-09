@@ -93,7 +93,7 @@ func TestARoleScopeIsSavedAsConditionsAndCanBeWidenedAgain(t *testing.T) {
 	}
 
 	c.ActingAs(owner).Put("/settings/roles/"+itoa(*tech.RoleID), url.Values{
-		"name": {"Tech"}, "permissions[]": {"support.tickets.view"}, "scopes[]": {"support.tickets.view=assigned"},
+		"name": {"Tech"}, "permissions[]": {"users.manage"}, "scopes[]": {"users.manage=assigned"},
 	}).AssertInvalid("permissions")
 }
 

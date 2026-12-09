@@ -9,6 +9,9 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/numeric"
+
+	"tradehall/core/access"
+	"tradehall/core/models"
 )
 
 type Plan struct {
@@ -131,7 +134,21 @@ func issueNext(ctx context.Context, recurring *RecurringInvoice) (Invoice, error
 // MonthlyRevenue is what the active plans bring in each month, spreading quarterly and yearly
 // plans evenly.
 func MonthlyRevenue(ctx context.Context) (numeric.Decimal, error) {
-	plans, err := model.Query[RecurringInvoice]().With("lines").WhereEq("active", true).Get(ctx)
+	return monthlyRevenue(ctx, model.Query[RecurringInvoice]())
+}
+
+// MonthlyRevenueFor is MonthlyRevenue from the clients whose invoices the user may see.
+func MonthlyRevenueFor(ctx context.Context, user *models.User) (numeric.Decimal, error) {
+	visible, err := access.Scope[RecurringInvoice](ctx, user, viewInvoices, access.ClientOwned)
+	if err != nil {
+		return numeric.Decimal{}, err
+	}
+
+	return monthlyRevenue(ctx, model.Query[RecurringInvoice]().Scope(visible))
+}
+
+func monthlyRevenue(ctx context.Context, query *model.Builder[RecurringInvoice]) (numeric.Decimal, error) {
+	plans, err := query.With("lines").WhereEq("active", true).Get(ctx)
 	if err != nil {
 		return numeric.Decimal{}, err
 	}

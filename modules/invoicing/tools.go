@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/numeric"
 
+	"tradehall/core/access"
 	"tradehall/core/models"
 	"tradehall/core/tools"
 )
@@ -168,7 +169,11 @@ func listTool(ctx context.Context, call tools.Invocation) (any, error) {
 		return nil, err
 	}
 
-	query := model.Query[Invoice]().With("client").OrderByDesc("issued_on").OrderByDesc("id")
+	visible, err := visibleInvoices(ctx, call.User, viewInvoices)
+	if err != nil {
+		return nil, err
+	}
+	query := model.Query[Invoice]().Scope(visible).With("client").OrderByDesc("issued_on").OrderByDesc("id")
 	if input.ClientID != nil {
 		query = query.WhereEq("client_id", *input.ClientID)
 	}
@@ -205,7 +210,9 @@ type lookup struct {
 	Number    *string `json:"number"`
 }
 
-func find(ctx context.Context, input lookup) (Invoice, error) {
+// find loads an invoice for a tool, as not found when the caller's grants for the permission
+// don't reach it.
+func find(ctx context.Context, user *models.User, permission string, input lookup) (Invoice, error) {
 	var invoice Invoice
 	var err error
 
@@ -221,8 +228,16 @@ func find(ctx context.Context, input lookup) (Invoice, error) {
 	if db.IsNotFound(err) {
 		return invoice, tools.NotFound("invoice")
 	}
+	if err != nil || user == nil {
+		return invoice, err
+	}
+	if allowed, err := access.Allows(ctx, user, permission, invoiceRecord(invoice)); err != nil {
+		return invoice, err
+	} else if !allowed {
+		return invoice, tools.NotFound("invoice")
+	}
 
-	return invoice, err
+	return invoice, nil
 }
 
 func getTool(ctx context.Context, call tools.Invocation) (any, error) {
@@ -230,7 +245,7 @@ func getTool(ctx context.Context, call tools.Invocation) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	invoice, err := find(ctx, input)
+	invoice, err := find(ctx, call.User, viewInvoices, input)
 	if err != nil {
 		return nil, err
 	}
@@ -252,13 +267,17 @@ func getTool(ctx context.Context, call tools.Invocation) (any, error) {
 	return map[string]any{"invoice": invoice, "client": client, "lines": lines, "payments": payments, "balance": invoice.Balance().Round(2)}, nil
 }
 
-func summaryTool(ctx context.Context, _ tools.Invocation) (any, error) {
+func summaryTool(ctx context.Context, call tools.Invocation) (any, error) {
 	today := date.Of(date.Now(ctx))
-	open, err := model.Query[Invoice]().WhereEq("status", Open).Get(ctx)
+	visible, err := visibleInvoices(ctx, call.User, viewInvoices)
 	if err != nil {
 		return nil, err
 	}
-	monthly, err := MonthlyRevenue(ctx)
+	open, err := model.Query[Invoice]().Scope(visible).WhereEq("status", Open).Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	monthly, err := MonthlyRevenueFor(ctx, call.User)
 	if err != nil {
 		return nil, err
 	}
@@ -302,9 +321,7 @@ func createTool(ctx context.Context, call tools.Invocation) (any, error) {
 	if len(input.Lines) == 0 {
 		return nil, tools.InvalidInput("An invoice needs at least one line.")
 	}
-	if _, err := model.Find[models.Client](ctx, input.ClientID); db.IsNotFound(err) {
-		return nil, tools.NotFound("client")
-	} else if err != nil {
+	if err := toolClient(ctx, call.User, manageInvoices, input.ClientID); err != nil {
 		return nil, err
 	}
 
@@ -344,7 +361,7 @@ func recordPaymentTool(ctx context.Context, call tools.Invocation) (any, error) 
 	if err != nil {
 		return nil, err
 	}
-	invoice, err := find(ctx, input.lookup)
+	invoice, err := find(ctx, call.User, manageInvoices, input.lookup)
 	if err != nil {
 		return nil, err
 	}
@@ -391,7 +408,7 @@ func voidTool(ctx context.Context, call tools.Invocation) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	invoice, err := find(ctx, lookup{InvoiceID: &input.InvoiceID})
+	invoice, err := find(ctx, call.User, manageInvoices, lookup{InvoiceID: &input.InvoiceID})
 	if err != nil {
 		return nil, err
 	}
@@ -419,7 +436,11 @@ func listQuotesTool(ctx context.Context, call tools.Invocation) (any, error) {
 		return nil, err
 	}
 
-	query := model.Query[Quote]().With("client").OrderByDesc("id").Limit(50)
+	visible, err := visibleQuotes(ctx, call.User, viewInvoices)
+	if err != nil {
+		return nil, err
+	}
+	query := model.Query[Quote]().Scope(visible).With("client").OrderByDesc("id").Limit(50)
 	if input.ClientID != nil {
 		query = query.WhereEq("client_id", *input.ClientID)
 	}
@@ -446,9 +467,7 @@ func sendQuoteTool(ctx context.Context, call tools.Invocation) (any, error) {
 	if len(input.Lines) == 0 {
 		return nil, tools.InvalidInput("A quote needs at least one line.")
 	}
-	if _, err := model.Find[models.Client](ctx, input.ClientID); db.IsNotFound(err) {
-		return nil, tools.NotFound("client")
-	} else if err != nil {
+	if err := toolClient(ctx, call.User, manageInvoices, input.ClientID); err != nil {
 		return nil, err
 	}
 

@@ -11,7 +11,6 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/numeric"
 
-	"tradehall/core/models"
 	"tradehall/core/tools"
 )
 
@@ -169,9 +168,7 @@ func importTool(ctx context.Context, call tools.Invocation) (any, error) {
 	case len(input.Lines) == 0:
 		return nil, tools.InvalidInput("An invoice needs at least one line.")
 	}
-	if _, err := model.Find[models.Client](ctx, input.ClientID); db.IsNotFound(err) {
-		return nil, tools.NotFound("client")
-	} else if err != nil {
+	if err := toolClient(ctx, call.User, manageInvoices, input.ClientID); err != nil {
 		return nil, err
 	}
 

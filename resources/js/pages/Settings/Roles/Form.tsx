@@ -76,7 +76,7 @@ export default function RoleForm({
                                                     </code>
                                                 </span>
                                             </label>
-                                            {permission.resource === 'client' && checked.includes(permission.key) && (
+                                            {permission.resource && checked.includes(permission.key) && (
                                                 <ScopeSelect
                                                     permission={permission.key}
                                                     current={scopes[permission.key] ?? 'all'}

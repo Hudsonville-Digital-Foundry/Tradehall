@@ -156,7 +156,7 @@ func showAttachment(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	ticket, err := model.FromRoute[Ticket](r, "ticket")
+	ticket, err := staffTicket(r, viewTickets)
 	if err != nil {
 		return web.Fail(err)
 	}
