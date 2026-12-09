@@ -24,6 +24,8 @@ type ContactForm struct {
 	IsPrimary bool    `json:"is_primary"`
 	IsBilling bool    `json:"is_billing"`
 	Portal    bool    `json:"portal"`
+
+	ReplyChannel models.ReplyChannel `json:"reply_channel"`
 }
 
 func (f *ContactForm) Rules() validation.Rules {
@@ -167,6 +169,7 @@ func fill(contact *models.ClientContact, form ContactForm) {
 	contact.Notes = blankToNil(form.Notes)
 	contact.IsPrimary = form.IsPrimary
 	contact.IsBilling = form.IsBilling
+	contact.ReplyChannel = form.ReplyChannel
 }
 
 func blankToNil(value *string) *string {

@@ -22,7 +22,7 @@ Replies move a ticket between the first two on their own: a staff reply makes it
 
 ## Replies and internal notes
 
-Staff replies are emailed to the client's contacts, each with their own reply address when email-to-ticket is on. Tick "Internal note" to leave a note only staff see: it never reaches the portal or the client's email, and it doesn't change the status.
+Staff replies go out on the ticket's channel, email or text. A ticket keeps the channel it came in on, a portal or staff ticket starts on the contact's choice, and staff or the client can switch it on the ticket (see [Text messages](text-messages.md#replies)). Emailed replies go to the client's contacts, each with their own reply address when email-to-ticket is on. Tick "Internal note" to leave a note only staff see: it never reaches the portal or the client's email, and it doesn't change the status.
 
 Client activity on an assigned ticket is emailed to the assignee. Activity on an unassigned ticket goes to `SUPPORT_NOTIFY_ADDRESS`, or nowhere when it's empty.
 

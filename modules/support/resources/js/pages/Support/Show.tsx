@@ -8,7 +8,7 @@ import type { Client, UserSummary } from '@/types';
 
 import { PriorityBadge, StatusBadge } from './Badges';
 import Thread, { AttachmentsField } from './Thread';
-import { type Reply, type TextRecipient, type Ticket, priorities, statusLabels } from './types';
+import { type Reach, type Reply, type Ticket, channelLabels, priorities, statusLabels } from './types';
 
 interface Props {
     custom_fields: CustomFieldPanel;
@@ -17,23 +17,47 @@ interface Props {
     replies: Reply[];
     staff: UserSummary[];
     can_manage: boolean;
-    texting: TextRecipient[];
+    reach: Reach;
 }
 
-function textingNote(texting: TextRecipient[]) {
-    const reachable = texting.filter((r) => !r.opted_out);
-    const stopped = texting.filter((r) => r.opted_out);
-    const name = (r: TextRecipient) => (r.name ? `${r.name} at ${r.formatted}` : r.formatted);
+function reachNote(reach: Reach) {
+    const texts = (reach.texts ?? []).map((r) => (r.name ? `${r.name} at ${r.formatted}` : r.formatted));
+    const emails = (reach.emails ?? []).map((r) => (r.name ? `${r.name} at ${r.address}` : r.address));
     return (
-        <p className="rounded-md bg-info/10 px-3 py-2 text-sm text-foreground">
-            {reachable.length > 0 && <>Replies are also texted to {reachable.map(name).join(' and ')}. </>}
-            {stopped.length > 0 && <>{stopped.map(name).join(' and ')} replied STOP, so they won't get texts. </>}
-            Internal notes are never texted.
+        <p className={`rounded-md px-3 py-2 text-sm text-foreground ${reach.note ? 'bg-warning/10' : 'bg-info/10'}`}>
+            {texts.length > 0 && <>Replies are texted to {texts.join(' and ')}. </>}
+            {emails.length > 0 && <>Replies are emailed to {emails.join(' and ')}. </>}
+            {reach.note && <>{reach.note} </>}
+            Internal notes stay with staff.
         </p>
     );
 }
 
-export default function TicketsShow({ custom_fields, ticket, client, replies, staff, can_manage, texting }: Props) {
+function ChannelRequest({ ticket }: { ticket: Ticket }) {
+    if (!ticket.channel_request) return null;
+    const asked = ticket.channel_request === 'text' ? 'text messages' : 'email';
+    return (
+        <div className="space-y-2 rounded-md bg-warning/10 px-3 py-2 text-sm text-foreground">
+            <p>The client's last message reads like they'd rather hear back by {asked}. Check it, then choose.</p>
+            <div className="flex flex-wrap gap-2">
+                <Form action={`/tickets/${ticket.id}/channel`} method="put" options={{ preserveScroll: true }}>
+                    <input type="hidden" name="channel" value={ticket.channel_request} />
+                    <Button type="submit" size="sm">
+                        Switch to {asked}
+                    </Button>
+                </Form>
+                <Form action={`/tickets/${ticket.id}/channel`} method="put" options={{ preserveScroll: true }}>
+                    <input type="hidden" name="channel" value={ticket.channel} />
+                    <Button type="submit" size="sm" variant="outline">
+                        Keep {channelLabels[ticket.channel].toLowerCase()}
+                    </Button>
+                </Form>
+            </div>
+        </div>
+    );
+}
+
+export default function TicketsShow({ custom_fields, ticket, client, replies, staff, can_manage, reach }: Props) {
     return (
         <AppLayout title={ticket.subject}>
             <PageHeader
@@ -63,7 +87,8 @@ export default function TicketsShow({ custom_fields, ticket, client, replies, st
                             >
                                 {({ errors, processing }) => (
                                     <>
-                                        {texting.length > 0 && textingNote(texting)}
+                                        <ChannelRequest ticket={ticket} />
+                                        {reachNote(reach)}
                                         <Field label="Message" error={errors.body}>
                                             <textarea name="body" rows={5} className={inputClass} />
                                         </Field>
@@ -132,6 +157,42 @@ export default function TicketsShow({ custom_fields, ticket, client, replies, st
                                             className="w-full"
                                         >
                                             Save
+                                        </Button>
+                                    </>
+                                )}
+                            </Form>
+                        </Panel>
+                    )}
+                    {can_manage && (
+                        <Panel title="Replies go by">
+                            <Form
+                                action={`/tickets/${ticket.id}/channel`}
+                                method="put"
+                                options={{ preserveScroll: true }}
+                                className="space-y-3"
+                            >
+                                {({ errors, processing }) => (
+                                    <>
+                                        <Field
+                                            label="Channel"
+                                            error={errors.channel}
+                                            hint="Texted and emailed tickets stay on the channel they came in on until you or the client switch."
+                                        >
+                                            <select name="channel" defaultValue={ticket.channel} className={inputClass}>
+                                                {Object.entries(channelLabels).map(([value, label]) => (
+                                                    <option key={value} value={value}>
+                                                        {label}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                        </Field>
+                                        <Button
+                                            type="submit"
+                                            variant="outline"
+                                            disabled={processing}
+                                            className="w-full"
+                                        >
+                                            Switch
                                         </Button>
                                     </>
                                 )}

@@ -263,7 +263,7 @@ func routeText(ctx context.Context, record *TextMessage, contact *models.ClientC
 		return settle(ctx, record, Replied, "")
 	}
 
-	opened, err := OpenTicket(ctx, contact.ClientID, author, textSubject(record.Body), body, Normal, attachments...)
+	opened, err := openTicket(ctx, models.ReplyByText, contact.ClientID, author, textSubject(record.Body), body, Normal, attachments...)
 	if err != nil {
 		return err
 	}
@@ -272,7 +272,11 @@ func routeText(ctx context.Context, record *TextMessage, contact *models.ClientC
 		return err
 	}
 
-	ack, err := acknowledgement(ctx, record.Phone, contact.Name, opened.ID)
+	// Asking for email in the very text that opened the ticket moves it before this answer.
+	if opened, err = model.Find[Ticket](ctx, opened.ID); err != nil {
+		return err
+	}
+	ack, err := acknowledgement(ctx, record.Phone, contact.Name, opened)
 	if err != nil {
 		return err
 	}
@@ -281,13 +285,16 @@ func routeText(ctx context.Context, record *TextMessage, contact *models.ClientC
 
 // acknowledgement confirms a new ticket by text. Carriers expect the first text a number gets to
 // name the business and say how to stop, so that one carries the disclosures.
-func acknowledgement(ctx context.Context, phone, name string, ticketID int64) (string, error) {
+func acknowledgement(ctx context.Context, phone, name string, ticket Ticket) (string, error) {
 	brand, err := branding.Current(ctx)
 	if err != nil {
 		return "", err
 	}
 	first, _, _ := strings.Cut(name, " ")
-	text := fmt.Sprintf("%s: Thanks %s, we got it. This is ticket #%d, and we'll answer you here.", brand.Name, first, ticketID)
+	text := fmt.Sprintf("%s: Thanks %s, we got it. This is ticket #%d, and we'll answer you here.", brand.Name, first, ticket.ID)
+	if ticket.Channel == models.ReplyByEmail {
+		text = fmt.Sprintf("%s: Thanks %s, we got it. This is ticket #%d, and we'll answer you by email.", brand.Name, first, ticket.ID)
+	}
 
 	texted, err := model.Query[TextMessage]().WhereEq("phone", phone).WhereEq("direction", Outgoing).Exists(ctx)
 	if err != nil {
