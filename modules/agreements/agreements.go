@@ -27,6 +27,10 @@ const (
 	portalPlan       = "agreements.portal.plan"
 )
 
+// ManagePermission lets a person start, change, and end agreements. Other modules check it before
+// changing an agreement through SetSeats.
+const ManagePermission = manageAgreements
+
 type Agreements struct {
 	core.Defaults
 }
