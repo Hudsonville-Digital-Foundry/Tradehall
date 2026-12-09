@@ -55,7 +55,10 @@ func Allows(ctx context.Context, user *models.User, permission string, record Re
 	if err != nil {
 		return false, err
 	}
-	subject := subjectOf(user)
+	subject, err := subjectOf(ctx, user)
+	if err != nil {
+		return false, err
+	}
 
 	allowed := false
 	for _, grant := range grants {
@@ -96,7 +99,10 @@ func Scope[T any](ctx context.Context, user *models.User, permission string, res
 	if err != nil {
 		return nil, err
 	}
-	subject := subjectOf(user)
+	subject, err := subjectOf(ctx, user)
+	if err != nil {
+		return nil, err
+	}
 
 	var allows, denies [][]models.Condition
 	for _, grant := range grants {
@@ -162,13 +168,18 @@ func nothing[T any](q *model.Builder[T]) *model.Builder[T] {
 // subject is what conditions can read about the person checking.
 type subject map[string]any
 
-func subjectOf(user *models.User) subject {
+func subjectOf(ctx context.Context, user *models.User) (subject, error) {
 	s := subject{"id": user.ID, "is_staff": user.IsStaff(), "client_id": nil}
 	if user.ClientID != nil {
 		s["client_id"] = *user.ClientID
 	}
+	assigned, err := models.AssignedClientIDs(ctx, user)
+	if err != nil {
+		return nil, err
+	}
+	s["assigned_client_ids"] = assigned
 
-	return s
+	return s, nil
 }
 
 type envKey struct{}

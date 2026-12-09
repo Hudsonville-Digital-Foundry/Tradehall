@@ -3,6 +3,7 @@ import { useState } from 'react';
 
 import Markdown from '@/components/Markdown';
 import ActivityFeed from '@/components/ActivityFeed';
+import AssignedStaff, { type ClientStaff } from '@/components/clients/AssignedStaff';
 import ContactDialog from '@/components/clients/ContactDialog';
 import ContactList from '@/components/clients/ContactList';
 import ViewAsDialog from '@/components/clients/ViewAsDialog';
@@ -23,6 +24,7 @@ export default function ClientsShow({
     can_manage,
     can_invite,
     can_view_as,
+    staff,
 }: {
     client: Client;
     notes_html: string;
@@ -35,6 +37,7 @@ export default function ClientsShow({
     can_manage: boolean;
     can_invite: boolean;
     can_view_as: boolean;
+    staff: ClientStaff;
 }) {
     // undefined: closed, null: adding, a contact: editing it.
     const [editing, setEditing] = useState<ClientContact | null | undefined>(undefined);
@@ -164,6 +167,7 @@ export default function ClientsShow({
                         )}
                     </Panel>
                 )}
+                <AssignedStaff clientId={client.id} staff={staff} />
                 {custom_fields.fields.length > 0 && (
                     <div className="md:col-span-2">
                         <CustomFieldsPanel panel={custom_fields} />

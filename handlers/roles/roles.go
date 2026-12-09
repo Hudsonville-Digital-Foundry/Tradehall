@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
@@ -21,6 +22,9 @@ import (
 type RoleForm struct {
 	Name        string   `json:"name"`
 	Permissions []string `json:"permissions"`
+	// Scopes narrow permissions on records, each as permission=preset, such as
+	// clients.view=assigned. A permission left out keeps the grants it has.
+	Scopes []string `json:"scopes"`
 }
 
 func (f *RoleForm) Rules() validation.Rules {
@@ -76,6 +80,7 @@ func Create(r *web.Request) *web.Response {
 	return inertia.Render("Settings/Roles/Form", inertia.Props{
 		"role":    nil,
 		"granted": []string{},
+		"scopes":  map[string]string{},
 		"groups":  core.RegistryFrom(r).PermissionGroups(),
 	})
 }
@@ -93,6 +98,10 @@ func Store(r *web.Request) *web.Response {
 	if !ok {
 		return web.Invalid("permissions", "One of those permissions isn't offered by core or an installed module.")
 	}
+	scopes, ok := scoped(r, form)
+	if !ok {
+		return web.Invalid("permissions", "One of those permissions can't be narrowed that way.")
+	}
 
 	taken, err := model.Query[models.Role]().WhereEq("name", form.Name).Exists(r)
 	if err != nil {
@@ -108,7 +117,7 @@ func Store(r *web.Request) *web.Response {
 			return err
 		}
 
-		return grant(ctx, role.ID, permissions)
+		return regrant(ctx, role.ID, permissions, scopes)
 	})
 	if err != nil {
 		return web.Fail(err)
@@ -125,14 +134,26 @@ func Edit(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	granted, err := model.Query[models.RolePermission]().WhereEq("role_id", role.ID).Pluck[string](r, "permission")
+	grants, err := model.Query[models.RolePermission]().WhereEq("role_id", role.ID).WhereNe("effect", models.Deny).OrderBy("id").Get(r)
 	if err != nil {
 		return web.Fail(err)
+	}
+	granted := []string{}
+	scopes := map[string]string{}
+	for _, row := range grants {
+		preset := access.PresetOf(conditionsOf(row))
+		if _, seen := scopes[row.Permission]; seen {
+			preset = access.Custom
+		} else {
+			granted = append(granted, row.Permission)
+		}
+		scopes[row.Permission] = preset
 	}
 
 	return inertia.Render("Settings/Roles/Form", inertia.Props{
 		"role":    role,
 		"granted": granted,
+		"scopes":  scopes,
 		"groups":  core.RegistryFrom(r).PermissionGroups(),
 	})
 }
@@ -151,6 +172,10 @@ func Update(r *web.Request) *web.Response {
 	if !ok {
 		return web.Invalid("permissions", "One of those permissions isn't offered by core or an installed module.")
 	}
+	scopes, ok := scoped(r, form)
+	if !ok {
+		return web.Invalid("permissions", "One of those permissions can't be narrowed that way.")
+	}
 
 	taken, err := model.Query[models.Role]().WhereEq("name", form.Name).WhereNe("id", role.ID).Exists(r)
 	if err != nil {
@@ -164,7 +189,7 @@ func Update(r *web.Request) *web.Response {
 		if err := model.Update(ctx, &role, db.Values{"name": form.Name}); err != nil {
 			return err
 		}
-		return regrant(ctx, role.ID, permissions)
+		return regrant(ctx, role.ID, permissions, scopes)
 	})
 	if err != nil {
 		return web.Fail(err)
@@ -242,45 +267,96 @@ func checked(ctx context.Context, form RoleForm) ([]string, bool) {
 	return permissions, true
 }
 
-// regrant sets which permissions the role holds while keeping the conditions on those it still
-// holds: a permission granted with conditions stays narrowed, rather than becoming a plain grant
-// for every record. Deny grants stay as they are.
-func regrant(ctx context.Context, roleID int64, permissions []string) error {
+// scoped reads the form's scopes, and false when one names a permission that can't carry conditions
+// or a preset that isn't offered.
+func scoped(ctx context.Context, form RoleForm) (map[string]string, bool) {
+	narrowable := map[string]bool{}
+	for _, permission := range core.RegistryFrom(ctx).Permissions() {
+		narrowable[permission.Key] = permission.Resource != ""
+	}
+
+	scopes := map[string]string{}
+	for _, entry := range form.Scopes {
+		permission, preset, found := strings.Cut(entry, "=")
+		if !found || !narrowable[permission] {
+			return nil, false
+		}
+		if preset == access.Custom {
+			continue
+		}
+		if _, ok := access.PresetConditions(preset); !ok {
+			return nil, false
+		}
+		scopes[permission] = preset
+	}
+
+	return scopes, true
+}
+
+// regrant sets which permissions the role holds. A permission with a scope gets one grant with
+// that preset's conditions; one without keeps the grants it has, so conditions set some other way
+// (custom ones) aren't lost. Deny grants stay as they are.
+func regrant(ctx context.Context, roleID int64, permissions []string, scopes map[string]string) error {
 	existing, err := model.Query[models.RolePermission]().WhereEq("role_id", roleID).Get(ctx)
 	if err != nil {
 		return err
 	}
 
-	narrowed := map[string]bool{}
+	held := map[string][]models.RolePermission{}
 	var drop []int64
 	for _, row := range existing {
-		kept := slices.Contains(permissions, row.Permission)
-		conditional := row.Conditions != nil && len(row.Conditions.V) > 0
 		switch {
 		case row.Effect == models.Deny:
-		case kept && conditional:
-			narrowed[row.Permission] = true
+		case slices.Contains(permissions, row.Permission):
+			held[row.Permission] = append(held[row.Permission], row)
 		default:
 			drop = append(drop, row.ID)
 		}
 	}
+
+	var create []models.RolePermission
+	for _, permission := range permissions {
+		rows := held[permission]
+		preset, chosen := scopes[permission]
+		if !chosen {
+			if len(rows) == 0 {
+				create = append(create, models.RolePermission{RoleID: roleID, Permission: permission})
+			}
+			continue
+		}
+		if len(rows) == 1 && access.PresetOf(conditionsOf(rows[0])) == preset {
+			continue
+		}
+		for _, row := range rows {
+			drop = append(drop, row.ID)
+		}
+		grant := models.RolePermission{RoleID: roleID, Permission: permission}
+		if conditions, _ := access.PresetConditions(preset); len(conditions) > 0 {
+			grant.Conditions = &db.JSON[[]models.Condition]{V: conditions}
+		}
+		create = append(create, grant)
+	}
+
 	if len(drop) > 0 {
 		if _, err := model.Query[models.RolePermission]().WhereIn("id", drop).Delete(ctx); err != nil {
 			return err
 		}
 	}
-
-	return grant(ctx, roleID, slices.DeleteFunc(slices.Clone(permissions), func(p string) bool { return narrowed[p] }))
-}
-
-func grant(ctx context.Context, roleID int64, permissions []string) error {
-	for _, permission := range permissions {
-		if err := model.Create(ctx, &models.RolePermission{RoleID: roleID, Permission: permission}); err != nil {
+	for i := range create {
+		if err := model.Create(ctx, &create[i]); err != nil {
 			return err
 		}
 	}
 
 	return nil
+}
+
+func conditionsOf(row models.RolePermission) []models.Condition {
+	if row.Conditions == nil {
+		return nil
+	}
+
+	return row.Conditions.V
 }
 
 func count(ids []int64, id int64) int {

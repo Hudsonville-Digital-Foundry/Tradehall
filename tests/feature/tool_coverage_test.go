@@ -19,6 +19,7 @@ import (
 var toolsFor = map[string][]string{
 	"POST /clients":                                        {"clients_create"},
 	"PUT /clients/{client}":                                {"clients_update"},
+	"PUT /clients/{client}/staff":                          {"clients_assign_staff"},
 	"POST /clients/{client}/contacts":                      {"clients_add_contact"},
 	"PUT /clients/{client}/contacts/{contact}":             {"clients_update_contact"},
 	"DELETE /clients/{client}/contacts/{contact}":          {"clients_remove_contact"},

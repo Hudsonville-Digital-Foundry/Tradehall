@@ -11,14 +11,15 @@ import (
 type grantCacheKey struct{}
 
 type grantCache struct {
-	mu     sync.Mutex
-	grants map[int64][]Grant
+	mu       sync.Mutex
+	grants   map[int64][]Grant
+	assigned map[int64][]int64
 }
 
 // CacheGrants keeps each person's grants for the rest of ctx, so a request checking many
 // permissions reads them once.
 func CacheGrants(ctx context.Context) context.Context {
-	return context.WithValue(ctx, grantCacheKey{}, &grantCache{grants: map[int64][]Grant{}})
+	return context.WithValue(ctx, grantCacheKey{}, &grantCache{grants: map[int64][]Grant{}, assigned: map[int64][]int64{}})
 }
 
 // GrantsOf returns everything the user's role and the user themselves are granted. An inactive

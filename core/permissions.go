@@ -22,15 +22,8 @@ func corePermissions() []Permission {
 	}
 }
 
-// ClientResource is a client business, for conditions on clients.view and clients.manage. A client
-// is its own client_id, so the same condition can cover clients and every module's records.
-var ClientResource = access.Resource{
-	Type:    "client",
-	Columns: map[string]string{"id": "id", "client_id": "id", "parent_id": "parent_id"},
-}
-
 func coreResources() []access.Resource {
-	return []access.Resource{ClientResource}
+	return []access.Resource{access.Clients}
 }
 
 func coreSettings() []SettingsSection {

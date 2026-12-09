@@ -67,10 +67,14 @@ func Show(r *web.Request) *web.Response {
 	if canViewClients, err := user.Can(r, "clients.view"); err != nil {
 		return web.Fail(err)
 	} else if canViewClients {
-		if clients, err = model.Query[models.Client]().Count(r); err != nil {
+		visible, err := access.ScopeClients(r, user, "clients.view")
+		if err != nil {
 			return web.Fail(err)
 		}
-		if activity, err = latestActivity(r); err != nil {
+		if clients, err = model.Query[models.Client]().Scope(visible).Count(r); err != nil {
+			return web.Fail(err)
+		}
+		if activity, err = latestActivity(r, user); err != nil {
 			return web.Fail(err)
 		}
 	}
@@ -87,8 +91,12 @@ func Show(r *web.Request) *web.Response {
 }
 
 // latestActivity is the latest work across every client, newest first.
-func latestActivity(r *web.Request) ([]recentActivity, error) {
-	activities, err := model.Query[models.Activity]().With("user").OrderByDesc("id").Limit(12).Get(r)
+func latestActivity(r *web.Request, user *models.User) ([]recentActivity, error) {
+	visible, err := access.Scope[models.Activity](r, user, "clients.view", access.ClientOwned)
+	if err != nil {
+		return nil, err
+	}
+	activities, err := model.Query[models.Activity]().Scope(visible).With("user").OrderByDesc("id").Limit(12).Get(r)
 	if err != nil {
 		return nil, err
 	}

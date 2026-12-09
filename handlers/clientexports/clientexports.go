@@ -19,12 +19,17 @@ import (
 // Show downloads the clients list as CSV, with a column for each custom field. It takes the
 // list page's filters and sort, so it exports what the page shows.
 func Show(r *web.Request) *web.Response {
-	if err := access.Authorize(r, models.CurrentUser(r), "clients.view"); err != nil {
+	user := models.CurrentUser(r)
+	if err := access.Authorize(r, user, "clients.view"); err != nil {
+		return web.Fail(err)
+	}
+	visible, err := access.ScopeClients(r, user, "clients.view")
+	if err != nil {
 		return web.Fail(err)
 	}
 
 	list := fields.ListFrom(r.URL.Query())
-	query, err := fields.Apply(r, model.Query[models.Client](), "client", list)
+	query, err := fields.Apply(r, model.Query[models.Client]().Scope(visible), "client", list)
 	if err != nil {
 		return web.Fail(err)
 	}

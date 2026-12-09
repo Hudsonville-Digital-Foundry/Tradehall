@@ -45,8 +45,12 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	visible, err := access.ScopeClients(r, user, "clients.view")
+	if err != nil {
+		return web.Fail(err)
+	}
 	list := fields.ListFrom(r.URL.Query())
-	query, err := fields.Apply(r, model.Query[models.Client](), "client", list)
+	query, err := fields.Apply(r, model.Query[models.Client]().Scope(visible), "client", list)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -84,7 +88,7 @@ func Create(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	parents, err := parentChoices(r, 0)
+	parents, err := parentChoices(r, models.CurrentUser(r), 0)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -97,7 +101,8 @@ func Create(r *web.Request) *web.Response {
 }
 
 func Store(r *web.Request) *web.Response {
-	if err := access.Authorize(r, models.CurrentUser(r), "clients.manage"); err != nil {
+	user := models.CurrentUser(r)
+	if err := access.Authorize(r, user, "clients.manage"); err != nil {
 		return web.Fail(err)
 	}
 
@@ -114,7 +119,7 @@ func Store(r *web.Request) *web.Response {
 		return web.InvalidErrors(invalid)
 	}
 
-	if problem, err := models.ParentProblem(r, 0, form.ParentID); err != nil {
+	if problem, err := parentProblem(r, user, 0, form.ParentID); err != nil {
 		return web.Fail(err)
 	} else if problem != "" {
 		return web.Invalid("parent_id", problem)
@@ -122,6 +127,9 @@ func Store(r *web.Request) *web.Response {
 
 	client := models.Client{Name: form.Name, Email: form.Email, Phone: form.Phone, Notes: form.Notes, ParentID: form.ParentID}
 	if err := core.CreateClient(r, &client, values); err != nil {
+		return web.Fail(err)
+	}
+	if err := core.AssignCreator(r, user, client); err != nil {
 		return web.Fail(err)
 	}
 
@@ -136,6 +144,9 @@ func Show(r *web.Request) *web.Response {
 
 	client, err := model.FromRoute[models.Client](r, "client")
 	if err != nil {
+		return web.Fail(err)
+	}
+	if err := access.AuthorizeClientRecord(r, user, client, "clients.view"); err != nil {
 		return web.Fail(err)
 	}
 
@@ -155,7 +166,11 @@ func Show(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 	}
-	subBrands, err := model.Query[models.Client]().WhereEq("parent_id", client.ID).OrderBy("name").Get(r)
+	visible, err := access.ScopeClients(r, user, "clients.view")
+	if err != nil {
+		return web.Fail(err)
+	}
+	subBrands, err := model.Query[models.Client]().Scope(visible).WhereEq("parent_id", client.ID).OrderBy("name").Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -167,7 +182,11 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	canManage, err := user.Can(r, "clients.manage")
+	canManage, err := access.Allows(r, user, "clients.manage", access.ClientRecord(client))
+	if err != nil {
+		return web.Fail(err)
+	}
+	staff, err := StaffOf(r, user, client, canManage)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -205,18 +224,16 @@ func Show(r *web.Request) *web.Response {
 		"can_manage":      canManage,
 		"can_invite":      canInvite,
 		"can_view_as":     canViewAs,
+		"staff":           staff,
 	})
 }
 
 func Edit(r *web.Request) *web.Response {
-	if err := access.Authorize(r, models.CurrentUser(r), "clients.manage"); err != nil {
-		return web.Fail(err)
-	}
-	client, err := model.FromRoute[models.Client](r, "client")
+	client, err := manageable(r)
 	if err != nil {
 		return web.Fail(err)
 	}
-	parents, err := parentChoices(r, client.ID)
+	parents, err := parentChoices(r, models.CurrentUser(r), client.ID)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -229,10 +246,7 @@ func Edit(r *web.Request) *web.Response {
 }
 
 func Update(r *web.Request) *web.Response {
-	if err := access.Authorize(r, models.CurrentUser(r), "clients.manage"); err != nil {
-		return web.Fail(err)
-	}
-	client, err := model.FromRoute[models.Client](r, "client")
+	client, err := manageable(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -240,7 +254,7 @@ func Update(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if problem, err := models.ParentProblem(r, client.ID, form.ParentID); err != nil {
+	if problem, err := parentProblem(r, models.CurrentUser(r), client.ID, form.ParentID); err != nil {
 		return web.Fail(err)
 	} else if problem != "" {
 		return web.Invalid("parent_id", problem)
@@ -330,8 +344,12 @@ type parentChoice struct {
 
 // parentChoices are the clients that can hold sub-brands: those that aren't sub-brands
 // themselves, other than the client being edited.
-func parentChoices(ctx context.Context, clientID int64) ([]parentChoice, error) {
-	clients, err := model.Query[models.Client]().WhereNull("parent_id").WhereNe("id", clientID).OrderBy("name").Get(ctx)
+func parentChoices(ctx context.Context, user *models.User, clientID int64) ([]parentChoice, error) {
+	manageable, err := access.ScopeClients(ctx, user, "clients.manage")
+	if err != nil {
+		return nil, err
+	}
+	clients, err := model.Query[models.Client]().Scope(manageable).WhereNull("parent_id").WhereNe("id", clientID).OrderBy("name").Get(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -341,4 +359,63 @@ func parentChoices(ctx context.Context, clientID int64) ([]parentChoice, error) 
 	}
 
 	return choices, nil
+}
+
+// parentProblem is models.ParentProblem, plus that the parent must be a client the user manages.
+func parentProblem(ctx context.Context, user *models.User, clientID int64, parentID *int64) (string, error) {
+	if parentID != nil {
+		parent, err := model.Find[models.Client](ctx, *parentID)
+		if db.IsNotFound(err) {
+			return "That parent client doesn't exist.", nil
+		}
+		if err != nil {
+			return "", err
+		}
+		allowed, err := access.Allows(ctx, user, "clients.manage", access.ClientRecord(parent))
+		if err != nil {
+			return "", err
+		}
+		if !allowed {
+			return "That parent client doesn't exist.", nil
+		}
+	}
+
+	return models.ParentProblem(ctx, clientID, parentID)
+}
+
+// manageable loads the route's client for someone who may edit it.
+func manageable(r *web.Request) (models.Client, error) {
+	user := models.CurrentUser(r)
+	if err := access.Authorize(r, user, "clients.manage"); err != nil {
+		return models.Client{}, err
+	}
+	client, err := model.FromRoute[models.Client](r, "client")
+	if err != nil {
+		return client, err
+	}
+
+	return client, access.AuthorizeClientRecord(r, user, client, "clients.manage")
+}
+
+// Staff is who is assigned to a client, and, for someone who may change that, who could be.
+type Staff struct {
+	Assigned []core.AssignedPerson `json:"assigned"`
+	Choices  []core.AssignedPerson `json:"choices"`
+	CanEdit  bool                  `json:"can_edit"`
+}
+
+// StaffOf is the client page's assigned staff panel.
+func StaffOf(ctx context.Context, user *models.User, client models.Client, canManage bool) (Staff, error) {
+	assigned, err := core.ClientStaff(ctx, client.ID)
+	if err != nil {
+		return Staff{}, err
+	}
+	staff := Staff{Assigned: assigned, Choices: []core.AssignedPerson{}, CanEdit: canManage}
+	if canManage {
+		if staff.Choices, err = core.AssignableStaff(ctx); err != nil {
+			return Staff{}, err
+		}
+	}
+
+	return staff, nil
 }

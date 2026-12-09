@@ -16,7 +16,7 @@ func Store(r *web.Request) *web.Response {
 	if err := access.Authorize(r, user, access.Users); err != nil {
 		return web.Fail(err)
 	}
-	contact, err := clientcontacts.Find(r)
+	contact, err := clientcontacts.Find(r, "clients.view")
 	if err != nil {
 		return web.Fail(err)
 	}
