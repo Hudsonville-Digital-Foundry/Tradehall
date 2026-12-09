@@ -43,6 +43,7 @@ func Options() laravel.Options {
 			Health:   "/up",
 		},
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
+			m.Global.Append(web.MiddlewareFunc(cacheGrants))
 			m.Web.Append(auth.Session[models.User]{})
 			m.Web.Append(web.MiddlewareFunc(shareRootBranding))
 			m.Web.Append(twofactor.Enforce{})
@@ -107,4 +108,9 @@ func (trustedProxies) Register(app *laravel.Registrar) error {
 // allMigrations is every migration the build ships, the app's and its packages', for migrate:wait.
 func allMigrations() ([]db.Migration, error) {
 	return laravel.Migrations(Options())
+}
+
+// cacheGrants reads each person's grants once per request, however many permissions it checks.
+func cacheGrants(r *web.Request, next web.Next) *web.Response {
+	return next(r.WithContext(models.CacheGrants(r)))
 }

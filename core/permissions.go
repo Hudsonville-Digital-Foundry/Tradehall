@@ -6,8 +6,8 @@ import "tradehall/core/access"
 // Permissions method.
 func corePermissions() []Permission {
 	return []Permission{
-		{Key: "clients.view", Label: "View clients"},
-		{Key: "clients.manage", Label: "Add and edit clients"},
+		{Key: "clients.view", Label: "View clients", Resource: "client"},
+		{Key: "clients.manage", Label: "Add and edit clients", Resource: "client"},
 		{Key: access.Users, Label: "Add, edit, and deactivate staff and client logins"},
 		{Key: access.Impersonate, Label: "View the portal as a client contact, read-only (every session is logged)"},
 		{Key: access.ImpersonateWrite, Label: "Switch from viewing to acting as a client contact, such as replying to a ticket for them (they still can't pay, sign, or accept anything)"},
@@ -20,6 +20,17 @@ func corePermissions() []Permission {
 		{Key: access.Integrations, Label: "Connect and disconnect Stripe, Twilio, SendGrid, Claude, and other services (their keys can spend money and send as your business, so grant only to owners)"},
 		{Key: access.Storage, Label: "Set up file storage and database backups, and download backups (they hold every record, so grant only to owners)"},
 	}
+}
+
+// ClientResource is a client business, for conditions on clients.view and clients.manage. A client
+// is its own client_id, so the same condition can cover clients and every module's records.
+var ClientResource = access.Resource{
+	Type:    "client",
+	Columns: map[string]string{"id": "id", "client_id": "id", "parent_id": "parent_id"},
+}
+
+func coreResources() []access.Resource {
+	return []access.Resource{ClientResource}
 }
 
 func coreSettings() []SettingsSection {

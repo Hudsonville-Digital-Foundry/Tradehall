@@ -13,6 +13,7 @@ import (
 
 	laravel "go.laravel.com"
 
+	"tradehall/core/access"
 	"tradehall/core/catalog"
 	"tradehall/core/dashboard"
 	"tradehall/core/fields"
@@ -33,6 +34,9 @@ type Module interface {
 	Manifest() Manifest
 	// Permissions are the keys the module checks, so accounts can grant them to roles.
 	Permissions() []Permission
+	// Resources are the kinds of record the module's permissions guard, with the attributes a
+	// grant's conditions may test. See docs/modules.md, Grants and conditions.
+	Resources() []access.Resource
 	// Navigation is the module's entries in the staff sidebar, each under a NavGroup.
 	Navigation() []NavItem
 	// PortalNavigation is the module's entries in the client portal's sidebar, which has no groups.
@@ -80,6 +84,7 @@ type Module interface {
 type Defaults struct{}
 
 func (Defaults) Permissions() []Permission       { return nil }
+func (Defaults) Resources() []access.Resource    { return nil }
 func (Defaults) Navigation() []NavItem           { return nil }
 func (Defaults) PortalNavigation() []NavItem     { return nil }
 func (Defaults) ClientTabs() []ClientTab         { return nil }
@@ -116,6 +121,9 @@ type Manifest struct {
 type Permission struct {
 	Key   string `json:"key"`
 	Label string `json:"label"`
+	// Resource is the Type of the access.Resource the permission guards, when its grants can carry
+	// conditions on records.
+	Resource string `json:"resource,omitempty"`
 }
 
 type PermissionGroup struct {

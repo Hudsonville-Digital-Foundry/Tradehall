@@ -164,11 +164,7 @@ func Update(r *web.Request) *web.Response {
 		if err := model.Update(ctx, &role, db.Values{"name": form.Name}); err != nil {
 			return err
 		}
-		if _, err := model.Query[models.RolePermission]().WhereEq("role_id", role.ID).Delete(ctx); err != nil {
-			return err
-		}
-
-		return grant(ctx, role.ID, permissions)
+		return regrant(ctx, role.ID, permissions)
 	})
 	if err != nil {
 		return web.Fail(err)
@@ -244,6 +240,37 @@ func checked(ctx context.Context, form RoleForm) ([]string, bool) {
 	}
 
 	return permissions, true
+}
+
+// regrant sets which permissions the role holds while keeping the conditions on those it still
+// holds: a permission granted with conditions stays narrowed, rather than becoming a plain grant
+// for every record. Deny grants stay as they are.
+func regrant(ctx context.Context, roleID int64, permissions []string) error {
+	existing, err := model.Query[models.RolePermission]().WhereEq("role_id", roleID).Get(ctx)
+	if err != nil {
+		return err
+	}
+
+	narrowed := map[string]bool{}
+	var drop []int64
+	for _, row := range existing {
+		kept := slices.Contains(permissions, row.Permission)
+		conditional := row.Conditions != nil && len(row.Conditions.V) > 0
+		switch {
+		case row.Effect == models.Deny:
+		case kept && conditional:
+			narrowed[row.Permission] = true
+		default:
+			drop = append(drop, row.ID)
+		}
+	}
+	if len(drop) > 0 {
+		if _, err := model.Query[models.RolePermission]().WhereIn("id", drop).Delete(ctx); err != nil {
+			return err
+		}
+	}
+
+	return grant(ctx, roleID, slices.DeleteFunc(slices.Clone(permissions), func(p string) bool { return narrowed[p] }))
 }
 
 func grant(ctx context.Context, roleID int64, permissions []string) error {

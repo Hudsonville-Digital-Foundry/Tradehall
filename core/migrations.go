@@ -27,6 +27,7 @@ var migrations = []db.Migration{
 	{Name: "2026_12_08_800000_create_delivery_statuses_table", Run: deliveries.Migrate},
 	{Name: "2026_12_08_900000_create_integration_log_table", Run: integrations.Migrate},
 	{Name: "2026_12_09_000000_create_impersonations_tables", Run: impersonation.Migrate},
+	{Name: "2026_12_09_100000_add_conditions_to_grants", Run: addConditionsToGrants},
 }
 
 func createCoreTables(ctx context.Context) error {
@@ -273,5 +274,31 @@ func createClientContactsTable(ctx context.Context) error {
 func addParentToClients(ctx context.Context) error {
 	return schema.Alter(ctx, "clients", func(table *schema.Blueprint) {
 		table.ForeignID("parent_id").Nullable().References("clients").NullOnDelete()
+	})
+}
+
+// addConditionsToGrants lets a grant carry conditions and deny instead of allow, and lets a person
+// hold grants beyond their role. Every existing grant stays an unconditional allow.
+func addConditionsToGrants(ctx context.Context) error {
+	// A role may hold the same permission more than once, each grant with its own conditions.
+	err := schema.Alter(ctx, "role_permissions", func(table *schema.Blueprint) {
+		table.String("effect").Default("allow")
+		table.JSON("conditions").Nullable()
+		table.DropUnique("role_permissions_role_id_permission_unique")
+		table.Index("role_id", "permission")
+	})
+	if err != nil {
+		return err
+	}
+
+	return schema.Create(ctx, "user_permissions", func(table *schema.Blueprint) {
+		table.ID()
+		table.ForeignID("user_id").Constrained().CascadeOnDelete()
+		table.String("permission")
+		table.String("effect").Default("allow")
+		table.JSON("conditions").Nullable()
+		table.Timestamps()
+
+		table.Index("user_id")
 	})
 }

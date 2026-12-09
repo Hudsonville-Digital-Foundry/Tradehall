@@ -1,0 +1,77 @@
+package models
+
+import (
+	"context"
+	"sync"
+
+	"go.laravel.com/db"
+	"go.laravel.com/model"
+)
+
+type grantCacheKey struct{}
+
+type grantCache struct {
+	mu     sync.Mutex
+	grants map[int64][]Grant
+}
+
+// CacheGrants keeps each person's grants for the rest of ctx, so a request checking many
+// permissions reads them once.
+func CacheGrants(ctx context.Context) context.Context {
+	return context.WithValue(ctx, grantCacheKey{}, &grantCache{grants: map[int64][]Grant{}})
+}
+
+// GrantsOf returns everything the user's role and the user themselves are granted. An inactive
+// user holds nothing.
+func GrantsOf(ctx context.Context, u *User) ([]Grant, error) {
+	if !u.IsActive() {
+		return nil, nil
+	}
+	cache, _ := ctx.Value(grantCacheKey{}).(*grantCache)
+	if cache != nil {
+		cache.mu.Lock()
+		grants, ok := cache.grants[u.ID]
+		cache.mu.Unlock()
+		if ok {
+			return grants, nil
+		}
+	}
+
+	grants := []Grant{}
+	if u.RoleID != nil {
+		rows, err := model.Query[RolePermission]().WhereEq("role_id", *u.RoleID).OrderBy("id").Get(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, row := range rows {
+			grants = append(grants, grantFrom(row.Permission, row.Effect, row.Conditions))
+		}
+	}
+	rows, err := model.Query[UserPermission]().WhereEq("user_id", u.ID).OrderBy("id").Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		grants = append(grants, grantFrom(row.Permission, row.Effect, row.Conditions))
+	}
+
+	if cache != nil {
+		cache.mu.Lock()
+		cache.grants[u.ID] = grants
+		cache.mu.Unlock()
+	}
+
+	return grants, nil
+}
+
+func grantFrom(permission, effect string, conditions *db.JSON[[]Condition]) Grant {
+	grant := Grant{Permission: permission, Effect: effect}
+	if grant.Effect == "" {
+		grant.Effect = Allow
+	}
+	if conditions != nil {
+		grant.Conditions = conditions.V
+	}
+
+	return grant
+}
