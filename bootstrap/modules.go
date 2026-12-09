@@ -8,6 +8,7 @@ import (
 	"tradehall/modules/agents"
 	"tradehall/modules/agreements"
 	"tradehall/modules/assessments"
+	"tradehall/modules/assets"
 	"tradehall/modules/automations"
 	"tradehall/modules/booking"
 	"tradehall/modules/bugsink"
@@ -49,6 +50,7 @@ func modules() []laravel.Package {
 		invoicing.New(),
 		leads.New(),
 		m365.New(),
+		assets.New(),
 		mcp.New(),
 		monitoring.New(),
 		projects.New(),
