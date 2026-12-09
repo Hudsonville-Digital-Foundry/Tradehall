@@ -104,6 +104,8 @@ export interface SharedProps {
     demo?: Demo | null;
     /** Set while staff view the portal as a client contact. */
     impersonation?: Impersonation | null;
+    /** For a contact of a client with sub-brands, each brand's name by client ID; null otherwise. */
+    brands?: Record<string, string> | null;
     /** The owner's markup slots, sent only to clients and guests. */
     custom_html?: {
         portal_header: string;

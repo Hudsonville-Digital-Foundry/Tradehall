@@ -369,12 +369,18 @@ func clientIndex(r *web.Request) *web.Response {
 
 func portalIndex(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
-	if user.ClientID == nil {
+	if _, ok, err := access.PortalClient(r, user, portalProjects); err != nil {
+		return web.Fail(err)
+	} else if !ok {
 		return web.Abort(http.StatusNotFound)
 	}
 
+	visible, err := visibleProjects(r, user, portalProjects)
+	if err != nil {
+		return web.Fail(err)
+	}
 	projects, err := model.Query[Project]().
-		WhereEq("client_id", *user.ClientID).
+		Scope(visible).
 		WhereEq("portal_visible", true).
 		OrderBy("status").
 		OrderByDesc("id").

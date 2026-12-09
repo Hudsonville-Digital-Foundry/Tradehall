@@ -208,28 +208,40 @@ func Share(ctx context.Context, assessment *Assessment, by *models.User) error {
 	})
 }
 
-func portalCheckups(ctx context.Context, clientID int64) ([]Assessment, error) {
-	return model.Query[Assessment]().With("user").WhereEq("client_id", clientID).WhereEq("status", Completed).
-		WhereNotNull("shared_at").OrderByDesc("performed_on").Get(ctx)
+// sharedCheckups are the finished checkups shared in the portal that the contact's portal access
+// reaches.
+func sharedCheckups(ctx context.Context, user *models.User) (*model.Builder[Assessment], error) {
+	visible, err := visibleAssessments(ctx, user, portalCheckupsKey)
+	if err != nil {
+		return nil, err
+	}
+
+	return model.Query[Assessment]().Scope(visible).WhereEq("status", Completed).WhereNotNull("shared_at"), nil
 }
 
 // portalHasCheckups shows Checkups in the portal once a report is shared.
 func portalHasCheckups(ctx context.Context, user *models.User) (bool, int, error) {
-	if user.ClientID == nil {
-		return false, 0, nil
+	shared, err := sharedCheckups(ctx, user)
+	if err != nil {
+		return false, 0, err
 	}
-	exists, err := model.Query[Assessment]().WhereEq("client_id", *user.ClientID).WhereEq("status", Completed).
-		WhereNotNull("shared_at").Exists(ctx)
+	exists, err := shared.Exists(ctx)
 
 	return exists, 0, err
 }
 
 func portalIndex(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
-	if user.ClientID == nil {
+	if _, ok, err := access.PortalClient(r, user, portalCheckupsKey); err != nil {
+		return web.Fail(err)
+	} else if !ok {
 		return web.Abort(http.StatusNotFound)
 	}
-	found, err := portalCheckups(r, *user.ClientID)
+	shared, err := sharedCheckups(r, user)
+	if err != nil {
+		return web.Fail(err)
+	}
+	found, err := shared.With("user").OrderByDesc("performed_on").Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -253,8 +265,11 @@ func portalAssessment(r *web.Request) (Assessment, *web.Response) {
 	if user.ClientID == nil {
 		return Assessment{}, web.Abort(http.StatusNotFound)
 	}
-	assessment, err := model.Query[Assessment]().With("user").WhereEq("id", r.PathValue("assessment")).
-		WhereEq("client_id", *user.ClientID).WhereEq("status", Completed).WhereNotNull("shared_at").First(r)
+	shared, err := sharedCheckups(r, user)
+	if err != nil {
+		return Assessment{}, web.Fail(err)
+	}
+	assessment, err := shared.With("user").WhereEq("id", r.PathValue("assessment")).First(r)
 	if db.IsNotFound(err) {
 		return assessment, web.Abort(http.StatusNotFound)
 	} else if err != nil {

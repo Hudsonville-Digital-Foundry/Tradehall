@@ -25,7 +25,20 @@ When one owner runs several businesses you look after, make each one a sub-brand
 - A sub-brand's page shows the main client's contacts under its own, so the owner and their office staff only need adding once.
 - A sub-brand with no billing contacts of its own sends invoices, reminders, and receipts to the main client's billing contacts. Give it billing contacts of its own when it pays its own bills.
 
-Each sub-brand keeps its own tickets, invoices, projects, and portal logins. A portal login sees only its own client.
+Each sub-brand keeps its own tickets, invoices, projects, and portal logins. A portal login sees only its own client, unless an area under Settings > Portal access is set to include sub-brands (see below). The portal then labels each record with the brand it belongs to.
+
+## Portal access
+
+Settings > Portal access decides which contacts see each area of the portal. Every area (tickets, invoices, quotes, projects, proposals, contracts, forms, checkups, domains, and the plan) has a **Who sees it** choice:
+
+- **Every contact**, the default: anyone with a portal login for the client.
+- **Billing contacts**: only contacts marked billing.
+- **Primary contact**: only the client's primary contact.
+- **No one**: the area is hidden from the portal.
+
+Tick **With sub-brands** to let the same contacts of a main client see the area for its sub-brands too. A sub-brand's own contacts still see only their own records.
+
+An area a contact can't see drops out of their portal menu, its pages answer as not found, and its activity leaves their portal home. Emails still go to the people they always did: billing contacts get invoices whatever the portal shows. Changing who sees an area needs the permission to create and edit roles, and Claude can do it with the `clients_get_portal_access` and `clients_set_portal_access` tools.
 
 ## Assigned staff
 

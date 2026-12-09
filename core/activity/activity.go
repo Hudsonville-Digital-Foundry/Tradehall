@@ -46,8 +46,19 @@ func Recent(ctx context.Context, clientID int64, limit int) ([]models.Activity, 
 		Get(ctx)
 }
 
-func RecentForClientView(ctx context.Context, clientID int64, limit int) ([]models.Activity, error) {
-	return model.Query[models.Activity]().
+// RecentForClientView is the client's latest entries shown on their portal home, leaving out the
+// modules named in hidden.
+func RecentForClientView(ctx context.Context, clientID int64, hidden []string, limit int) ([]models.Activity, error) {
+	query := model.Query[models.Activity]()
+	if len(hidden) > 0 {
+		modules := make([]any, len(hidden))
+		for i, module := range hidden {
+			modules[i] = module
+		}
+		query = query.WhereNotIn("module", modules)
+	}
+
+	return query.
 		WhereEq("client_id", clientID).
 		WhereEq("visible_to_client", true).
 		OrderByDesc("id").

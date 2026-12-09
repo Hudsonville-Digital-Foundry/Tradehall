@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
+	"tradehall/core/access"
 	"tradehall/core/fields"
 	"tradehall/core/markdown"
 	"tradehall/core/models"
@@ -23,8 +24,12 @@ func portalProposal(r *web.Request) (Proposal, *web.Response) {
 	if err != nil {
 		return proposal, web.Fail(err)
 	}
-	if !models.CurrentUser(r).BelongsToClient(proposal.ClientID) || proposal.Status == Draft || proposal.Status == Withdrawn {
+	user := models.CurrentUser(r)
+	if user.IsStaff() || proposal.Status == Draft || proposal.Status == Withdrawn {
 		return proposal, web.Abort(http.StatusNotFound)
+	}
+	if err := access.AuthorizeRecord(r, user, portalProposals, proposalRecord(proposal)); err != nil {
+		return proposal, web.Fail(err)
 	}
 
 	return proposal, nil
@@ -32,12 +37,18 @@ func portalProposal(r *web.Request) (Proposal, *web.Response) {
 
 func portalIndex(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
-	if user.ClientID == nil {
+	if _, ok, err := access.PortalClient(r, user, portalProposals); err != nil {
+		return web.Fail(err)
+	} else if !ok {
 		return web.Abort(http.StatusNotFound)
 	}
 
+	visible, err := access.Scope[Proposal](r, user, portalProposals, proposalResource)
+	if err != nil {
+		return web.Fail(err)
+	}
 	proposals, err := model.Query[Proposal]().
-		WhereEq("client_id", *user.ClientID).
+		Scope(visible).
 		WhereIn("status", []any{Sent, Accepted, Declined}).
 		OrderByDesc("id").
 		Get(r)

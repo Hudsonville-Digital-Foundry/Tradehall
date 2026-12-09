@@ -13,14 +13,21 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
+	"tradehall/core/access"
 	"tradehall/core/models"
 	"tradehall/modules/invoicing"
 )
 
-// clientOf is the client a portal user belongs to. Staff have no portal billing.
+// clientOf is the client a portal user manages billing for, when their portal access to invoices
+// lets them. Staff have no portal billing.
 func clientOf(r *web.Request) (*models.User, int64, *web.Response) {
 	user := models.CurrentUser(r)
 	if user.ClientID == nil {
+		return user, 0, web.Abort(http.StatusNotFound)
+	}
+	if allowed, err := access.MayUseForClient(r, user, invoicing.PortalInvoices, *user.ClientID); err != nil {
+		return user, 0, web.Fail(err)
+	} else if !allowed {
 		return user, 0, web.Abort(http.StatusNotFound)
 	}
 
@@ -33,7 +40,9 @@ func portalInvoice(r *web.Request) (invoicing.Invoice, *web.Response) {
 	if err != nil {
 		return invoice, web.Fail(err)
 	}
-	if !models.CurrentUser(r).BelongsToClient(invoice.ClientID) {
+	if allowed, err := invoicing.PortalAllows(r, models.CurrentUser(r), invoice); err != nil {
+		return invoice, web.Fail(err)
+	} else if !allowed {
 		return invoice, web.Abort(http.StatusNotFound)
 	}
 

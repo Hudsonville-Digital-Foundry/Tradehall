@@ -23,6 +23,7 @@ import (
 const (
 	viewProposals   = "proposals.proposals.view"
 	manageProposals = "proposals.proposals.manage"
+	portalProposals = "proposals.portal.proposals"
 )
 
 //go:embed resources/views
@@ -109,8 +110,12 @@ func (*Proposals) Navigation() []core.NavItem {
 	return []core.NavItem{{Label: "Proposals", Href: "/proposals", Group: core.NavSales, Icon: "presentation", Order: 10, Permission: viewProposals}}
 }
 
+func (*Proposals) PortalPermissions() []core.Permission {
+	return []core.Permission{{Key: portalProposals, Label: "See proposals and accept or decline them", Resource: proposalResource.Type}}
+}
+
 func (*Proposals) PortalNavigation() []core.NavItem {
-	return []core.NavItem{{Label: "Proposals", Href: "/portal/proposals", Icon: "presentation", Order: 30}}
+	return []core.NavItem{{Label: "Proposals", Href: "/portal/proposals", Permission: portalProposals, Icon: "presentation", Order: 30}}
 }
 
 func (*Proposals) Signals() []signals.Kind {

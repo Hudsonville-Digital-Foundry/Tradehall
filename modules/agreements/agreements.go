@@ -24,6 +24,7 @@ import (
 const (
 	viewAgreements   = "agreements.agreements.view"
 	manageAgreements = "agreements.agreements.manage"
+	portalPlan       = "agreements.portal.plan"
 )
 
 type Agreements struct {
@@ -80,12 +81,16 @@ func (*Agreements) Permissions() []core.Permission {
 	}
 }
 
+func (*Agreements) PortalPermissions() []core.Permission {
+	return []core.Permission{{Key: portalPlan, Label: "See their plan, its price, and this month's hours", Resource: agreementResource.Type}}
+}
+
 func (*Agreements) Navigation() []core.NavItem {
 	return []core.NavItem{{Label: "Agreements", Href: "/agreements", Group: core.NavSales, Icon: "file-check", Order: 35, Permission: viewAgreements}}
 }
 
 func (*Agreements) PortalNavigation() []core.NavItem {
-	return []core.NavItem{{Label: "Your plan", Href: "/portal/plan", Icon: "file-check", Order: 55, Check: portalHasAgreement}}
+	return []core.NavItem{{Label: "Your plan", Href: "/portal/plan", Icon: "file-check", Order: 55, Permission: portalPlan, Check: portalHasAgreement}}
 }
 
 func (*Agreements) ClientTabs() []core.ClientTab {
@@ -130,10 +135,11 @@ func (*Agreements) Tour() []core.TourStep {
 
 // portalHasAgreement shows Your plan only to contacts whose client has an agreement.
 func portalHasAgreement(ctx context.Context, user *models.User) (bool, int, error) {
-	if user.ClientID == nil {
-		return false, 0, nil
+	visible, err := visibleAgreements(ctx, user, portalPlan)
+	if err != nil {
+		return false, 0, err
 	}
-	exists, err := model.Query[Agreement]().WhereEq("client_id", *user.ClientID).Exists(ctx)
+	exists, err := model.Query[Agreement]().Scope(visible).Exists(ctx)
 
 	return exists, 0, err
 }

@@ -37,6 +37,7 @@ import (
 	"tradehall/handlers/passwords"
 	"tradehall/handlers/pins"
 	"tradehall/handlers/portal"
+	"tradehall/handlers/portalaccess"
 	"tradehall/handlers/profile"
 	"tradehall/handlers/recoverycodes"
 	"tradehall/handlers/resetpasswords"
@@ -152,6 +153,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Put("/settings/roles/{role}", roles.Update)
 		route.Delete("/settings/roles/{role}", roles.Destroy)
 		route.Put("/settings/roles/{role}/two-factor", roletwofactors.Update)
+		route.Get("/settings/portal-access", portalaccess.Index)
+		route.Put("/settings/portal-access", portalaccess.Update)
 
 		route.Get("/settings/branding", branding.Edit)
 		route.Put("/settings/branding", branding.Update)

@@ -372,11 +372,17 @@ func clientIndex(r *web.Request) *web.Response {
 
 func portalIndex(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
-	if user.ClientID == nil {
+	if _, ok, err := access.PortalClient(r, user, portalTickets); err != nil {
+		return web.Fail(err)
+	} else if !ok {
 		return web.Abort(http.StatusNotFound)
 	}
 
-	tickets, err := model.Query[Ticket]().WhereEq("client_id", *user.ClientID).OrderByDesc("id").Get(r)
+	visible, err := access.Scope[Ticket](r, user, portalTickets, ticketResource)
+	if err != nil {
+		return web.Fail(err)
+	}
+	tickets, err := model.Query[Ticket]().Scope(visible).OrderByDesc("id").Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -385,8 +391,8 @@ func portalIndex(r *web.Request) *web.Response {
 }
 
 func portalCreate(r *web.Request) *web.Response {
-	if models.CurrentUser(r).ClientID == nil {
-		return web.Abort(http.StatusNotFound)
+	if _, failed := portalOpener(r, models.CurrentUser(r)); failed != nil {
+		return failed
 	}
 
 	return inertia.Render("Support/Portal/Create", nil)
@@ -394,8 +400,9 @@ func portalCreate(r *web.Request) *web.Response {
 
 func portalStore(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
-	if user.ClientID == nil {
-		return web.Abort(http.StatusNotFound)
+	clientID, failed := portalOpener(r, user)
+	if failed != nil {
+		return failed
 	}
 
 	input, err := r.Validate[NewTicket]()
@@ -407,7 +414,7 @@ func portalStore(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	ticket, err := OpenTicket(r, *user.ClientID, user, input.Subject, input.Body, input.Priority, attachments...)
+	ticket, err := OpenTicket(r, clientID, user, input.Subject, input.Body, input.Priority, attachments...)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -419,17 +426,34 @@ func portalTicketPath(ticket Ticket) string {
 	return fmt.Sprintf("/portal/tickets/%d", ticket.ID)
 }
 
-// portalTicket loads the route's ticket when it belongs to the signed-in contact's client.
+// portalTicket loads the route's ticket when the contact's portal access reaches it.
 func portalTicket(r *web.Request, user *models.User) (Ticket, *web.Response) {
 	ticket, err := model.FromRoute[Ticket](r, "ticket")
 	if err != nil {
 		return ticket, web.Fail(err)
 	}
-	if !user.BelongsToClient(ticket.ClientID) {
+	if user.IsStaff() {
 		return ticket, web.Abort(http.StatusNotFound)
+	}
+	if err := access.AuthorizeRecord(r, user, portalTickets, ticketRecord(ticket)); err != nil {
+		return ticket, web.Fail(err)
 	}
 
 	return ticket, nil
+}
+
+// portalOpener is the client a contact opens tickets for, when their portal access lets them.
+func portalOpener(r *web.Request, user *models.User) (int64, *web.Response) {
+	if user.ClientID == nil {
+		return 0, web.Abort(http.StatusNotFound)
+	}
+	if allowed, err := access.MayUseForClient(r, user, portalTickets, *user.ClientID); err != nil {
+		return 0, web.Fail(err)
+	} else if !allowed {
+		return 0, web.Abort(http.StatusNotFound)
+	}
+
+	return *user.ClientID, nil
 }
 
 func portalShow(r *web.Request) *web.Response {

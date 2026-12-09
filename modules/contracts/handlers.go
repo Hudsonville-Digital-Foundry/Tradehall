@@ -330,8 +330,10 @@ func printable(r *web.Request) *web.Response {
 		if err := access.AuthorizeRecord(r, user, viewContracts, contractRecord(contract)); err != nil {
 			return web.Fail(err)
 		}
-	} else if !user.BelongsToClient(contract.ClientID) || contract.Status == Draft || contract.Status == Withdrawn {
+	} else if contract.Status == Draft || contract.Status == Withdrawn {
 		return web.Abort(http.StatusNotFound)
+	} else if err := access.AuthorizeRecord(r, user, portalContracts, contractRecord(contract)); err != nil {
+		return web.Fail(err)
 	}
 
 	client, err := model.Find[models.Client](r, contract.ClientID)

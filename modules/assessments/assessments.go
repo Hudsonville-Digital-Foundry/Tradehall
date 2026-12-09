@@ -25,6 +25,7 @@ const (
 	viewAssessments   = "assessments.assessments.view"
 	manageAssessments = "assessments.assessments.manage"
 	manageTemplates   = "assessments.templates.manage"
+	portalCheckupsKey = "assessments.portal.checkups"
 )
 
 type Assessments struct {
@@ -113,7 +114,11 @@ func checkupsUnderway(ctx context.Context, user *models.User) (bool, int, error)
 }
 
 func (*Assessments) PortalNavigation() []core.NavItem {
-	return []core.NavItem{{Label: "Checkups", Href: "/portal/checkups", Icon: "clipboard-check", Order: 57, Check: portalHasCheckups}}
+	return []core.NavItem{{Label: "Checkups", Href: "/portal/checkups", Icon: "clipboard-check", Order: 57, Permission: portalCheckupsKey, Check: portalHasCheckups}}
+}
+
+func (*Assessments) PortalPermissions() []core.Permission {
+	return []core.Permission{{Key: portalCheckupsKey, Label: "Read the checkup reports staff share with them", Resource: assessmentResource.Type}}
 }
 
 func (*Assessments) ClientTabs() []core.ClientTab {

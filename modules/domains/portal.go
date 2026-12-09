@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
+	"tradehall/core/access"
 	"tradehall/core/fields"
 	"tradehall/core/models"
 )
@@ -56,8 +57,12 @@ func portalDomain(r *web.Request) (Domain, *web.Response) {
 	if err != nil {
 		return domain, web.Fail(err)
 	}
-	if domain.ClientID == nil || !domain.PortalVisible || !models.CurrentUser(r).BelongsToClient(*domain.ClientID) {
+	user := models.CurrentUser(r)
+	if user.IsStaff() || !domain.PortalVisible {
 		return domain, web.Abort(http.StatusNotFound)
+	}
+	if err := access.AuthorizeRecord(r, user, portalDomains, domainRecord(domain)); err != nil {
+		return domain, web.Fail(err)
 	}
 
 	return domain, nil
@@ -65,10 +70,16 @@ func portalDomain(r *web.Request) (Domain, *web.Response) {
 
 func portalIndex(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
-	if user.ClientID == nil {
+	if _, ok, err := access.PortalClient(r, user, portalDomains); err != nil {
+		return web.Fail(err)
+	} else if !ok {
 		return web.Abort(http.StatusNotFound)
 	}
-	found, err := model.Query[Domain]().WhereEq("client_id", *user.ClientID).WhereEq("portal_visible", true).OrderBy("name").Get(r)
+	visible, err := visibleDomains(r, user, portalDomains)
+	if err != nil {
+		return web.Fail(err)
+	}
+	found, err := model.Query[Domain]().Scope(visible).WhereEq("portal_visible", true).OrderBy("name").Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}

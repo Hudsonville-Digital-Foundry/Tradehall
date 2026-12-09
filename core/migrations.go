@@ -30,6 +30,7 @@ var migrations = []db.Migration{
 	{Name: "2026_12_09_100000_add_conditions_to_grants", Run: addConditionsToGrants},
 	{Name: "2026_12_09_200000_add_reply_channel_to_client_contacts", Run: addReplyChannelToContacts},
 	{Name: "2026_12_09_300000_create_client_staff_table", Run: createClientStaffTable},
+	{Name: "2026_12_09_600000_create_portal_permissions_table", Run: createPortalPermissionsTable},
 }
 
 func createCoreTables(ctx context.Context) error {
@@ -320,5 +321,15 @@ func createClientStaffTable(ctx context.Context) error {
 
 		table.Unique("client_id", "user_id")
 		table.Index("user_id")
+	})
+}
+
+func createPortalPermissionsTable(ctx context.Context) error {
+	return schema.Create(ctx, "portal_permissions", func(table *schema.Blueprint) {
+		table.ID()
+		table.String("permission").Unique()
+		table.String("effect").Default("allow")
+		table.JSON("conditions").Nullable()
+		table.Timestamps()
 	})
 }

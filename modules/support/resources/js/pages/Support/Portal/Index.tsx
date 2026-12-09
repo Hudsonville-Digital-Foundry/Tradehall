@@ -1,5 +1,6 @@
 import { Link } from '@inertiajs/react';
 
+import BrandName, { useBrandName } from '@/components/BrandName';
 import { ButtonLink, Cell, PageHeader, Panel, Table } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDateTime } from '@/lib/format';
@@ -14,6 +15,7 @@ const portalLabels: Record<Status, string> = {
 };
 
 export default function PortalTickets({ tickets }: { tickets: Ticket[] }) {
+    const brandName = useBrandName(tickets);
     return (
         <AppLayout title="Support">
             <PageHeader title="Support" actions={<ButtonLink href="/portal/tickets/create">New request</ButtonLink>} />
@@ -28,6 +30,7 @@ export default function PortalTickets({ tickets }: { tickets: Ticket[] }) {
                                 >
                                     {ticket.subject}
                                 </Link>
+                                <BrandName name={brandName(ticket.client_id)} />
                             </Cell>
                             <Cell>
                                 <StatusBadge status={ticket.status} label={portalLabels[ticket.status]} />

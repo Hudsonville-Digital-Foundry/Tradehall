@@ -28,6 +28,7 @@ import (
 const (
 	viewProjects   = "projects.projects.view"
 	manageProjects = "projects.projects.manage"
+	portalProjects = "projects.portal.projects"
 )
 
 // commentLimits leave room for a comment's files.
@@ -106,6 +107,10 @@ func (*Projects) Permissions() []core.Permission {
 	}
 }
 
+func (*Projects) PortalPermissions() []core.Permission {
+	return []core.Permission{{Key: portalProjects, Label: "See shared projects and join their discussion", Resource: projectResource.Type}}
+}
+
 func (*Projects) QuickActions() []core.QuickAction {
 	return []core.QuickAction{{Key: "projects.create", Label: "New project", Href: "/projects/create", Icon: "kanban", Permission: manageProjects}}
 }
@@ -115,7 +120,7 @@ func (*Projects) Navigation() []core.NavItem {
 }
 
 func (*Projects) PortalNavigation() []core.NavItem {
-	return []core.NavItem{{Label: "Projects", Href: "/portal/projects", Icon: "kanban", Order: 20}}
+	return []core.NavItem{{Label: "Projects", Href: "/portal/projects", Icon: "kanban", Order: 20, Permission: portalProjects}}
 }
 
 func (*Projects) ClientTabs() []core.ClientTab {
