@@ -56,10 +56,14 @@ func Options() laravel.Options {
 			m.Web.Append(impersonation.Guard{})
 			m.Web.Append(demo.Guard{})
 		},
+		LogHandler: startErrorTracking,
+		Errors:     web.Errors{Report: reportError},
+
 		Views: resources.Views,
 		ViewFuncs: func(ctx context.Context) template.FuncMap {
 			return template.FuncMap{
-				"brand": func() (branding.Mail, error) { return branding.CurrentMail(ctx) },
+				"brand":         func() (branding.Mail, error) { return branding.CurrentMail(ctx) },
+				"errorTracking": func() browserErrorTracking { return browserErrors },
 			}
 		},
 

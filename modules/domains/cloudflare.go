@@ -113,6 +113,42 @@ func (c cloudflare) account(ctx context.Context, id string) (Account, error) {
 	return Account{ID: res.Result.ID, Name: res.Result.Name}, nil
 }
 
+// firstZone reads one of an account's zones, if the token reaches any.
+func (c cloudflare) firstZone(ctx context.Context, accountID string) (*zone, error) {
+	res, err := call[[]zone](ctx, c, "/zones", url.Values{"account.id": {accountID}, "per_page": {"5"}})
+	if err != nil || len(res.Result) == 0 {
+		return nil, err
+	}
+
+	return &res.Result[0], nil
+}
+
+// readsRegistrar says whether the token can read an account's registrations, by reading one.
+func (c cloudflare) readsRegistrar(ctx context.Context, accountID string) error {
+	_, err := call[[]registration](ctx, c, "/accounts/"+url.PathEscape(accountID)+"/registrar/registrations", url.Values{"per_page": {"1"}})
+
+	return err
+}
+
+// active says whether Cloudflare accepts the token. A user token verifies at /user/tokens/verify
+// and an account-owned token only at its account's, so both are asked when the account is known.
+func (c cloudflare) active(ctx context.Context, accountID string) bool {
+	paths := []string{"/user/tokens/verify"}
+	if accountID != "" {
+		paths = append(paths, "/accounts/"+url.PathEscape(accountID)+"/tokens/verify")
+	}
+	for _, path := range paths {
+		res, err := call[struct {
+			Status string `json:"status"`
+		}](ctx, c, path, nil)
+		if err == nil && res.Result.Status == "active" {
+			return true
+		}
+	}
+
+	return false
+}
+
 // registration is a domain in Cloudflare Registrar, from the Registrar API (beta).
 type registration struct {
 	DomainName  string     `json:"domain_name"`
@@ -148,21 +184,26 @@ func (c cloudflare) registrations(ctx context.Context, accountID string) ([]regi
 }
 
 type zone struct {
-	ID                string   `json:"id"`
-	Name              string   `json:"name"`
-	Status            string   `json:"status"`
-	NameServers       []string `json:"name_servers"`
-	OriginalRegistrar *string  `json:"original_registrar"`
+	ID                string    `json:"id"`
+	Name              string    `json:"name"`
+	Status            string    `json:"status"`
+	NameServers       []string  `json:"name_servers"`
+	OriginalRegistrar *string   `json:"original_registrar"`
+	Account           cfAccount `json:"account"`
 	Plan              struct {
 		Name string `json:"name"`
 	} `json:"plan"`
 }
 
-// zones lists an account's DNS zones.
+// zones lists an account's DNS zones, or every zone the token reaches when accountID is empty.
 func (c cloudflare) zones(ctx context.Context, accountID string) ([]zone, error) {
 	found := []zone{}
 	for page := 1; page <= 100; page++ {
-		res, err := call[[]zone](ctx, c, "/zones", url.Values{"account.id": {accountID}, "per_page": {"50"}, "page": {strconv.Itoa(page)}})
+		query := url.Values{"per_page": {"50"}, "page": {strconv.Itoa(page)}}
+		if accountID != "" {
+			query.Set("account.id", accountID)
+		}
+		res, err := call[[]zone](ctx, c, "/zones", query)
 		if err != nil {
 			return nil, err
 		}

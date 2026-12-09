@@ -20,6 +20,7 @@
         {{with .FaviconURL}}<link rel="icon" href="{{.}}"><link rel="apple-touch-icon" href="{{.}}">{{else}}<link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png">{{end}}
         {{with .FontURL}}<link rel="preconnect" href="https://fonts.bunny.net"><link rel="stylesheet" href="{{.}}">{{end}}
         {{end}}
+        {{with errorTracking}}{{if .DSN}}<meta name="sentry-dsn" content="{{.DSN}}"><meta name="sentry-environment" content="{{.Environment}}"><meta name="sentry-release" content="{{.Release}}">{{end}}{{end}}
         {{viteReactRefresh}}
         {{vite "resources/js/app.tsx"}}
         {{with shared "branding"}}<style id="tradehall-theme">{{.ThemeCSS}}</style>{{end}}

@@ -8,14 +8,17 @@ An owner connects Cloudflare in Settings > Domains with an API token. Create one
 
 | Permission | What Tradehall reads |
 | --- | --- |
+| Account › Account Settings › Read | The accounts the token reaches and their names |
 | Account › Registrar Domains › Read | Registrations: status, registration and expiry dates, auto-renew, transfer lock, WHOIS privacy |
 | Zone › Zone › Read | Zones, their status, plan, and nameservers |
 | Zone › Zone Settings › Read | The SSL/TLS encryption mode |
 | Zone › DNS › Read | DNS records and DNSSEC |
 
+Cloudflare only lists a token's accounts, or names one, when the token has Account Settings Read. Without it, Tradehall finds the accounts through the token's zones, and an account with registrations but no zones needs its account ID entered (the part after `dash.cloudflare.com/` in the dashboard's address). Account Settings Read is the simplest way to avoid that.
+
 Limit the token to the accounts and zones you want synced. One token can reach several accounts, and you can connect as many tokens as you need, such as one for each Cloudflare account you manage. To sync only one account of a token that reaches several, enter its account ID.
 
-Tradehall checks the token when you save it and runs the first sync straight away. The token is encrypted with `APP_KEY` and never shown again, sent to the browser, or shared with clients. If a token lacks one of the zone permissions, the sync still runs and lists what it couldn't read on the settings page.
+Tradehall checks the token when you save it and runs the first sync straight away. If Cloudflare refuses it, the error says whether the token isn't accepted at all (mistyped, expired, or revoked) or which permission to add. The token is encrypted with `APP_KEY` and never shown again, sent to the browser, or shared with clients. If a token lacks one of the zone permissions, the sync still runs and lists what it couldn't read on the settings page.
 
 ## Syncing
 
