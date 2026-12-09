@@ -2,7 +2,6 @@ import { Form, router } from '@inertiajs/react';
 import { Palette } from 'lucide-react';
 import { useState } from 'react';
 
-import BrandingTabs from '@/components/BrandingTabs';
 import { looksLikeTheme, PASTE_HANDOFF_KEY } from '@/components/ThemePasteDialog';
 import { Button, Checkbox, Field, Panel, Textarea } from '@/components/ui';
 import SettingsLayout from '@/layouts/SettingsLayout';
@@ -24,8 +23,6 @@ export default function CustomCode({ code, safe_mode }: { code: Code; safe_mode:
     const [theme, setTheme] = useState(() => (looksLikeTheme(code.css) ? code.css : ''));
     return (
         <SettingsLayout title="Custom code" description="Your own HTML, CSS, and JavaScript on the pages clients see.">
-            <BrandingTabs />
-
             <div className="mb-6 space-y-3">
                 <div
                     role="note"

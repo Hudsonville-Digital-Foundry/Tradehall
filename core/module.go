@@ -10,6 +10,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 
 	laravel "go.laravel.com"
 
@@ -224,24 +226,76 @@ type InvoiceAction struct {
 	Show func(ctx context.Context) bool `json:"-"`
 }
 
+// SettingsGroup is the heading a settings page sits under in the settings menu.
 type SettingsGroup string
 
 const (
-	Account  SettingsGroup = "account"
-	Business SettingsGroup = "business"
+	// Account holds the signed-in person's own preferences.
+	Account SettingsGroup = "account"
+	// Team holds staff logins, roles, and who can reach what.
+	Team SettingsGroup = "team"
+	// Workspace holds how the business looks and what its records hold.
+	Workspace SettingsGroup = "workspace"
+	// Services holds how each module's work runs: invoicing, plans, booking, checkups, domains.
+	Services SettingsGroup = "services"
+	// Connections holds outside services, email, and the secrets automations use.
+	Connections SettingsGroup = "connections"
+	// System holds storage, backups, monitoring, and updates.
+	System SettingsGroup = "system"
+
+	// Business is the group every business-wide page sat in before settings were split up.
+	//
+	// Deprecated: pick the group that fits; Business lands in Services.
+	Business = Services
 )
+
+var settingsGroupOrder = []SettingsGroup{Account, Team, Workspace, Services, Connections, System}
+
+// rank orders groups in the menu. A group a module names itself sits before System.
+func (g SettingsGroup) rank() int {
+	if i := slices.Index(settingsGroupOrder, g); i >= 0 {
+		return i * 10
+	}
+
+	return slices.Index(settingsGroupOrder, System)*10 - 5
+}
 
 type SettingsSection struct {
 	Label       string        `json:"label"`
 	Href        string        `json:"href"`
 	Description string        `json:"description"`
 	Group       SettingsGroup `json:"group"`
+	// Parent is the Href of the page this one is a tab of, such as Theme under Branding. A tab
+	// stays out of the menu and shows as a tab across the top of its parent and its siblings.
+	Parent string `json:"parent,omitempty"`
+	// Tab is the page's label on its tabs when it differs from the menu's, such as "Password" for
+	// the page the menu calls "Sign-in and security".
+	Tab string `json:"tab,omitempty"`
+	// Keywords are other words people search for to find the page, such as the services an
+	// integrations page connects.
+	Keywords []string `json:"keywords,omitempty"`
 	// Permission is who may open the page. Business sections need one; account sections without
 	// one show to everyone, client contacts included.
 	Permission string `json:"-"`
 	// StaffOnly keeps an account section only staff use, such as AI connections, from client
 	// contacts.
 	StaffOnly bool `json:"-"`
+}
+
+// Matches says whether the page's label, description, or keywords contain every word of query.
+func (s SettingsSection) Matches(query string) bool {
+	words := strings.Fields(strings.ToLower(query))
+	if len(words) == 0 {
+		return false
+	}
+	text := strings.ToLower(strings.Join(append([]string{s.Label, s.Description}, s.Keywords...), " "))
+	for _, word := range words {
+		if !strings.Contains(text, word) {
+			return false
+		}
+	}
+
+	return true
 }
 
 // Texter is a module that can text a phone number, such as support through Twilio. Core texts

@@ -129,8 +129,9 @@ func (*Domains) Settings() []core.SettingsSection {
 		Label:       "Domains",
 		Href:        "/settings/domains",
 		Description: "Renewal reminders and billing, and what clients see of their domains by default.",
-		Group:       core.Business,
+		Group:       core.Services,
 		Permission:  ManagePermission,
+		Keywords:    []string{"renewals", "registrar", "dns"},
 	}}
 }
 

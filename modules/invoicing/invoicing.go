@@ -164,8 +164,9 @@ func (*Invoicing) Settings() []core.SettingsSection {
 		Label:       "Invoicing",
 		Href:        "/settings/invoicing",
 		Description: "Reminders for invoices coming due and overdue.",
-		Group:       core.Business,
+		Group:       core.Services,
 		Permission:  manageInvoices,
+		Keywords:    []string{"reminders", "overdue", "due"},
 	}}
 }
 

@@ -2,7 +2,6 @@ import { router } from '@inertiajs/react';
 import { ClipboardPaste, Copy } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
-import BrandingTabs from '@/components/BrandingTabs';
 import ThemePasteDialog, { looksLikeTheme, PASTE_HANDOFF_KEY } from '@/components/ThemePasteDialog';
 import ThemePreview from '@/components/ThemePreview';
 import { Badge, Button, Field, Input, Kbd, Label, Panel, Select } from '@/components/ui';
@@ -156,8 +155,6 @@ export default function ThemeEditor({
             title="Theme"
             description="Colours, fonts, and corners for every staff page, the client portal, and the login page."
         >
-            <BrandingTabs />
-
             <div className="grid gap-6 pb-24 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:pb-0">
                 <div className="space-y-6">
                     <Panel

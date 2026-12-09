@@ -109,8 +109,9 @@ func (*Chat) Settings() []core.SettingsSection {
 		Label:       "Chat",
 		Href:        "/settings/chat",
 		Description: "Turn staff chat on or off, and whether agents can join chats.",
-		Group:       core.Business,
+		Group:       core.Workspace,
 		Permission:  ManagePermission,
+		Keywords:    []string{"messages", "agents"},
 	}}
 }
 

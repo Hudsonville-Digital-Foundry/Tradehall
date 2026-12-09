@@ -83,8 +83,10 @@ func (*Cloudflare) Settings() []core.SettingsSection {
 		Label:       "Cloudflare",
 		Href:        "/settings/cloudflare",
 		Description: "The Cloudflare API tokens Domains and Websites read through, and what each may read.",
-		Group:       core.Business,
+		Group:       core.Connections,
+		Parent:      "/settings/integrations",
 		Permission:  ManagePermission,
+		Keywords:    []string{"api token", "dns", "analytics", "traffic"},
 	}}
 }
 

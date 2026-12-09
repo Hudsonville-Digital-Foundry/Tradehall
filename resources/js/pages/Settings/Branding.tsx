@@ -1,6 +1,5 @@
 import { Form, router, usePage } from '@inertiajs/react';
 
-import BrandingTabs from '@/components/BrandingTabs';
 import { Button, Checkbox, Field, Input, Panel, Textarea } from '@/components/ui';
 import SettingsLayout from '@/layouts/SettingsLayout';
 import { cn } from '@/lib/utils';
@@ -20,7 +19,6 @@ export default function Branding({ profile, default_name }: { profile: Profile; 
 
     return (
         <SettingsLayout title="Branding" description="How your business appears to staff, clients, and in email.">
-            <BrandingTabs />
             <div className="space-y-6">
                 <ImageUpload
                     title="Logo"

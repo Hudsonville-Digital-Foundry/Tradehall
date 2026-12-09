@@ -102,8 +102,9 @@ func (*Agreements) Settings() []core.SettingsSection {
 		Label:       "Agreement plans",
 		Href:        "/settings/agreements",
 		Description: "The monthly plans you sell, to start client agreements from.",
-		Group:       core.Business,
+		Group:       core.Services,
 		Permission:  manageAgreements,
+		Keywords:    []string{"plans", "managed services", "monthly", "recurring"},
 	}}
 }
 
