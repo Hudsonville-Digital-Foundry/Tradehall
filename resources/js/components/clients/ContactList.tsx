@@ -20,7 +20,12 @@ function DeliveryNote({ status, kind }: { status?: DeliveryStatus | null; kind: 
         return null;
     }
     const day = (at: string | null) =>
-        at ? new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
+        at
+            ? new Date(at).toLocaleDateString(undefined, {
+                  month: 'short',
+                  day: 'numeric',
+              })
+            : '';
 
     if (!status.subscribed) {
         return (
@@ -54,11 +59,14 @@ export default function ContactList({
     empty,
     onEdit,
     canInvite,
+    onViewAs,
 }: {
     contacts: ClientContact[];
     empty: string;
     onEdit?: (contact: ClientContact) => void;
     canInvite?: boolean;
+    /** Offers to show the portal as each contact who has a login. */
+    onViewAs?: (contact: ClientContact) => void;
 }) {
     if (contacts.length === 0) {
         return <p className="py-4 text-center text-sm text-muted-foreground">{empty}</p>;
@@ -109,8 +117,13 @@ export default function ContactList({
                             <Markdown html={contact.notes_html} className="mt-1 text-muted-foreground" />
                         )}
                     </div>
-                    {onEdit && (
+                    {(onEdit || (onViewAs && contact.user_id && contact.portal !== 'off')) && (
                         <div className="flex gap-2">
+                            {onViewAs && contact.user_id && contact.portal !== 'off' && (
+                                <Button variant="ghost" size="sm" onClick={() => onViewAs(contact)}>
+                                    View as
+                                </Button>
+                            )}
                             {canInvite && contact.portal === 'invited' && (
                                 <Button
                                     variant="ghost"
@@ -126,9 +139,11 @@ export default function ContactList({
                                     Resend invite
                                 </Button>
                             )}
-                            <Button variant="outline" size="sm" onClick={() => onEdit(contact)}>
-                                Edit
-                            </Button>
+                            {onEdit && (
+                                <Button variant="outline" size="sm" onClick={() => onEdit(contact)}>
+                                    Edit
+                                </Button>
+                            )}
                         </div>
                     )}
                 </li>

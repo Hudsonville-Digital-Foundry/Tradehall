@@ -11,6 +11,7 @@ import (
 
 	"tradehall/core"
 	"tradehall/core/branding"
+	"tradehall/core/impersonation"
 	"tradehall/core/models"
 	"tradehall/demo"
 	"tradehall/handlers/pins"
@@ -44,6 +45,7 @@ func share(r *web.Request) (inertia.Props, error) {
 		"settings_sections": []core.SettingsSection{},
 		"status":            r.Session().Get("status"),
 		"demo":              demo.Share(r, date.Now(r)),
+		"impersonation":     nil,
 	}
 
 	if props["custom_html"], err = customHTML(r); err != nil {
@@ -57,6 +59,9 @@ func share(r *web.Request) (inertia.Props, error) {
 
 	registry := core.RegistryFrom(r)
 	props["auth.user"] = sharedUser{ID: user.ID, Name: user.Name, Email: user.Email, IsStaff: user.IsStaff()}
+	if banner := impersonation.BannerFor(r, user); banner != nil {
+		props["impersonation"] = banner
+	}
 
 	// Lazy, so the menu's badges count after the handler runs, such as a chat it just marked read.
 	props["navigation"] = inertia.Lazy(func(ctx context.Context) ([]core.NavItem, error) {
@@ -71,8 +76,11 @@ func share(r *web.Request) (inertia.Props, error) {
 	if props["shortcuts"], err = shortcuts.For(r, user); err != nil {
 		return nil, err
 	}
-	if props["tour"], err = tour.For(r, user); err != nil {
-		return nil, err
+	// The welcome tour is the contact's own, so staff viewing as them don't see or finish it.
+	if props["impersonation"] == nil {
+		if props["tour"], err = tour.For(r, user); err != nil {
+			return nil, err
+		}
 	}
 
 	if clientID, err := strconv.ParseInt(r.PathValue("client"), 10, 64); err == nil && user.IsStaff() {

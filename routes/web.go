@@ -29,6 +29,7 @@ import (
 	"tradehall/handlers/email"
 	"tradehall/handlers/emailtests"
 	"tradehall/handlers/forgotpasswords"
+	"tradehall/handlers/impersonations"
 	"tradehall/handlers/integrations"
 	"tradehall/handlers/integrationtests"
 	"tradehall/handlers/invitations"
@@ -61,6 +62,7 @@ import (
 	"tradehall/handlers/updateruns"
 	"tradehall/handlers/updates"
 	"tradehall/handlers/userdeactivations"
+	"tradehall/handlers/userimpersonations"
 	"tradehall/handlers/userinvitations"
 	"tradehall/handlers/users"
 	"tradehall/handlers/usertwofactors"
@@ -90,6 +92,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 	route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
 		route.Get("/", dashboard.Show).Name("home")
 		route.Post("/logout", sessions.Destroy)
+		route.Put("/impersonation", impersonations.Update)
+		route.Delete("/impersonation", impersonations.Destroy)
 		route.Get("/portal", portal.Show)
 		route.Get("/search", search.Index)
 		route.Post("/pins", pins.Store)
@@ -136,6 +140,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Delete("/settings/users/{user}/deactivation", userdeactivations.Destroy)
 		route.Post("/settings/users/{user}/invitation", userinvitations.Store)
 		route.Delete("/settings/users/{user}/two-factor", usertwofactors.Destroy)
+		route.Post("/settings/users/{user}/impersonation", userimpersonations.Store)
+		route.Get("/settings/impersonations", impersonations.Index)
 
 		route.Get("/settings/roles", roles.Index)
 		route.Get("/settings/roles/create", roles.Create)

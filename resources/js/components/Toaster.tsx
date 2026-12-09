@@ -13,7 +13,11 @@ interface Shown extends ToastMessage {
 const LIFETIME = 4500;
 
 const icons = { success: CircleCheck, info: Info, error: CircleAlert };
-const tones = { success: 'text-success', info: 'text-info', error: 'text-destructive' };
+const tones = {
+    success: 'text-success',
+    info: 'text-info',
+    error: 'text-destructive',
+};
 
 /** The stack of toasts: the flash message a visit brings back, and any page's toast() calls. */
 export default function Toaster() {
@@ -52,8 +56,10 @@ export default function Toaster() {
         if (typeof flash === 'string' && flash !== '') show({ message: flash, tone: 'success' });
     }, [page.flash, flash, show]);
 
-    // A public demo explains what it refused under the demo key, whichever form was sent.
-    const refused = (page.props.errors as Record<string, string> | undefined)?.demo;
+    // A public demo, or staff viewing as a contact, explains what it refused under its own key,
+    // whichever form was sent.
+    const errors = page.props.errors as Record<string, string> | undefined;
+    const refused = errors?.demo ?? errors?.impersonation;
     useEffect(() => {
         if (typeof refused === 'string' && refused !== '') show({ message: refused, tone: 'error' });
     }, [page.props.errors, refused, show]);

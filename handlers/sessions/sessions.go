@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"tradehall/core/impersonation"
 	"tradehall/core/models"
 	"tradehall/core/twofactor"
 	"tradehall/handlers/setup"
@@ -86,6 +87,17 @@ func Store(r *web.Request) *web.Response {
 }
 
 func Destroy(r *web.Request) *web.Response {
+	// Signing out while viewing as a contact ends the view: a logout would also sign the contact
+	// out of every device.
+	if current, ok := impersonation.Current(r); ok {
+		if err := impersonation.End(r, current, impersonation.SignedOut); err != nil {
+			return web.Fail(err)
+		}
+		inertia.ClearHistory(r)
+
+		return web.Redirect(impersonation.BackTo(current))
+	}
+
 	if err := auth.Logout(r); err != nil {
 		return web.Fail(err)
 	}

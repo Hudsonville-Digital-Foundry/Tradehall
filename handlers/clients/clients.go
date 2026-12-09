@@ -175,6 +175,15 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	canViewAs, err := user.Can(r, access.Impersonate)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if !canViewAs {
+		if canViewAs, err = user.Can(r, access.ImpersonateWrite); err != nil {
+			return web.Fail(err)
+		}
+	}
 	contactRows, err := ContactRows(r, contacts)
 	if err != nil {
 		return web.Fail(err)
@@ -195,6 +204,7 @@ func Show(r *web.Request) *web.Response {
 		"custom_fields":   customFields,
 		"can_manage":      canManage,
 		"can_invite":      canInvite,
+		"can_view_as":     canViewAs,
 	})
 }
 
