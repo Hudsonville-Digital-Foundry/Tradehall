@@ -1,7 +1,7 @@
 import { router, useForm } from '@inertiajs/react';
 
-import { Button, Checkbox, Dialog, Field, Input, Textarea } from '@/components/ui';
-import type { ClientContact } from '@/types';
+import { Button, Checkbox, Dialog, Field, Input, Select, Textarea } from '@/components/ui';
+import type { ClientContact, ReplyChannel } from '@/types';
 
 /** Adds a contact to a client, or edits one, including whether they can sign in to the portal. */
 export default function ContactDialog({
@@ -26,6 +26,7 @@ export default function ContactDialog({
         is_primary: contact?.is_primary ?? false,
         is_billing: contact?.is_billing ?? false,
         portal: contact ? contact.portal !== 'off' : false,
+        reply_channel: contact?.reply_channel ?? 'email',
     });
     const base = `/clients/${clientId}/contacts`;
     const options = {
@@ -96,6 +97,20 @@ export default function ContactDialog({
                         value={form.data.phone}
                         onChange={(event) => form.setData('phone', event.target.value)}
                     />
+                </Field>
+                <Field
+                    label="Ticket replies by"
+                    error={form.errors.reply_channel}
+                    hint="For tickets from the portal or that you open. Texted and emailed tickets stay on that channel."
+                >
+                    <Select
+                        value={form.data.reply_channel}
+                        onChange={(event) => form.setData('reply_channel', event.target.value as ReplyChannel)}
+                        aria-invalid={!!form.errors.reply_channel}
+                    >
+                        <option value="email">Email</option>
+                        <option value="text">Text message</option>
+                    </Select>
                 </Field>
                 <div className="sm:col-span-2">
                     <Field label="Notes" error={form.errors.notes} hint="Staff only.">

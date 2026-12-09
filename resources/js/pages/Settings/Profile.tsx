@@ -3,8 +3,16 @@ import { useState } from 'react';
 
 import { Button, Field, Panel, inputClass } from '@/components/ui';
 import SettingsLayout from '@/layouts/SettingsLayout';
+import type { ReplyChannel } from '@/types';
 
-export default function Profile({ profile }: { profile: { name: string; email: string } }) {
+interface ProfileProps {
+    name: string;
+    email: string;
+    /** Set for client logins, which choose how they hear back on tickets. */
+    contact: { phone: string; reply_channel: ReplyChannel } | null;
+}
+
+export default function Profile({ profile }: { profile: ProfileProps }) {
     const [email, setEmail] = useState(profile.email);
     const emailChanged = email.trim().toLowerCase() !== profile.email;
 
@@ -44,6 +52,33 @@ export default function Profile({ profile }: { profile: { name: string; email: s
                                         You log in with your email, so changing it needs your password.
                                     </span>
                                 </Field>
+                            )}
+                            {profile.contact && (
+                                <>
+                                    <Field label="Mobile number" error={errors.phone}>
+                                        <input
+                                            name="phone"
+                                            type="tel"
+                                            defaultValue={profile.contact.phone}
+                                            autoComplete="tel"
+                                            className={inputClass}
+                                        />
+                                    </Field>
+                                    <Field label="Hear back on support tickets by" error={errors.reply_channel}>
+                                        <select
+                                            name="reply_channel"
+                                            defaultValue={profile.contact.reply_channel}
+                                            className={inputClass}
+                                        >
+                                            <option value="email">Email</option>
+                                            <option value="text">Text message</option>
+                                        </select>
+                                        <span className="mt-1 block text-xs text-muted-foreground">
+                                            For tickets you open here. If you text or email us, we answer the same way,
+                                            and you can switch on any ticket.
+                                        </span>
+                                    </Field>
+                                </>
                             )}
                             <Button type="submit" disabled={processing}>
                                 Save profile

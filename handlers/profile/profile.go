@@ -1,7 +1,10 @@
 package profile
 
 import (
+	"context"
+
 	"go.laravel.com/auth"
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
@@ -9,6 +12,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"tradehall/actions"
 	"tradehall/core/models"
 )
 
@@ -17,6 +21,9 @@ type ProfileForm struct {
 	Email string `json:"email" transform:"lowercase"`
 	// CurrentPassword is only needed when the email changes, since the email is how the account logs in.
 	CurrentPassword *string `json:"current_password"`
+	// Phone and ReplyChannel are a client contact's own, for how they hear back on tickets.
+	Phone        *string             `json:"phone"`
+	ReplyChannel models.ReplyChannel `json:"reply_channel"`
 }
 
 func (f *ProfileForm) Rules(r *web.Request) (validation.Rules, error) {
@@ -25,18 +32,41 @@ func (f *ProfileForm) Rules(r *web.Request) (validation.Rules, error) {
 	return validation.For(f,
 		rule.Field(&f.Name, rule.Required, rule.Max(255)),
 		rule.Field(&f.Email, rule.Required, rule.Email, rule.Max(255), model.Unique[models.User]().Ignore(user.ID)),
+		rule.Field(&f.Phone, rule.Max(50)),
 	), nil
 }
 
 type profile struct {
 	Name  string `json:"name"`
 	Email string `json:"email"`
+	// Contact is set for client logins, which choose how they hear back on tickets.
+	Contact *contactPrefs `json:"contact"`
+}
+
+type contactPrefs struct {
+	Phone        string              `json:"phone"`
+	ReplyChannel models.ReplyChannel `json:"reply_channel"`
 }
 
 func Edit(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
+	shown := profile{Name: user.Name, Email: user.Email}
+	if user.ClientID != nil {
+		prefs := contactPrefs{ReplyChannel: models.ReplyByEmail}
+		contact, err := model.Query[models.ClientContact]().WhereEq("user_id", user.ID).First(r)
+		if err != nil && !db.IsNotFound(err) {
+			return web.Fail(err)
+		}
+		if err == nil {
+			prefs.ReplyChannel = contact.ReplyChannel
+			if contact.Phone != nil {
+				prefs.Phone = *contact.Phone
+			}
+		}
+		shown.Contact = &prefs
+	}
 
-	return inertia.Render("Settings/Profile", inertia.Props{"profile": profile{Name: user.Name, Email: user.Email}})
+	return inertia.Render("Settings/Profile", inertia.Props{"profile": shown})
 }
 
 func Update(r *web.Request) *web.Response {
@@ -49,8 +79,39 @@ func Update(r *web.Request) *web.Response {
 	if form.Email != user.Email && (form.CurrentPassword == nil || !auth.CheckPassword(r, *form.CurrentPassword)) {
 		return web.Invalid("current_password", "Enter your current password to change your email.")
 	}
+	if user.ClientID != nil {
+		if form.ReplyChannel == "" {
+			form.ReplyChannel = models.ReplyByEmail
+		}
+		if !form.ReplyChannel.Valid() {
+			return web.Invalid("reply_channel", "Choose email or text.")
+		}
+		if form.ReplyChannel == models.ReplyByText && !(models.ClientContact{Phone: form.Phone}).HasMobile() {
+			return web.Invalid("phone", "Enter a mobile number to hear back by text.")
+		}
+	}
 
-	if err := model.Update(r, user, db.Values{"name": form.Name, "email": form.Email}); err != nil {
+	err = db.Transaction(r, func(ctx context.Context) error {
+		if err := model.Update(ctx, user, db.Values{"name": form.Name, "email": form.Email}); err != nil {
+			return err
+		}
+		if user.ClientID == nil {
+			return nil
+		}
+		if err := actions.SyncContact(ctx, user); err != nil {
+			return err
+		}
+		var phone *string
+		if form.Phone != nil && *form.Phone != "" {
+			phone = form.Phone
+		}
+		_, err := db.Table("client_contacts").WhereEq("user_id", user.ID).Update(ctx, db.Values{
+			"phone": phone, "reply_channel": form.ReplyChannel, "updated_at": date.Now(ctx),
+		})
+
+		return err
+	})
+	if err != nil {
 		return web.Fail(err)
 	}
 

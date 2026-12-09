@@ -30,7 +30,7 @@ To set the account in the environment instead, set `TWILIO_ACCOUNT_SID`, `TWILIO
 ## How texts are routed
 
 - **A known contact's text** opens a ticket for their client, with the first line as the subject. Tradehall texts back the ticket number. The first text a number ever gets starts with the business name and adds "Msg & data rates may apply. Reply STOP to opt out, HELP for help.", as carriers expect. Their next texts within a week go on the same ticket while it's open. A text that names a ticket, such as "any news on #42?", goes on ticket 42 if it belongs to their client.
-- **Who wrote it.** A ticket needs an author, so a contact without a portal login gets one that can't sign in. Turning on portal access for the contact later reactivates that same login, and their texted tickets come along. These logins never get ticket emails; they hear back by text.
+- **Who wrote it.** A ticket needs an author, so a contact without a portal login gets one that can't sign in. Turning on portal access for the contact later reactivates that same login, and their texted tickets come along.
 - **Unknown numbers** wait under Texts, Needs a client, and the Texts sidebar entry shows how many. Pick the client and either an existing contact or a new one with their name. The number is saved on the contact (unless they already have a phone), the text and any later ones from the number become a ticket, and the next text goes straight through. Dismiss spam instead.
 - **One number at two clients.** A number that belongs to contacts at more than one client waits for staff too, so a text never lands on the wrong client.
 - **Photos.** Pictures and files sent by text are added to the ticket, up to 5 per text and 10 MB each.
@@ -40,13 +40,25 @@ The ticket triage agent and automations see texted tickets like any other: `supp
 
 ## Replies
 
-A staff or agent reply on a ticket that was texted goes back by text to every number that texted it, signed with the replier's first name, the business name, and the ticket number. The reply box says who will get it. Internal notes are never texted. Replies longer than 1,400 characters are cut short, and files attached to a reply aren't sent; the text says how many there were.
+Every ticket has a channel, email or text, and staff replies go out on that one only. A ticket keeps the channel it came in on: texted in, it's answered by text; emailed in, by email. A ticket opened in the portal, or by staff, starts on the contact's own choice ("Ticket replies by" on the contact, or "Hear back on support tickets by" on the client's profile; for a ticket staff open, the primary contact's). Text needs a phone that takes texts.
+
+A text reply goes to every number that texted the ticket, or to the contact's mobile, signed with the replier's first name, the business name, and the ticket number. The reply box says who will get it and how. Internal notes stay with staff.
+
+### Switching
+
+- **Staff** switch under "Replies go by" on the ticket, or with the `support_set_channel` tool. Tradehall refuses a channel nobody on the ticket can be reached on.
+- **Clients** press "Text me instead" or "Email me instead" on the ticket in the portal.
+- **By asking.** A text that only asks to switch, such as "email me instead" or "can you text me please", moves the ticket and gets a confirming text. An email saying "text me" moves it too. A request inside a longer message ("I'm on site all week so it's easier if you text me") doesn't move it: the ticket shows the request with Switch and Keep buttons for staff. "Email me the invoice" or "text me when you're here" aren't requests to switch.
+
+### When the channel can't reach them
+
+A ticket on text whose number replied STOP, or with Twilio not connected, is emailed instead; a ticket on email whose address bounced, unsubscribed, or reported spam is texted instead, if there's a mobile. The reply box says so. A contact without a portal login can answer an emailed reply by email while they're still a contact. Replies longer than 1,400 characters are cut short, and files attached to a reply aren't sent; the text says how many there were.
 
 Texts are sent from the queue and retried when Twilio is down. The Texts page lists recent texts both ways with their delivery status. A text carriers blocked shows Twilio's error, with a hint for common ones, such as 30034 for a number that isn't registered for 10DLC yet.
 
 ## Opting out
 
-A client who replies STOP (or STOPALL, UNSUBSCRIBE, CANCEL, END, QUIT) stops getting texts; START or UNSTOP turns them back on. Twilio confirms both and answers HELP with your campaign's help message. These keywords never land on a ticket. The contact's card on the client page shows "Texts off: replied STOP" until they opt back in, and a text carriers didn't deliver shows there too, from Twilio's status callbacks. While a number is opted out, replies still reach the ticket and the portal, and the reply box says the contact won't get a text.
+A client who replies STOP (or STOPALL, UNSUBSCRIBE, CANCEL, END, QUIT) stops getting texts; START or UNSTOP turns them back on. Twilio confirms both and answers HELP with your campaign's help message. These keywords never land on a ticket. The contact's card on the client page shows "Texts off: replied STOP" until they opt back in, and a text carriers didn't deliver shows there too, from Twilio's status callbacks. While a number is opted out, replies still reach the ticket and the portal, go by email if there's an address, and the reply box says the contact won't get a text.
 
 ## Sign-in codes
 

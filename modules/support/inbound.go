@@ -182,7 +182,7 @@ func deliver(ctx context.Context, config InboundConfig, email Email, record *Inb
 	if subject == "" {
 		subject = "(no subject)"
 	}
-	ticket, err := OpenTicket(ctx, *sender.ClientID, sender, truncate(subject, 255), body, Normal, attachments...)
+	ticket, err := openTicket(ctx, models.ReplyByEmail, *sender.ClientID, sender, truncate(subject, 255), body, Normal, attachments...)
 	if err != nil {
 		return "", "", err
 	}
@@ -224,7 +224,13 @@ func replyByToken(ctx context.Context, email Email, body string, attachments []N
 	record.UserID = &author.ID
 
 	if !author.IsActive() {
-		return Rejected, "The sender's login is deactivated.", nil
+		contact, err := stillAContact(ctx, author, ticket.ClientID)
+		if err != nil {
+			return "", "", err
+		}
+		if !contact || ticket.Channel != models.ReplyByEmail {
+			return Rejected, "The sender's login is deactivated.", nil
+		}
 	}
 	if !author.IsStaff() && !author.BelongsToClient(ticket.ClientID) {
 		return Rejected, "The sender no longer works at the ticket's client.", nil
