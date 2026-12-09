@@ -9,6 +9,8 @@ func corePermissions() []Permission {
 		{Key: "clients.view", Label: "View clients"},
 		{Key: "clients.manage", Label: "Add and edit clients"},
 		{Key: access.Users, Label: "Add, edit, and deactivate staff and client logins"},
+		{Key: access.Impersonate, Label: "View the portal as a client contact, read-only (every session is logged)"},
+		{Key: access.ImpersonateWrite, Label: "Switch from viewing to acting as a client contact, such as replying to a ticket for them (they still can't pay, sign, or accept anything)"},
 		{Key: access.Roles, Label: "Create and edit roles (whoever holds this can grant any permission)"},
 		{Key: access.Branding, Label: "Change the business name, logo, favicon, theme, and email look"},
 		{Key: access.BrandingCode, Label: "Add custom HTML, CSS, and JavaScript to pages (runs in every visitor's browser, so grant only to owners)"},
@@ -29,6 +31,11 @@ func coreSettings() []SettingsSection {
 		{
 			Label: "Users", Href: "/settings/users", Description: "Staff accounts and client portal logins.",
 			Group: Business, Permission: access.Users, StaffOnly: true,
+		},
+		{
+			Label: "Portal views", Href: "/settings/impersonations",
+			Description: "Every time staff viewed or acted as a client contact, why, and what they changed.",
+			Group:       Business, Permission: access.Users, StaffOnly: true,
 		},
 		{
 			Label: "Roles and permissions", Href: "/settings/roles", Description: "What each role is allowed to do.",

@@ -15,6 +15,8 @@ Editing a contact with a portal login renames their login and changes its email 
 
 Search (Ctrl+K) finds contacts by name, email, or phone and opens their client.
 
+Staff with the `users.impersonate` permission can open the portal as any contact with a login, read-only, from the **View as** button. See [Viewing the portal as a contact](portal-views.md).
+
 ## Sub-brands
 
 When one owner runs several businesses you look after, make each one a sub-brand of the main client: pick the main client under Sub-brand of when you add or edit the client, or use Add sub-brand on the main client's page. Sub-brands go one level deep, so a sub-brand can't have sub-brands of its own.

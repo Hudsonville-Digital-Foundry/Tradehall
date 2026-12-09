@@ -5,6 +5,7 @@ import (
 
 	"go.laravel.com/web"
 
+	"tradehall/core/impersonation"
 	"tradehall/core/models"
 )
 
@@ -17,7 +18,8 @@ type Enforce struct{}
 
 func (Enforce) Handle(r *web.Request, next web.Next) *web.Response {
 	user := models.CurrentUser(r)
-	if user == nil || user.HasTwoFactor() || exempt(r.URL.Path) {
+	// Staff viewing as a contact already passed their own two-factor, and can't set up the contact's.
+	if _, viewing := impersonation.Current(r); user == nil || user.HasTwoFactor() || viewing || exempt(r.URL.Path) {
 		return next(r)
 	}
 

@@ -60,6 +60,7 @@ export default defineConfig({
                         'docs/ai-and-mcp',
                         'docs/chat',
                         'docs/two-factor',
+                        'docs/portal-views',
                         'docs/monitoring',
                     ],
                 },
