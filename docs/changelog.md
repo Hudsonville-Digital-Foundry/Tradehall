@@ -16,6 +16,7 @@ Every module now follows a role's assigned clients, the portal can be narrowed t
 ### Fixed
 
 - **Booking emails through SendGrid.** With email going through SendGrid's API (Settings > Integrations), booking confirmations, changes, cancellations, and reminders failed with "The attachment type cannot contain ';', or CRLF characters" because of their calendar invite, so the person who booked got nothing. Attachments now send with a plain type such as `text/calendar`. SMTP wasn't affected.
+- **Conditions on a ticket's assignee.** A grant condition on `record.assignee_id` (a Custom scope, or one tried in Check access) compared the ticket's assignee by its memory address, so it never matched. Checks now read through nullable values, and an unassigned ticket counts as null.
 
 ### After you update
 

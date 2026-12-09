@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"net/http"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -256,7 +257,7 @@ func read(ctx context.Context, attribute string, s subject, record Record) (any,
 			return nil, false
 		}
 		value, ok := record[strings.TrimPrefix(attribute, recordPrefix)]
-		return value, ok
+		return plain(value), ok
 	case strings.HasPrefix(attribute, subjectPrefix):
 		value, ok := s[strings.TrimPrefix(attribute, subjectPrefix)]
 		return value, ok
@@ -265,6 +266,20 @@ func read(ctx context.Context, attribute string, s subject, record Record) (any,
 	}
 
 	return nil, false
+}
+
+// plain reads through a pointer, so a record built from a nullable column such as *int64 compares
+// by its value, and a nil one counts as null.
+func plain(value any) any {
+	v := reflect.ValueOf(value)
+	if v.Kind() != reflect.Pointer {
+		return value
+	}
+	if v.IsNil() {
+		return nil
+	}
+
+	return v.Elem().Interface()
 }
 
 // resolve reads a $reference in a condition's value, and leaves anything else as it is.
