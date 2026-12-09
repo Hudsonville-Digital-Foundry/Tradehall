@@ -38,6 +38,7 @@ const (
 	// ManagePermission lets a person connect Cloudflare accounts, sync, assign domains to clients,
 	// and choose what clients see.
 	ManagePermission = "domains.domains.manage"
+	portalDomains    = "domains.portal.domains"
 )
 
 type Domains struct {
@@ -113,7 +114,11 @@ func (*Domains) Navigation() []core.NavItem {
 }
 
 func (*Domains) PortalNavigation() []core.NavItem {
-	return []core.NavItem{{Label: "Domains", Href: "/portal/domains", Icon: "globe", Order: 28, Check: portalHasDomains}}
+	return []core.NavItem{{Label: "Domains", Href: "/portal/domains", Icon: "globe", Order: 28, Permission: portalDomains, Check: portalHasDomains}}
+}
+
+func (*Domains) PortalPermissions() []core.Permission {
+	return []core.Permission{{Key: portalDomains, Label: "See the domains staff share with them", Resource: domainResource.Type}}
 }
 
 func (*Domains) ClientTabs() []core.ClientTab {
@@ -163,10 +168,11 @@ func (*Domains) CustomFields() []fields.Entity {
 
 // portalHasDomains shows the portal entry only to contacts whose client has a visible domain.
 func portalHasDomains(ctx context.Context, user *models.User) (bool, int, error) {
-	if user.ClientID == nil {
-		return false, 0, nil
+	visible, err := visibleDomains(ctx, user, portalDomains)
+	if err != nil {
+		return false, 0, err
 	}
-	exists, err := model.Query[Domain]().WhereEq("client_id", *user.ClientID).WhereEq("portal_visible", true).Exists(ctx)
+	exists, err := model.Query[Domain]().Scope(visible).WhereEq("portal_visible", true).Exists(ctx)
 
 	return exists, 0, err
 }

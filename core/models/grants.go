@@ -14,16 +14,18 @@ type grantCache struct {
 	mu       sync.Mutex
 	grants   map[int64][]Grant
 	assigned map[int64][]int64
+	contacts map[int64]ContactFlags
+	family   map[int64][]int64
 }
 
 // CacheGrants keeps each person's grants for the rest of ctx, so a request checking many
 // permissions reads them once.
 func CacheGrants(ctx context.Context) context.Context {
-	return context.WithValue(ctx, grantCacheKey{}, &grantCache{grants: map[int64][]Grant{}, assigned: map[int64][]int64{}})
+	return context.WithValue(ctx, grantCacheKey{}, &grantCache{grants: map[int64][]Grant{}, assigned: map[int64][]int64{}, contacts: map[int64]ContactFlags{}, family: map[int64][]int64{}})
 }
 
-// GrantsOf returns everything the user's role and the user themselves are granted. An inactive
-// user holds nothing.
+// GrantsOf returns everything the user's role and the user themselves are granted, and for a client
+// contact the portal grants every contact holds. An inactive user holds nothing.
 func GrantsOf(ctx context.Context, u *User) ([]Grant, error) {
 	if !u.IsActive() {
 		return nil, nil
@@ -39,6 +41,13 @@ func GrantsOf(ctx context.Context, u *User) ([]Grant, error) {
 	}
 
 	grants := []Grant{}
+	if !u.IsStaff() {
+		portal, err := portalGrants(ctx)
+		if err != nil {
+			return nil, err
+		}
+		grants = append(grants, portal...)
+	}
 	if u.RoleID != nil {
 		rows, err := model.Query[RolePermission]().WhereEq("role_id", *u.RoleID).OrderBy("id").Get(ctx)
 		if err != nil {

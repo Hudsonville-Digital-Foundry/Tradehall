@@ -178,6 +178,16 @@ func subjectOf(ctx context.Context, user *models.User) (subject, error) {
 		return nil, err
 	}
 	s["assigned_client_ids"] = assigned
+	flags, err := models.ContactFlagsOf(ctx, user)
+	if err != nil {
+		return nil, err
+	}
+	s["is_billing"], s["is_primary"] = flags.Billing, flags.Primary
+	family, err := models.ClientFamilyIDs(ctx, user)
+	if err != nil {
+		return nil, err
+	}
+	s["client_ids"] = family
 
 	return s, nil
 }

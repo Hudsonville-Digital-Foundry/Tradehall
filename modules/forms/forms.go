@@ -30,6 +30,7 @@ const (
 	manageForms  = "forms.forms.manage"
 	viewRequests = "forms.requests.view"
 	sendRequests = "forms.requests.send"
+	portalForms  = "forms.portal.forms"
 )
 
 var (
@@ -122,8 +123,12 @@ func (*Forms) Navigation() []core.NavItem {
 	return []core.NavItem{{Label: "Forms", Href: "/forms", Group: core.NavWork, Icon: "clipboard-list", Order: 35, Permission: viewRequests}}
 }
 
+func (*Forms) PortalPermissions() []core.Permission {
+	return []core.Permission{{Key: portalForms, Label: "Fill in forms and start the ones clients may start", Resource: requestResource.Type}}
+}
+
 func (*Forms) PortalNavigation() []core.NavItem {
-	return []core.NavItem{{Label: "Forms", Href: "/portal/forms", Icon: "clipboard-list", Order: 25}}
+	return []core.NavItem{{Label: "Forms", Href: "/portal/forms", Icon: "clipboard-list", Order: 25, Permission: portalForms}}
 }
 
 func (*Forms) ClientTabs() []core.ClientTab {

@@ -23,6 +23,7 @@ import (
 const (
 	viewContracts   = "contracts.contracts.view"
 	manageContracts = "contracts.contracts.manage"
+	portalContracts = "contracts.portal.contracts"
 )
 
 //go:embed resources/views
@@ -118,8 +119,12 @@ func (*Contracts) Navigation() []core.NavItem {
 	return []core.NavItem{{Label: "Contracts", Href: "/contracts", Group: core.NavSales, Icon: "signature", Order: 30, Permission: viewContracts}}
 }
 
+func (*Contracts) PortalPermissions() []core.Permission {
+	return []core.Permission{{Key: portalContracts, Label: "See and sign contracts", Resource: contractResource.Type}}
+}
+
 func (*Contracts) PortalNavigation() []core.NavItem {
-	return []core.NavItem{{Label: "Contracts", Href: "/portal/contracts", Icon: "signature", Order: 50}}
+	return []core.NavItem{{Label: "Contracts", Href: "/portal/contracts", Permission: portalContracts, Icon: "signature", Order: 50}}
 }
 
 func (*Contracts) Signals() []signals.Kind {

@@ -310,8 +310,8 @@ func printable(r *web.Request) *web.Response {
 		if err := access.AuthorizeRecord(r, user, viewInvoices, invoiceRecord(invoice)); err != nil {
 			return web.Fail(err)
 		}
-	} else if !user.BelongsToClient(invoice.ClientID) {
-		return web.Abort(http.StatusNotFound)
+	} else if err := access.AuthorizeRecord(r, user, PortalInvoices, invoiceRecord(invoice)); err != nil {
+		return web.Fail(err)
 	}
 
 	client, err := model.Find[models.Client](r, invoice.ClientID)
@@ -701,11 +701,17 @@ func summaries(r *web.Request, clientID int64) ([]PlanSummary, error) {
 
 func portalIndex(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
-	if user.ClientID == nil {
+	if _, ok, err := access.PortalClient(r, user, PortalInvoices); err != nil {
+		return web.Fail(err)
+	} else if !ok {
 		return web.Abort(http.StatusNotFound)
 	}
 
-	invoices, err := model.Query[Invoice]().WhereEq("client_id", *user.ClientID).OrderByDesc("id").Get(r)
+	visible, err := access.Scope[Invoice](r, user, PortalInvoices, invoiceResource)
+	if err != nil {
+		return web.Fail(err)
+	}
+	invoices, err := model.Query[Invoice]().Scope(visible).OrderByDesc("id").Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -719,7 +725,9 @@ func portalShow(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if !user.BelongsToClient(invoice.ClientID) {
+	if allowed, err := PortalAllows(r, user, invoice); err != nil {
+		return web.Fail(err)
+	} else if !allowed {
 		return web.Abort(http.StatusNotFound)
 	}
 

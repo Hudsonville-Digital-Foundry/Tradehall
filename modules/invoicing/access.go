@@ -101,3 +101,12 @@ func clientChoices(ctx context.Context, user *models.User, permission string) ([
 
 	return model.Query[models.Client]().Scope(scope).OrderBy("name").Get(ctx)
 }
+
+// PortalAllows says whether a client contact's portal access reaches the invoice.
+func PortalAllows(ctx context.Context, user *models.User, invoice Invoice) (bool, error) {
+	if user.IsStaff() {
+		return false, nil
+	}
+
+	return access.Allows(ctx, user, PortalInvoices, invoiceRecord(invoice))
+}

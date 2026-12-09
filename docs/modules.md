@@ -91,6 +91,12 @@ Staff are assigned to clients on the client page (or with the `clients_assign_st
 
 A grant whose conditions match neither shows as **Custom conditions**, and saving the role leaves it as it is. Set `Resource` on a permission only once the module checks records with `access.AuthorizeRecord` and scopes its lists with `access.Scope`; until then the Roles page doesn't offer a scope for it, because `user.Can` alone would still let the person see every record. For lists of records that belong to a client, `access.ClientOwned` maps `client_id` and nothing else.
 
+### Portal permissions
+
+Contacts hold portal grants the same way staff hold role grants. `PortalPermissions()` declares the module's portal areas, each a key such as `support.portal.tickets`; put the same key on the matching `PortalNavigation()` entries. A key with no saved row grants every contact their own client (`record.client_id eq $subject.client_id`). Settings > Portal access stores presets that add `subject.is_billing` or `subject.is_primary`, or widen the client to `$subject.client_ids` (the client and its sub-brands).
+
+Portal handlers find the client with `access.PortalClient(ctx, user, key)`, scope lists with `access.Scope`, and load single records with `access.AuthorizeRecord`. A module whose activity should leave the portal home when its area is hidden implements `core.PortalActivity`.
+
 ## Sidebar
 
 `Navigation()` returns the module's staff sidebar entries and `PortalNavigation()` its client portal entries. Give each staff entry:

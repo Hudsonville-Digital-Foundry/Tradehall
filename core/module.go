@@ -34,6 +34,10 @@ type Module interface {
 	Manifest() Manifest
 	// Permissions are the keys the module checks, so accounts can grant them to roles.
 	Permissions() []Permission
+	// PortalPermissions are what a client contact may see and do in the portal, area by area, such
+	// as seeing invoices. Every contact holds them for their own client until an owner narrows one
+	// under Settings > Portal access, such as to billing contacts.
+	PortalPermissions() []Permission
 	// Resources are the kinds of record the module's permissions guard, with the attributes a
 	// grant's conditions may test. See docs/modules.md, Grants and conditions.
 	Resources() []access.Resource
@@ -84,6 +88,7 @@ type Module interface {
 type Defaults struct{}
 
 func (Defaults) Permissions() []Permission       { return nil }
+func (Defaults) PortalPermissions() []Permission { return nil }
 func (Defaults) Resources() []access.Resource    { return nil }
 func (Defaults) Navigation() []NavItem           { return nil }
 func (Defaults) PortalNavigation() []NavItem     { return nil }
@@ -109,6 +114,14 @@ func (Defaults) EncryptedColumns() []EncryptedColumn      { return nil }
 type EncryptedColumn struct {
 	Table  string
 	Column string
+}
+
+// PortalActivity is a module whose entries on a client's portal home follow another module's portal
+// permission, such as a payment provider's payments following who may see invoices. Without it, a
+// module's entries show to contacts who hold any of its portal permissions, or to every contact
+// when it declares none.
+type PortalActivity interface {
+	PortalActivityPermission() string
 }
 
 type Manifest struct {

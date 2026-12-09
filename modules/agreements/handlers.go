@@ -343,10 +343,16 @@ func clientTab(r *web.Request) *web.Response {
 // portalShow handles GET /portal/plan: a contact's own agreements, with this month's hours.
 func portalShow(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
-	if user.ClientID == nil {
+	if _, ok, err := access.PortalClient(r, user, portalPlan); err != nil {
+		return web.Fail(err)
+	} else if !ok {
 		return web.Abort(http.StatusNotFound)
 	}
-	found, err := model.Query[Agreement]().With("lines").WhereEq("client_id", *user.ClientID).OrderByDesc("id").Get(r)
+	visible, err := visibleAgreements(r, user, portalPlan)
+	if err != nil {
+		return web.Fail(err)
+	}
+	found, err := model.Query[Agreement]().Scope(visible).With("lines").OrderByDesc("id").Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}

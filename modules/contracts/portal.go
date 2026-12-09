@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"tradehall/core/access"
 	"tradehall/core/fields"
 	"tradehall/core/markdown"
 	"tradehall/core/models"
@@ -47,8 +48,12 @@ func portalContract(r *web.Request) (Contract, *web.Response) {
 	if err != nil {
 		return contract, web.Fail(err)
 	}
-	if !models.CurrentUser(r).BelongsToClient(contract.ClientID) || contract.Status == Draft || contract.Status == Withdrawn {
+	user := models.CurrentUser(r)
+	if user.IsStaff() || contract.Status == Draft || contract.Status == Withdrawn {
 		return contract, web.Abort(http.StatusNotFound)
+	}
+	if err := access.AuthorizeRecord(r, user, portalContracts, contractRecord(contract)); err != nil {
+		return contract, web.Fail(err)
 	}
 
 	return contract, nil
@@ -56,12 +61,18 @@ func portalContract(r *web.Request) (Contract, *web.Response) {
 
 func portalIndex(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
-	if user.ClientID == nil {
+	if _, ok, err := access.PortalClient(r, user, portalContracts); err != nil {
+		return web.Fail(err)
+	} else if !ok {
 		return web.Abort(http.StatusNotFound)
 	}
 
+	visible, err := access.Scope[Contract](r, user, portalContracts, contractResource)
+	if err != nil {
+		return web.Fail(err)
+	}
 	contracts, err := model.Query[Contract]().
-		WhereEq("client_id", *user.ClientID).
+		Scope(visible).
 		WhereIn("status", []any{Sent, Signed, Declined}).
 		OrderByDesc("id").
 		Get(r)

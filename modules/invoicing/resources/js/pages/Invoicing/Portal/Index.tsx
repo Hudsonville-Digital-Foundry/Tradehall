@@ -1,5 +1,6 @@
 import { Link } from '@inertiajs/react';
 
+import BrandName, { useBrandName } from '@/components/BrandName';
 import { Cell, PageHeader, Panel, Table } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDate, formatMoney } from '@/lib/format';
@@ -8,6 +9,7 @@ import StatusBadge from '../StatusBadge';
 import type { Invoice } from '../types';
 
 export default function PortalInvoices({ invoices }: { invoices: Invoice[] }) {
+    const brandName = useBrandName(invoices);
     return (
         <AppLayout title="Invoices">
             <PageHeader title="Invoices" />
@@ -26,6 +28,7 @@ export default function PortalInvoices({ invoices }: { invoices: Invoice[] }) {
                                 >
                                     {invoice.number}
                                 </Link>
+                                <BrandName name={brandName(invoice.client_id)} />
                             </Cell>
                             <Cell>{formatDate(invoice.issued_on)}</Cell>
                             <Cell>{formatDate(invoice.due_on)}</Cell>

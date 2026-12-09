@@ -46,6 +46,11 @@ func coreSettings() []SettingsSection {
 			Group: Business, Permission: access.Roles, StaffOnly: true,
 		},
 		{
+			Label: "Portal access", Href: "/settings/portal-access",
+			Description: "Which of a client's contacts can open invoices, tickets, and the rest of the portal.",
+			Group:       Business, Permission: access.Roles, StaffOnly: true,
+		},
+		{
 			Label: "Branding", Href: "/settings/branding",
 			Description: "Business name, logo, favicon, email look, and contact details clients see.",
 			Group:       Business, Permission: access.Branding, StaffOnly: true,

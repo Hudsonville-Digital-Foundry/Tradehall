@@ -97,6 +97,59 @@ func (r *Registry) Permissions() []Permission {
 	return permissions
 }
 
+// PortalPermissions are every portal permission the installed modules declare, in install order.
+func (r *Registry) PortalPermissions() []Permission {
+	permissions := []Permission{}
+	for _, module := range r.modules {
+		permissions = append(permissions, module.PortalPermissions()...)
+	}
+
+	return permissions
+}
+
+// HiddenPortalActivity are the modules whose entries the contact's portal home leaves out, because
+// none of the portal permissions they follow reach the contact.
+func (r *Registry) HiddenPortalActivity(ctx context.Context, user *models.User) ([]string, error) {
+	hidden := []string{}
+	for _, module := range r.modules {
+		keys := []string{}
+		if follower, ok := module.(PortalActivity); ok {
+			keys = append(keys, follower.PortalActivityPermission())
+		} else {
+			for _, permission := range module.PortalPermissions() {
+				keys = append(keys, permission.Key)
+			}
+		}
+		if len(keys) == 0 {
+			continue
+		}
+		shown := false
+		for _, key := range keys {
+			allowed, err := access.Permits(ctx, user, key)
+			if err != nil {
+				return nil, err
+			}
+			shown = shown || allowed
+		}
+		if !shown {
+			hidden = append(hidden, module.Manifest().ID)
+		}
+	}
+
+	return hidden, nil
+}
+
+func init() {
+	models.PortalKeys = func(ctx context.Context) []string {
+		keys := []string{}
+		for _, permission := range RegistryFrom(ctx).PortalPermissions() {
+			keys = append(keys, permission.Key)
+		}
+
+		return keys
+	}
+}
+
 // Resources are every kind of record a grant's conditions can test: core's, then each module's.
 func (r *Registry) Resources() []access.Resource {
 	resources := coreResources()
@@ -222,7 +275,7 @@ func (r *Registry) Search(ctx context.Context, user *models.User, query string) 
 
 // Tools are every tool from core and the installed modules.
 func (r *Registry) Tools() []tools.Tool {
-	all := slices.Concat(coreTools(), contactTools(), clientStaffTools(), staffTools(), fieldTools())
+	all := slices.Concat(coreTools(), contactTools(), clientStaffTools(), portalAccessTools(), staffTools(), fieldTools())
 	for _, module := range r.modules {
 		all = append(all, module.Tools()...)
 	}
@@ -384,7 +437,7 @@ func permitted[T any](ctx context.Context, user *models.User, items []T, permiss
 		visible := true
 		if key := permission(item); key != "" {
 			var err error
-			if visible, err = user.Can(ctx, key); err != nil {
+			if visible, err = access.Permits(ctx, user, key); err != nil {
 				return nil, err
 			}
 		}

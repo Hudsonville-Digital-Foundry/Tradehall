@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
+	"tradehall/core"
 	"tradehall/core/activity"
 	"tradehall/core/branding"
 	"tradehall/core/fields"
@@ -24,7 +25,11 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	activities, err := activity.RecentForClientView(r, client.ID, 10)
+	hidden, err := core.RegistryFrom(r).HiddenPortalActivity(r, user)
+	if err != nil {
+		return web.Fail(err)
+	}
+	activities, err := activity.RecentForClientView(r, client.ID, hidden, 10)
 	if err != nil {
 		return web.Fail(err)
 	}

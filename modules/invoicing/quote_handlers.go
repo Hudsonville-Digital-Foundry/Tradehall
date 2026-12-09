@@ -210,8 +210,8 @@ func quotePrintable(r *web.Request) *web.Response {
 		if err := access.AuthorizeRecord(r, user, viewInvoices, quoteRecord(quote)); err != nil {
 			return web.Fail(err)
 		}
-	} else if !user.BelongsToClient(quote.ClientID) {
-		return web.Abort(http.StatusNotFound)
+	} else if err := access.AuthorizeRecord(r, user, portalQuotes, quoteRecord(quote)); err != nil {
+		return web.Fail(err)
 	}
 
 	client, err := model.Find[models.Client](r, quote.ClientID)
@@ -248,8 +248,12 @@ func portalQuote(r *web.Request) (Quote, *web.Response) {
 	if err != nil {
 		return quote, web.Fail(err)
 	}
-	if !models.CurrentUser(r).BelongsToClient(quote.ClientID) || quote.Status == Withdrawn {
+	user := models.CurrentUser(r)
+	if user.IsStaff() || quote.Status == Withdrawn {
 		return quote, web.Abort(http.StatusNotFound)
+	}
+	if err := access.AuthorizeRecord(r, user, portalQuotes, quoteRecord(quote)); err != nil {
+		return quote, web.Fail(err)
 	}
 
 	return quote, nil
@@ -257,12 +261,18 @@ func portalQuote(r *web.Request) (Quote, *web.Response) {
 
 func portalQuoteIndex(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
-	if user.ClientID == nil {
+	if _, ok, err := access.PortalClient(r, user, portalQuotes); err != nil {
+		return web.Fail(err)
+	} else if !ok {
 		return web.Abort(http.StatusNotFound)
 	}
 
+	visible, err := access.Scope[Quote](r, user, portalQuotes, quoteResource)
+	if err != nil {
+		return web.Fail(err)
+	}
 	quotes, err := model.Query[Quote]().
-		WhereEq("client_id", *user.ClientID).
+		Scope(visible).
 		Where("status", "!=", Withdrawn).
 		OrderByDesc("id").
 		Get(r)

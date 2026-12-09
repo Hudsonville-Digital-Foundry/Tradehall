@@ -15,6 +15,7 @@ import (
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
+	"tradehall/core/access"
 	"tradehall/core/markdown"
 	"tradehall/core/models"
 )
@@ -36,11 +37,17 @@ type Submission struct {
 // portalIndex lists the client's forms to fill in, those they've sent, and those they can start.
 func portalIndex(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
-	if user.ClientID == nil {
+	if _, ok, err := access.PortalClient(r, user, portalForms); err != nil {
+		return web.Fail(err)
+	} else if !ok {
 		return web.Abort(http.StatusNotFound)
 	}
 
-	requests, err := model.Query[Request]().WhereEq("client_id", *user.ClientID).OrderBy("status").OrderByDesc("id").Get(r)
+	visible, err := visibleRequests(r, user, portalForms)
+	if err != nil {
+		return web.Fail(err)
+	}
+	requests, err := model.Query[Request]().Scope(visible).OrderBy("status").OrderByDesc("id").Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -55,6 +62,12 @@ func portalIndex(r *web.Request) *web.Response {
 func portalStart(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
 	if user.ClientID == nil {
+		return web.Abort(http.StatusNotFound)
+	}
+	clientID := *user.ClientID
+	if allowed, err := access.MayUseForClient(r, user, portalForms, clientID); err != nil {
+		return web.Fail(err)
+	} else if !allowed {
 		return web.Abort(http.StatusNotFound)
 	}
 
@@ -74,7 +87,7 @@ func portalStart(r *web.Request) *web.Response {
 	// An unfinished one they started before is picked up again instead of starting another.
 	existing, err := model.Query[Request]().
 		WhereEq("form_id", form.ID).
-		WhereEq("client_id", *user.ClientID).
+		WhereEq("client_id", clientID).
 		WhereEq("status", Open).
 		WhereNull("requested_by").
 		WhereNull("record_id").
@@ -83,7 +96,7 @@ func portalStart(r *web.Request) *web.Response {
 		return web.Redirect(portalPath(existing))
 	}
 
-	request, err := Start(r, form, *user.ClientID)
+	request, err := Start(r, form, clientID)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -198,8 +211,12 @@ func portalRequest(r *web.Request) (Request, *web.Response) {
 	if err != nil {
 		return Request{}, web.Fail(err)
 	}
-	if !models.CurrentUser(r).BelongsToClient(request.ClientID) {
+	user := models.CurrentUser(r)
+	if user.IsStaff() {
 		return Request{}, web.Abort(http.StatusNotFound)
+	}
+	if err := access.AuthorizeRecord(r, user, portalForms, requestRecord(request)); err != nil {
+		return Request{}, web.Fail(err)
 	}
 
 	return request, nil

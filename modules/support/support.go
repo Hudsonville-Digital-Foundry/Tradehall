@@ -31,6 +31,7 @@ const (
 	viewTickets   = "support.tickets.view"
 	manageTickets = "support.tickets.manage"
 	manageTexting = "support.texts.manage"
+	portalTickets = "support.portal.tickets"
 )
 
 //go:embed resources/views
@@ -182,6 +183,10 @@ func (*Support) Permissions() []core.Permission {
 	}
 }
 
+func (*Support) PortalPermissions() []core.Permission {
+	return []core.Permission{{Key: portalTickets, Label: "See and open support tickets", Resource: ticketResource.Type}}
+}
+
 func (*Support) QuickActions() []core.QuickAction {
 	return []core.QuickAction{{Key: "tickets.create", Label: "New ticket", Href: "/tickets/create", Icon: "life-buoy", Permission: manageTickets}}
 }
@@ -194,7 +199,7 @@ func (*Support) Navigation() []core.NavItem {
 }
 
 func (*Support) PortalNavigation() []core.NavItem {
-	return []core.NavItem{{Label: "Support", Href: "/portal/tickets", Icon: "life-buoy", Order: 10}}
+	return []core.NavItem{{Label: "Support", Href: "/portal/tickets", Icon: "life-buoy", Order: 10, Permission: portalTickets}}
 }
 
 func (*Support) ClientTabs() []core.ClientTab {

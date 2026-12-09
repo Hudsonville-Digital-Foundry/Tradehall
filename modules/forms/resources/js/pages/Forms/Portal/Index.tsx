@@ -1,5 +1,6 @@
 import { Link, router } from '@inertiajs/react';
 
+import BrandName, { useBrandName } from '@/components/BrandName';
 import { Button, PageHeader, Panel } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDate } from '@/lib/format';
@@ -10,6 +11,7 @@ import { type FormRequest, type IntakeForm, answeredCount } from '../types';
 export default function PortalForms({ requests, startable }: { requests: FormRequest[]; startable: IntakeForm[] }) {
     const waiting = requests.filter((request) => request.status === 'open');
     const sent = requests.filter((request) => request.status === 'submitted');
+    const brandName = useBrandName(requests);
 
     return (
         <AppLayout title="Forms">
@@ -34,6 +36,7 @@ export default function PortalForms({ requests, startable }: { requests: FormReq
                                             >
                                                 {request.title}
                                             </Link>
+                                            <BrandName name={brandName(request.client_id)} />
                                             <p className="text-xs text-muted-foreground">
                                                 {answered > 0
                                                     ? `${answered} of ${asked} answered`
@@ -77,9 +80,15 @@ export default function PortalForms({ requests, startable }: { requests: FormReq
                         <ul className="divide-y divide-border">
                             {sent.map((request) => (
                                 <li key={request.id} className="flex items-center justify-between gap-3 py-2 text-sm">
-                                    <Link href={`/portal/forms/${request.id}`} className="text-primary hover:underline">
-                                        {request.title}
-                                    </Link>
+                                    <span>
+                                        <Link
+                                            href={`/portal/forms/${request.id}`}
+                                            className="text-primary hover:underline"
+                                        >
+                                            {request.title}
+                                        </Link>
+                                        <BrandName name={brandName(request.client_id)} />
+                                    </span>
                                     <span className="flex items-center gap-2 text-xs text-muted-foreground">
                                         {request.submitted_at && formatDate(request.submitted_at)}
                                         <RequestBadge request={request} />

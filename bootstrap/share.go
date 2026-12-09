@@ -7,6 +7,7 @@ import (
 
 	"go.laravel.com/date"
 	"go.laravel.com/inertia"
+	"go.laravel.com/model"
 	"go.laravel.com/web"
 
 	"tradehall/core"
@@ -46,6 +47,7 @@ func share(r *web.Request) (inertia.Props, error) {
 		"status":            r.Session().Get("status"),
 		"demo":              demo.Share(r, date.Now(r)),
 		"impersonation":     nil,
+		"brands":            nil,
 	}
 
 	if props["custom_html"], err = customHTML(r); err != nil {
@@ -83,6 +85,10 @@ func share(r *web.Request) (inertia.Props, error) {
 		}
 	}
 
+	if props["brands"], err = brandsOf(r, user); err != nil {
+		return nil, err
+	}
+
 	if clientID, err := strconv.ParseInt(r.PathValue("client"), 10, 64); err == nil && user.IsStaff() {
 		if props["client_tabs"], err = registry.ClientTabsFor(r, user, clientID); err != nil {
 			return nil, err
@@ -96,4 +102,25 @@ func share(r *web.Request) (inertia.Props, error) {
 	}
 
 	return props, nil
+}
+
+// brandsOf names a parent client's sub-brands, and the client itself, so its contacts' portal lists
+// can say which brand a record is for. It is nil for staff and for a client without sub-brands.
+func brandsOf(ctx context.Context, user *models.User) (map[int64]string, error) {
+	if user.ClientID == nil {
+		return nil, nil
+	}
+	clients, err := model.Query[models.Client]().
+		WhereGroup(func(q *model.Builder[models.Client]) *model.Builder[models.Client] {
+			return q.WhereEq("id", *user.ClientID).OrWhereEq("parent_id", *user.ClientID)
+		}).Get(ctx)
+	if err != nil || len(clients) < 2 {
+		return nil, err
+	}
+	names := map[int64]string{}
+	for _, client := range clients {
+		names[client.ID] = client.Name
+	}
+
+	return names, nil
 }

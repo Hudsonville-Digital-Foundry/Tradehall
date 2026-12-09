@@ -155,8 +155,11 @@ func portalProject(r *web.Request, user *models.User) (Project, *web.Response) {
 	if err != nil {
 		return Project{}, web.Fail(err)
 	}
-	if !user.BelongsToClient(project.ClientID) || !project.PortalVisible {
+	if user.IsStaff() || !project.PortalVisible {
 		return Project{}, web.Abort(http.StatusNotFound)
+	}
+	if err := access.AuthorizeRecord(r, user, portalProjects, projectRecord(project)); err != nil {
+		return Project{}, web.Fail(err)
 	}
 
 	return project, nil

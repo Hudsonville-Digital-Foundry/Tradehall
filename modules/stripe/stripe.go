@@ -22,6 +22,7 @@ import (
 	"tradehall/core"
 	"tradehall/core/integrations"
 	"tradehall/core/models"
+	"tradehall/modules/invoicing"
 )
 
 type Config struct {
@@ -115,6 +116,12 @@ func (s *Stripe) DeliversInvoices(ctx context.Context) bool {
 	return configured(ctx)
 }
 
+// PortalActivityPermission shows payments on a client's portal home to the contacts who may see
+// invoices.
+func (*Stripe) PortalActivityPermission() string {
+	return invoicing.PortalInvoices
+}
+
 func (*Stripe) Manifest() core.Manifest {
 	return core.Manifest{
 		ID:          "stripe",
@@ -126,7 +133,7 @@ func (*Stripe) Manifest() core.Manifest {
 
 func (s *Stripe) PortalNavigation() []core.NavItem {
 	return []core.NavItem{{
-		Label: "Billing", Href: "/portal/billing", Icon: "credit-card", Order: 70,
+		Label: "Billing", Href: "/portal/billing", Icon: "credit-card", Order: 70, Permission: invoicing.PortalInvoices,
 		Check: func(ctx context.Context, _ *models.User) (bool, int, error) { return configured(ctx), 0, nil },
 	}}
 }

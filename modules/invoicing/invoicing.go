@@ -28,6 +28,9 @@ import (
 const (
 	viewInvoices   = "invoicing.invoices.view"
 	manageInvoices = "invoicing.invoices.manage"
+	// PortalInvoices lets a client contact see their invoices, pay them, and manage saved cards.
+	PortalInvoices = "invoicing.portal.invoices"
+	portalQuotes   = "invoicing.portal.quotes"
 )
 
 //go:embed resources/views
@@ -143,6 +146,19 @@ func (*Invoicing) Permissions() []core.Permission {
 	}
 }
 
+// PortalActivityPermission shows invoicing's entries on a client's portal home, such as an invoice
+// issued, to the contacts who may see invoices.
+func (*Invoicing) PortalActivityPermission() string {
+	return PortalInvoices
+}
+
+func (*Invoicing) PortalPermissions() []core.Permission {
+	return []core.Permission{
+		{Key: PortalInvoices, Label: "See invoices, pay them, and manage saved cards", Resource: invoiceResource.Type},
+		{Key: portalQuotes, Label: "See quotes and accept or decline them", Resource: quoteResource.Type},
+	}
+}
+
 func (*Invoicing) Settings() []core.SettingsSection {
 	return []core.SettingsSection{{
 		Label:       "Invoicing",
@@ -178,8 +194,8 @@ func (*Invoicing) Navigation() []core.NavItem {
 
 func (*Invoicing) PortalNavigation() []core.NavItem {
 	return []core.NavItem{
-		{Label: "Quotes", Href: "/portal/quotes", Icon: "file-text", Order: 40},
-		{Label: "Invoices", Href: "/portal/invoices", Icon: "receipt", Order: 60},
+		{Label: "Quotes", Href: "/portal/quotes", Icon: "file-text", Order: 40, Permission: portalQuotes},
+		{Label: "Invoices", Href: "/portal/invoices", Icon: "receipt", Order: 60, Permission: PortalInvoices},
 	}
 }
 
