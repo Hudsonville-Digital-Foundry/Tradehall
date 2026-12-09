@@ -89,6 +89,24 @@ func coreTools() []tools.Tool {
 			Effect:     tools.Read,
 			Run:        listImpersonations,
 		},
+		{
+			Name: "users_check_access", Module: "core", Title: "Check access",
+			Description: "Whether a person may use a permission, either at all or on one record described by its " +
+				"attributes (such as {\"client_id\": 4, \"assignee_id\": 7}), with the grants from their role and their " +
+				"own that bear on it. Use it to explain why someone can or can't see something.",
+			Schema: map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"user_id":    map[string]any{"type": "integer"},
+					"permission": map[string]any{"type": "string", "description": "A permission key, such as clients.view."},
+					"record":     map[string]any{"type": "object", "description": "The record's attributes. Leave out to ask about the permission at all."},
+				},
+				"required": []string{"user_id", "permission"},
+			},
+			Permission: access.Roles,
+			Effect:     tools.Read,
+			Run:        checkAccess,
+		},
 	}
 }
 
@@ -285,4 +303,46 @@ func addClient(ctx context.Context, call tools.Invocation) (any, error) {
 	}
 
 	return map[string]any{"client": client, "custom_fields": values}, nil
+}
+
+type accessCheck struct {
+	UserID     int64          `json:"user_id"`
+	Permission string         `json:"permission"`
+	Record     map[string]any `json:"record"`
+}
+
+func checkAccess(ctx context.Context, call tools.Invocation) (any, error) {
+	input, err := tools.Input[accessCheck](call)
+	if err != nil {
+		return nil, err
+	}
+	user, err := model.Find[models.User](ctx, input.UserID)
+	if db.IsNotFound(err) {
+		return nil, tools.NotFound("user")
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	var allowed bool
+	if input.Record == nil {
+		allowed, err = user.Can(ctx, input.Permission)
+	} else {
+		allowed, err = access.Allows(ctx, &user, input.Permission, access.Record(input.Record))
+	}
+	if err != nil {
+		return nil, err
+	}
+	grants, err := models.GrantsOf(ctx, &user)
+	if err != nil {
+		return nil, err
+	}
+	relevant := []models.Grant{}
+	for _, grant := range grants {
+		if grant.Covers(input.Permission) {
+			relevant = append(relevant, grant)
+		}
+	}
+
+	return map[string]any{"allowed": allowed, "active": user.IsActive(), "grants": relevant}, nil
 }

@@ -83,8 +83,6 @@ var toolsFor = map[string][]string{
 // withoutTools are staff routes that deliberately have no tool, and why. Keep this short: a
 // person should be able to ask Claude for anything they do in a day's work.
 var withoutTools = map[string]string{
-	"PUT /impersonation":                                "Viewing the portal as a contact is a person's own browser session; impersonations_list reads the log.",
-	"DELETE /impersonation":                             "Viewing the portal as a contact is a person's own browser session; impersonations_list reads the log.",
 	"DELETE /checkups/{assessment}":                     "Deleting stays with a person in the UI.",
 	"DELETE /checkups/{assessment}/completion":          "Reopening a finished checkup is a correction a person makes.",
 	"POST /checkups/{assessment}/photos":                "Photos come from the tech's phone camera.",
@@ -116,6 +114,8 @@ var withoutTools = map[string]string{
 	"POST /chat/{thread}/members":                       "Chat is where people talk to agents, not something they drive.",
 	"DELETE /chat/{thread}/members/{user}":              "Chat is where people talk to agents, not something they drive.",
 	"POST /chat/{thread}/approvals/{action}":            "Approving an agent's action is the person's check on it.",
+	"PUT /impersonation":                                "Viewing the portal as a contact is for a person checking what they see; impersonations_list reads the record of it.",
+	"DELETE /impersonation":                             "Viewing the portal as a contact is for a person checking what they see; impersonations_list reads the record of it.",
 	"POST /oauth/authorize":                             "Connecting an MCP client is the person's own consent.",
 	"POST /monitoring/failed-jobs/retries":              "Operating the server stays with the owner.",
 	"POST /monitoring/failed-jobs/{job}/retries":        "Operating the server stays with the owner.",
