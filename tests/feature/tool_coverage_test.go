@@ -113,6 +113,8 @@ var withoutTools = map[string]string{
 	"POST /chat/{thread}/members":                       "Chat is where people talk to agents, not something they drive.",
 	"DELETE /chat/{thread}/members/{user}":              "Chat is where people talk to agents, not something they drive.",
 	"POST /chat/{thread}/approvals/{action}":            "Approving an agent's action is the person's check on it.",
+	"PUT /impersonation":                                "Viewing the portal as a contact is for a person checking what they see; impersonations_list reads the record of it.",
+	"DELETE /impersonation":                             "Viewing the portal as a contact is for a person checking what they see; impersonations_list reads the record of it.",
 	"POST /oauth/authorize":                             "Connecting an MCP client is the person's own consent.",
 	"POST /monitoring/failed-jobs/retries":              "Operating the server stays with the owner.",
 	"POST /monitoring/failed-jobs/{job}/retries":        "Operating the server stays with the owner.",
@@ -188,7 +190,7 @@ func TestToolsFollowTheNamingRule(t *testing.T) {
 
 	snake := regexp.MustCompile(`^[a-z][a-z0-9]*(_[a-z0-9]+)+$`)
 	// Core's tools are named for the record they act on rather than for core.
-	coreAreas := []string{"clients", "custom_fields", "users", "integrations"}
+	coreAreas := []string{"clients", "custom_fields", "users", "integrations", "impersonations"}
 	names := map[string]bool{}
 	for _, tool := range registry.Tools() {
 		if names[tool.Name] {
