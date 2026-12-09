@@ -154,6 +154,13 @@ func TestConditionsReadThePersonAndTheRequest(t *testing.T) {
 	if ok, _ := access.Allows(ctx, tech, "support.tickets.view", access.Record{"assignee_id": tech.ID + 1}); ok {
 		t.Error("someone else's ticket shouldn't be")
 	}
+	assignee, nobody := tech.ID, (*int64)(nil)
+	if ok, _ := access.Allows(ctx, tech, "support.tickets.view", access.Record{"assignee_id": &assignee}); !ok {
+		t.Error("a nullable column read as a pointer should compare by its value")
+	}
+	if ok, _ := access.Allows(ctx, tech, "support.tickets.view", access.Record{"assignee_id": nobody}); ok {
+		t.Error("an unassigned ticket isn't theirs")
+	}
 	if ok, _ := access.Allows(access.WithEnv(ctx, "impersonating", true), tech, "support.tickets.view", access.Record{"assignee_id": tech.ID}); ok {
 		t.Error("the deny grant should apply while impersonating")
 	}
