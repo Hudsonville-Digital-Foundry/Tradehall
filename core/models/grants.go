@@ -58,7 +58,9 @@ func GrantsOf(ctx context.Context, u *User) ([]Grant, error) {
 			return nil, err
 		}
 		for _, row := range rows {
-			grants = append(grants, grantFrom(row.Permission, row.Effect, row.Conditions))
+			grant := grantFrom(row.Permission, row.Effect, row.Conditions)
+			grant.From = FromRole
+			grants = append(grants, grant)
 		}
 	}
 	rows, err := model.Query[UserPermission]().WhereEq("user_id", u.ID).OrderBy("id").Get(ctx)
@@ -66,11 +68,13 @@ func GrantsOf(ctx context.Context, u *User) ([]Grant, error) {
 		return nil, err
 	}
 	for _, row := range rows {
-		grants = append(grants, grantFrom(row.Permission, row.Effect, row.Conditions))
+		grant := grantFrom(row.Permission, row.Effect, row.Conditions)
+		grant.From = FromPerson
+		grants = append(grants, grant)
 	}
 	if u.IsStaff() && u.AssignedClientsOnly && ClientPermissions != nil {
 		for _, permission := range ClientPermissions(ctx) {
-			grants = append(grants, Grant{Permission: permission, Effect: Deny, Conditions: []Condition{
+			grants = append(grants, Grant{Permission: permission, Effect: Deny, From: FromClientLimit, Conditions: []Condition{
 				{Attribute: "record.client_id", Op: "not_in", Value: "$subject.assigned_client_ids"},
 			}})
 		}

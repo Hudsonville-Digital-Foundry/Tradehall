@@ -41,13 +41,15 @@ func portalGrants(ctx context.Context) ([]Grant, error) {
 	grants := []Grant{}
 	saved := []string{}
 	for _, row := range rows {
-		grants = append(grants, grantFrom(row.Permission, row.Effect, row.Conditions))
+		grant := grantFrom(row.Permission, row.Effect, row.Conditions)
+		grant.From = FromPortal
+		grants = append(grants, grant)
 		saved = append(saved, row.Permission)
 	}
 	if PortalKeys != nil {
 		for _, key := range PortalKeys(ctx) {
 			if !slices.Contains(saved, key) {
-				grants = append(grants, Grant{Permission: key, Effect: Allow, Conditions: OwnClient()})
+				grants = append(grants, Grant{Permission: key, Effect: Allow, Conditions: OwnClient(), From: FromPortal})
 			}
 		}
 	}

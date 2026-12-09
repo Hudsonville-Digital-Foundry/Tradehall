@@ -59,7 +59,17 @@ type Grant struct {
 	Permission string      `json:"permission"`
 	Effect     string      `json:"effect"`
 	Conditions []Condition `json:"conditions,omitempty"`
+	// From says where the grant comes from: FromRole, FromPerson, FromPortal, or FromClientLimit.
+	From string `json:"from,omitempty"`
 }
+
+// Where a grant comes from, for explaining someone's access.
+const (
+	FromRole        = "role"
+	FromPerson      = "person"
+	FromPortal      = "portal"
+	FromClientLimit = "assigned_clients_only"
+)
 
 // Covers says whether the grant is for permission, or for every permission.
 func (g Grant) Covers(permission string) bool {
