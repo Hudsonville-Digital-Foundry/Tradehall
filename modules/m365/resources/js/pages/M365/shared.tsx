@@ -24,6 +24,7 @@ export interface SubscriptionRow {
     renews_on: string | null;
     auto_renew: boolean;
     cost?: string | null;
+    microsoft_seats?: number | null;
     agreement_id?: number | null;
     bills_as?: BillsAs;
     line?: string | null;
@@ -45,6 +46,10 @@ export interface TenantRow {
     seats: number;
     unused: number;
     billing_mismatches: number;
+    graph_consented_at: string | null;
+    graph_synced_at: string | null;
+    graph_error: string | null;
+    seats_follow_microsoft: boolean;
 }
 
 export const termLabels: Record<Term, string> = { monthly: 'Monthly', annual: 'Annual', three_year: 'Three years' };

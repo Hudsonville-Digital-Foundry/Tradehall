@@ -26,6 +26,13 @@ type Tenant struct {
 	GDAPExpiresOn *date.Date `json:"gdap_expires_on" db:"gdap_expires_on"`
 	Notes         *string    `json:"notes"`
 	PortalVisible bool       `json:"portal_visible" db:",default"`
+	// GraphConsentedAt is when an admin let the app read the tenant through Microsoft Graph.
+	GraphConsentedAt *time.Time `json:"graph_consented_at" db:"graph_consented_at"`
+	GraphSyncedAt    *time.Time `json:"graph_synced_at" db:"graph_synced_at"`
+	GraphError       *string    `json:"graph_error" db:"graph_error"`
+	// SeatsFollowMicrosoft lets a sync set each subscription's seats, and so its agreement, to
+	// what Microsoft reports.
+	SeatsFollowMicrosoft bool `json:"seats_follow_microsoft" db:",default"`
 	// GDAPReminder is the smallest reminder threshold, in days, already sent for GDAPExpiresOn.
 	GDAPReminder *int      `json:"-" db:"gdap_reminder"`
 	CreatedAt    time.Time `json:"created_at"`
@@ -93,6 +100,8 @@ type Subscription struct {
 	BillsAs     BillsAs          `json:"bills_as" db:",default"`
 	// Line is the description of the agreement add-on the seats set, when BillsAs is AsLine.
 	Line *string `json:"line"`
+	// MicrosoftSeats is the seat count the last sync read, when it matched this subscription's SKU.
+	MicrosoftSeats *int `json:"microsoft_seats"`
 	// RenewalReminder is the smallest reminder threshold, in days, already sent for RenewsOn.
 	RenewalReminder *int      `json:"-"`
 	CreatedAt       time.Time `json:"created_at"`

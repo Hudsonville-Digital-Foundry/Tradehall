@@ -6,7 +6,7 @@ The Microsoft 365 module keeps the tenants you manage for clients: how you reach
 
 Add a tenant from Microsoft 365 in the sidebar, a client's Microsoft 365 tab, or Ctrl+K. Each tenant has:
 
-- **Name** and **default domain**, such as `contoso.onmicrosoft.com`, and optionally the **tenant ID** (the directory ID from Entra), which the planned Graph sync will use.
+- **Name** and **default domain**, such as `contoso.onmicrosoft.com`, and optionally the **tenant ID** (the directory ID from Entra), which the Microsoft sync fills in when the client consents.
 - **How you reach it**: a GDAP relationship, an admin account the client gave you, or none. For GDAP, enter the date the relationship ends. GDAP relationships last at most two years, and when one ends you lose admin access until the client approves a new one.
 - **Notes** for staff, rendered as Markdown. Keep passwords in your password manager; Tradehall has no place for them.
 - Whether its licenses show in the client's portal.
@@ -44,7 +44,37 @@ Contacts whose client has a visible tenant get a Microsoft 365 page with each li
 | `m365.tenants.view` | Seeing tenants and subscriptions, the client tab, and the dashboard widget |
 | `m365.tenants.manage` | Adding, changing, and removing tenants and subscriptions |
 
-Both can be limited to assigned clients. Tying seats to an agreement also needs `agreements.agreements.manage` for the client.
+Both can be limited to assigned clients. Connecting a tenant to Microsoft and syncing it need `m365.tenants.manage`. Tying seats to an agreement also needs `agreements.agreements.manage` for the client.
+
+## Syncing from Microsoft
+
+Tradehall can read each tenant through Microsoft Graph, so seats in use, users, and MFA fill in on their own. It only reads: it never changes licenses, users, or settings in a tenant.
+
+### Set up the app once
+
+1. In the Entra admin center of your own tenant, go to App registrations and register a new app. Pick **Accounts in any organizational directory (multitenant)**.
+2. Under Authentication, add a **Web** redirect URI. Settings > Integrations > Microsoft 365 shows the exact address; it is your Tradehall address followed by `/m365/consent`.
+3. Under API permissions, add these Microsoft Graph **application** permissions:
+   - `LicenseAssignment.Read.All` for licenses and seats
+   - `User.Read.All` for users and their licenses
+   - `AuditLog.Read.All` for MFA registration
+4. Under Certificates & secrets, make a client secret. Note when it expires; Tradehall's sync fails once it does.
+5. In Tradehall, open Settings > Integrations > Microsoft 365 and enter the application (client) ID, your tenant's ID or default domain, and the secret. Tradehall checks them with Microsoft before saving and keeps the secret encrypted.
+
+### Connect each tenant
+
+On a tenant's page, **Connect tenant** sends you to Microsoft's admin consent page for that tenant. Someone with rights to approve apps there accepts: a client's Global Administrator, or you through GDAP if your relationship includes the Privileged Role Administrator or Cloud Application Administrator role. When you approve it yourself, Microsoft brings you back to the tenant, and Tradehall saves its directory ID and syncs right away. You can also copy the link and send it to the client's admin; once they approve, press **Check connection**, and Tradehall finds the consent and saves the directory ID from Microsoft's answer.
+
+### What a sync does
+
+`m365:sync` runs daily at 06:20 for every connected tenant, and **Sync now** on a tenant runs it at once.
+
+- **Licenses.** Each paid license Microsoft reports updates the subscription with the same SKU: seats in use, and what Microsoft says was bought (shown under the seats as "Microsoft says N"). A license with no matching subscription is added, billing nothing, so you can tie it to an agreement afterwards. Free and trial-sized licenses (10,000 seats or more) and non-user licenses are skipped.
+- **Seats follow Microsoft.** With this option on a tenant, the paid seat count also follows Microsoft, and a subscription billing an agreement changes the agreement with it. It is off by default, so a mistaken purchase in Microsoft doesn't reach the bill until you look.
+- **Users.** Members (guests are skipped) with their licenses and whether the account is enabled. The tenant page lists licensed users without MFA and disabled users who still hold a license.
+- **MFA.** Read from Entra's registration report, which needs Entra ID P1 or better in the client's tenant (Business Premium includes it). Without it, licenses and users still sync and MFA shows as unknown.
+
+A failed sync keeps the last good data and shows Microsoft's error on the tenant and the dashboard. The dashboard also counts licensed users without MFA.
 
 ## Automations, agents, and MCP
 
@@ -58,9 +88,7 @@ Catalog events: `m365.tenant_added`, `m365.seats_changed` (with `seats_before`),
 | `m365_update` | Changes a tenant, or moves it to another client |
 | `m365_add_subscription` | Adds a subscription, optionally billing an agreement |
 | `m365_update_subscription` | Changes seats, terms, or billing |
+| `m365_sync` | Syncs a connected tenant from Microsoft now |
+| `m365_list_users` | A tenant's synced users with licenses and MFA, optionally only those without MFA |
 
-Removing tenants and subscriptions stays with a person in the UI.
-
-## What's next
-
-A read-only Microsoft Graph sync is planned: licenses and assigned seats, users, and MFA status, read from each tenant so the seat counts fill in on their own.
+Removing tenants and subscriptions, and approving a tenant's consent, stay with a person.

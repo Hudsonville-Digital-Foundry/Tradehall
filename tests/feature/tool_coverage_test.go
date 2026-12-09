@@ -45,6 +45,7 @@ var toolsFor = map[string][]string{
 	"POST /domain-syncs":                              {"domains_sync"},
 	"POST /m365":                                      {"m365_create"},
 	"PUT /m365/{tenant}":                              {"m365_update"},
+	"POST /m365/{tenant}/syncs":                       {"m365_sync"},
 	"POST /m365/{tenant}/subscriptions":               {"m365_add_subscription"},
 	"PUT /m365/{tenant}/subscriptions/{subscription}": {"m365_update_subscription"},
 	"POST /websites":                                  {"websites_create"},

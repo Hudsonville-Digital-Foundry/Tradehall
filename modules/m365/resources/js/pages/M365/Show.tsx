@@ -1,10 +1,12 @@
-import { Link, router, useForm } from '@inertiajs/react';
+import { Link, router, useForm, usePage } from '@inertiajs/react';
 import { type FormEvent, useState } from 'react';
 
 import Markdown from '@/components/Markdown';
 import {
+    Badge,
     Button,
     ButtonLink,
+    buttonVariants,
     Cell,
     Checkbox,
     Dialog,
@@ -16,7 +18,7 @@ import {
     Table,
 } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
-import { formatDate } from '@/lib/format';
+import { formatDate, formatDateTime } from '@/lib/format';
 
 import {
     AccessCell,
@@ -37,10 +39,153 @@ interface AgreementOption {
     lines: string[];
 }
 
+interface GraphUser {
+    id: number;
+    name: string;
+    user_principal_name: string;
+    enabled: boolean;
+    licenses: string[];
+    mfa_registered: boolean | null;
+    admin: boolean | null;
+}
+
+interface Graph {
+    app_connected: boolean;
+    consent_url: string | null;
+    summary: {
+        users: number;
+        licensed: number;
+        without_mfa: number;
+        mfa_known: boolean;
+        disabled_licensed: number;
+        admins: number;
+    };
+    users: GraphUser[];
+}
+
 interface Props {
     tenant: TenantRow & { notes: string | null; notes_html: string };
     can_manage: boolean;
     agreements: AgreementOption[];
+    graph: Graph;
+}
+
+function GraphPanel({ tenant, graph, can_manage }: { tenant: TenantRow; graph: Graph; can_manage: boolean }) {
+    const errors = usePage().props.errors as Record<string, string | undefined>;
+    const [copied, setCopied] = useState(false);
+    const connected = Boolean(tenant.graph_consented_at);
+    const flagged = graph.users.filter((u) => u.licenses.length > 0 && (!u.enabled || u.mfa_registered === false));
+
+    return (
+        <Panel
+            title="Microsoft Graph"
+            description={
+                connected
+                    ? tenant.graph_synced_at
+                        ? `Last read ${formatDateTime(tenant.graph_synced_at)}. Reads again every morning.`
+                        : 'Connected. Not read yet.'
+                    : 'Connect the tenant to read its licenses, users, and MFA, read-only.'
+            }
+            actions={
+                can_manage &&
+                (connected ? (
+                    <Button
+                        variant="outline"
+                        onClick={() => router.post(`/m365/${tenant.id}/syncs`, {}, { preserveScroll: true })}
+                    >
+                        Sync now
+                    </Button>
+                ) : (
+                    graph.app_connected && (
+                        <div className="flex gap-2">
+                            <Button
+                                variant="outline"
+                                onClick={() => router.post(`/m365/${tenant.id}/syncs`, {}, { preserveScroll: true })}
+                            >
+                                Check connection
+                            </Button>
+                            <a className={buttonVariants({})} href={`/m365/${tenant.id}/consent`}>
+                                Connect tenant
+                            </a>
+                        </div>
+                    )
+                ))
+            }
+        >
+            {errors.graph && <p className="mb-3 text-sm text-destructive">{errors.graph}</p>}
+            {tenant.graph_error && <p className="mb-3 text-sm text-destructive">{tenant.graph_error}</p>}
+            {!graph.app_connected && (
+                <p className="text-sm text-muted-foreground">
+                    Connect the Microsoft 365 app on{' '}
+                    <Link href="/settings/integrations" className="text-primary hover:underline">
+                        Settings › Integrations
+                    </Link>{' '}
+                    first.
+                </p>
+            )}
+            {!connected && graph.consent_url && (
+                <div className="text-sm text-muted-foreground">
+                    Connecting needs an admin of the tenant: you, through GDAP with the Privileged Role Administrator
+                    role, or the client's global admin.{' '}
+                    <button
+                        type="button"
+                        className="text-primary hover:underline"
+                        onClick={() => {
+                            void navigator.clipboard.writeText(graph.consent_url ?? '');
+                            setCopied(true);
+                        }}
+                    >
+                        {copied ? 'Link copied' : 'Copy the link to send them'}
+                    </button>
+                    . Once they approve, press Check connection.
+                </div>
+            )}
+            {connected && graph.summary.users > 0 && (
+                <>
+                    <dl className="grid gap-4 sm:grid-cols-4">
+                        <Detail label="Users">{graph.summary.users}</Detail>
+                        <Detail label="Licensed">{graph.summary.licensed}</Detail>
+                        <Detail label="Without MFA">
+                            {graph.summary.mfa_known ? (
+                                <span className={graph.summary.without_mfa > 0 ? 'text-destructive' : ''}>
+                                    {graph.summary.without_mfa}
+                                </span>
+                            ) : (
+                                <span className="text-muted-foreground">Needs Entra ID P1</span>
+                            )}
+                        </Detail>
+                        <Detail label="Disabled, still licensed">
+                            <span className={graph.summary.disabled_licensed > 0 ? 'text-warning' : ''}>
+                                {graph.summary.disabled_licensed}
+                            </span>
+                        </Detail>
+                    </dl>
+                    {flagged.length > 0 && (
+                        <div className="mt-4">
+                            <Table headers={['User', 'Licenses', 'Needs']} hideOnPhones={[2]} empty="">
+                                {flagged.map((u) => (
+                                    <tr key={u.id}>
+                                        <Cell>
+                                            <div className="font-medium">{u.name}</div>
+                                            <div className="text-xs text-muted-foreground">{u.user_principal_name}</div>
+                                        </Cell>
+                                        <Cell>{u.licenses.join(', ')}</Cell>
+                                        <Cell>
+                                            {!u.enabled ? (
+                                                <Badge tone="warn">Disabled, free its license</Badge>
+                                            ) : (
+                                                <Badge tone="bad">No MFA</Badge>
+                                            )}
+                                        </Cell>
+                                    </tr>
+                                ))}
+                            </Table>
+                        </div>
+                    )}
+                </>
+            )}
+        </Panel>
+    );
 }
 
 function Detail({ label, children }: { label: string; children: React.ReactNode }) {
@@ -231,7 +376,7 @@ function SubscriptionDialog({
     );
 }
 
-export default function TenantShow({ tenant, can_manage, agreements }: Props) {
+export default function TenantShow({ tenant, can_manage, agreements, graph }: Props) {
     const [editing, setEditing] = useState<SubscriptionRow | 'new' | null>(null);
     const remove = () => {
         if (confirm(`Remove ${tenant.name}? Its subscriptions go too. Agreements keep billing what they do.`)) {
@@ -299,6 +444,12 @@ export default function TenantShow({ tenant, can_manage, agreements }: Props) {
                                         {(subscription.unused ?? 0) > 0 && (
                                             <div className="text-xs text-warning">{subscription.unused} unused</div>
                                         )}
+                                        {subscription.microsoft_seats != null &&
+                                            subscription.microsoft_seats !== subscription.seats && (
+                                                <div className="text-xs text-destructive">
+                                                    Microsoft says {subscription.microsoft_seats}
+                                                </div>
+                                            )}
                                     </Cell>
                                     <Cell>
                                         {subscription.renews_on ? formatDate(subscription.renews_on) : '–'}
@@ -333,6 +484,7 @@ export default function TenantShow({ tenant, can_manage, agreements }: Props) {
                             ))}
                         </Table>
                     </Panel>
+                    <GraphPanel tenant={tenant} graph={graph} can_manage={can_manage} />
                 </div>
                 <div className="space-y-6">
                     <Panel title="Details">

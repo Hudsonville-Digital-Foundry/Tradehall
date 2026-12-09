@@ -19,14 +19,15 @@ func allTools() []tools.Tool {
 	text := map[string]any{"type": "string"}
 	day := map[string]any{"type": "string", "description": "A date such as 2027-06-30."}
 	tenant := map[string]any{
-		"client_id":       id,
-		"name":            map[string]any{"type": "string", "description": "What staff call the tenant, usually the client's name."},
-		"domain":          map[string]any{"type": "string", "description": "The tenant's default domain, such as contoso.onmicrosoft.com."},
-		"directory_id":    map[string]any{"type": "string", "description": "The tenant's directory ID, a GUID from Entra, if known."},
-		"admin_access":    map[string]any{"type": "string", "enum": adminAccesses, "description": "How staff reach the tenant: a GDAP relationship, an admin account the client gave, or none."},
-		"gdap_expires_on": day,
-		"notes":           map[string]any{"type": "string", "description": "Staff-only notes. Never put passwords here."},
-		"portal_visible":  map[string]any{"type": "boolean", "description": "Show the tenant's licenses in the client's portal. Defaults to true."},
+		"client_id":              id,
+		"name":                   map[string]any{"type": "string", "description": "What staff call the tenant, usually the client's name."},
+		"domain":                 map[string]any{"type": "string", "description": "The tenant's default domain, such as contoso.onmicrosoft.com."},
+		"directory_id":           map[string]any{"type": "string", "description": "The tenant's directory ID, a GUID from Entra, if known."},
+		"admin_access":           map[string]any{"type": "string", "enum": adminAccesses, "description": "How staff reach the tenant: a GDAP relationship, an admin account the client gave, or none."},
+		"gdap_expires_on":        day,
+		"notes":                  map[string]any{"type": "string", "description": "Staff-only notes. Never put passwords here."},
+		"portal_visible":         map[string]any{"type": "boolean", "description": "Show the tenant's licenses in the client's portal. Defaults to true."},
+		"seats_follow_microsoft": map[string]any{"type": "boolean", "description": "Let each Microsoft Graph sync set subscription seats, and any agreement they bill, to Microsoft's count. Defaults to false."},
 	}
 	subscription := map[string]any{
 		"product":      map[string]any{"type": "string", "description": "The license, such as Microsoft 365 Business Premium."},
@@ -81,7 +82,66 @@ func allTools() []tools.Tool {
 			Schema:      map[string]any{"type": "object", "properties": with("subscription_id", subscription), "required": []string{"subscription_id"}},
 			Permission:  ManagePermission, Effect: tools.Write, Run: updateSubscriptionTool,
 		},
+		{
+			Name: "m365_sync", Module: "m365", Title: "Sync a Microsoft 365 tenant now",
+			Description: "Read a connected tenant's licenses, users, and MFA registration from Microsoft Graph now, instead of waiting " +
+				"for the nightly sync. Fills seats in use; with seats_follow_microsoft on, it also sets seats and any agreement they bill.",
+			Schema:     map[string]any{"type": "object", "properties": map[string]any{"tenant_id": id}, "required": []string{"tenant_id"}},
+			Permission: ManagePermission, Effect: tools.Write, Run: syncTool,
+		},
+		{
+			Name: "m365_list_users", Module: "m365", Title: "List a Microsoft 365 tenant's users",
+			Description: "A tenant's users as the last Graph sync read them: sign-in name, enabled, licenses (SKU part numbers), " +
+				"admin, and MFA registration (null when the tenant can't report it). Pass without_mfa to list only licensed, enabled users without MFA.",
+			Schema: map[string]any{"type": "object", "properties": map[string]any{
+				"tenant_id": id, "without_mfa": map[string]any{"type": "boolean"},
+			}, "required": []string{"tenant_id"}},
+			Permission: ViewPermission, Effect: tools.Read, Run: listUsersTool,
+		},
 	}
+}
+
+func syncTool(ctx context.Context, call tools.Invocation) (any, error) {
+	input, err := tools.Input[tenantRequest](call)
+	if err != nil {
+		return nil, err
+	}
+	tenant, err := toolTenant(ctx, call.User, input.TenantID, ManagePermission)
+	if err != nil {
+		return nil, err
+	}
+	synced, err := Sync(ctx, tenant, call.User)
+	if err != nil {
+		return nil, &tools.Error{Kind: tools.KindFailed, Message: err.Error()}
+	}
+
+	return map[string]any{"synced": synced}, nil
+}
+
+func listUsersTool(ctx context.Context, call tools.Invocation) (any, error) {
+	input, err := tools.Input[struct {
+		TenantID   int64 `json:"tenant_id"`
+		WithoutMFA bool  `json:"without_mfa"`
+	}](call)
+	if err != nil {
+		return nil, err
+	}
+	tenant, err := toolTenant(ctx, call.User, input.TenantID, ViewPermission)
+	if err != nil {
+		return nil, err
+	}
+	users, err := usersOf(ctx, tenant)
+	if err != nil {
+		return nil, err
+	}
+	shown := []User{}
+	for _, u := range users {
+		if !input.WithoutMFA || (u.Licensed() && u.Enabled && u.MFARegistered != nil && !*u.MFARegistered) {
+			shown = append(shown, u)
+		}
+	}
+
+	return map[string]any{"summary": userSummary(users), "users": shown, "synced_at": tenant.GraphSyncedAt, "graph_error": tenant.GraphError}, nil
 }
 
 func with(key string, properties map[string]any) map[string]any {
@@ -131,6 +191,7 @@ type tenantRequest struct {
 	GDAPExpiresOn *date.Date `json:"gdap_expires_on"`
 	Notes         *string    `json:"notes"`
 	PortalVisible *bool      `json:"portal_visible"`
+	SeatsFollow   *bool      `json:"seats_follow_microsoft"`
 }
 
 func getTool(ctx context.Context, call tools.Invocation) (any, error) {
@@ -157,6 +218,7 @@ func detailsOf(tenant Tenant) Details {
 	return Details{
 		Name: tenant.Name, Domain: tenant.Domain, TenantID: tenant.TenantID, AdminAccess: tenant.AdminAccess,
 		GDAPExpiresOn: tenant.GDAPExpiresOn, Notes: tenant.Notes, PortalVisible: tenant.PortalVisible,
+		SeatsFollowMicrosoft: tenant.SeatsFollowMicrosoft,
 	}
 }
 
@@ -233,6 +295,9 @@ func apply(in tenantRequest, details Details) Details {
 	}
 	if in.PortalVisible != nil {
 		details.PortalVisible = *in.PortalVisible
+	}
+	if in.SeatsFollow != nil {
+		details.SeatsFollowMicrosoft = *in.SeatsFollow
 	}
 
 	return details

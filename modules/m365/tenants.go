@@ -27,6 +27,8 @@ type Details struct {
 	GDAPExpiresOn *date.Date
 	Notes         *string
 	PortalVisible bool
+	// SeatsFollowMicrosoft lets a sync set seats to what Microsoft reports.
+	SeatsFollowMicrosoft bool
 }
 
 func (d Details) values() db.Values {
@@ -42,6 +44,7 @@ func (d Details) values() db.Values {
 	return db.Values{
 		"name": strings.TrimSpace(d.Name), "domain": strings.ToLower(strings.TrimSpace(d.Domain)), "tenant_id": blankNil(d.TenantID),
 		"admin_access": string(access), "gdap_expires_on": expires, "notes": blankNil(d.Notes), "portal_visible": d.PortalVisible,
+		"seats_follow_microsoft": d.SeatsFollowMicrosoft,
 	}
 }
 
