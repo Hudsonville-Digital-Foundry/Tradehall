@@ -58,6 +58,7 @@ export default defineConfig({
                         'docs/cloudflare',
                         'docs/domains',
                         'docs/websites',
+                        'docs/analytics-and-errors',
                         'docs/automations',
                         'docs/ai-and-mcp',
                         'docs/chat',
