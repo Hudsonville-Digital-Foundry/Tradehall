@@ -83,6 +83,8 @@ var toolsFor = map[string][]string{
 // withoutTools are staff routes that deliberately have no tool, and why. Keep this short: a
 // person should be able to ask Claude for anything they do in a day's work.
 var withoutTools = map[string]string{
+	"PUT /impersonation":                                "Viewing the portal as a contact is a person's own browser session; impersonations_list reads the log.",
+	"DELETE /impersonation":                             "Viewing the portal as a contact is a person's own browser session; impersonations_list reads the log.",
 	"DELETE /checkups/{assessment}":                     "Deleting stays with a person in the UI.",
 	"DELETE /checkups/{assessment}/completion":          "Reopening a finished checkup is a correction a person makes.",
 	"POST /checkups/{assessment}/photos":                "Photos come from the tech's phone camera.",
@@ -189,7 +191,7 @@ func TestToolsFollowTheNamingRule(t *testing.T) {
 
 	snake := regexp.MustCompile(`^[a-z][a-z0-9]*(_[a-z0-9]+)+$`)
 	// Core's tools are named for the record they act on rather than for core.
-	coreAreas := []string{"clients", "custom_fields", "users", "integrations"}
+	coreAreas := []string{"clients", "custom_fields", "users", "integrations", "impersonations"}
 	names := map[string]bool{}
 	for _, tool := range registry.Tools() {
 		if names[tool.Name] {
