@@ -119,8 +119,12 @@ func index(r *web.Request) *web.Response {
 		status = *filters.Status
 	}
 
+	visible, err := visibleTickets(r, models.CurrentUser(r), viewTickets)
+	if err != nil {
+		return web.Fail(err)
+	}
 	list := fields.ListFrom(r.URL.Query())
-	query, err := fields.Apply(r, model.Query[Ticket]().With("client").WhereEq("status", status), "ticket", list)
+	query, err := fields.Apply(r, model.Query[Ticket]().Scope(visible).With("client").WhereEq("status", status), "ticket", list)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -156,7 +160,11 @@ func create(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	clients, err := model.Query[models.Client]().OrderBy("name").Get(r)
+	choices, err := access.ScopeClients(r, models.CurrentUser(r), manageTickets)
+	if err != nil {
+		return web.Fail(err)
+	}
+	clients, err := model.Query[models.Client]().Scope(choices).OrderBy("name").Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -173,6 +181,11 @@ func store(r *web.Request) *web.Response {
 	input, err := r.Validate[StaffTicket]()
 	if err != nil {
 		return web.Fail(err)
+	}
+	if allowed, err := mayOpenFor(r, user, input.ClientID); err != nil {
+		return web.Fail(err)
+	} else if !allowed {
+		return web.Invalid("client_id", "Pick a client you look after.")
 	}
 	attachments, err := fromUploads(input.Attachments)
 	if err != nil {
@@ -192,7 +205,7 @@ func show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	ticket, err := model.FromRoute[Ticket](r, "ticket")
+	ticket, err := staffTicket(r, viewTickets)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -237,7 +250,7 @@ func update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	ticket, err := model.FromRoute[Ticket](r, "ticket")
+	ticket, err := staffTicket(r, manageTickets)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -277,7 +290,7 @@ func updateChannel(r *web.Request) *web.Response {
 	if err := access.Authorize(r, user, manageTickets); err != nil {
 		return web.Fail(err)
 	}
-	ticket, err := model.FromRoute[Ticket](r, "ticket")
+	ticket, err := staffTicket(r, manageTickets)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -310,7 +323,7 @@ func storeReply(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	ticket, err := model.FromRoute[Ticket](r, "ticket")
+	ticket, err := staffTicket(r, manageTickets)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -340,7 +353,11 @@ func clientIndex(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	tickets, err := model.Query[Ticket]().WhereEq("client_id", client.ID).OrderByDesc("id").Get(r)
+	visible, err := visibleTickets(r, models.CurrentUser(r), viewTickets)
+	if err != nil {
+		return web.Fail(err)
+	}
+	tickets, err := model.Query[Ticket]().Scope(visible).WhereEq("client_id", client.ID).OrderByDesc("id").Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}

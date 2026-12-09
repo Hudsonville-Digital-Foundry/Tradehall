@@ -17,8 +17,12 @@ func (*Support) Search() []search.Source {
 }
 
 // findTickets matches a ticket's subject, or its number written as "12" or "#12".
-func findTickets(ctx context.Context, _ *models.User, query string) ([]search.Result, error) {
-	tickets := model.Query[Ticket]().With("client")
+func findTickets(ctx context.Context, user *models.User, query string) ([]search.Result, error) {
+	visible, err := visibleTickets(ctx, user, viewTickets)
+	if err != nil {
+		return nil, err
+	}
+	tickets := model.Query[Ticket]().Scope(visible).With("client")
 	if id, err := strconv.ParseInt(strings.TrimPrefix(strings.TrimSpace(query), "#"), 10, 64); err == nil {
 		tickets = tickets.WhereGroup(func(q *model.Builder[Ticket]) *model.Builder[Ticket] {
 			return q.WhereEq("id", id).OrWhereLike("subject", search.Pattern(query), false)

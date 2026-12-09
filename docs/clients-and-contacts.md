@@ -33,4 +33,6 @@ The Assigned staff panel on a client's page lists who on staff looks after the c
 
 Assignments matter to roles limited to assigned clients. Under Settings > Roles, each client permission (View clients, Add and edit clients) has a choice of **All clients** or **Assigned clients**. With Assigned clients, the people holding the role see only the clients they're assigned to, and those clients' sub-brands, on the Clients list, the client pages, the export, search, the dashboard, and the client tools. Any other client answers as not found. Someone limited this way who adds a client is assigned to it, so they don't lose it.
 
-For now the choice covers the client records and their contacts. Tickets, invoices, and the other modules' records follow in a later release; until then a role's module permissions reach every client.
+The same choice appears on the ticket and invoicing permissions (View tickets, Open, reply to, and update tickets, View invoices and quotes, Create invoices and quotes). Limited to assigned clients, they cover the Tickets and Invoices and Quotes lists, each record's page, the client's Tickets and Invoices tabs, search, the dashboard widgets, and the support and invoicing tools. Totals such as Outstanding, Collected this month, and recurring revenue count only those clients. New tickets, invoices, and quotes can only be made for them.
+
+Other modules (projects, proposals, contracts, agreements, forms, checkups, domains, timesheets) don't offer the choice yet, so their permissions still reach every client.

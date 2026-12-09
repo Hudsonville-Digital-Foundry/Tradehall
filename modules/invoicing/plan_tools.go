@@ -10,7 +10,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/numeric"
 
-	"tradehall/core/models"
+	"tradehall/core/access"
 	"tradehall/core/tools"
 )
 
@@ -96,7 +96,11 @@ func listPlansTool(ctx context.Context, call tools.Invocation) (any, error) {
 		return nil, err
 	}
 
-	query := model.Query[RecurringInvoice]().With("client", "lines").OrderBy("next_on")
+	visible, err := access.Scope[RecurringInvoice](ctx, call.User, viewInvoices, access.ClientOwned)
+	if err != nil {
+		return nil, err
+	}
+	query := model.Query[RecurringInvoice]().Scope(visible).With("client", "lines").OrderBy("next_on")
 	if input.ClientID != nil {
 		query = query.WhereEq("client_id", *input.ClientID)
 	}
@@ -150,9 +154,7 @@ func createPlanTool(ctx context.Context, call tools.Invocation) (any, error) {
 	case input.DueDays != nil && (*input.DueDays < 0 || *input.DueDays > 365):
 		return nil, tools.InvalidInput("due_days must be from 0 to 365.")
 	}
-	if _, err := model.Find[models.Client](ctx, input.ClientID); db.IsNotFound(err) {
-		return nil, tools.NotFound("client")
-	} else if err != nil {
+	if err := toolClient(ctx, call.User, manageInvoices, input.ClientID); err != nil {
 		return nil, err
 	}
 
@@ -190,6 +192,9 @@ func stopPlanTool(ctx context.Context, call tools.Invocation) (any, error) {
 	} else if err != nil {
 		return nil, err
 	}
+	if err := toolClient(ctx, call.User, manageInvoices, recurring.ClientID); err != nil {
+		return nil, tools.NotFound("recurring invoice")
+	}
 	if err := StopPlan(ctx, &recurring); err != nil {
 		return nil, err
 	}
@@ -211,6 +216,11 @@ func withdrawQuoteTool(ctx context.Context, call tools.Invocation) (any, error) 
 		return nil, tools.NotFound("quote")
 	} else if err != nil {
 		return nil, err
+	}
+	if allowed, err := access.Allows(ctx, call.User, manageInvoices, quoteRecord(quote)); err != nil {
+		return nil, err
+	} else if !allowed {
+		return nil, tools.NotFound("quote")
 	}
 	if err := WithdrawQuote(ctx, &quote); errors.Is(err, ErrQuoteClosed) {
 		return nil, tools.InvalidInput("Only a quote waiting on the client can be withdrawn.")

@@ -56,8 +56,12 @@ func quoteIndex(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	visible, err := visibleQuotes(r, user, viewInvoices)
+	if err != nil {
+		return web.Fail(err)
+	}
 	list := fields.ListFrom(r.URL.Query())
-	query, err := fields.Apply(r, model.Query[Quote]().With("client"), "quote", list)
+	query, err := fields.Apply(r, model.Query[Quote]().Scope(visible).With("client"), "quote", list)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -91,7 +95,7 @@ func quoteCreate(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	clients, err := model.Query[models.Client]().OrderBy("name").Get(r)
+	clients, err := clientChoices(r, models.CurrentUser(r), manageInvoices)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -115,6 +119,9 @@ func quoteStore(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if err := staffClient(r, manageInvoices, input.ClientID); err != nil {
+		return web.Invalid("client_id", "Pick a client you look after.")
+	}
 
 	draft := QuoteDraft{ClientID: input.ClientID, IssuedOn: input.IssuedOn, ExpiresOn: input.ExpiresOn, DueDays: input.DueDays, Notes: input.Notes}
 	for _, line := range input.Lines {
@@ -137,7 +144,7 @@ func quoteShow(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	quote, err := model.FromRoute[Quote](r, "quote")
+	quote, err := staffQuote(r, viewInvoices)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -175,7 +182,7 @@ func quoteWithdraw(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	quote, err := model.FromRoute[Quote](r, "quote")
+	quote, err := staffQuote(r, manageInvoices)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -200,7 +207,7 @@ func quotePrintable(r *web.Request) *web.Response {
 	}
 
 	if user.IsStaff() {
-		if err := access.Authorize(r, user, viewInvoices); err != nil {
+		if err := access.AuthorizeRecord(r, user, viewInvoices, quoteRecord(quote)); err != nil {
 			return web.Fail(err)
 		}
 	} else if !user.BelongsToClient(quote.ClientID) {

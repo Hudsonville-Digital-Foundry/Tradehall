@@ -76,3 +76,9 @@ func AuthorizeClientRecord(ctx context.Context, user *models.User, client models
 func ScopeClients(ctx context.Context, user *models.User, permission string) (func(*model.Builder[models.Client]) *model.Builder[models.Client], error) {
 	return Scope[models.Client](ctx, user, permission, Clients)
 }
+
+// MayUseForClient says whether the user may use the permission on new work for the client, such as
+// opening a ticket or issuing an invoice: their grants for it reach that client_id.
+func MayUseForClient(ctx context.Context, user *models.User, permission string, clientID int64) (bool, error) {
+	return Allows(ctx, user, permission, Record{"id": clientID, "client_id": clientID})
+}

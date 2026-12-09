@@ -66,8 +66,12 @@ func index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	visible, err := visibleInvoices(r, user, viewInvoices)
+	if err != nil {
+		return web.Fail(err)
+	}
 	list := fields.ListFrom(r.URL.Query())
-	query, err := fields.Apply(r, model.Query[Invoice]().With("client"), "invoice", list)
+	query, err := fields.Apply(r, model.Query[Invoice]().Scope(visible).With("client"), "invoice", list)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -79,7 +83,7 @@ func index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	monthly, err := MonthlyRevenue(r)
+	monthly, err := MonthlyRevenueFor(r, user)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -112,7 +116,7 @@ func create(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	clients, err := model.Query[models.Client]().OrderBy("name").Get(r)
+	clients, err := clientChoices(r, models.CurrentUser(r), manageInvoices)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -135,6 +139,9 @@ func store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if err := staffClient(r, manageInvoices, input.ClientID); err != nil {
+		return web.Invalid("client_id", "Pick a client you look after.")
+	}
 
 	draft := Draft{ClientID: input.ClientID, IssuedOn: input.IssuedOn, DueOn: input.DueOn, Notes: input.Notes}
 	for _, line := range input.Lines {
@@ -155,7 +162,7 @@ func show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	invoice, err := model.FromRoute[Invoice](r, "invoice")
+	invoice, err := staffInvoice(r, viewInvoices)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -300,7 +307,7 @@ func printable(r *web.Request) *web.Response {
 	}
 
 	if user.IsStaff() {
-		if err := access.Authorize(r, user, viewInvoices); err != nil {
+		if err := access.AuthorizeRecord(r, user, viewInvoices, invoiceRecord(invoice)); err != nil {
 			return web.Fail(err)
 		}
 	} else if !user.BelongsToClient(invoice.ClientID) {
@@ -403,7 +410,7 @@ func storePayment(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	invoice, err := model.FromRoute[Invoice](r, "invoice")
+	invoice, err := staffInvoice(r, manageInvoices)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -447,7 +454,7 @@ func storeVoid(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	invoice, err := model.FromRoute[Invoice](r, "invoice")
+	invoice, err := staffInvoice(r, manageInvoices)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -482,7 +489,14 @@ func clientIndex(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	invoices, err := model.Query[Invoice]().WhereEq("client_id", client.ID).OrderByDesc("id").Get(r)
+	if err := staffClient(r, viewInvoices, client.ID); err != nil {
+		return web.Fail(err)
+	}
+	visible, err := visibleInvoices(r, user, viewInvoices)
+	if err != nil {
+		return web.Fail(err)
+	}
+	invoices, err := model.Query[Invoice]().Scope(visible).WhereEq("client_id", client.ID).OrderByDesc("id").Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -494,11 +508,15 @@ func clientIndex(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	quotes, err := model.Query[Quote]().WhereEq("client_id", client.ID).OrderByDesc("id").Get(r)
+	visibleQuotes, err := visibleQuotes(r, user, viewInvoices)
 	if err != nil {
 		return web.Fail(err)
 	}
-	canManage, err := user.Can(r, manageInvoices)
+	quotes, err := model.Query[Quote]().Scope(visibleQuotes).WhereEq("client_id", client.ID).OrderByDesc("id").Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	canManage, err := access.MayUseForClient(r, user, manageInvoices, client.ID)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -522,6 +540,9 @@ func clientStore(r *web.Request) *web.Response {
 
 	client, err := model.FromRoute[models.Client](r, "client")
 	if err != nil {
+		return web.Fail(err)
+	}
+	if err := staffClient(r, manageInvoices, client.ID); err != nil {
 		return web.Fail(err)
 	}
 
@@ -569,6 +590,9 @@ func createRecurring(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	if err := staffClient(r, manageInvoices, client.ID); err != nil {
+		return web.Fail(err)
+	}
 
 	return inertia.Render("Invoicing/Recurring/Create", inertia.Props{
 		"client":    client,
@@ -583,6 +607,9 @@ func storeRecurring(r *web.Request) *web.Response {
 
 	client, err := model.FromRoute[models.Client](r, "client")
 	if err != nil {
+		return web.Fail(err)
+	}
+	if err := staffClient(r, manageInvoices, client.ID); err != nil {
 		return web.Fail(err)
 	}
 	input, err := r.Validate[NewPlan]()
@@ -618,6 +645,9 @@ func destroyRecurring(r *web.Request) *web.Response {
 
 	recurring, err := model.FromRoute[RecurringInvoice](r, "recurring_invoice")
 	if err != nil {
+		return web.Fail(err)
+	}
+	if err := staffClient(r, manageInvoices, recurring.ClientID); err != nil {
 		return web.Fail(err)
 	}
 	if err := StopPlan(r, &recurring); err != nil {

@@ -14,7 +14,11 @@ import (
 
 // loadDashboard is what's waiting on staff, and the tickets to answer first.
 func loadDashboard(ctx context.Context, user *models.User) ([]dashboard.Widget, error) {
-	waiting, err := model.Query[Ticket]().With("client").WhereEq("status", StatusOpen).OrderBy("updated_at").Get(ctx)
+	visible, err := visibleTickets(ctx, user, viewTickets)
+	if err != nil {
+		return nil, err
+	}
+	waiting, err := model.Query[Ticket]().Scope(visible).With("client").WhereEq("status", StatusOpen).OrderBy("updated_at").Get(ctx)
 	if err != nil {
 		return nil, err
 	}

@@ -13,19 +13,23 @@ import (
 )
 
 // loadDashboard is what's owed, what came in this month, and what's overdue.
-func loadDashboard(ctx context.Context, _ *models.User) ([]dashboard.Widget, error) {
+func loadDashboard(ctx context.Context, user *models.User) ([]dashboard.Widget, error) {
 	now := date.Now(ctx)
 	today := date.Of(now)
 
-	open, err := model.Query[Invoice]().With("client").WhereEq("status", Open).OrderBy("due_on").Get(ctx)
+	visible, err := visibleInvoices(ctx, user, viewInvoices)
 	if err != nil {
 		return nil, err
 	}
-	collected, err := model.Query[Payment]().Where("paid_on", ">=", date.Of(date.FirstOfMonth(now))).Sum[numeric.Decimal](ctx, "amount")
+	open, err := model.Query[Invoice]().Scope(visible).With("client").WhereEq("status", Open).OrderBy("due_on").Get(ctx)
 	if err != nil {
 		return nil, err
 	}
-	monthly, err := MonthlyRevenue(ctx)
+	collected, err := model.Query[Payment]().WhereIn("invoice_id", model.Query[Invoice]().Scope(visible).Select("id")).Where("paid_on", ">=", date.Of(date.FirstOfMonth(now))).Sum[numeric.Decimal](ctx, "amount")
+	if err != nil {
+		return nil, err
+	}
+	monthly, err := MonthlyRevenueFor(ctx, user)
 	if err != nil {
 		return nil, err
 	}

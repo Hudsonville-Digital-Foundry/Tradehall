@@ -138,8 +138,8 @@ func (*Invoicing) Manifest() core.Manifest {
 
 func (*Invoicing) Permissions() []core.Permission {
 	return []core.Permission{
-		{Key: viewInvoices, Label: "View invoices"},
-		{Key: manageInvoices, Label: "Create invoices and record payments"},
+		{Key: viewInvoices, Label: "View invoices and quotes", Resource: invoiceResource.Type},
+		{Key: manageInvoices, Label: "Create invoices and quotes, and record payments", Resource: invoiceResource.Type},
 	}
 }
 
