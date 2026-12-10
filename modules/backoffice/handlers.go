@@ -17,6 +17,7 @@ import (
 	"tradehall/core/access"
 	"tradehall/core/markdown"
 	"tradehall/core/models"
+	"tradehall/modules/stripe"
 )
 
 type AccountForm struct {
@@ -79,14 +80,28 @@ func (f CostForm) details() CostDetails {
 }
 
 type SettingsForm struct {
-	CompanyClientID *int64          `json:"company_client_id"`
-	RevenueGoal     numeric.Decimal `json:"revenue_goal"`
+	CompanyClientID      *int64          `json:"company_client_id"`
+	RevenueGoal          numeric.Decimal `json:"revenue_goal"`
+	StripePublishableKey string          `json:"stripe_publishable_key"`
 }
 
 func (f *SettingsForm) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.CompanyClientID, model.Exists[models.Client]()),
 		rule.Field(&f.RevenueGoal, rule.DecimalBetween(0, 2), rule.Min(0), rule.Max(100_000_000)),
+		rule.Field(&f.StripePublishableKey, rule.Max(255), rule.Func(func(ctx context.Context, field validation.Field) error {
+			key := strings.TrimSpace(field.String())
+			switch {
+			case key == "":
+				return nil
+			case !strings.HasPrefix(key, "pk_test_") && !strings.HasPrefix(key, "pk_live_"):
+				return field.Fail("A publishable key starts with pk_live_ or pk_test_. Find it in Stripe under Developers, API keys.")
+			case stripe.Ready(ctx) && stripe.Live(ctx) != strings.HasPrefix(key, "pk_live_"):
+				return field.Fail("This key's mode doesn't match the Stripe secret key in Settings > Integrations: use both live or both test.")
+			}
+
+			return nil
+		})),
 	)
 }
 
@@ -177,10 +192,14 @@ func budget(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	bank, err := SummarizeBank(r)
+	if err != nil {
+		return web.Fail(err)
+	}
 
 	return inertia.Render("Backoffice/Budget", inertia.Props{
 		"summary": summary, "forecast": Forecast(r, costs, summary.Revenue, ForecastMonths), "upcoming": costRows(r, coming),
-		"company": company, "can_manage": manage, "empty": len(costs) == 0,
+		"company": company, "can_manage": manage, "empty": len(costs) == 0, "bank": bank,
 	})
 }
 
@@ -526,7 +545,12 @@ func updateSettings(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	options := Options{CompanyClientID: input.CompanyClientID, RevenueGoal: input.RevenueGoal.Round(2)}
+	options, err := CurrentOptions(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	options.CompanyClientID, options.RevenueGoal = input.CompanyClientID, input.RevenueGoal.Round(2)
+	options.StripePublishableKey = strings.TrimSpace(input.StripePublishableKey)
 	if options.CompanyClientID != nil && *options.CompanyClientID == 0 {
 		options.CompanyClientID = nil
 	}
