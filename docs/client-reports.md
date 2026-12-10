@@ -1,6 +1,6 @@
 # Client reports
 
-The Client reports module writes each client a monthly report from the work Tradehall already knows about: support tickets, website uptime, Microsoft 365 licenses, equipment, and hours. Reports are drafted for you to review, add a note to, and send. Sent reports go to the client by email and stay in their portal.
+The Client reports module writes each client a monthly report from the work Tradehall already knows about: support tickets, website uptime, Microsoft 365 and Google Workspace licenses, equipment, and hours. Reports are drafted for you to review, add a note to, and send. Sent reports go to the client by email and stay in their portal.
 
 ## How a month goes
 
@@ -21,6 +21,7 @@ Each module adds its own section. A section is left out when it has nothing for 
 | Support | Requests that came in, requests resolved (by when they were last closed), requests still open, and the ones resolved |
 | Websites | Uptime over the month and outages, for each monitored website shown in the portal |
 | Microsoft 365 | Licenses and seats in use as they stand now, unused seats, and, for tenants synced from Microsoft, licensed people without multi-factor sign-in |
+| Google Workspace | Licenses and seats in use as they stand now, unused seats, and, for synced accounts, licensed people without 2-Step Verification |
 | Equipment | Devices under care now, how many were added in the month, and warranties ending in the three months after it |
 | Hours | Time logged for the client in the month and what it went to |
 

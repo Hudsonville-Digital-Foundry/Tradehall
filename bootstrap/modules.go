@@ -32,6 +32,7 @@ import (
 	"tradehall/modules/timesheets"
 	"tradehall/modules/umami"
 	"tradehall/modules/websites"
+	"tradehall/modules/workspace"
 )
 
 // modules are the modules this build of Tradehall ships with. To add one, import its package
@@ -54,6 +55,7 @@ func modules() []laravel.Package {
 		invoicing.New(),
 		leads.New(),
 		m365.New(),
+		workspace.New(),
 		assets.New(),
 		reports.New(),
 		mcp.New(),
