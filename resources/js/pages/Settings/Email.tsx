@@ -1,10 +1,11 @@
-import { Link, useForm } from '@inertiajs/react';
+import { useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 
 import { Choice, Code, Notice } from '@/components/SettingsParts';
 import { Badge, Button, Checkbox, Field, Input, Panel, Select } from '@/components/ui';
 import SettingsLayout from '@/layouts/SettingsLayout';
 import type { EmailTracking } from '@/types';
+import IntegrationsLink from '@/components/IntegrationsLink';
 
 type Mailer = 'log' | 'smtp' | 'sendgrid';
 
@@ -245,10 +246,7 @@ export default function Email({ settings, events_on, tracking }: Props) {
                                     {settings.has_sendgrid_key
                                         ? 'SendGrid is connected. Change or disconnect its API key, and see delivery events, under '
                                         : 'Connect SendGrid first. Tradehall checks the API key and sets up delivery events for you, under '}
-                                    <Link href="/settings/integrations#sendgrid" className="text-primary underline">
-                                        Settings &gt; Integrations
-                                    </Link>
-                                    .
+                                    <IntegrationsLink hash="#sendgrid" />.
                                 </p>
                             </Panel>
                         )}
@@ -296,11 +294,7 @@ export default function Email({ settings, events_on, tracking }: Props) {
                 actions={events_on ? <Badge variant="success">On</Badge> : <Badge variant="secondary">Off</Badge>}
             >
                 <p className="text-sm text-muted-foreground">
-                    Connecting SendGrid under{' '}
-                    <Link href="/settings/integrations#sendgrid" className="text-primary underline">
-                        Settings &gt; Integrations
-                    </Link>{' '}
-                    turns these on.
+                    Connecting SendGrid under <IntegrationsLink hash="#sendgrid" /> turns these on.
                 </p>
             </Panel>
 
