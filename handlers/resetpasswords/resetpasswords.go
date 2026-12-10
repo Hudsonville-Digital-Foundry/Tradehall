@@ -1,9 +1,12 @@
 package resetpasswords
 
 import (
+	"errors"
+
 	"go.laravel.com/auth"
 	"go.laravel.com/hash"
 	"go.laravel.com/inertia"
+	"go.laravel.com/rate"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
@@ -47,6 +50,13 @@ func Create(r *web.Request) *web.Response {
 func Store(r *web.Request) *web.Response {
 	form, err := r.Validate[ResetPassword]()
 	if err != nil {
+		return web.Fail(err)
+	}
+
+	if _, err := rate.Attempt(r, "password-reset-token:"+r.IP(), rate.PerMinute(5), rate.PerHour(30)); err != nil {
+		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
+			return web.Fail(tooMany.On("email", "Too many attempts. Please try again later."))
+		}
 		return web.Fail(err)
 	}
 
