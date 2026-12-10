@@ -27,5 +27,13 @@ func catalogKinds() []catalog.Kind {
 			Description: "One of the business's own yearly renewals or one-time charges is 30, 7, or 1 days away.",
 			Example:     map[string]any{"cost": renewal, "days_left": 30},
 		},
+		{
+			Key: "backoffice.bank_charges_to_review", Module: "backoffice", Label: "Bank charges to review",
+			Description: "A sync of a linked bank account found new charges that no rule or budget line explains, so someone should mark them business or personal.",
+			Example: map[string]any{
+				"bank_account": map[string]any{"id": 1, "institution": "Chase", "name": "Total Checking", "last4": "6789"},
+				"new_charges":  3, "path": "/backoffice/bank",
+			},
+		},
 	}
 }

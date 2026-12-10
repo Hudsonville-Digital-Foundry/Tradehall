@@ -62,6 +62,36 @@ Your business's equipment and domains live in [Assets](assets.md) and [Domains](
 
 One import takes up to 1,000 rows.
 
+## Linking a bank
+
+The **Bank** tab reads a bank or card account through [Stripe Financial Connections](https://stripe.com/financial-connections), so the budget can be checked against what actually left the account. You sign in to your bank in Stripe's window; Tradehall never sees that sign-in and only reads balances and transactions.
+
+Before the first link:
+
+1. Connect Stripe in Settings > Integrations (or set `STRIPE_SECRET`). A restricted key needs access to Financial Connections, Customers, Balance, and Payouts.
+2. Paste your Stripe **publishable key** in Settings > Back office. It starts with `pk_live_` or `pk_test_`, must be in the same mode as the secret key, and isn't a secret.
+3. For live mode, turn on Financial Connections in the Stripe dashboard (Settings, Financial Connections). Test mode works without it, with Stripe's test banks.
+
+Then press **Link a bank**. The accounts you pick belong to one Stripe customer that stands for the business, made on the first link.
+
+**What it costs.** Stripe charges per linked account once, per account each month for daily transaction refreshes, and per balance refresh. Tradehall asks for a fresh balance at most once a day, so one account comes to a few dollars a month. See Stripe's pricing page for current rates.
+
+**Syncing.** Once linked, Stripe refreshes transactions about once a day. `backoffice:bank-sync` runs hourly at :35 and reads only what Stripe found since the last sync, plus the account's balance, your Stripe balance, and your latest payouts. **Sync now** runs it at once. The first sync reads up to 180 days of history, as far as the bank allows.
+
+**Sorting charges.** Every charge (money out) is filed as one of:
+
+- **Business**, optionally under a cost line. A charge whose description names a running cost's vendor (its account name, or a distinctive word of the cost's name) and whose amount is within 10%, or a dollar, of that cost is filed this way on its own.
+- **Personal**, for a shared account such as a personal card the business pays from for now.
+- **Ignored**, for transfers between your own accounts, refunds, and the like.
+
+Anything else waits under **To review**. The sidebar's Back office entry shows how many wait, and the dashboard shows a count. Pick several and decide them at once, or use **Always personal** on a row. To decide future transactions the same way, tick **Decide future transactions containing** and edit the text: rules apply to new transactions on each sync, and to those still waiting when you save one. Removing a rule leaves what it decided as it is.
+
+Money in (deposits, payouts) is listed under **Money in** and never waits for review.
+
+**Budget against the bank.** Once a bank is linked, the budget page shows the cash balance of active checking and savings accounts, your Stripe balance, and a chart of the last six months: what running costs were due each month against what was spent on charges marked business, with spending that has no cost line and charges still waiting shown on hover and in the table.
+
+**Disconnecting** stops Stripe reading the account. Its transactions stay, so past months keep their actuals.
+
 ## Renewal reminders
 
 `backoffice:remind` runs daily at 07:25. A yearly or one-time cost that is running, proposed, or planned fires `backoffice.charge_coming` 30, 7, and 1 days before its next charge. Each reminder fires once; changing the date starts them over. Once a running yearly cost's renewal date has passed, it moves to the same date next year. Reminders also wake agents through signals, and automations can act on them, such as by emailing you.
@@ -70,14 +100,14 @@ One import takes up to 1,000 rows.
 
 | Permission | Allows |
 | --- | --- |
-| `backoffice.budget.view` | Seeing the budget, costs, accounts, and the dashboard widget |
-| `backoffice.budget.manage` | Adding, changing, importing, and removing them, and Settings > Back office |
+| `backoffice.budget.view` | Seeing the budget, costs, accounts, bank transactions, and the dashboard widget |
+| `backoffice.budget.manage` | Adding, changing, importing, and removing them, linking and syncing banks, sorting charges, and Settings > Back office |
 
 Neither belongs to a client, so neither can be limited to assigned clients. Give them to the owner, or a bookkeeper role.
 
 ## Automations, agents, and MCP
 
-Catalog events: `backoffice.cost_added`, `backoffice.charge_coming`. Signal: `backoffice.charge_coming`.
+Catalog events: `backoffice.cost_added`, `backoffice.charge_coming`, `backoffice.bank_charges_to_review` (a sync found new charges nothing explains). Signal: `backoffice.charge_coming`.
 
 | Tool | Does |
 | --- | --- |
@@ -91,5 +121,11 @@ Catalog events: `backoffice.cost_added`, `backoffice.charge_coming`. Signal: `ba
 | `backoffice_get_account` | One account with its notes and costs |
 | `backoffice_create_account` | Adds an account |
 | `backoffice_update_account` | Changes an account |
+| `backoffice_list_bank_accounts` | Linked accounts with balances and sync status, and the Stripe balance and payouts |
+| `backoffice_list_bank_transactions` | Transactions to review, or business, personal, ignored, money in, or all, by account, month, or text |
+| `backoffice_review_bank_transactions` | Marks transactions business (under a cost or not), personal, or ignored, and can save a rule |
+| `backoffice_sync_bank` | Syncs linked accounts now |
+| `backoffice_list_bank_rules` | Rules that decide new transactions |
+| `backoffice_delete_bank_rule` | Removes a rule |
 
-Removing costs and accounts stays with a person in the UI. Recurring revenue in `backoffice_summary` counts only the invoices and agreements the caller may see.
+`backoffice_summary` also returns the bank side once a bank is linked: cash balance, budget against actual spending for six months, and charges waiting. Linking a bank needs a person at the bank's sign-in, so it has no tool. Removing costs and accounts, and disconnecting a bank, stays with a person in the UI. Recurring revenue in `backoffice_summary` counts only the invoices and agreements the caller may see.
