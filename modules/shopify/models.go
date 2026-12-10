@@ -37,7 +37,9 @@ type Store struct {
 	// ShareStartsOn is the first day the share counts from; months before it aren't billed.
 	ShareStartsOn *date.Date `json:"share_starts_on"`
 	// ExcludePOS leaves Shopify POS sales out of the share, for stores that sell in person too.
-	ExcludePOS bool      `json:"exclude_pos" db:"exclude_pos,default"`
+	ExcludePOS bool `json:"exclude_pos" db:"exclude_pos,default"`
+	// ContractID is the client's signed contract for the share. No share is approved without it.
+	ContractID *int64    `json:"contract_id"`
 	CreatedAt  time.Time `json:"created_at"`
 	UpdatedAt  time.Time `json:"updated_at"`
 
@@ -174,5 +176,11 @@ func createTables(ctx context.Context) error {
 		table.Timestamps()
 
 		table.Unique("store_id", "month")
+	})
+}
+
+func addContract(ctx context.Context) error {
+	return schema.Alter(ctx, "shopify_stores", func(table *schema.Blueprint) {
+		table.ForeignID("contract_id").Nullable().References("contracts").NullOnDelete()
 	})
 }

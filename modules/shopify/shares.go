@@ -107,6 +107,11 @@ func Approve(ctx context.Context, share Share, user *models.User) (Share, error)
 	if err != nil {
 		return share, err
 	}
+	if ok, err := signed(ctx, store); err != nil {
+		return share, err
+	} else if !ok {
+		return share, ErrUnsigned
+	}
 	first, err := ParseMonth(share.Month)
 	if err != nil {
 		return share, err

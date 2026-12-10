@@ -29,6 +29,11 @@ export function SetupSteps({ setup }: { setup: Setup }) {
                 outside your organization.
             </li>
             <li>
+                Under Settings &gt; Access requests, open Protected customer data access and request name, email, phone,
+                and address. Shopify&apos;s sales report requires it even though Tradehall only reads totals, and custom
+                apps get it right away.
+            </li>
+            <li>
                 Under Distribution, choose Custom distribution, enter the store's myshopify.com domain, and send the
                 install link to the store owner, or install it yourself if your collaborator access allows.
             </li>

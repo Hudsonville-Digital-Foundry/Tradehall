@@ -15,9 +15,10 @@ interface Props {
     drafts: Share[];
     can_manage: boolean;
     can_approve: boolean;
+    unsigned_store_ids: number[];
 }
 
-export default function ShopifyIndex({ stores, list, drafts, can_manage, can_approve }: Props) {
+export default function ShopifyIndex({ stores, list, drafts, can_manage, can_approve, unsigned_store_ids }: Props) {
     const columns: Column<StoreRow>[] = [
         {
             key: 'name',
@@ -114,7 +115,15 @@ export default function ShopifyIndex({ stores, list, drafts, can_manage, can_app
                                     </Cell>
                                     <Cell className="font-medium">{formatMoney(share.amount)}</Cell>
                                     <Cell>
-                                        <DecideButtons share={share} />
+                                        <DecideButtons
+                                            share={share}
+                                            unsigned={unsigned_store_ids.includes(share.store_id)}
+                                        />
+                                        {unsigned_store_ids.includes(share.store_id) && (
+                                            <div className="mt-1 text-right text-xs text-warning">
+                                                Needs a signed contract
+                                            </div>
+                                        )}
                                     </Cell>
                                 </tr>
                             ))}

@@ -17,6 +17,7 @@ import (
 	"tradehall/core/access"
 	"tradehall/core/lists"
 	"tradehall/core/models"
+	"tradehall/modules/contracts"
 	"tradehall/modules/websites"
 )
 
@@ -28,7 +29,13 @@ func summary(ctx context.Context, store Store) (map[string]any, error) {
 		return nil, err
 	}
 
+	contract, err := contractSummary(ctx, store)
+	if err != nil {
+		return nil, err
+	}
+
 	return map[string]any{
+		"contract_id": store.ContractID, "contract": contract,
 		"id": store.ID, "client_id": store.ClientID, "client": store.Client, "website_id": store.WebsiteID, "name": store.Name,
 		"shop": store.Shop, "app_client_id": store.AppClientID, "connected": store.Connected(), "connected_at": store.ConnectedAt,
 		"scopes": store.Scopes, "currency": store.Currency, "timezone": store.Timezone, "synced_at": store.SyncedAt,
@@ -131,8 +138,21 @@ func index(r *web.Request) *web.Response {
 		}
 	}
 
+	unsigned := []int64{}
+	for _, share := range drafts {
+		if share.Store == nil {
+			continue
+		}
+		if ok, err := signed(r, *share.Store); err != nil {
+			return web.Fail(err)
+		} else if !ok {
+			unsigned = append(unsigned, share.StoreID)
+		}
+	}
+
 	return inertia.Render("Shopify/Index", inertia.Props{
 		"stores": rows, "list": list, "drafts": drafts, "can_manage": canManage, "can_approve": canApprove,
+		"unsigned_store_ids": unsigned,
 	})
 }
 
@@ -189,6 +209,7 @@ type StoreForm struct {
 	SharePercent  *numeric.Decimal `json:"share_percent"`
 	ShareStartsOn *date.Date       `json:"share_starts_on"`
 	ExcludePOS    bool             `json:"exclude_pos"`
+	ContractID    *int64           `json:"contract_id"`
 }
 
 func (f *StoreForm) Rules() validation.Rules {
@@ -204,7 +225,7 @@ func (f *StoreForm) Rules() validation.Rules {
 func (f StoreForm) details() Details {
 	return Details{
 		ClientID: f.ClientID, WebsiteID: f.WebsiteID, Name: f.Name, Shop: f.Shop, AppClientID: f.AppClientID, AppSecret: f.AppSecret,
-		SharePercent: f.SharePercent, ShareStartsOn: f.ShareStartsOn, ExcludePOS: f.ExcludePOS,
+		SharePercent: f.SharePercent, ShareStartsOn: f.ShareStartsOn, ExcludePOS: f.ExcludePOS, ContractID: f.ContractID,
 	}
 }
 
@@ -235,7 +256,20 @@ func formProps(r *web.Request) (inertia.Props, error) {
 		siteOptions[i] = map[string]any{"id": site.ID, "client_id": site.ClientID, "name": site.Name, "url": site.URL}
 	}
 
-	return inertia.Props{"clients": options, "websites": siteOptions, "setup": setup(r)}, nil
+	agreements := []contracts.Contract{}
+	if len(ids) > 0 {
+		if agreements, err = model.Query[contracts.Contract]().WhereIn("client_id", ids).OrderByDesc("id").Get(r); err != nil {
+			return nil, err
+		}
+	}
+	contractOptions := make([]map[string]any, len(agreements))
+	for i, contract := range agreements {
+		contractOptions[i] = map[string]any{
+			"id": contract.ID, "client_id": contract.ClientID, "number": contract.Number, "title": contract.Title, "status": contract.Status,
+		}
+	}
+
+	return inertia.Props{"clients": options, "websites": siteOptions, "contracts": contractOptions, "setup": setup(r)}, nil
 }
 
 type CreateQuery struct {
@@ -446,7 +480,7 @@ func updateShare(r *web.Request) *web.Response {
 			message = "Approved. There was no profit to bill."
 		}
 	}
-	if errors.Is(err, ErrDecided) {
+	if errors.Is(err, ErrDecided) || errors.Is(err, ErrUnsigned) {
 		return web.Invalid("status", err.Error())
 	}
 	if err != nil {
