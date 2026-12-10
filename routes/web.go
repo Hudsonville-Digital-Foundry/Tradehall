@@ -54,6 +54,7 @@ import (
 	"tradehall/handlers/setup"
 	"tradehall/handlers/shortcuts"
 	"tradehall/handlers/sidebar"
+	"tradehall/handlers/ssosignins"
 	"tradehall/handlers/storage"
 	"tradehall/handlers/storagecopies"
 	"tradehall/handlers/storagetests"
@@ -72,6 +73,7 @@ import (
 	"tradehall/handlers/userimpersonations"
 	"tradehall/handlers/userinvitations"
 	"tradehall/handlers/users"
+	"tradehall/handlers/userssolinks"
 	"tradehall/handlers/usertwofactors"
 )
 
@@ -79,6 +81,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 	route.Middleware(auth.RedirectIfAuthenticated{}).Group(func(route *routing.Router) {
 		route.Get("/login", sessions.Create).Name("login")
 		route.Post("/login", sessions.Store)
+		route.Get("/login/sso", ssosignins.Create)
+		route.Get("/login/sso/callback", ssosignins.Show)
 		route.Get("/setup", setup.Create).Name("setup")
 		route.Post("/setup", setup.Store)
 		route.Get("/forgot-password", forgotpasswords.Create).Name("password.request")
@@ -152,6 +156,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Delete("/settings/users/{user}/deactivation", userdeactivations.Destroy)
 		route.Post("/settings/users/{user}/invitation", userinvitations.Store)
 		route.Delete("/settings/users/{user}/two-factor", usertwofactors.Destroy)
+		route.Delete("/settings/users/{user}/sso", userssolinks.Destroy)
 		route.Post("/settings/users/{user}/impersonation", userimpersonations.Store)
 		route.Get("/settings/impersonations", impersonations.Index)
 

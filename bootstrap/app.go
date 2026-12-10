@@ -21,6 +21,7 @@ import (
 	"tradehall/core/impersonation"
 	"tradehall/core/mailers"
 	"tradehall/core/models"
+	"tradehall/core/sso"
 	"tradehall/core/twofactor"
 	"tradehall/database/migrations"
 	"tradehall/database/schema"
@@ -80,7 +81,7 @@ func Options() laravel.Options {
 
 		Commands: commands.All,
 		Schedule: commands.Schedule,
-		Packages: append([]laravel.Package{trustedProxies{}, updates.New(allMigrations), demo.New(allMigrations), files.New(), mailers.New()}, modules()...),
+		Packages: append([]laravel.Package{trustedProxies{}, updates.New(allMigrations), demo.New(allMigrations), files.New(), mailers.New(), sso.New()}, modules()...),
 	}
 }
 

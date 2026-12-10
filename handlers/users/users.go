@@ -270,6 +270,8 @@ type editedAccount struct {
 	Active    bool   `json:"active"`
 	IsYou     bool   `json:"is_you"`
 	TwoFactor bool   `json:"two_factor"`
+	// SSOLinked says a single sign-on account is linked, so the page offers to unlink it.
+	SSOLinked bool `json:"sso_linked"`
 }
 
 func Edit(r *web.Request) *web.Response {
@@ -292,7 +294,7 @@ func Edit(r *web.Request) *web.Response {
 		"account": editedAccount{
 			ID: account.ID, Name: account.Name, Email: account.Email, RoleID: account.RoleID,
 			ClientID: account.ClientID, Kind: kindOf(&account), Active: account.IsActive(), IsYou: account.ID == user.ID,
-			TwoFactor: account.HasTwoFactor(),
+			TwoFactor: account.HasTwoFactor(), SSOLinked: account.SSOSubject != nil,
 		},
 		"roles":   roles,
 		"clients": clients,
