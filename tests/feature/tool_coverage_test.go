@@ -212,7 +212,7 @@ func staffAction(method, uri string, middleware []string) bool {
 	if method == "GET" || method == "HEAD" || !slices.ContainsFunc(middleware, func(m string) bool { return strings.HasSuffix(m, "auth.Authenticate") }) {
 		return false
 	}
-	for _, prefix := range []string{"/settings/", "/portal/", "/logout", "/pins", "/tour", "/dashboard/layout"} {
+	for _, prefix := range []string{"/settings/", "/portal/", "/logout", "/pins", "/tour", "/dashboard/layout", "/sidebar/layout"} {
 		if strings.HasPrefix(uri, prefix) {
 			return false
 		}

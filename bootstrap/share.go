@@ -18,6 +18,7 @@ import (
 	"tradehall/demo"
 	"tradehall/handlers/pins"
 	"tradehall/handlers/shortcuts"
+	"tradehall/handlers/sidebar"
 	"tradehall/handlers/tour"
 )
 
@@ -77,6 +78,9 @@ func share(r *web.Request) (inertia.Props, error) {
 		return registry.NavigationFor(ctx, user)
 	})
 	if props["pins"], err = pins.For(r, user); err != nil {
+		return nil, err
+	}
+	if props["sidebar_layout"], err = sidebar.For(r, user); err != nil {
 		return nil, err
 	}
 	if props["quick_actions"], err = registry.QuickActionsFor(r, user); err != nil {

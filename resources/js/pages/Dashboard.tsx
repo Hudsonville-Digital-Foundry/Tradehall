@@ -5,6 +5,7 @@ import { useState, type ReactNode } from 'react';
 import { Badge, Button, Panel, PageHeader } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDateTime, formatMoney, titleCase } from '@/lib/format';
+import { saveLayout } from '@/lib/save-layout';
 import { cn } from '@/lib/utils';
 import type { Activity, SharedProps } from '@/types';
 
@@ -72,11 +73,7 @@ export default function Dashboard({
     const lists = shown.filter((widget): widget is List => widget.kind === 'list');
     const change = (next: Layout) => {
         setLayout(next);
-        void fetch('/dashboard/layout', {
-            method: 'PUT',
-            headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-            body: JSON.stringify(next),
-        }).catch(() => undefined);
+        saveLayout('/dashboard/layout', next);
     };
     const move = (widget: Widget, by: number) => {
         const sameKind = arranged.filter((other) => other.kind === widget.kind).map(nameOf);
