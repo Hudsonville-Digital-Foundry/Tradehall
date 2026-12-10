@@ -27,7 +27,7 @@ The hardening release on the way to 1.0. Tradehall keeps an audit log of sensiti
 - **Laravel for Go v0.3.0.** Sessions and remember-me cookies carry over. A form whose session expired goes back to the form with "The page expired. Please try again." instead of an error page.
 - **Settings moves.** Calendars is now a tab of Settings > Booking, and Phone calls a tab of Settings > Integrations.
 - **One tab style.** The client page, Settings, Monitoring, and Back office share the same underline tabs; a row too wide for the screen fades at its edge and keeps the current tab in view.
-- **Dependencies.** Inertia 3.11, React 19.3, TypeScript 7, and current Go, site, and Actions dependencies.
+- **Dependencies.** Inertia 3.11, React 19.3, TypeScript 7, and current Go, site, and Actions dependencies, including golang.org/x/net 0.64.0 for GO-2026-7051 (international domain names in email addresses).
 
 ### Fixed
 
