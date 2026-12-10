@@ -1,0 +1,40 @@
+# Weekly update pull requests. Minor and patch updates come grouped, one pull request per ecosystem,
+# so they're quick to review; major updates come one at a time. Security updates for a vulnerable
+# dependency arrive as soon as the advisory is published when Dependabot security updates are on.
+version: 2
+updates:
+    - package-ecosystem: gomod
+      directory: /
+      schedule:
+          interval: weekly
+          day: monday
+      groups:
+          go:
+              update-types: [minor, patch]
+
+    - package-ecosystem: npm
+      directory: /
+      schedule:
+          interval: weekly
+          day: monday
+      groups:
+          frontend:
+              update-types: [minor, patch]
+
+    - package-ecosystem: npm
+      directory: /site
+      schedule:
+          interval: weekly
+          day: monday
+      groups:
+          site:
+              update-types: [minor, patch, major]
+
+    - package-ecosystem: github-actions
+      directory: /
+      schedule:
+          interval: weekly
+          day: monday
+      groups:
+          actions:
+              update-types: [minor, patch]

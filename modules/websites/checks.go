@@ -20,6 +20,8 @@ import (
 	"go.laravel.com/httpclient"
 	"go.laravel.com/model"
 	"go.laravel.com/task"
+
+	"tradehall/core/netguard"
 )
 
 const (
@@ -57,6 +59,7 @@ type Certificate struct {
 func Probe(ctx context.Context, website Website) Result {
 	started := time.Now()
 	response, err := httpclient.Timeout(checkTimeout).
+		Transport(netguard.Shared()).
 		Header("User-Agent", "Tradehall uptime check").
 		Get(ctx, website.URL)
 	result := Result{ResponseMs: int(time.Since(started).Milliseconds())}
@@ -72,7 +75,7 @@ func Probe(ctx context.Context, website Website) Result {
 			result.Problem = fmt.Sprintf("The page answered but didn't contain %q.", *website.ExpectedText)
 		}
 	}
-	if strings.HasPrefix(website.URL, "https://") {
+	if strings.HasPrefix(website.URL, "https://") && !errors.Is(err, netguard.ErrNotPublic) {
 		result.Cert = readCertificate(ctx, website.URL)
 	}
 
@@ -80,6 +83,9 @@ func Probe(ctx context.Context, website Website) Result {
 }
 
 func connectionProblem(err error) string {
+	if errors.Is(err, netguard.ErrNotPublic) {
+		return "Tradehall only checks websites on the public internet."
+	}
 	var failed *httpclient.ConnectionError
 	if errors.As(err, &failed) && failed.Timeout() {
 		return fmt.Sprintf("Didn't answer within %d seconds.", int(checkTimeout.Seconds()))

@@ -129,6 +129,14 @@ func itoa(n int64) string {
 	return strconv.FormatInt(n, 10)
 }
 
+func TestResponsesCarryHTTPSAndReferrerHeaders(t *testing.T) {
+	c := tests.New(t)
+	tests.Owner(c)
+
+	c.Get("/login").AssertHeader("Referrer-Policy", "strict-origin-when-cross-origin").AssertHeaderMissing("Strict-Transport-Security")
+	c.Get("https://example.com/login").AssertHeader("Strict-Transport-Security", "max-age=31536000")
+}
+
 func TestAnExpiredFormGoesBackWithANotice(t *testing.T) {
 	c := tests.New(t)
 	c.ActingAs(tests.Owner(c))
