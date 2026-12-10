@@ -59,7 +59,7 @@ func Options() laravel.Options {
 			m.Web.Append(demo.Guard{})
 		},
 		LogHandler: startErrorTracking,
-		Errors:     web.Errors{Report: reportError},
+		Errors:     web.Errors{Report: reportError, Render: renderError},
 
 		Views: resources.Views,
 		ViewFuncs: func(ctx context.Context) template.FuncMap {

@@ -171,8 +171,8 @@ func (*Websites) PortalPermissions() []core.Permission {
 
 func (*Websites) Navigation() []core.NavItem {
 	return []core.NavItem{
-		{Label: "Websites", Href: "/websites", Group: core.NavWork, Icon: "monitor", Order: 45, Permission: ViewPermission, Check: downBadge},
-		{Label: "Website changes", Href: "/website-changes", Group: core.NavWork, Icon: "file-pen", Order: 45, Permission: ViewPermission, Check: changesBadge},
+		{Label: "Websites", Href: "/websites", Group: core.NavServices, Icon: "monitor", Order: 45, Permission: ViewPermission, Check: downBadge},
+		{Label: "Website changes", Href: "/website-changes", Group: core.NavServices, Icon: "file-pen", Order: 45, Permission: ViewPermission, Check: changesBadge},
 	}
 }
 
@@ -184,7 +184,7 @@ func (*Websites) PortalNavigation() []core.NavItem {
 }
 
 func (*Websites) ClientTabs() []core.ClientTab {
-	return []core.ClientTab{{Label: "Websites", Path: "/clients/{client}/websites", Order: 27, Permission: ViewPermission}}
+	return []core.ClientTab{{Label: "Websites", Path: "/clients/{client}/websites", Group: core.ClientServices, Order: 27, Permission: ViewPermission}}
 }
 
 func (*Websites) QuickActions() []core.QuickAction {

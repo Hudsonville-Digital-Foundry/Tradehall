@@ -1,6 +1,7 @@
 package feature_test
 
 import (
+	"net/http"
 	"net/url"
 	"strconv"
 	"testing"
@@ -134,4 +135,14 @@ func TestResponsesCarryHTTPSAndReferrerHeaders(t *testing.T) {
 
 	c.Get("/login").AssertHeader("Referrer-Policy", "strict-origin-when-cross-origin").AssertHeaderMissing("Strict-Transport-Security")
 	c.Get("https://example.com/login").AssertHeader("Strict-Transport-Security", "max-age=31536000")
+}
+
+func TestAnExpiredFormGoesBackWithANotice(t *testing.T) {
+	c := tests.New(t)
+	c.ActingAs(tests.Owner(c))
+
+	stale := c.WithoutRedirects().WithHeader("Sec-Fetch-Site", "cross-site").WithHeader("Referer", "/settings/profile")
+	stale.WithHeader("X-Inertia", "true").Put("/settings/profile", url.Values{"name": {"Olivia"}}).
+		AssertStatus(http.StatusSeeOther).AssertRedirect("/settings/profile")
+	stale.Put("/settings/profile", url.Values{"name": {"Olivia"}}).AssertForbidden()
 }
