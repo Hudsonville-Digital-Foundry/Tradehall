@@ -7,6 +7,7 @@ import { titleCase } from '@/lib/format';
 import type { Client, UserSummary } from '@/types';
 
 import { PriorityBadge, StatusBadge } from './Badges';
+import { CallBackButton } from './Calls';
 import Thread, { AttachmentsField } from './Thread';
 import { type Reach, type Reply, type Ticket, channelLabels, priorities, statusLabels } from './types';
 
@@ -18,6 +19,7 @@ interface Props {
     staff: UserSummary[];
     can_manage: boolean;
     reach: Reach;
+    call_back: { phone: string; formatted: string; name: string; contact_id: number | null } | null;
 }
 
 function reachNote(reach: Reach) {
@@ -57,7 +59,16 @@ function ChannelRequest({ ticket }: { ticket: Ticket }) {
     );
 }
 
-export default function TicketsShow({ custom_fields, ticket, client, replies, staff, can_manage, reach }: Props) {
+export default function TicketsShow({
+    custom_fields,
+    ticket,
+    client,
+    replies,
+    staff,
+    can_manage,
+    reach,
+    call_back,
+}: Props) {
     return (
         <AppLayout title={ticket.subject}>
             <PageHeader
@@ -69,6 +80,7 @@ export default function TicketsShow({ custom_fields, ticket, client, replies, st
                 }
                 actions={
                     <>
+                        {call_back && <CallBackButton phone={call_back.phone} contactId={call_back.contact_id} />}
                         <PriorityBadge priority={ticket.priority} />
                         <StatusBadge status={ticket.status} label={statusLabels[ticket.status]} />
                     </>

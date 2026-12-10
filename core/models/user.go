@@ -43,6 +43,9 @@ type User struct {
 	TwoFactorCode          *crypt.Encrypted[string] `json:"-"`
 	TwoFactorCodeExpiresAt *time.Time               `json:"-"`
 	TwoFactorCodeAttempts  int                      `json:"-"`
+	// CallPasscode is the hash of the digits staff enter on the phone to take a forwarded support
+	// call or start a callback.
+	CallPasscode *string `json:"-"`
 
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`

@@ -45,6 +45,10 @@ const (
 // Triage is an incoming text from a number no contact has, waiting for staff to say who sent it.
 const Triage Outcome = "triage"
 
+// Conversed is a text that answers a text staff sent outside any ticket. It stays unread, with no
+// resolved_at, until someone opens the client's Texts tab.
+const Conversed Outcome = "conversation"
+
 // textThreadWindow is how long after the last text a new one still adds to the same ticket.
 const textThreadWindow = 7 * 24 * time.Hour
 
@@ -192,6 +196,11 @@ func ReceiveText(ctx context.Context, in IncomingText) (TextMessage, error) {
 		if err := model.Create(ctx, &record); err != nil {
 			return err
 		}
+		if blocked, err := IsBlocked(ctx, phone); err != nil {
+			return err
+		} else if blocked {
+			return settle(ctx, &record, Ignored, "The number is blocked.")
+		}
 
 		return routeText(ctx, &record, nil)
 	})
@@ -223,7 +232,10 @@ func routeText(ctx context.Context, record *TextMessage, contact *models.ClientC
 		}
 		switch clients := clientsOf(matches); {
 		case len(matches) == 0:
-			return settle(ctx, record, Triage, "No contact has this number. Choose who sent it.")
+			if err := settle(ctx, record, Triage, "No contact has this number. Choose who sent it."); err != nil {
+				return err
+			}
+			return queueScreen(ctx, record)
 		case len(clients) > 1:
 			return settle(ctx, record, Triage, fmt.Sprintf("Contacts at %d clients have this number. Choose who sent it.", len(clients)))
 		default:
@@ -237,6 +249,20 @@ func routeText(ctx context.Context, record *TextMessage, contact *models.ClientC
 		return err
 	}
 	record.UserID = &author.ID
+
+	if !ticketMention.MatchString(record.Body) {
+		conversing, err := inConversation(ctx, record)
+		if err != nil {
+			return err
+		}
+		if conversing {
+			detail := ""
+			if record.MediaCount > 0 {
+				detail = fmt.Sprintf("Sent %d photos or files, which only tickets keep. Make it a ticket to keep them.", record.MediaCount)
+			}
+			return settle(ctx, record, Conversed, detail)
+		}
+	}
 
 	body := record.Body
 	attachments, skipped, err := textMedia(ctx, record.Media)
@@ -310,7 +336,7 @@ func acknowledgement(ctx context.Context, phone, name string, ticket Ticket) (st
 func settle(ctx context.Context, record *TextMessage, outcome Outcome, detail string) error {
 	record.Outcome, record.Detail = outcome, detail
 	values := db.Values{"outcome": outcome, "detail": detail, "ticket_id": record.TicketID, "contact_id": record.ContactID, "user_id": record.UserID, "updated_at": date.Now(ctx)}
-	if outcome != Triage {
+	if outcome != Triage && outcome != Conversed {
 		now := date.Now(ctx)
 		record.ResolvedAt = &now
 		values["resolved_at"] = now
@@ -518,28 +544,12 @@ func copyOptOuts(ctx context.Context) error {
 // adding them to the client when they're new, so their next text finds them, and puts the text and
 // any earlier ones from the number still waiting on a ticket.
 func AssignText(ctx context.Context, text TextMessage, to TextAssignment, by *models.User) (models.ClientContact, error) {
-	phone := models.FormatPhone(text.Phone)
-	var contact models.ClientContact
-	if to.ContactID != nil {
-		found, err := model.Find[models.ClientContact](ctx, *to.ContactID)
-		if err != nil {
-			return found, err
-		}
-		contact = found
-		if contact.Phone == nil || strings.TrimSpace(*contact.Phone) == "" {
-			if _, err := db.Table("client_contacts").WhereEq("id", contact.ID).Update(ctx, db.Values{"phone": phone, "updated_at": date.Now(ctx)}); err != nil {
-				return contact, err
-			}
-			contact.Phone = &phone
-		}
-	} else {
-		contact = models.ClientContact{ClientID: *to.ClientID, Name: to.Name, Phone: &phone}
-		if err := actions.SaveContact(ctx, &contact, false, by); err != nil {
-			return contact, err
-		}
+	contact, err := contactForAssignment(ctx, text.Phone, "", to, by)
+	if err != nil {
+		return contact, err
 	}
 
-	err := db.Transaction(ctx, func(ctx context.Context) error {
+	err = db.Transaction(ctx, func(ctx context.Context) error {
 		pending, err := model.Query[TextMessage]().WhereEq("phone", text.Phone).WhereEq("outcome", Triage).WhereNull("resolved_at").OrderBy("id").Get(ctx)
 		if err != nil {
 			return err
@@ -553,6 +563,32 @@ func AssignText(ctx context.Context, text TextMessage, to TextAssignment, by *mo
 	})
 
 	return contact, err
+}
+
+// contactForAssignment finds or adds the contact staff said a number belongs to, and saves the
+// number on them when they have none, so their next call or text finds them.
+func contactForAssignment(ctx context.Context, number, name string, to TextAssignment, by *models.User) (models.ClientContact, error) {
+	phone := models.FormatPhone(number)
+	if to.ContactID == nil {
+		if to.Name != "" {
+			name = to.Name
+		}
+		contact := models.ClientContact{ClientID: *to.ClientID, Name: name, Phone: &phone}
+		return contact, actions.SaveContact(ctx, &contact, false, by)
+	}
+
+	contact, err := model.Find[models.ClientContact](ctx, *to.ContactID)
+	if err != nil {
+		return contact, err
+	}
+	if contact.Phone == nil || strings.TrimSpace(*contact.Phone) == "" {
+		if _, err := db.Table("client_contacts").WhereEq("id", contact.ID).Update(ctx, db.Values{"phone": phone, "updated_at": date.Now(ctx)}); err != nil {
+			return contact, err
+		}
+		contact.Phone = &phone
+	}
+
+	return contact, nil
 }
 
 // DismissText sets aside a text waiting in triage, such as spam, without a ticket.

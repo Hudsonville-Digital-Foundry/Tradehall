@@ -2,9 +2,12 @@ package support
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"go.laravel.com/db"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -94,7 +97,7 @@ func twilioForm(r *web.Request) (url.Values, *web.Response) {
 
 // textsBadge counts texts waiting in triage, and hides the page until Twilio is set up.
 func textsBadge(ctx context.Context, _ *models.User) (bool, int, error) {
-	waiting, err := model.Query[TextMessage]().WhereEq("outcome", Triage).WhereNull("resolved_at").Count(ctx)
+	waiting, err := model.Query[TextMessage]().WhereIn("outcome", []Outcome{Triage, Conversed}).WhereNull("resolved_at").Count(ctx)
 	if err != nil || waiting > 0 {
 		return true, int(waiting), err
 	}
@@ -109,31 +112,88 @@ type textClient struct {
 	Contacts []models.ClientContact `json:"contacts"`
 }
 
+// textThread is one number's texts in the inbox list.
+type textThread struct {
+	Phone     string                `json:"phone"`
+	Formatted string                `json:"formatted_phone"`
+	Contact   *models.ClientContact `json:"contact"`
+	Last      listedText            `json:"last"`
+	Unread    bool                  `json:"unread"`
+	Waiting   bool                  `json:"waiting"`
+}
+
+// openThread is the conversation with the number picked in the inbox.
+type openThread struct {
+	textThread
+	Client    *models.Client `json:"client"`
+	Texts     []listedText   `json:"texts"`
+	WaitingID *int64         `json:"waiting_id"`
+	OptedOut  bool           `json:"opted_out"`
+	Textable  bool           `json:"textable"`
+}
+
+// textsIndex is the inbox: one thread per number, newest first, with the picked one open to read
+// and reply to.
 func textsIndex(r *web.Request) *web.Response {
 	if err := access.Authorize(r, models.CurrentUser(r), manageTickets); err != nil {
 		return web.Fail(err)
 	}
 
-	waiting, err := model.Query[TextMessage]().WhereEq("outcome", Triage).WhereNull("resolved_at").OrderBy("id").Get(r)
+	recent, err := model.Query[TextMessage]().With("contact", "user").OrderByDesc("id").Limit(1000).Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}
-	texts, err := model.Query[TextMessage]().With("contact", "user").
-		WhereRaw("(outcome <> ? or resolved_at is not null)", Triage).
-		OrderByDesc("id").Limit(100).Get(r)
-	if err != nil {
-		return web.Fail(err)
+	threads := []textThread{}
+	at := map[string]int{}
+	for _, text := range recent {
+		i, seen := at[text.Phone]
+		if !seen {
+			i = len(threads)
+			at[text.Phone] = i
+			threads = append(threads, textThread{Phone: text.Phone, Formatted: models.FormatPhone(text.Phone), Last: withFormattedPhones([]TextMessage{text})[0]})
+		}
+		thread := &threads[i]
+		if thread.Contact == nil && text.Contact != nil && text.Contact.ID != 0 {
+			thread.Contact = text.Contact
+		}
+		if text.ResolvedAt == nil && text.Outcome == Conversed {
+			thread.Unread = true
+		}
+		if text.ResolvedAt == nil && text.Outcome == Triage {
+			thread.Waiting = true
+		}
+	}
+
+	picked := r.URL.Query().Get("number")
+	if picked == "" && len(threads) > 0 {
+		picked = threads[0].Phone
+	}
+	var open *openThread
+	if i, ok := at[picked]; ok {
+		if open, err = loadThread(r, threads[i]); err != nil {
+			return web.Fail(err)
+		}
+		if open.Contact != nil {
+			if err := markConversationRead(r, []int64{open.Contact.ID}); err != nil {
+				return web.Fail(err)
+			}
+			threads[i].Unread = false
+		}
+	}
+
+	clients := []textClient{}
+	if open != nil && open.WaitingID != nil {
+		if clients, err = clientsWithContacts(r); err != nil {
+			return web.Fail(err)
+		}
 	}
 	s, err := CurrentTextSettings(r)
 	if err != nil {
 		return web.Fail(err)
 	}
-
-	clients := []textClient{}
-	if len(waiting) > 0 {
-		if clients, err = clientsWithContacts(r); err != nil {
-			return web.Fail(err)
-		}
+	calls, err := CurrentCallSettings(r)
+	if err != nil {
+		return web.Fail(err)
 	}
 	canSetUp, err := models.CurrentUser(r).Can(r, manageTexting)
 	if err != nil {
@@ -141,13 +201,81 @@ func textsIndex(r *web.Request) *web.Response {
 	}
 
 	return inertia.Render("Support/Texts", inertia.Props{
-		"waiting":    withFormattedPhones(waiting),
-		"texts":      withFormattedPhones(texts),
+		"threads":    threads,
+		"thread":     open,
 		"clients":    clients,
 		"ready":      s.Ready(),
 		"number":     models.FormatPhone(s.From),
 		"can_set_up": canSetUp,
+		"can_call":   calls.ForwardTo != "",
 	})
+}
+
+func loadThread(ctx context.Context, thread textThread) (*openThread, error) {
+	texts, err := model.Query[TextMessage]().With("contact", "user").WhereEq("phone", thread.Phone).OrderByDesc("id").Limit(200).Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	slices.Reverse(texts)
+	open := &openThread{textThread: thread, Texts: withFormattedPhones(texts)}
+	for _, text := range texts {
+		if text.Outcome == Triage && text.ResolvedAt == nil {
+			open.WaitingID = &text.ID
+		}
+	}
+	if thread.Contact != nil {
+		client, err := model.Find[models.Client](ctx, thread.Contact.ClientID)
+		if err != nil && !db.IsNotFound(err) {
+			return nil, err
+		}
+		if err == nil {
+			open.Client = &client
+		}
+		_, open.Textable = thread.Contact.Mobile()
+	}
+	if open.OptedOut, err = optedOut(ctx, thread.Phone); err != nil {
+		return nil, err
+	}
+
+	return open, nil
+}
+
+// InboxTextForm is a text sent from the inbox to the contact a thread belongs to.
+type InboxTextForm struct {
+	ContactID int64  `json:"contact_id"`
+	Body      string `json:"body"`
+}
+
+func (f *InboxTextForm) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.ContactID, rule.Required, model.Exists[models.ClientContact]()),
+		rule.Field(&f.Body, rule.Required, rule.Max(textLimit)),
+	)
+}
+
+func storeInboxText(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+	if err := access.Authorize(r, user, manageTickets); err != nil {
+		return web.Fail(err)
+	}
+	form, err := r.Validate[InboxTextForm]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	contact, err := model.Find[models.ClientContact](r, form.ContactID)
+	if err != nil {
+		return web.Fail(err)
+	}
+	text, err := SendClientText(r, contact, form.Body, user)
+	if err != nil {
+		var cant *ErrCantTextContact
+		if errors.As(err, &cant) {
+			return web.Back().WithError("body", cant.Reason)
+		}
+		return web.Fail(err)
+	}
+
+	return web.Redirect("/support/texts?number=" + url.QueryEscape(text.Phone))
 }
 
 type listedText struct {
