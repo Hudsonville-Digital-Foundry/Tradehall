@@ -1,16 +1,19 @@
-import { Link, router, useForm } from '@inertiajs/react';
+import { Link, useForm } from '@inertiajs/react';
+import { Building2, Eye, Trash2 } from 'lucide-react';
 import type { FormEvent } from 'react';
 
-import { Button, Cell, Checkbox, Field, Input, PageHeader, Panel, Select, Table } from '@/components/ui';
+import { type Column, DataTable } from '@/components/DataTable';
+import { Button, Checkbox, Field, Input, PageHeader, Panel, Select } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
+import { formatDate } from '@/lib/format';
+import type { ListState } from '@/types';
 
 import { type ReportRow, StatusBadge } from './shared';
 
 interface Props {
     reports: ReportRow[];
+    list: ListState;
     can_manage: boolean;
-    month: string;
-    status: string;
     last_month: string;
     clients: { id: number; name: string }[];
     options: { auto_send: boolean; skip: string[] };
@@ -19,16 +22,47 @@ interface Props {
 
 export default function ReportsIndex({
     reports,
+    list,
     can_manage,
-    month,
-    status,
     last_month,
     clients,
     options,
     section_choices,
 }: Props) {
-    const filter = (changes: Record<string, string>) =>
-        router.get('/reports', { month, status, ...changes }, { preserveState: true, replace: true });
+    const columns: Column<ReportRow>[] = [
+        {
+            key: 'client',
+            header: 'Client',
+            sort: 'client',
+            cell: (report) => (
+                <div>
+                    <Link
+                        href={`/reports/${report.id}`}
+                        className="font-medium text-foreground hover:text-primary hover:underline"
+                    >
+                        {report.client?.name}
+                    </Link>
+                    <div className="text-xs text-muted-foreground">
+                        {report.sections} {report.sections === 1 ? 'section' : 'sections'}
+                    </div>
+                </div>
+            ),
+        },
+        { key: 'month', header: 'Month', sort: 'month', sortFirst: 'desc', cell: (report) => report.label },
+        {
+            key: 'status',
+            header: 'Status',
+            hideOnPhones: true,
+            cell: (report) => (
+                <div>
+                    <StatusBadge report={report} />
+                    {report.sent_at && (
+                        <div className="mt-1 text-xs text-muted-foreground">Sent {formatDate(report.sent_at)}</div>
+                    )}
+                </div>
+            ),
+        },
+    ];
 
     return (
         <AppLayout title="Client reports">
@@ -38,46 +72,38 @@ export default function ReportsIndex({
             />
             <div className="space-y-6">
                 {can_manage && <GenerateForm clients={clients} lastMonth={last_month} />}
-                <Panel>
-                    <div className="mb-4 flex flex-wrap gap-4">
-                        <Input
-                            type="month"
-                            className="max-w-44"
-                            value={month}
-                            onChange={(event) => filter({ month: event.target.value })}
-                        />
-                        <Select
-                            className="max-w-44"
-                            value={status}
-                            onChange={(event) => filter({ status: event.target.value })}
-                        >
-                            <option value="">Drafts and sent</option>
-                            <option value="draft">Drafts</option>
-                            <option value="sent">Sent</option>
-                        </Select>
-                    </div>
-                    <Table headers={['Client', 'Month', 'Status']} hideOnPhones={[2]} empty="No reports yet.">
-                        {reports.map((report) => (
-                            <tr key={report.id}>
-                                <Cell>
-                                    <Link
-                                        href={`/reports/${report.id}`}
-                                        className="font-medium text-primary hover:underline"
-                                    >
-                                        {report.client?.name}
-                                    </Link>
-                                    <div className="text-xs text-muted-foreground">
-                                        {report.sections} {report.sections === 1 ? 'section' : 'sections'}
-                                    </div>
-                                </Cell>
-                                <Cell>{report.label}</Cell>
-                                <Cell>
-                                    <StatusBadge report={report} />
-                                </Cell>
-                            </tr>
-                        ))}
-                    </Table>
-                </Panel>
+                <DataTable
+                    list={list}
+                    rows={reports}
+                    columns={columns}
+                    rowKey={(report) => report.id}
+                    empty="No reports yet."
+                    rowActions={(report) => [
+                        {
+                            label: report.status === 'draft' ? 'Review and send' : 'Open',
+                            icon: Eye,
+                            href: `/reports/${report.id}`,
+                        },
+                        report.client && {
+                            label: 'Go to client',
+                            icon: Building2,
+                            href: `/clients/${report.client.id}`,
+                        },
+                        '-',
+                        can_manage &&
+                            report.status === 'draft' && {
+                                label: 'Delete draft',
+                                icon: Trash2,
+                                method: 'delete',
+                                href: `/reports/${report.id}`,
+                                destructive: true,
+                                confirm: {
+                                    title: `Delete the ${report.label} draft for ${report.client?.name ?? 'this client'}?`,
+                                    description: 'You can generate it again any time from Generate.',
+                                },
+                            },
+                    ]}
+                />
                 {can_manage && <OptionsForm options={options} choices={section_choices} />}
             </div>
         </AppLayout>

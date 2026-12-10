@@ -1,10 +1,14 @@
 import { Link, router, useForm } from '@inertiajs/react';
 import { type FormEvent, useState } from 'react';
 
-import { Badge, Button, ButtonLink, Cell, Field, Input, PageHeader, Panel, Table } from '@/components/ui';
+import { Ban, Building2, PhoneOutgoing, Ticket } from 'lucide-react';
+
+import { type Column, DataTable } from '@/components/DataTable';
+import { Badge, Button, ButtonLink, Field, Input, PageHeader, Panel } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDateTime } from '@/lib/format';
 import { toast } from '@/lib/toast';
+import type { ListState } from '@/types';
 
 import AssignToContact, { type AssignClient } from './AssignToContact';
 import { BlockButton } from './Texts';
@@ -32,7 +36,7 @@ interface Call {
     seconds: number;
     ticket_id: number | null;
     created_at: string;
-    contact?: { id: number; name: string } | null;
+    contact?: { id: number; name: string; client_id: number } | null;
     user?: { id: number; name: string } | null;
 }
 
@@ -47,6 +51,7 @@ interface Block {
 interface Props {
     waiting: Call[];
     calls: Call[];
+    list: ListState;
     blocked: Block[];
     clients: AssignClient[];
     on: boolean;
@@ -169,6 +174,7 @@ function BlockForm() {
 export default function Calls({
     waiting,
     calls,
+    list,
     blocked,
     clients,
     on,
@@ -185,6 +191,67 @@ export default function Calls({
             ? `${attendant} answers calls and can ring ${forward_to} right now.`
             : `${attendant} answers calls. Ringing you is off right now (${forward_note}), so requests become tickets.`;
     }
+
+    const columns: Column<Call>[] = [
+        {
+            key: 'caller',
+            header: 'Caller',
+            cell: (call) => (
+                <div>
+                    <span className="block text-xs text-muted-foreground">
+                        {call.direction === 'in' ? 'From' : `${call.user?.name ?? 'Staff'} called`}
+                    </span>
+                    <span className="text-foreground">{caller(call)}</span>
+                </div>
+            ),
+        },
+        {
+            key: 'need',
+            header: 'What they needed',
+            cell: (call) => (
+                <div>
+                    <span className="line-clamp-3 whitespace-pre-wrap">
+                        {call.subject || call.summary || (call.direction === 'out' ? 'Callback' : '')}
+                    </span>
+                    <Transcript lines={call.transcript} />
+                </div>
+            ),
+        },
+        {
+            key: 'result',
+            header: 'Result',
+            cell: (call) => (
+                <div>
+                    {call.outcome && (
+                        <Badge variant={outcomes[call.outcome].variant}>{outcomes[call.outcome].label}</Badge>
+                    )}
+                    {call.ticket_id && (
+                        <Link
+                            href={`/tickets/${call.ticket_id}`}
+                            className="ml-2 text-sm text-muted-foreground underline"
+                        >
+                            #{call.ticket_id}
+                        </Link>
+                    )}
+                    {call.detail && <span className="mt-1 block text-xs text-muted-foreground">{call.detail}</span>}
+                </div>
+            ),
+        },
+        {
+            key: 'when',
+            header: 'When',
+            sort: 'when',
+            sortFirst: 'desc',
+            hideOnPhones: true,
+            className: 'whitespace-nowrap',
+            cell: (call) => (
+                <div>
+                    {formatDateTime(call.created_at)}
+                    <span className="block text-xs text-muted-foreground">{minutes(call.seconds)}</span>
+                </div>
+            ),
+        },
+    ];
 
     return (
         <AppLayout title="Calls">
@@ -236,60 +303,53 @@ export default function Calls({
                         </ul>
                     </Panel>
                 )}
-                <Panel title="Recent calls">
-                    <Table
-                        headers={['Caller', 'What they needed', 'Result', 'When']}
-                        hideOnPhones={[4]}
+                <section className="space-y-3">
+                    <h2 className="text-base font-semibold text-foreground">Recent calls</h2>
+                    <DataTable
+                        list={list}
+                        rows={calls}
+                        columns={columns}
+                        rowKey={(call) => call.id}
                         empty="No calls yet."
-                    >
-                        {calls.map((call) => (
-                            <tr key={call.id}>
-                                <Cell>
-                                    <span className="block text-xs text-muted-foreground">
-                                        {call.direction === 'in' ? 'From' : `${call.user?.name ?? 'Staff'} called`}
-                                    </span>
-                                    <span className="text-foreground">{caller(call)}</span>
-                                </Cell>
-                                <Cell>
-                                    <span className="line-clamp-3 whitespace-pre-wrap">
-                                        {call.subject || call.summary || (call.direction === 'out' ? 'Callback' : '')}
-                                    </span>
-                                    <Transcript lines={call.transcript} />
-                                </Cell>
-                                <Cell>
-                                    {call.outcome && (
-                                        <Badge variant={outcomes[call.outcome].variant}>
-                                            {outcomes[call.outcome].label}
-                                        </Badge>
-                                    )}
-                                    {call.ticket_id && (
-                                        <Link
-                                            href={`/tickets/${call.ticket_id}`}
-                                            className="ml-2 text-sm text-muted-foreground underline"
-                                        >
-                                            #{call.ticket_id}
-                                        </Link>
-                                    )}
-                                    {call.detail && (
-                                        <span className="mt-1 block text-xs text-muted-foreground">{call.detail}</span>
-                                    )}
-                                    <span className="mt-2 flex flex-wrap gap-2">
-                                        {can_call && call.outcome !== 'spam' && call.outcome !== 'blocked' && (
-                                            <CallBackButton phone={call.phone} contactId={call.contact?.id} />
-                                        )}
-                                        {call.direction === 'in' && call.outcome === 'spam' && (
-                                            <BlockButton phone={call.phone} />
-                                        )}
-                                    </span>
-                                </Cell>
-                                <Cell className="whitespace-nowrap">
-                                    {formatDateTime(call.created_at)}
-                                    <span className="block text-xs text-muted-foreground">{minutes(call.seconds)}</span>
-                                </Cell>
-                            </tr>
-                        ))}
-                    </Table>
-                </Panel>
+                        rowActions={(call) => [
+                            call.ticket_id && {
+                                label: 'Open the ticket',
+                                icon: Ticket,
+                                href: `/tickets/${call.ticket_id}`,
+                            },
+                            call.contact && {
+                                label: 'Go to client',
+                                icon: Building2,
+                                href: `/clients/${call.contact.client_id}`,
+                            },
+                            can_call &&
+                                call.outcome !== 'spam' &&
+                                call.outcome !== 'blocked' && {
+                                    label: 'Call back',
+                                    icon: PhoneOutgoing,
+                                    method: 'post',
+                                    href: '/support/calls',
+                                    data: { phone: call.phone, contact_id: call.contact?.id ?? null },
+                                },
+                            '-',
+                            call.direction === 'in' &&
+                                call.outcome !== 'blocked' &&
+                                !call.contact && {
+                                    label: 'Block number',
+                                    icon: Ban,
+                                    method: 'post',
+                                    href: '/support/blocked-numbers',
+                                    data: { phone: call.phone },
+                                    destructive: true,
+                                    confirm: {
+                                        title: `Block ${call.formatted_phone}?`,
+                                        description:
+                                            'Its calls are refused without answering and its texts are set aside.',
+                                    },
+                                },
+                        ]}
+                    />
+                </section>
                 <Panel
                     title="Blocked numbers"
                     description="Calls from these are refused without answering, and their texts are set aside."

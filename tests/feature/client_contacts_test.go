@@ -206,7 +206,7 @@ func TestBillingEmailsGoToBillingContactsThenTheParents(t *testing.T) {
 		return found
 	}
 
-	if got := addresses(brand.ID, true); len(got) != 1 || got[0] != *brand.Email {
+	if got := addresses(brand.ID, true); len(got) != 0 {
 		t.Errorf("with no contacts, billing goes to %v", got)
 	}
 

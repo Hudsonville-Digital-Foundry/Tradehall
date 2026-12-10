@@ -21,6 +21,7 @@ import (
 
 	"tradehall/core"
 	"tradehall/core/access"
+	"tradehall/core/lists"
 	"tradehall/core/markdown"
 	"tradehall/core/models"
 	"tradehall/core/signals"
@@ -32,7 +33,21 @@ func index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	agents, err := model.Query[Agent]().OrderBy("name").Get(r)
+	agents, list, err := lists.Get(r, model.Query[Agent](), lists.Spec[Agent]{
+		SearchPlaceholder: "Find an agent",
+		Search: func(q *model.Builder[Agent], pattern string) *model.Builder[Agent] {
+			return q.WhereLike("agents.name", pattern, false).OrWhereLike("agents.description", pattern, false)
+		},
+		Sorts: map[string]string{"name": "lower(agents.name)", "created": "agents.created_at"},
+		Sort:  "name", Tiebreak: "agents.id", PerPage: -1,
+		Filters: []lists.Filter[Agent]{{
+			Key: "status", Label: "Status",
+			Options: []lists.Option{{Value: "active", Label: "Running"}, {Value: "paused", Label: "Paused"}},
+			Apply: func(q *model.Builder[Agent], value string) *model.Builder[Agent] {
+				return q.WhereEq("agents.active", value == "active")
+			},
+		}},
+	})
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -47,6 +62,7 @@ func index(r *web.Request) *web.Response {
 
 	return inertia.Render("Agents/Index", inertia.Props{
 		"agents":     agents,
+		"list":       list,
 		"pending":    pending,
 		"runs":       runs,
 		"configured": configured(r),

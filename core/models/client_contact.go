@@ -70,3 +70,55 @@ func ContactsOf(ctx context.Context, clientID int64) ([]ClientContact, error) {
 	return model.Query[ClientContact]().With("user").WhereEq("client_id", clientID).
 		OrderByDesc("is_primary").OrderBy("name").Get(ctx)
 }
+
+// PrimaryContacts are the primary contacts of the given clients, by client ID.
+func PrimaryContacts(ctx context.Context, clientIDs ...int64) (map[int64]ClientContact, error) {
+	found := map[int64]ClientContact{}
+	if len(clientIDs) == 0 {
+		return found, nil
+	}
+	ids := make([]any, len(clientIDs))
+	for i, id := range clientIDs {
+		ids[i] = id
+	}
+	contacts, err := model.Query[ClientContact]().WhereIn("client_id", ids).WhereEq("is_primary", true).Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, contact := range contacts {
+		found[contact.ClientID] = contact
+	}
+
+	return found, nil
+}
+
+// OrHasContactMatching widens a client search to clients with a contact whose name, email, or
+// phone matches pattern.
+func OrHasContactMatching(q *model.Builder[Client], pattern string) *model.Builder[Client] {
+	return q.OrWhereRaw("exists (select 1 from client_contacts match_contacts where match_contacts.client_id = clients.id and "+
+		"(lower(match_contacts.name) like lower(?) or lower(match_contacts.email) like lower(?) or match_contacts.phone like ?))",
+		pattern, pattern, pattern)
+}
+
+// ContactToAddress is who a printed invoice or contract is addressed to: the client's first
+// billing contact when billing is true, else its primary contact. It's nil when there is none.
+func ContactToAddress(ctx context.Context, clientID int64, billing bool) (*ClientContact, error) {
+	contacts, err := model.Query[ClientContact]().WhereEq("client_id", clientID).OrderBy("id").Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if billing {
+		for _, contact := range contacts {
+			if contact.IsBilling {
+				return &contact, nil
+			}
+		}
+	}
+	for _, contact := range contacts {
+		if contact.IsPrimary {
+			return &contact, nil
+		}
+	}
+
+	return nil, nil
+}

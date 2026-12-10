@@ -17,24 +17,27 @@ import (
 	"tradehall/core/activity"
 	"tradehall/core/deliveries"
 	"tradehall/core/fields"
+	"tradehall/core/lists"
 	"tradehall/core/markdown"
 	"tradehall/core/models"
 )
 
 type NewClient struct {
-	Name         string         `json:"name"`
-	Email        *string        `json:"email"`
-	Phone        *string        `json:"phone"`
-	Notes        *string        `json:"notes"`
-	ParentID     *int64         `json:"parent_id"`
-	CustomFields map[string]any `json:"custom_fields"`
+	Name string `json:"name"`
+	// Contact is the first person at a new client. Editing a client ignores it.
+	Contact      core.FirstContact `json:"contact"`
+	Notes        *string           `json:"notes"`
+	ParentID     *int64            `json:"parent_id"`
+	CustomFields map[string]any    `json:"custom_fields"`
 }
 
 func (f *NewClient) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Name, rule.Required, rule.Max(255)),
-		rule.Field(&f.Email, rule.Email, rule.Max(255)),
-		rule.Field(&f.Phone, rule.Max(50)),
+		rule.Field(&f.Contact.Name, rule.Max(255)),
+		rule.Field(&f.Contact.Title, rule.Max(255)),
+		rule.Field(&f.Contact.Email, rule.Email, rule.Max(255)),
+		rule.Field(&f.Contact.Phone, rule.Max(50)),
 		rule.Field(&f.ParentID, model.Exists[models.Client]()),
 	)
 }
@@ -49,32 +52,34 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	list := fields.ListFrom(r.URL.Query())
-	query, err := fields.Apply(r, model.Query[models.Client]().Scope(visible), "client", list)
+	custom := fields.ListFrom(r.URL.Query())
+	query, err := fields.Apply(r, model.Query[models.Client]().Scope(visible), "client", custom)
 	if err != nil {
 		return web.Fail(err)
 	}
-	clients, err := query.OrderBy("name").Get(r)
+	page, list, err := lists.Get(r, query, ListSpec(user))
 	if err != nil {
 		return web.Fail(err)
 	}
-	ids := []int64{}
-	for _, client := range clients {
-		ids = append(ids, client.ID)
-	}
-	customFields, err := fields.ListPageFor(r, "client", list, ids)
+	clientRows, err := rows(r, page)
 	if err != nil {
 		return web.Fail(err)
 	}
-	canCreate, err := user.Can(r, "clients.manage")
+	customFields, err := fields.ListPageFor(r, "client", custom, fields.IDs(page, func(c models.Client) int64 { return c.ID }))
+	if err != nil {
+		return web.Fail(err)
+	}
+	canManage, err := user.Can(r, "clients.manage")
 	if err != nil {
 		return web.Fail(err)
 	}
 
 	return inertia.Render("Clients/Index", inertia.Props{
-		"clients":       clients,
+		"clients":       clientRows,
+		"list":          list,
 		"custom_fields": customFields,
-		"can_create":    canCreate,
+		"can_create":    canManage,
+		"can_manage":    canManage,
 	})
 }
 
@@ -125,8 +130,12 @@ func Store(r *web.Request) *web.Response {
 		return web.Invalid("parent_id", problem)
 	}
 
-	client := models.Client{Name: form.Name, Email: form.Email, Phone: form.Phone, Notes: form.Notes, ParentID: form.ParentID}
-	if err := core.CreateClient(r, &client, values); err != nil {
+	if problem := form.Contact.Problem(); problem != "" {
+		return web.Invalid("contact.name", problem)
+	}
+
+	client := models.Client{Name: form.Name, Notes: form.Notes, ParentID: form.ParentID}
+	if err := core.CreateClient(r, &client, values, form.Contact, user); err != nil {
 		return web.Fail(err)
 	}
 	if err := core.AssignCreator(r, user, client); err != nil {
@@ -261,7 +270,7 @@ func Update(r *web.Request) *web.Response {
 	}
 
 	err = model.Update(r, &client, db.Values{
-		"name": form.Name, "email": form.Email, "phone": form.Phone, "notes": form.Notes, "parent_id": form.ParentID,
+		"name": form.Name, "notes": form.Notes, "parent_id": form.ParentID,
 	})
 	if err != nil {
 		return web.Fail(err)

@@ -1,7 +1,10 @@
 import { Link } from '@inertiajs/react';
+import { Mail, Pencil, UserCheck, UserX } from 'lucide-react';
 
-import { Badge, ButtonLink, Panel } from '@/components/ui';
+import { type Column, DataTable } from '@/components/DataTable';
+import { Badge, ButtonLink } from '@/components/ui';
 import SettingsLayout from '@/layouts/SettingsLayout';
+import type { ListState } from '@/types';
 
 type Kind = 'staff' | 'contact';
 
@@ -17,12 +20,54 @@ interface Row {
     is_you: boolean;
 }
 
-const tabs: { kind: Kind; label: string; href: string }[] = [
-    { kind: 'staff', label: 'Staff', href: '/settings/users' },
-    { kind: 'contact', label: 'Client contacts', href: '/settings/users?kind=contact' },
-];
+export default function UsersIndex({ users, list, kind }: { users: Row[]; list: ListState; kind: Kind }) {
+    const columns: Column<Row>[] = [
+        {
+            key: 'name',
+            header: 'Name',
+            sort: 'name',
+            cell: (user) => (
+                <div className="min-w-0">
+                    <Link
+                        href={`/settings/users/${user.id}/edit`}
+                        className="block truncate font-medium text-foreground hover:text-primary hover:underline"
+                    >
+                        {user.name}
+                        {user.is_you && <span className="font-normal text-muted-foreground"> (you)</span>}
+                    </Link>
+                    <span className="block truncate text-xs text-muted-foreground sm:hidden">{user.email}</span>
+                </div>
+            ),
+        },
+        {
+            key: 'email',
+            header: 'Email',
+            sort: 'email',
+            hideOnPhones: true,
+            className: 'text-muted-foreground',
+            cell: (user) => user.email,
+        },
+        {
+            key: 'role',
+            header: kind === 'contact' ? 'Client' : 'Role',
+            cell: (user) =>
+                user.kind === 'staff'
+                    ? (user.role ?? <span className="text-muted-foreground">No role</span>)
+                    : user.client,
+        },
+        {
+            key: 'status',
+            header: 'Status',
+            hideOnPhones: true,
+            cell: (user) =>
+                !user.active ? (
+                    <Badge tone="bad">Deactivated</Badge>
+                ) : (
+                    user.two_factor && <Badge variant="success">2FA</Badge>
+                ),
+        },
+    ];
 
-export default function UsersIndex({ users, kind }: { users: Row[]; kind: Kind }) {
     return (
         <SettingsLayout
             title="Users"
@@ -33,54 +78,48 @@ export default function UsersIndex({ users, kind }: { users: Row[]; kind: Kind }
                 </ButtonLink>
             }
         >
-            <div className="mb-4 flex gap-1 border-b border-border">
-                {tabs.map((tab) => (
-                    <Link
-                        key={tab.kind}
-                        href={tab.href}
-                        className={`-mb-px border-b-2 px-3 py-2 text-sm ${tab.kind === kind ? 'border-primary font-medium text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
-                    >
-                        {tab.label}
-                    </Link>
-                ))}
-            </div>
-            <Panel>
-                {users.length === 0 ? (
-                    <p className="py-6 text-center text-sm text-muted-foreground">
-                        {kind === 'contact' ? 'No client contacts can sign in yet.' : 'No staff yet.'}
-                    </p>
-                ) : (
-                    <ul className="-my-2 divide-y divide-border">
-                        {users.map((user) => (
-                            <li key={user.id}>
-                                <Link
-                                    href={`/settings/users/${user.id}/edit`}
-                                    className="-mx-2 flex items-center justify-between gap-3 rounded-md px-2 py-3 hover:bg-accent"
-                                >
-                                    <span className="min-w-0">
-                                        <span className="block truncate text-sm font-medium text-foreground">
-                                            {user.name}
-                                            {user.is_you && (
-                                                <span className="font-normal text-muted-foreground"> (you)</span>
-                                            )}
-                                        </span>
-                                        <span className="block truncate text-sm text-muted-foreground">
-                                            {user.email}
-                                        </span>
-                                    </span>
-                                    <span className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-2">
-                                        <span className="text-sm text-muted-foreground">
-                                            {user.kind === 'staff' ? (user.role ?? 'No role') : user.client}
-                                        </span>
-                                        {!user.active && <Badge tone="bad">Deactivated</Badge>}
-                                        {user.active && user.two_factor && <Badge variant="success">2FA</Badge>}
-                                    </span>
-                                </Link>
-                            </li>
-                        ))}
-                    </ul>
-                )}
-            </Panel>
+            <DataTable
+                list={list}
+                rows={users}
+                columns={columns}
+                rowKey={(user) => user.id}
+                empty={kind === 'contact' ? 'No client contacts can sign in yet.' : 'No staff yet.'}
+                rowActions={(user) => [
+                    { label: 'Edit', icon: Pencil, href: `/settings/users/${user.id}/edit` },
+                    user.active &&
+                        !user.is_you && {
+                            label: 'Send a password link',
+                            icon: Mail,
+                            method: 'post',
+                            href: `/settings/users/${user.id}/invitation`,
+                            confirm: {
+                                title: `Email ${user.name} a link to choose a password?`,
+                                description: `It goes to ${user.email}. Their current password keeps working until they choose a new one.`,
+                                action: 'Send',
+                            },
+                        },
+                    '-',
+                    !user.is_you &&
+                        (user.active
+                            ? {
+                                  label: 'Deactivate',
+                                  icon: UserX,
+                                  method: 'post',
+                                  href: `/settings/users/${user.id}/deactivation`,
+                                  destructive: true,
+                                  confirm: {
+                                      title: `Deactivate ${user.name}?`,
+                                      description: 'They are signed out and cannot sign in until you reactivate them.',
+                                  },
+                              }
+                            : {
+                                  label: 'Reactivate',
+                                  icon: UserCheck,
+                                  method: 'delete',
+                                  href: `/settings/users/${user.id}/deactivation`,
+                              }),
+                ]}
+            />
         </SettingsLayout>
     );
 }

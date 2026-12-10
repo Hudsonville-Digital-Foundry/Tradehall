@@ -71,7 +71,7 @@ func Show(r *web.Request) *web.Response {
 		if err != nil {
 			return web.Fail(err)
 		}
-		if clients, err = model.Query[models.Client]().Scope(visible).Count(r); err != nil {
+		if clients, err = model.Query[models.Client]().Scope(visible).Scope(models.Unarchived).Count(r); err != nil {
 			return web.Fail(err)
 		}
 		if activity, err = latestActivity(r, user); err != nil {

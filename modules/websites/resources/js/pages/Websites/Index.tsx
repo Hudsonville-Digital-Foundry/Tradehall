@@ -1,24 +1,76 @@
-import { Link, router } from '@inertiajs/react';
+import { Link } from '@inertiajs/react';
+import { ExternalLink, Eye, Pencil, RefreshCw } from 'lucide-react';
 
-import { ButtonLink, Cell, PageHeader, Panel, Table } from '@/components/ui';
+import { type Column, DataTable } from '@/components/DataTable';
+import { ButtonLink, PageHeader } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
+import type { ListState } from '@/types';
 
 import { CertificateCell, hostLabel, StatusBadge, uptimeLabel, type WebsiteRow } from './shared';
 
 interface Props {
     websites: WebsiteRow[];
-    status: string;
-    counts: Record<string, number>;
+    list: ListState;
     can_manage: boolean;
 }
 
-export default function WebsitesIndex({ websites, status, counts, can_manage }: Props) {
-    const tabs = [
-        { value: 'all', label: 'All' },
-        { value: 'down', label: 'Down' },
-        { value: 'up', label: 'Up' },
-        { value: 'unknown', label: 'Not checked' },
-        { value: 'paused', label: 'Checks off' },
+export default function WebsitesIndex({ websites, list, can_manage }: Props) {
+    const columns: Column<WebsiteRow>[] = [
+        {
+            key: 'name',
+            header: 'Website',
+            sort: 'name',
+            cell: (website) => (
+                <div>
+                    <Link
+                        href={`/websites/${website.id}`}
+                        className="font-medium text-foreground hover:text-primary hover:underline"
+                    >
+                        {website.name}
+                    </Link>
+                    <div className="text-xs break-all text-muted-foreground">{website.url}</div>
+                    {hostLabel(website) && <div className="text-xs text-muted-foreground">{hostLabel(website)}</div>}
+                </div>
+            ),
+        },
+        {
+            key: 'client',
+            header: 'Client',
+            sort: 'client',
+            hideOnPhones: true,
+            cell: (website) =>
+                website.client && (
+                    <Link href={`/clients/${website.client.id}`} className="hover:underline">
+                        {website.client.name}
+                    </Link>
+                ),
+        },
+        {
+            key: 'status',
+            header: 'Status',
+            sort: 'status',
+            cell: (website) => (
+                <div>
+                    <StatusBadge status={website.status} />
+                    {website.status === 'down' && website.last_error && (
+                        <div className="mt-1 text-xs text-destructive">{website.last_error}</div>
+                    )}
+                </div>
+            ),
+        },
+        {
+            key: 'uptime',
+            header: 'Uptime, 30 days',
+            hideOnPhones: true,
+            cell: (website) => uptimeLabel(website.uptime_30d),
+        },
+        {
+            key: 'cert',
+            header: 'Certificate',
+            sort: 'cert',
+            hideOnPhones: true,
+            cell: (website) => <CertificateCell website={website} />,
+        },
     ];
 
     return (
@@ -28,65 +80,25 @@ export default function WebsitesIndex({ websites, status, counts, can_manage }: 
                 description="Client sites, where they're hosted, and whether they're up. Each monitored site is checked every five minutes."
                 actions={can_manage && <ButtonLink href="/websites/create">New website</ButtonLink>}
             />
-            <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Status">
-                {tabs.map((tab) => (
-                    <button
-                        key={tab.value}
-                        type="button"
-                        role="tab"
-                        aria-selected={status === tab.value}
-                        onClick={() => router.get('/websites', { status: tab.value }, { preserveState: true })}
-                        className={`rounded-full border px-3 py-1 text-sm ${
-                            status === tab.value
-                                ? 'border-primary bg-primary text-primary-foreground'
-                                : 'border-border bg-card text-foreground hover:bg-accent'
-                        }`}
-                    >
-                        {tab.label}
-                        <span className="ml-1.5 opacity-70">{counts[tab.value] ?? 0}</span>
-                    </button>
-                ))}
-            </div>
-            <Panel>
-                <Table
-                    headers={['Website', 'Status', 'Uptime, 30 days', 'Certificate']}
-                    hideOnPhones={[3, 4]}
-                    empty={
-                        status === 'all'
-                            ? 'No websites yet. Add a client site to start checking it.'
-                            : 'No websites here.'
-                    }
-                >
-                    {websites.map((website) => (
-                        <tr key={website.id}>
-                            <Cell>
-                                <Link
-                                    href={`/websites/${website.id}`}
-                                    className="font-medium text-primary hover:underline"
-                                >
-                                    {website.name}
-                                </Link>
-                                <div className="text-xs text-muted-foreground">
-                                    {website.client?.name} · {website.url}
-                                </div>
-                                {hostLabel(website) && (
-                                    <div className="text-xs text-muted-foreground">{hostLabel(website)}</div>
-                                )}
-                            </Cell>
-                            <Cell>
-                                <StatusBadge status={website.status} />
-                                {website.status === 'down' && website.last_error && (
-                                    <div className="mt-1 text-xs text-destructive">{website.last_error}</div>
-                                )}
-                            </Cell>
-                            <Cell>{uptimeLabel(website.uptime_30d)}</Cell>
-                            <Cell>
-                                <CertificateCell website={website} />
-                            </Cell>
-                        </tr>
-                    ))}
-                </Table>
-            </Panel>
+            <DataTable
+                list={list}
+                rows={websites}
+                columns={columns}
+                rowKey={(website) => website.id}
+                empty="No websites yet. Add a client site to start checking it."
+                rowActions={(website) => [
+                    { label: 'Open', icon: Eye, href: `/websites/${website.id}` },
+                    { label: 'Visit the site', icon: ExternalLink, href: website.url, newTab: true },
+                    can_manage && { label: 'Edit', icon: Pencil, href: `/websites/${website.id}/edit` },
+                    can_manage &&
+                        website.status !== 'paused' && {
+                            label: 'Check now',
+                            icon: RefreshCw,
+                            method: 'post',
+                            href: `/websites/${website.id}/checks`,
+                        },
+                ]}
+            />
         </AppLayout>
     );
 }

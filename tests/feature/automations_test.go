@@ -60,12 +60,12 @@ func TestAnAutomationCallsAnAPIWithASecretWhenAClientIsAdded(t *testing.T) {
 	storeSecret(c, "marketing_key", "sk-live-123")
 	automation := automationOn(t, c, "core.client_created", `export default async function (event, tradehall) {
   const res = await tradehall.http.fetch("https://api.marketing.test/contacts", {
-    method: "POST", secret: "marketing_key", json: { email: event.client.email, tags: ["new-client"] },
+    method: "POST", secret: "marketing_key", json: { email: event.contact.email, tags: ["new-client"] },
   });
   tradehall.log("created", res.json.id, res.text);
 }`, []string{"api.marketing.test"})
 
-	c.ActingAs(tests.Owner(c)).PostJSON("/clients", map[string]any{"name": "Main Street Bakery", "email": "hello@bakery.test"}).
+	c.ActingAs(tests.Owner(c)).PostJSON("/clients", map[string]any{"name": "Main Street Bakery", "contact": map[string]any{"name": "Marco Lopez", "email": "hello@bakery.test"}}).
 		AssertRedirectContains("/clients/")
 
 	api.AssertSent(func(req *httpclienttest.Request) bool {

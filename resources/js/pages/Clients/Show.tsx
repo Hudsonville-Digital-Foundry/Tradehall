@@ -1,4 +1,5 @@
 import { Link } from '@inertiajs/react';
+import { Archive, ArchiveRestore, Pencil, Plus } from 'lucide-react';
 import { useState } from 'react';
 
 import Markdown from '@/components/Markdown';
@@ -9,6 +10,7 @@ import ContactList from '@/components/clients/ContactList';
 import ViewAsDialog from '@/components/clients/ViewAsDialog';
 import { type CustomFieldPanel, CustomFieldsPanel } from '@/components/CustomFields';
 import { Button, Panel, buttonVariants } from '@/components/ui';
+import { ActionsMenu } from '@/components/ui/menu';
 import ClientLayout from '@/layouts/ClientLayout';
 import type { Activity, Client, ClientContact } from '@/types';
 
@@ -44,7 +46,45 @@ export default function ClientsShow({
     const [viewingAs, setViewingAs] = useState<ClientContact | null>(null);
 
     return (
-        <ClientLayout client={client}>
+        <ClientLayout
+            client={client}
+            actions={
+                can_manage && (
+                    <ActionsMenu
+                        label="Client actions"
+                        items={[
+                            { label: 'Edit details', icon: Pencil, href: `/clients/${client.id}/edit` },
+                            !client.parent_id &&
+                                !client.archived_at && {
+                                    label: 'Add a sub-brand',
+                                    icon: Plus,
+                                    href: `/clients/create?parent=${client.id}`,
+                                },
+                            '-',
+                            client.archived_at
+                                ? {
+                                      label: 'Restore',
+                                      icon: ArchiveRestore,
+                                      method: 'delete',
+                                      href: `/clients/${client.id}/archive`,
+                                  }
+                                : {
+                                      label: 'Archive',
+                                      icon: Archive,
+                                      method: 'post',
+                                      href: `/clients/${client.id}/archive`,
+                                      confirm: {
+                                          title: `Archive ${client.name}?`,
+                                          description:
+                                              (sub_brands.length > 0 ? 'Its sub-brands are archived with it. ' : '') +
+                                              'It leaves the clients list and the client choices on new work. Its records, history, and portal sign-ins stay, and you can restore it any time.',
+                                      },
+                                  },
+                        ]}
+                    />
+                )
+            }
+        >
             <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
                 <Panel
                     title="Contacts"
@@ -117,14 +157,6 @@ export default function ClientsShow({
                             </div>
                         )}
                         <div>
-                            <dt className="text-muted-foreground">Email</dt>
-                            <dd>{client.email ?? 'None'}</dd>
-                        </div>
-                        <div>
-                            <dt className="text-muted-foreground">Phone</dt>
-                            <dd>{client.phone ?? 'None'}</dd>
-                        </div>
-                        <div>
                             <dt className="text-muted-foreground">Notes</dt>
                             <dd>{notes_html ? <Markdown html={notes_html} /> : 'None'}</dd>
                         </div>
@@ -160,7 +192,6 @@ export default function ClientsShow({
                                         >
                                             {brand.name}
                                         </Link>
-                                        <span className="text-muted-foreground">{brand.email ?? brand.phone}</span>
                                     </li>
                                 ))}
                             </ul>

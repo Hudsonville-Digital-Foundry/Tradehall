@@ -124,7 +124,16 @@ func payloadOf(ctx context.Context, key string, clientID *int64, data map[string
 				return nil, err
 			}
 			if err == nil {
-				payload["client"] = map[string]any{"id": client.ID, "name": client.Name, "email": client.Email, "phone": client.Phone}
+				// email and phone are the primary contact's, for scripts written when clients had their own.
+				var email, phone *string
+				primaries, err := models.PrimaryContacts(ctx, client.ID)
+				if err != nil {
+					return nil, err
+				}
+				if contact, ok := primaries[client.ID]; ok {
+					email, phone = contact.Email, contact.Phone
+				}
+				payload["client"] = map[string]any{"id": client.ID, "name": client.Name, "email": email, "phone": phone}
 			}
 		}
 	}

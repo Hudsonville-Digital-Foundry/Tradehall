@@ -1,4 +1,8 @@
 import { Form, Link } from '@inertiajs/react';
+import { Eye, Pause, Pencil, Play } from 'lucide-react';
+
+import { type Column, DataTable } from '@/components/DataTable';
+import type { ListState } from '@/types';
 
 import { Badge, Button, ButtonLink, Cell, Field, PageHeader, Panel, Table, inputClass } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
@@ -8,6 +12,7 @@ import { type Automation, type Draft, type Run, type Trigger, runTone, triggerLa
 
 interface Props {
     automations: Automation[];
+    list: ListState;
     drafts: Draft[];
     runs: Run[];
     roles: { id: number; name: string }[];
@@ -15,7 +20,32 @@ interface Props {
     ai: boolean;
 }
 
-export default function AutomationsIndex({ automations, drafts, runs, roles, triggers, ai }: Props) {
+export default function AutomationsIndex({ automations, list, drafts, runs, roles, triggers, ai }: Props) {
+    const columns: Column<Automation>[] = [
+        {
+            key: 'name',
+            header: 'Name',
+            sort: 'name',
+            cell: (automation) => (
+                <Link
+                    className="font-medium text-foreground hover:text-primary hover:underline"
+                    href={`/automations/${automation.id}`}
+                >
+                    {automation.name}
+                </Link>
+            ),
+        },
+        { key: 'trigger', header: 'Runs on', cell: (automation) => triggerLabel(triggers, automation.trigger) },
+        {
+            key: 'status',
+            header: 'Status',
+            hideOnPhones: true,
+            cell: (automation) => (
+                <Badge tone={automation.status === 'active' ? 'good' : 'warn'}>{automation.status}</Badge>
+            ),
+        },
+    ];
+
     return (
         <AppLayout title="Automations">
             <PageHeader
@@ -25,28 +55,40 @@ export default function AutomationsIndex({ automations, drafts, runs, roles, tri
             />
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
                 <div className="space-y-6 lg:col-span-2">
-                    <Panel title="Automations">
-                        <Table headers={['Name', 'Runs on', 'Status']} hideOnPhones={[2]} empty="No automations yet.">
-                            {automations.map((automation) => (
-                                <tr key={automation.id}>
-                                    <Cell>
-                                        <Link
-                                            className="text-primary hover:underline"
-                                            href={`/automations/${automation.id}`}
-                                        >
-                                            {automation.name}
-                                        </Link>
-                                    </Cell>
-                                    <Cell>{triggerLabel(triggers, automation.trigger)}</Cell>
-                                    <Cell>
-                                        <Badge tone={automation.status === 'active' ? 'good' : 'warn'}>
-                                            {automation.status}
-                                        </Badge>
-                                    </Cell>
-                                </tr>
-                            ))}
-                        </Table>
-                    </Panel>
+                    <section className="space-y-3">
+                        <h2 className="text-base font-semibold text-foreground">Automations</h2>
+                        <DataTable
+                            list={list}
+                            rows={automations}
+                            columns={columns}
+                            rowKey={(automation) => automation.id}
+                            empty="No automations yet."
+                            rowActions={(automation) => [
+                                { label: 'Open', icon: Eye, href: `/automations/${automation.id}` },
+                                { label: 'Edit', icon: Pencil, href: `/automations/${automation.id}/edit` },
+                                '-',
+                                automation.status === 'active'
+                                    ? {
+                                          label: 'Pause',
+                                          icon: Pause,
+                                          method: 'put',
+                                          href: `/automations/${automation.id}/status`,
+                                          data: { status: 'paused' },
+                                      }
+                                    : {
+                                          label: 'Resume',
+                                          icon: Play,
+                                          method: 'put',
+                                          href: `/automations/${automation.id}/status`,
+                                          data: { status: 'active' },
+                                          confirm: {
+                                              title: `Resume ${automation.name}?`,
+                                              description: 'It runs again the next time its event happens.',
+                                          },
+                                      },
+                            ]}
+                        />
+                    </section>
                     <Panel title="Recent runs">
                         <Table
                             headers={['Run', 'Automation', 'When', 'Status']}

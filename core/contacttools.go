@@ -54,13 +54,13 @@ func contactTools() []tools.Tool {
 	return []tools.Tool{
 		{
 			Name: "clients_update", Module: "core", Title: "Update a client",
-			Description: "Change a client's name, email, phone, or notes, or make it a sub-brand of another client " +
+			Description: "Change a client's name or notes, or make it a sub-brand of another client " +
 				"with parent_id (null makes it stand alone). Sub-brands go one level deep. Leave out what " +
 				"shouldn't change. custom_fields_set changes custom fields.",
 			Schema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
-					"client_id": id, "name": text, "email": text, "phone": text, "notes": text,
+					"client_id": id, "name": text, "notes": text,
 					"parent_id": map[string]any{"type": []string{"integer", "null"}, "description": "The client this one is a sub-brand of."},
 				},
 				"required": []string{"client_id"},
@@ -109,8 +109,6 @@ func contactTools() []tools.Tool {
 type clientChanges struct {
 	ClientID int64   `json:"client_id"`
 	Name     *string `json:"name"`
-	Email    *string `json:"email"`
-	Phone    *string `json:"phone"`
 	Notes    *string `json:"notes"`
 	// ParentID is left out to keep the parent, and null to make the client stand alone.
 	ParentID jsontext.Value `json:"parent_id"`
@@ -133,10 +131,8 @@ func updateClient(ctx context.Context, call tools.Invocation) (any, error) {
 		}
 		values["name"] = strings.TrimSpace(*input.Name)
 	}
-	for key, value := range map[string]*string{"email": input.Email, "phone": input.Phone, "notes": input.Notes} {
-		if value != nil {
-			values[key] = blankToNil(value)
-		}
+	if input.Notes != nil {
+		values["notes"] = blankToNil(input.Notes)
 	}
 	if len(input.ParentID) > 0 {
 		var parentID *int64

@@ -15,6 +15,7 @@ import (
 	"go.laravel.com/web"
 
 	"tradehall/core/access"
+	"tradehall/core/lists"
 	"tradehall/core/models"
 	"tradehall/modules/websites"
 )
@@ -84,7 +85,26 @@ func index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	stores, err := model.Query[Store]().Scope(visible).With("client").OrderBy("name").Get(r)
+	clients, err := access.ScopeClients(r, user, ViewPermission)
+	if err != nil {
+		return web.Fail(err)
+	}
+	client, err := lists.ClientFilter[Store](r, clients, "shopify_stores.client_id")
+	if err != nil {
+		return web.Fail(err)
+	}
+	stores, list, err := lists.Get(r, model.Query[Store]().Scope(visible).With("client"), lists.Spec[Store]{
+		SearchPlaceholder: "Find a store or client",
+		Search: func(q *model.Builder[Store], pattern string) *model.Builder[Store] {
+			q = q.WhereLike("shopify_stores.name", pattern, false).OrWhereLike("shopify_stores.shop", pattern, false)
+
+			return lists.OrClientNamed(q, "shopify_stores.client_id", pattern)
+		},
+		Sorts:    map[string]string{"name": "lower(shopify_stores.name)", "client": lists.ClientName("shopify_stores.client_id")},
+		Sort:     "name",
+		Tiebreak: "shopify_stores.id",
+		Filters:  []lists.Filter[Store]{client},
+	})
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -112,7 +132,7 @@ func index(r *web.Request) *web.Response {
 	}
 
 	return inertia.Render("Shopify/Index", inertia.Props{
-		"stores": rows, "drafts": drafts, "can_manage": canManage, "can_approve": canApprove,
+		"stores": rows, "list": list, "drafts": drafts, "can_manage": canManage, "can_approve": canApprove,
 	})
 }
 

@@ -290,6 +290,14 @@ Import the shared building blocks with the `@/` alias:
 - `@/components/ui` for panels, tables, buttons, fields, and badges. These are shadcn/ui components (`Button`, `Input`, `Select`, `Textarea`, `Card`, `Badge`, table parts) plus `PageHeader`, `Panel`, `Field`, `Table`, and `Cell`. To put `Field`s side by side, align the row to the top (`items-start`, never `items-end`) and give a button or checkbox in the row `field-offset` (with the row's breakpoint, such as `sm:field-offset`), so it lines up with the inputs however many hint or error lines a field has.
 - `@/lib/format` for money and dates.
 
+### Lists
+
+Every list page uses `DataTable` from `@/components/DataTable`, which draws a search box, filters (dropdowns, or tabs with counts for a list's main views), sortable headers, a "..." actions menu on each row, and a pager. It filters, sorts, and pages on the server: it only writes the query string (`q`, each filter's key, `sort`, `direction`, `page`), so a filtered list can be bookmarked.
+
+On the server, describe what the list can do with a `lists.Spec` (`core/lists`) and read a page with `lists.Get(r, query, spec)`, which returns the rows and the `list` prop the table needs. Give every sort key a column or SQL expression, and every filter its options and an `Apply` that narrows the query; values that aren't one of the options are ignored. A list with custom fields applies `fields.Apply` to the query first and passes its `fields.ListPageFor` page to `DataTable` as `customFields`, so the fields marked "Show in lists" become sortable columns and their filters join the others. `lists.Apply` gives an export the same rows the page shows.
+
+Row actions are `MenuItem`s (`@/components/ui/menu`): a link, a request (`method` and `href`, sent with Inertia), or a callback. A request that's hard to take back gets `confirm`, which asks in a dialog first. A new action that changes something needs a route and an AI tool like any other (see "Tools for AI agents and MCP clients").
+
 Known gap: Laravel for Go's `AssertInertia` checks that the page file exists in `resources/js/pages`, so tests check module pages with `tests.Page(res, "Component")`, which compares the component name only. A module published in its own repository will also need a step that copies its pages into the app's build. Both are fine for modules that live in this repository.
 
 ## Tests
