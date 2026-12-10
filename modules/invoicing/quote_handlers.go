@@ -20,6 +20,7 @@ import (
 	"tradehall/core/activity"
 	"tradehall/core/fields"
 	"tradehall/core/lists"
+	"tradehall/core/mailers"
 	"tradehall/core/markdown"
 	"tradehall/core/models"
 )
@@ -204,7 +205,13 @@ func quoteShow(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	emails, err := mailers.ActivityFor(r, TrackedQuote, quote.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
+
 	return inertia.Render("Invoicing/Quotes/Show", inertia.Props{
+		"emails":        emails,
 		"quote":         quote,
 		"notes_html":    markdown.NoteOf(quote.Notes),
 		"client":        client,
@@ -403,6 +410,7 @@ func answerFailed(r *web.Request, quote Quote, err error) *web.Response {
 }
 
 type QuoteMail struct {
+	QuoteID   int64
 	Business  string
 	Number    string
 	Total     string
@@ -411,11 +419,11 @@ type QuoteMail struct {
 }
 
 func (m QuoteMail) Build() mail.Message {
-	return mail.Message{
+	return mailers.Track(mail.Message{
 		Subject: fmt.Sprintf("Quote %s from %s", m.Number, m.Business),
 		View:    "invoicing::mail.quote",
 		Data:    m,
-	}
+	}, TrackedQuote, m.QuoteID)
 }
 
 // emailQuote sends the quote to the client. Payment providers don't send quotes, so this goes out
@@ -430,6 +438,7 @@ func emailQuote(ctx context.Context, e QuoteSent) error {
 	}
 
 	return mail.To(recipients...).Queue(ctx, QuoteMail{
+		QuoteID:   e.Quote.ID,
 		Business:  config.From(ctx).App.Name,
 		Number:    e.Quote.Number,
 		Total:     e.Quote.Total.Round(2).String(),

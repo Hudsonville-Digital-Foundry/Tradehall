@@ -105,6 +105,10 @@ type sendGridEvent struct {
 	Reason    string `json:"reason"`
 	Response  string `json:"response"`
 	Type      string `json:"type"`
+	// Message is the th_message custom arg on emails about a record.
+	Message     string `json:"th_message"`
+	MachineOpen bool   `json:"sg_machine_open"`
+	URL         string `json:"url"`
 }
 
 func storeEvents(r *web.Request) *web.Response {
@@ -133,6 +137,9 @@ func storeEvents(r *web.Request) *web.Response {
 	}
 	for _, event := range events {
 		if err := applyEvent(r, event); err != nil {
+			return web.Fail(err)
+		}
+		if err := trackEvent(r, event); err != nil {
 			return web.Fail(err)
 		}
 	}
