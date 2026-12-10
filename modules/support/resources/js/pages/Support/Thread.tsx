@@ -2,9 +2,11 @@ import { ChevronLeft, ChevronRight, Download, ExternalLink, FileText, Paperclip,
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
+import { EmailStatus } from '@/components/EmailActivity';
 import Markdown from '@/components/Markdown';
 import { Field, inputClass } from '@/components/ui';
 import { formatDateTime } from '@/lib/format';
+import type { EmailTracking, TrackedEmail } from '@/types';
 
 import type { Attachment, Reply } from './types';
 
@@ -13,8 +15,22 @@ const imageTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
 const isImage = (file: Attachment) => imageTypes.includes(file.content_type);
 const isPreviewable = (file: Attachment) => isImage(file) || file.content_type === 'application/pdf';
 
+/** What staff see of each emailed reply: its delivery, opens, and clicks, keyed by reply ID. */
+export interface ReplyEmails {
+    tracking: EmailTracking;
+    byReply: Record<string, TrackedEmail[]>;
+}
+
 /** The conversation. attachmentsUrl is where a reply's files download from, ending in a slash. */
-export default function Thread({ replies, attachmentsUrl }: { replies: Reply[]; attachmentsUrl: string }) {
+export default function Thread({
+    replies,
+    attachmentsUrl,
+    emails,
+}: {
+    replies: Reply[];
+    attachmentsUrl: string;
+    emails?: ReplyEmails;
+}) {
     const previewable = useMemo(
         () => replies.flatMap((reply) => (reply.attachments ?? []).filter(isPreviewable)),
         [replies],
@@ -82,6 +98,16 @@ export default function Thread({ replies, attachmentsUrl }: { replies: Reply[]; 
                                                 href={`${attachmentsUrl}${file.id}`}
                                                 onPreview={isPreviewable(file) ? () => show(file) : undefined}
                                             />
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+                            {(emails?.byReply[reply.id] ?? []).length > 0 && (
+                                <ul className="mt-3 space-y-1 border-t pt-2">
+                                    {emails!.byReply[reply.id].map((email) => (
+                                        <li key={email.id} className="flex flex-wrap items-center gap-2 text-xs">
+                                            <span className="text-muted-foreground">Emailed to {email.recipient}</span>
+                                            <EmailStatus email={email} tracking={emails!.tracking} />
                                         </li>
                                     ))}
                                 </ul>

@@ -260,7 +260,7 @@ func TestToolsFollowTheNamingRule(t *testing.T) {
 
 	snake := regexp.MustCompile(`^[a-z][a-z0-9]*(_[a-z0-9]+)+$`)
 	// Core's tools are named for the record they act on rather than for core.
-	coreAreas := []string{"clients", "custom_fields", "users", "integrations", "impersonations"}
+	coreAreas := []string{"clients", "custom_fields", "users", "integrations", "impersonations", "email"}
 	names := map[string]bool{}
 	for _, tool := range registry.Tools() {
 		if names[tool.Name] {

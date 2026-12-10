@@ -4,7 +4,7 @@ import { type CustomFieldPanel, CustomFieldsPanel } from '@/components/CustomFie
 import { Button, Field, PageHeader, Panel, inputClass } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { titleCase } from '@/lib/format';
-import type { Client, UserSummary } from '@/types';
+import type { Client, EmailTracking, TrackedEmail, UserSummary } from '@/types';
 
 import { PriorityBadge, StatusBadge } from './Badges';
 import { CallBackButton } from './Calls';
@@ -20,6 +20,8 @@ interface Props {
     can_manage: boolean;
     reach: Reach;
     call_back: { phone: string; formatted: string; name: string; contact_id: number | null } | null;
+    email_tracking: EmailTracking;
+    reply_emails: Record<string, TrackedEmail[]>;
 }
 
 function reachNote(reach: Reach) {
@@ -64,6 +66,8 @@ export default function TicketsShow({
     ticket,
     client,
     replies,
+    email_tracking,
+    reply_emails,
     staff,
     can_manage,
     reach,
@@ -88,7 +92,11 @@ export default function TicketsShow({
             />
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_18rem]">
                 <div className="space-y-6">
-                    <Thread replies={replies} attachmentsUrl={`/tickets/${ticket.id}/attachments/`} />
+                    <Thread
+                        replies={replies}
+                        attachmentsUrl={`/tickets/${ticket.id}/attachments/`}
+                        emails={{ tracking: email_tracking, byReply: reply_emails }}
+                    />
                     {can_manage && (
                         <Panel title="Reply">
                             <Form

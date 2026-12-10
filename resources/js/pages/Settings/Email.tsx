@@ -2,8 +2,9 @@ import { Link, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 
 import { Choice, Code, Notice } from '@/components/SettingsParts';
-import { Badge, Button, Field, Input, Panel, Select } from '@/components/ui';
+import { Badge, Button, Checkbox, Field, Input, Panel, Select } from '@/components/ui';
 import SettingsLayout from '@/layouts/SettingsLayout';
+import type { EmailTracking } from '@/types';
 
 type Mailer = 'log' | 'smtp' | 'sendgrid';
 
@@ -18,6 +19,7 @@ interface Props {
         from_env: boolean;
     };
     events_on: boolean;
+    tracking: EmailTracking;
 }
 
 const providers = [
@@ -68,7 +70,7 @@ const mailerNames: Record<string, string> = {
     failover: 'the failover mailer',
 };
 
-export default function Email({ settings, events_on }: Props) {
+export default function Email({ settings, events_on, tracking }: Props) {
     const locked = settings.from_env;
     const form = useForm({
         mailer: (locked ? 'log' : settings.mailer) as Mailer,
@@ -301,6 +303,69 @@ export default function Email({ settings, events_on }: Props) {
                     turns these on.
                 </p>
             </Panel>
+
+            <TrackingPanel tracking={tracking} />
         </SettingsLayout>
+    );
+}
+
+function TrackingPanel({ tracking }: { tracking: EmailTracking }) {
+    const form = useForm({ opens: tracking.opens, clicks: tracking.clicks });
+    const on = tracking.available && (tracking.opens || tracking.clicks);
+
+    function submit(event: FormEvent) {
+        event.preventDefault();
+        form.put('/settings/email/tracking', { preserveScroll: true });
+    }
+
+    return (
+        <section id="tracking">
+            <Panel
+                className="mt-6"
+                title="Open and click tracking"
+                description="Invoices, quotes, proposals, contracts, and ticket replies show when each email was delivered, opened, and clicked."
+                actions={on ? <Badge variant="success">On</Badge> : <Badge variant="secondary">Off</Badge>}
+            >
+                <form onSubmit={submit} className="space-y-4">
+                    {!tracking.available && <Notice>{tracking.reason}</Notice>}
+                    <label className="flex items-start gap-3 text-sm">
+                        <Checkbox
+                            checked={form.data.opens}
+                            onChange={(e) => form.setData('opens', e.target.checked)}
+                            disabled={!tracking.available}
+                            className="mt-0.5"
+                        />
+                        <span>
+                            <span className="block text-foreground">Track opens</span>
+                            <span className="block text-muted-foreground">
+                                SendGrid adds a tiny image to the email and reports when it loads. Apple Mail loads
+                                images for privacy whether or not anyone reads the email, so those opens are labelled as
+                                maybe not read, and Gmail only reports the first open.
+                            </span>
+                        </span>
+                    </label>
+                    <label className="flex items-start gap-3 text-sm">
+                        <Checkbox
+                            checked={form.data.clicks}
+                            onChange={(e) => form.setData('clicks', e.target.checked)}
+                            disabled={!tracking.available}
+                            className="mt-0.5"
+                        />
+                        <span>
+                            <span className="block text-foreground">Track clicks</span>
+                            <span className="block text-muted-foreground">
+                                Links go through SendGrid first. Some mail filters click links to check them, so a click
+                                right after delivery may be a machine. Sign-in emails are never tracked.
+                            </span>
+                        </span>
+                    </label>
+                    <div className="flex justify-end">
+                        <Button type="submit" disabled={form.processing || !tracking.available}>
+                            Save
+                        </Button>
+                    </div>
+                </form>
+            </Panel>
+        </section>
     );
 }

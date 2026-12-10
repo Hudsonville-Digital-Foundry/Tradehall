@@ -16,6 +16,7 @@ import (
 	"tradehall/core/access"
 	"tradehall/core/fields"
 	"tradehall/core/lists"
+	"tradehall/core/mailers"
 	"tradehall/core/models"
 )
 
@@ -269,15 +270,30 @@ func show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	tracking, err := mailers.CurrentTracking(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	replyIDs := make([]int64, len(replies))
+	for i, reply := range replies {
+		replyIDs[i] = reply.ID
+	}
+	replyEmails, err := mailers.EmailsFor(r, TrackedReply, replyIDs...)
+	if err != nil {
+		return web.Fail(err)
+	}
+
 	return inertia.Render("Support/Show", inertia.Props{
-		"call_back":     callBack,
-		"reach":         reach,
-		"ticket":        ticket,
-		"client":        client,
-		"replies":       rendered(replies),
-		"staff":         staff,
-		"can_manage":    canManage,
-		"custom_fields": customFields,
+		"email_tracking": tracking,
+		"reply_emails":   replyEmails,
+		"call_back":      callBack,
+		"reach":          reach,
+		"ticket":         ticket,
+		"client":         client,
+		"replies":        rendered(replies),
+		"staff":          staff,
+		"can_manage":     canManage,
+		"custom_fields":  customFields,
 	})
 }
 
