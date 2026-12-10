@@ -588,10 +588,16 @@ func clientIndex(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	sources := map[string]string{}
+	for _, manifest := range core.RegistryFrom(r).Manifests() {
+		sources[manifest.ID] = manifest.Name
+	}
+
 	return inertia.Render("Invoicing/ClientTab", inertia.Props{
 		"client":     client,
 		"invoices":   invoices,
 		"unbilled":   unbilled,
+		"sources":    sources,
 		"recurring":  recurring,
 		"quotes":     quotes,
 		"can_manage": canManage,

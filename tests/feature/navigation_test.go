@@ -30,13 +30,13 @@ func TestTheStaffSidebarIsGroupedAndOrdered(t *testing.T) {
 	items := c.ActingAs(tests.Owner(c)).Get("/").Prop[[]map[string]any]("navigation")
 	labels, groups := labelsAndGroups(items)
 
-	if fmt.Sprint(groups) != "[Work Sales Automation Admin]" {
+	if fmt.Sprint(groups) != "[Work Services Sales Automation Admin]" {
 		t.Errorf("the sidebar's groups are %v", groups)
 	}
 	if labels[0] != "Dashboard" || labels[len(labels)-1] != "Settings" {
 		t.Errorf("the sidebar reads %v", labels)
 	}
-	if want := "[Dashboard Clients Tickets Projects Forms Chat Websites Website changes Microsoft 365 Google Workspace 1Password Assets Reports Shopify Domains Leads Referral partners Bookings Checkups Proposals]"; fmt.Sprint(labels[:20]) != want {
+	if want := "[Dashboard Clients Tickets Projects Forms Chat Reports Websites Website changes Microsoft 365 Google Workspace 1Password Assets Shopify Domains Leads Referral partners Bookings Checkups Proposals]"; fmt.Sprint(labels[:20]) != want {
 		t.Errorf("the sidebar starts %v, want %v", labels[:20], want)
 	}
 	for _, item := range items {
@@ -108,4 +108,21 @@ func TestStaffSearchRecordsTheyMayOpen(t *testing.T) {
 	technician := tests.StaffWith(c, "support.tickets.view")
 	c.ActingAs(technician).Get("/search?q="+invoice.Number).AssertJSONCount("results", 0)
 	c.ActingAs(tests.ContactOf(c, client)).Get("/search?q=wi-fi").AssertJSONCount("results", 0)
+}
+
+func TestClientTabsComeGroupedForTheClientPage(t *testing.T) {
+	c := tests.New(t)
+	client := tests.Client(c)
+
+	tabs := c.ActingAs(tests.Owner(c)).Get("/clients/" + itoa(client.ID)).Prop[[]map[string]any]("client_tabs")
+	got := []string{}
+	for _, tab := range tabs {
+		got = append(got, fmt.Sprint(tab["group"], ":", tab["label"]))
+	}
+	want := "[Support:Tickets Support:Texts Support:Forms Work:Projects Work:Reports Work:Checkups Work:Time " +
+		"Services:Websites Services:Domains Services:Microsoft 365 Services:Google Workspace Services:1Password Services:Assets " +
+		"Billing:Proposals Billing:Invoices Billing:Agreement Billing:Contracts]"
+	if fmt.Sprint(got) != want {
+		t.Errorf("the client tabs are\n%v\nwant\n%v", got, want)
+	}
 }

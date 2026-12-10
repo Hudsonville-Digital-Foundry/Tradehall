@@ -103,7 +103,7 @@ func (*Shopify) EncryptedColumns() []core.EncryptedColumn {
 
 func (*Shopify) Navigation() []core.NavItem {
 	return []core.NavItem{{
-		Label: "Shopify", Href: "/shopify", Group: core.NavWork, Icon: "shopping-bag", Order: 49,
+		Label: "Shopify", Href: "/shopify", Group: core.NavServices, Icon: "shopping-bag", Order: 49,
 		Permission: ViewPermission, Check: draftBadge,
 	}}
 }

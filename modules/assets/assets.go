@@ -89,7 +89,7 @@ func (*Assets) PortalPermissions() []core.Permission {
 }
 
 func (*Assets) Navigation() []core.NavItem {
-	return []core.NavItem{{Label: "Assets", Href: "/assets", Group: core.NavWork, Icon: "hard-drive", Order: 47, Permission: ViewPermission}}
+	return []core.NavItem{{Label: "Assets", Href: "/assets", Group: core.NavServices, Icon: "hard-drive", Order: 47, Permission: ViewPermission}}
 }
 
 func (*Assets) PortalNavigation() []core.NavItem {
@@ -97,7 +97,7 @@ func (*Assets) PortalNavigation() []core.NavItem {
 }
 
 func (*Assets) ClientTabs() []core.ClientTab {
-	return []core.ClientTab{{Label: "Assets", Path: "/clients/{client}/assets", Order: 29, Permission: ViewPermission}}
+	return []core.ClientTab{{Label: "Assets", Path: "/clients/{client}/assets", Group: core.ClientServices, Order: 29, Permission: ViewPermission}}
 }
 
 func (*Assets) QuickActions() []core.QuickAction {

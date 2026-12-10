@@ -33,7 +33,10 @@ export default function ProposalsIndex({ custom_fields, proposals, list, can_man
                     >
                         {proposal.title}
                     </Link>
-                    <div className="text-xs text-muted-foreground">{proposal.number}</div>
+                    <div className="text-xs text-muted-foreground">
+                        {proposal.number}
+                        <span className="sm:hidden">{proposal.client && ` · ${proposal.client.name}`}</span>
+                    </div>
                 </div>
             ),
         },
@@ -41,6 +44,7 @@ export default function ProposalsIndex({ custom_fields, proposals, list, can_man
             key: 'client',
             header: 'Client',
             sort: 'client',
+            hideOnPhones: true,
             cell: (proposal) =>
                 proposal.client && (
                     <Link href={`/clients/${proposal.client.id}`} className="hover:underline">

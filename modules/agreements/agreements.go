@@ -98,7 +98,7 @@ func (*Agreements) PortalNavigation() []core.NavItem {
 }
 
 func (*Agreements) ClientTabs() []core.ClientTab {
-	return []core.ClientTab{{Label: "Agreement", Path: "/clients/{client}/agreements", Order: 45, Permission: viewAgreements}}
+	return []core.ClientTab{{Label: "Agreement", Path: "/clients/{client}/agreements", Group: core.ClientBilling, Order: 45, Permission: viewAgreements}}
 }
 
 func (*Agreements) Settings() []core.SettingsSection {
