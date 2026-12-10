@@ -20,6 +20,7 @@ import (
 
 	"tradehall/core"
 	"tradehall/core/access"
+	"tradehall/core/lists"
 	"tradehall/core/models"
 )
 
@@ -80,9 +81,27 @@ func callsIndex(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	recent, err := model.Query[PhoneCall]().With("contact", "user").
-		WhereRaw("(outcome <> ? or resolved_at is not null)", CallTriage).
-		OrderByDesc("id").Limit(100).Get(r)
+	recent, list, err := lists.Get(r, model.Query[PhoneCall]().With("contact", "user").
+		WhereRaw("(phone_calls.outcome <> ? or phone_calls.resolved_at is not null)", CallTriage), lists.Spec[PhoneCall]{
+		SearchPlaceholder: "Find a caller, number, or what they needed",
+		Search: func(q *model.Builder[PhoneCall], pattern string) *model.Builder[PhoneCall] {
+			return q.WhereLike("phone_calls.caller_name", pattern, false).OrWhereLike("phone_calls.business", pattern, false).
+				OrWhereLike("phone_calls.subject", pattern, false).OrWhereLike("phone_calls.summary", pattern, false).
+				OrWhereLike("phone_calls.phone", pattern, false).
+				OrWhereRaw("exists (select 1 from client_contacts search_contacts where search_contacts.id = phone_calls.contact_id and lower(search_contacts.name) like lower(?))", pattern)
+		},
+		Sorts: map[string]string{"when": "phone_calls.created_at", "length": "phone_calls.seconds"},
+		Sort:  "when", Direction: "desc", Tiebreak: "phone_calls.id", PerPage: 50,
+		Filters: []lists.Filter[PhoneCall]{
+			lists.Is[PhoneCall]("direction", "Direction", "phone_calls.direction",
+				lists.Option{Value: string(Incoming), Label: "Incoming"}, lists.Option{Value: string(Outgoing), Label: "Calls you made"}),
+			lists.Is[PhoneCall]("outcome", "Result", "phone_calls.outcome",
+				lists.Option{Value: string(CallForwarded), Label: "Rang you"}, lists.Option{Value: string(CallTicket), Label: "Ticket"},
+				lists.Option{Value: string(CallTriage), Label: "Needed a client"}, lists.Option{Value: string(CallSpam), Label: "Spam"},
+				lists.Option{Value: string(CallBlocked), Label: "Blocked"}, lists.Option{Value: string(CallEnded), Label: "Ended"},
+				lists.Option{Value: string(CallDismissed), Label: "Dismissed"}, lists.Option{Value: string(CallOutgoing), Label: "Callback"}),
+		},
+	})
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -108,6 +127,7 @@ func callsIndex(r *web.Request) *web.Response {
 	return inertia.Render("Support/Calls", inertia.Props{
 		"waiting":      withFormattedCalls(waiting),
 		"calls":        withFormattedCalls(recent),
+		"list":         list,
 		"blocked":      blocks,
 		"clients":      clients,
 		"on":           on,

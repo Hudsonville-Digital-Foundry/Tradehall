@@ -17,30 +17,54 @@ import (
 	"go.laravel.com/web"
 
 	"tradehall/core/access"
+	"tradehall/core/lists"
 	"tradehall/core/models"
 )
-
-type ListQuery struct {
-	Past bool `json:"past"`
-}
 
 func index(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
 	if err := access.Authorize(r, user, viewAppointments); err != nil {
 		return web.Fail(err)
 	}
-	query, err := r.Query[ListQuery]()
+	now := date.Now(r)
+	services, err := model.Query[Service]().OrderBy("name").Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}
-	now := date.Now(r)
-	list := model.Query[Appointment]().With("service")
-	if query.Past {
-		list = list.Where("starts_at", "<=", now).OrderByDesc("starts_at").Limit(100)
-	} else {
-		list = list.Where("starts_at", ">", now).OrderBy("starts_at")
+	serviceOptions := make([]lists.Option, len(services))
+	for i, service := range services {
+		serviceOptions[i] = lists.Option{Value: strconv.FormatInt(service.ID, 10), Label: service.Name}
 	}
-	appointments, err := list.Get(r)
+	// Past bookings read newest first unless someone picks another order.
+	direction := "asc"
+	if r.URL.Query().Get("when") == "past" {
+		direction = "desc"
+	}
+	appointments, list, err := lists.Get(r, model.Query[Appointment]().With("service"), lists.Spec[Appointment]{
+		SearchPlaceholder: "Find a name, business, email, or phone",
+		Search: func(q *model.Builder[Appointment], pattern string) *model.Builder[Appointment] {
+			return q.WhereLike("appointments.name", pattern, false).OrWhereLike("appointments.company", pattern, false).
+				OrWhereLike("appointments.email", pattern, false).OrWhereLike("appointments.phone", pattern, false)
+		},
+		Sorts: map[string]string{"when": "appointments.starts_at", "who": "lower(coalesce(appointments.company, appointments.name))"},
+		Sort:  "when", Direction: direction, Tiebreak: "appointments.id",
+		Filters: []lists.Filter[Appointment]{
+			{
+				Key: "when", Label: "When", Default: "upcoming", Tabs: true,
+				Options: []lists.Option{{Value: "upcoming", Label: "Upcoming"}, {Value: "past", Label: "Past"}},
+				Apply: func(q *model.Builder[Appointment], value string) *model.Builder[Appointment] {
+					if value == "past" {
+						return q.Where("appointments.starts_at", "<=", now)
+					}
+
+					return q.Where("appointments.starts_at", ">", now)
+				},
+			},
+			lists.Is[Appointment]("status", "Status", "appointments.status",
+				lists.Option{Value: string(Booked), Label: "Booked"}, lists.Option{Value: string(Cancelled), Label: "Cancelled"}),
+			lists.Is[Appointment]("service", "Service", "appointments.service_id", serviceOptions...),
+		},
+	})
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -54,7 +78,7 @@ func index(r *web.Request) *web.Response {
 	}
 
 	return inertia.Render("Booking/Index", inertia.Props{
-		"appointments": appointments, "past": query.Past, "timezone": options.Timezone,
+		"appointments": appointments, "list": list, "timezone": options.Timezone,
 		"enabled": options.Enabled, "public_url": urls.To(r, "/book"), "can_manage": canManage,
 	})
 }
@@ -76,7 +100,7 @@ func destroy(r *web.Request) *web.Response {
 
 	inertia.Flash(r, "toast", "Cancelled, and "+appointment.Name+" was emailed.")
 
-	return web.Redirect("/appointments")
+	return web.Back()
 }
 
 func editSettings(r *web.Request) *web.Response {
