@@ -50,7 +50,7 @@ Sell care plans as [agreement plans](agreements.md), such as "Website care, $150
 
 ## Change requests
 
-Clients ask for changes to their sites under **Website changes** in the portal: which site, what they want, and the details. Staff can also take one down for them from a website's page (**Request a change**) or under Work > Website changes. Staff who can work on change requests for that client get an email.
+Clients ask for changes to their sites under **Website changes** in the portal: which site, what they want, and the details. Staff can also take one down for them from a website's page (**Request a change**) or under Services > Website changes. Staff who can work on change requests for that client get an email.
 
 Each request then goes one of two ways:
 

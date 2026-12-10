@@ -41,7 +41,10 @@ export default function ContractsIndex({
                     >
                         {contract.title}
                     </Link>
-                    <div className="text-xs text-muted-foreground">{contract.number}</div>
+                    <div className="text-xs text-muted-foreground">
+                        {contract.number}
+                        <span className="sm:hidden">{contract.client && ` · ${contract.client.name}`}</span>
+                    </div>
                 </div>
             ),
         },
@@ -49,6 +52,7 @@ export default function ContractsIndex({
             key: 'client',
             header: 'Client',
             sort: 'client',
+            hideOnPhones: true,
             cell: (contract) =>
                 contract.client && (
                     <Link href={`/clients/${contract.client.id}`} className="hover:underline">

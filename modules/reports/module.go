@@ -105,7 +105,7 @@ func (*Reports) PortalNavigation() []core.NavItem {
 }
 
 func (*Reports) ClientTabs() []core.ClientTab {
-	return []core.ClientTab{{Label: "Reports", Path: "/clients/{client}/reports", Order: 30, Permission: ViewPermission}}
+	return []core.ClientTab{{Label: "Reports", Path: "/clients/{client}/reports", Group: core.ClientWork, Order: 30, Permission: ViewPermission}}
 }
 
 func (*Reports) Dashboard() []dashboard.Source {
