@@ -1,0 +1,14 @@
+{{template "mail::layout" .}}
+
+{{define "content"}}
+<h1>Your {{.Label}} report</h1>
+<p>Here's what we looked after for {{if .Report.Client}}{{.Report.Client.Name}}{{else}}you{{end}} in {{.Label}}.</p>
+{{if .Highlights}}
+<ul>
+{{range .Highlights}}<li>{{.}}</li>
+{{end}}
+</ul>
+{{end}}
+
+{{template "mail::button" (dict "Label" "Read the report" "URL" .URL)}}
+{{end}}
