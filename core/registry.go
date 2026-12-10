@@ -459,7 +459,15 @@ func (r *Registry) ClientTabsFor(ctx context.Context, user *models.User, clientI
 	for _, module := range r.modules {
 		tabs = append(tabs, module.ClientTabs()...)
 	}
-	slices.SortStableFunc(tabs, func(a, b ClientTab) int { return a.Order - b.Order })
+	slices.SortStableFunc(tabs, func(a, b ClientTab) int {
+		if rank := a.Group.rank() - b.Group.rank(); rank != 0 {
+			return rank
+		}
+		if a.Group != b.Group {
+			return strings.Compare(string(a.Group), string(b.Group))
+		}
+		return a.Order - b.Order
+	})
 
 	tabs, err := permitted(ctx, user, tabs, func(tab ClientTab) string { return tab.Permission })
 	if err != nil {
@@ -471,6 +479,7 @@ func (r *Registry) ClientTabsFor(ctx context.Context, user *models.User, clientI
 		links = append(links, Link{
 			Label: tab.Label,
 			Href:  strings.ReplaceAll(tab.Path, "{client}", strconv.FormatInt(clientID, 10)),
+			Group: string(tab.Group),
 		})
 	}
 

@@ -40,9 +40,11 @@ func (*Timesheets) Permissions() []core.Permission {
 }
 
 func (*Timesheets) ClientTabs() []core.ClientTab {
-	return []core.ClientTab{{Label: "Time", Path: "/clients/{client}/time", Order: 60, Permission: "timesheets.time.log"}}
+	return []core.ClientTab{{Label: "Time", Path: "/clients/{client}/time", Group: core.ClientWork, Order: 60, Permission: "timesheets.time.log"}}
 }
 ```
+
+A client tab's `Group` is the heading it sits under on the client page: `core.ClientSupport`, `core.ClientWork`, `core.ClientServices`, or `core.ClientBilling`. The page shows one entry per group, and the group's tabs in a row beneath it, so the page stays readable however many modules add tabs. A tab without a group gets an entry of its own after the groups.
 
 ## Rules
 
@@ -101,7 +103,7 @@ Portal handlers find the client with `access.PortalClient(ctx, user, key)`, scop
 
 `Navigation()` returns the module's staff sidebar entries and `PortalNavigation()` its client portal entries. Give each staff entry:
 
-- a `Group`: `core.NavWork` (clients and the work done for them), `core.NavSales` (proposals, quotes, contracts, invoices), `core.NavAutomation` (agents and automations), or `core.NavAdmin` (running the installation). A group of your own, such as `core.NavGroup("Inventory")`, shows after Automation and before Admin. Leave `Group` empty in `PortalNavigation`, which has no headings.
+- a `Group`: `core.NavWork` (clients and the work done for them), `core.NavServices` (what you look after for clients, such as websites, domains, and accounts), `core.NavSales` (proposals, quotes, contracts, invoices), `core.NavAutomation` (agents and automations), or `core.NavAdmin` (running the installation). A group of your own, such as `core.NavGroup("Inventory")`, shows after Automation and before Admin. Leave `Group` empty in `PortalNavigation`, which has no headings.
 - an `Icon`, named from the list in `resources/js/lib/icons.ts` (Lucide names such as `life-buoy`). Add the icon there if your module needs another; an unknown name draws a dot.
 - an `Order` within the group, lower first. Core and the bundled modules use multiples of 10, so a new entry can sit between them.
 

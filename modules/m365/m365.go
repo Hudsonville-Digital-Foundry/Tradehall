@@ -95,7 +95,7 @@ func (*M365) PortalPermissions() []core.Permission {
 }
 
 func (*M365) Navigation() []core.NavItem {
-	return []core.NavItem{{Label: "Microsoft 365", Href: "/m365", Group: core.NavWork, Icon: "cloud", Order: 46, Permission: ViewPermission}}
+	return []core.NavItem{{Label: "Microsoft 365", Href: "/m365", Group: core.NavServices, Icon: "cloud", Order: 46, Permission: ViewPermission}}
 }
 
 func (*M365) PortalNavigation() []core.NavItem {
@@ -103,7 +103,7 @@ func (*M365) PortalNavigation() []core.NavItem {
 }
 
 func (*M365) ClientTabs() []core.ClientTab {
-	return []core.ClientTab{{Label: "Microsoft 365", Path: "/clients/{client}/m365", Order: 28, Permission: ViewPermission}}
+	return []core.ClientTab{{Label: "Microsoft 365", Path: "/clients/{client}/m365", Group: core.ClientServices, Order: 28, Permission: ViewPermission}}
 }
 
 func (*M365) QuickActions() []core.QuickAction {

@@ -30,6 +30,7 @@ import {
     termLabels,
     type TenantRow,
 } from './shared';
+import IntegrationsLink from '@/components/IntegrationsLink';
 
 interface AgreementOption {
     id: number;
@@ -116,11 +117,7 @@ function GraphPanel({ tenant, graph, can_manage }: { tenant: TenantRow; graph: G
             {tenant.graph_error && <p className="mb-3 text-sm text-destructive">{tenant.graph_error}</p>}
             {!graph.app_connected && (
                 <p className="text-sm text-muted-foreground">
-                    Connect the Microsoft 365 app on{' '}
-                    <Link href="/settings/integrations" className="text-primary hover:underline">
-                        Settings › Integrations
-                    </Link>{' '}
-                    first.
+                    Connect the Microsoft 365 app on <IntegrationsLink /> first.
                 </p>
             )}
             {!connected && graph.consent_url && (
