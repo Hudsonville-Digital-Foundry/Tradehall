@@ -15,8 +15,8 @@ require (
 	go.laravel.com v0.3.0
 	golang.org/x/image v0.48.0
 	golang.org/x/mod v0.43.0
-	golang.org/x/net v0.62.0
-	modernc.org/sqlite v1.62.0
+	golang.org/x/net v0.63.0
+	modernc.org/sqlite v1.64.0
 	rsc.io/qr v0.2.0
 )
 
