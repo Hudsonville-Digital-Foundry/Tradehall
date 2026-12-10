@@ -159,6 +159,8 @@ func (s *Support) Register(app *laravel.Registrar) error {
 			route.Put("/tickets/{ticket}/channel", updateChannel)
 			route.Post("/tickets/{ticket}/replies", storeReply)
 			route.Get("/tickets/{ticket}/attachments/{attachment}", showAttachment)
+			route.Get("/tickets/{ticket}/attachments/{attachment}/preview", previewAttachment)
+			route.Get("/tickets/{ticket}/attachments/{attachment}/thumbnail", thumbnailAttachment)
 
 			route.Get("/clients/{client}/tickets", clientIndex)
 			route.Get("/support/inbound-email", inboundIndex)
@@ -186,6 +188,8 @@ func (s *Support) Register(app *laravel.Registrar) error {
 			route.Post("/portal/tickets/{ticket}/replies", portalReply)
 			route.Put("/portal/tickets/{ticket}/channel", portalUpdateChannel)
 			route.Get("/portal/tickets/{ticket}/attachments/{attachment}", portalAttachment)
+			route.Get("/portal/tickets/{ticket}/attachments/{attachment}/preview", portalPreviewAttachment)
+			route.Get("/portal/tickets/{ticket}/attachments/{attachment}/thumbnail", portalThumbnailAttachment)
 		})
 	})
 

@@ -38,13 +38,30 @@ func allTools() []tools.Tool {
 		{
 			Name: "support_get_ticket", Module: "support", Title: "Read a ticket",
 			Description: "A ticket with its full conversation, including internal notes the client can't see, and " +
-				"reach: who a staff reply goes to and whether by email or text.",
+				"reach: who a staff reply goes to and whether by email or text. Each reply lists its attachments; " +
+				"look at one with support_get_attachment.",
 			Schema: map[string]any{
 				"type":       "object",
 				"properties": map[string]any{"ticket_id": map[string]any{"type": "integer"}},
 				"required":   []string{"ticket_id"},
 			},
 			Permission: viewTickets, Effect: tools.Read, Run: getTool,
+		},
+		{
+			Name: "support_get_attachment", Module: "support", Title: "Look at a ticket attachment",
+			Description: "Open a file attached to a ticket reply, such as a client's screenshot or a PDF they sent. " +
+				"Pictures and PDFs come back for you to see (large pictures are shrunk), and text files such as " +
+				"logs or CSVs come back as text. Other files return their details only. Find attachment IDs in " +
+				"support_get_ticket.",
+			Schema: map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"ticket_id":     map[string]any{"type": "integer"},
+					"attachment_id": map[string]any{"type": "integer"},
+				},
+				"required": []string{"ticket_id", "attachment_id"},
+			},
+			Permission: viewTickets, Effect: tools.Read, Run: attachmentTool,
 		},
 		{
 			Name: "support_reply", Module: "support", Title: "Reply to a ticket",
@@ -190,7 +207,7 @@ func getTool(ctx context.Context, call tools.Invocation) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	replies, err := model.Query[TicketReply]().With("user").WhereEq("ticket_id", ticket.ID).OrderBy("id").Get(ctx)
+	replies, err := model.Query[TicketReply]().With("user", "attachments").WhereEq("ticket_id", ticket.ID).OrderBy("id").Get(ctx)
 	if err != nil {
 		return nil, err
 	}

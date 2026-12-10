@@ -19,13 +19,14 @@ func Presets() []Preset {
 			Description: "Reads each new ticket and client reply, sets priority, leaves an internal note, and " +
 				"drafts a reply for a person to approve.",
 			Instructions: `When a client opens a ticket or replies to one:
-1. Read the ticket and the client's recent activity, open invoices, and projects.
+1. Read the ticket and the client's recent activity, open invoices, and projects. Look at any screenshots or files attached to the ticket.
 2. Set the priority: urgent if the business can't work (email, internet, or payments down), high if one person can't work, normal otherwise.
 3. Leave an internal note with the likely cause, what to check first, and anything relevant from the client's history.
 4. Draft a short, friendly reply to the client that acknowledges the problem and gives one clear next step. Never promise a time you can't see in the records.
 Don't close tickets.`,
 			Tools: []AgentTool{
 				{Name: "support_get_ticket"},
+				{Name: "support_get_attachment"},
 				{Name: "support_list_tickets"},
 				{Name: "clients_get"},
 				{Name: "invoicing_list_invoices"},
@@ -70,6 +71,7 @@ If the message is spam or not a request for service, do nothing and say so in yo
 				{Name: "invoicing_summary"},
 				{Name: "support_list_tickets"},
 				{Name: "support_get_ticket"},
+				{Name: "support_get_attachment"},
 				{Name: "projects_list"},
 				{Name: "projects_get"},
 				{Name: "support_reply", Approval: true},

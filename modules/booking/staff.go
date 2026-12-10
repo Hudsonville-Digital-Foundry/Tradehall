@@ -111,6 +111,8 @@ type OptionsForm struct {
 	WindowDays    int       `json:"window_days"`
 	NotifyEmail   string    `json:"notify_email"`
 	NewFeedToken  bool      `json:"new_feed_token"`
+	// BlockedDates is left out by older clients, which keeps the saved ones.
+	BlockedDates *[]BlockedDate `json:"blocked_dates"`
 }
 
 func (f *OptionsForm) Rules() validation.Rules {
@@ -142,6 +144,13 @@ func updateSettings(r *web.Request) *web.Response {
 	options, err := CurrentOptions(r)
 	if err != nil {
 		return web.Fail(err)
+	}
+	if form.BlockedDates != nil {
+		blocked, err := cleanBlockedDates(*form.BlockedDates)
+		if err != nil {
+			return web.Back().WithError("blocked_dates", err.Error())
+		}
+		options.BlockedDates = blocked
 	}
 	options.Enabled, options.Timezone, options.Hours = form.Enabled, form.Timezone, form.Hours
 	options.BufferMinutes, options.NoticeHours, options.WindowDays = form.BufferMinutes, form.NoticeHours, form.WindowDays
@@ -263,4 +272,29 @@ func validWindow(window Window) bool {
 	end, err := time.Parse("15:04", window.End)
 
 	return err == nil && start.Before(end)
+}
+
+// cleanBlockedDates checks each date, trims labels, drops repeats, and sorts them.
+func cleanBlockedDates(dates []BlockedDate) ([]BlockedDate, error) {
+	if len(dates) > 366 {
+		return nil, errors.New("Block at most 366 dates.")
+	}
+	cleaned := []BlockedDate{}
+	for _, blocked := range dates {
+		day, err := time.Parse(time.DateOnly, strings.TrimSpace(blocked.Date))
+		if err != nil {
+			return nil, errors.New("Each blocked date needs a day, such as 2026-12-25.")
+		}
+		label := strings.TrimSpace(blocked.Label)
+		if len(label) > 80 {
+			return nil, errors.New("Keep each note to 80 characters.")
+		}
+		key := day.Format(time.DateOnly)
+		if !slices.ContainsFunc(cleaned, func(b BlockedDate) bool { return b.Date == key }) {
+			cleaned = append(cleaned, BlockedDate{Date: key, Label: label})
+		}
+	}
+	slices.SortFunc(cleaned, func(a, b BlockedDate) int { return strings.Compare(a.Date, b.Date) })
+
+	return cleaned, nil
 }
