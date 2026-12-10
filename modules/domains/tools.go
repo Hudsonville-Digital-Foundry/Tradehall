@@ -21,12 +21,14 @@ func allTools() []tools.Tool {
 			Description: "List the domains synced from Cloudflare, soonest expiry first, with registrar, expiry date, " +
 				"auto-renew, transfer lock, nameservers, and the client each belongs to. registrar is \"cloudflare\" " +
 				"for Cloudflare Registrar domains, or \"other\" for domains whose DNS is on Cloudflare but whose " +
-				"registration is elsewhere. Filter by client, by expiring within a number of days, or unassigned.",
+				"registration is elsewhere. Filter by client, by expiring within a number of days, or unassigned. " +
+				"Domains staff excluded from Tradehall are left out unless excluded is true, which lists only those.",
 			Schema: map[string]any{"type": "object", "properties": map[string]any{
 				"client_id":            id,
 				"expiring_within_days": map[string]any{"type": "integer", "minimum": 0, "maximum": 3650},
 				"unassigned":           map[string]any{"type": "boolean"},
 				"name_contains":        map[string]any{"type": "string"},
+				"excluded":             map[string]any{"type": "boolean"},
 			}},
 			Permission: ViewPermission, Effect: tools.Read, Run: listTool,
 		},
@@ -55,6 +57,20 @@ func allTools() []tools.Tool {
 			Permission: ManagePermission, Effect: tools.Write, Run: assignTool,
 		},
 		{
+			Name: "domains_exclude", Module: "domains", Title: "Exclude a domain from Tradehall",
+			Description: "Exclude a domain that isn't managed through Tradehall, such as the business's own domain in a " +
+				"connected Cloudflare account. Syncs stop updating it, and it gets no renewal reminders, renewal billing, " +
+				"dashboard entry, or portal page. It stays listed under the Excluded view. Undo with domains_include.",
+			Schema:     map[string]any{"type": "object", "properties": map[string]any{"domain_id": id}, "required": []string{"domain_id"}},
+			Permission: ManagePermission, Effect: tools.Write, Run: excludeTool,
+		},
+		{
+			Name: "domains_include", Module: "domains", Title: "Include an excluded domain again",
+			Description: "Put a domain excluded with domains_exclude back under Tradehall's care. The next sync brings it up to date.",
+			Schema:      map[string]any{"type": "object", "properties": map[string]any{"domain_id": id}, "required": []string{"domain_id"}},
+			Permission:  ManagePermission, Effect: tools.Write, Run: includeTool,
+		},
+		{
 			Name: "domains_sync", Module: "domains", Title: "Sync domains from Cloudflare",
 			Description: "Queue a sync of every connected Cloudflare account now, instead of waiting for the next " +
 				"scheduled one. It only reads Cloudflare. Results show on the domains list in a minute or so.",
@@ -69,6 +85,7 @@ type listInput struct {
 	ExpiringWithinDays *int    `json:"expiring_within_days"`
 	Unassigned         bool    `json:"unassigned"`
 	NameContains       *string `json:"name_contains"`
+	Excluded           bool    `json:"excluded"`
 }
 
 func listTool(ctx context.Context, call tools.Invocation) (any, error) {
@@ -81,7 +98,13 @@ func listTool(ctx context.Context, call tools.Invocation) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	query := model.Query[Domain]().Scope(visible).With("client").OrderByRaw("expires_on is null").OrderBy("expires_on").OrderBy("name").Limit(200)
+	query := model.Query[Domain]().Scope(visible).With("client")
+	if input.Excluded {
+		query = query.WhereNotNull("excluded_at")
+	} else {
+		query = query.Scope(managed)
+	}
+	query = query.OrderByRaw("expires_on is null").OrderBy("expires_on").OrderBy("name").Limit(200)
 	if input.ClientID != nil {
 		query = query.WhereEq("client_id", *input.ClientID)
 	}
@@ -200,6 +223,57 @@ func assignTool(ctx context.Context, call tools.Invocation) (any, error) {
 	}
 
 	updated, err := Assign(ctx, domain, input.ClientID, visible, call.User)
+	if err != nil {
+		return nil, err
+	}
+
+	return map[string]any{"domain": payload(updated)}, nil
+}
+
+type domainInput struct {
+	DomainID int64 `json:"domain_id"`
+}
+
+// manageable loads the tool's domain for a caller who may manage it.
+func manageable(ctx context.Context, call tools.Invocation) (Domain, error) {
+	input, err := tools.Input[domainInput](call)
+	if err != nil {
+		return Domain{}, err
+	}
+	domain, err := model.Find[Domain](ctx, input.DomainID)
+	if db.IsNotFound(err) {
+		return domain, tools.NotFound("domain")
+	}
+	if err != nil {
+		return domain, err
+	}
+
+	return domain, reachable(ctx, call.User, ManagePermission, domain)
+}
+
+func excludeTool(ctx context.Context, call tools.Invocation) (any, error) {
+	domain, err := manageable(ctx, call)
+	if err != nil {
+		return nil, err
+	}
+	var by *int64
+	if call.User != nil {
+		by = &call.User.ID
+	}
+	updated, err := Exclude(ctx, domain, by)
+	if err != nil {
+		return nil, err
+	}
+
+	return map[string]any{"domain": payload(updated)}, nil
+}
+
+func includeTool(ctx context.Context, call tools.Invocation) (any, error) {
+	domain, err := manageable(ctx, call)
+	if err != nil {
+		return nil, err
+	}
+	updated, err := Include(ctx, domain)
 	if err != nil {
 		return nil, err
 	}

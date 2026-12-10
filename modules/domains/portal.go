@@ -58,7 +58,7 @@ func portalDomain(r *web.Request) (Domain, *web.Response) {
 		return domain, web.Fail(err)
 	}
 	user := models.CurrentUser(r)
-	if user.IsStaff() || !domain.PortalVisible {
+	if user.IsStaff() || !domain.PortalVisible || domain.ExcludedAt != nil {
 		return domain, web.Abort(http.StatusNotFound)
 	}
 	if err := access.AuthorizeRecord(r, user, portalDomains, domainRecord(domain)); err != nil {
@@ -79,7 +79,7 @@ func portalIndex(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	found, err := model.Query[Domain]().Scope(visible).WhereEq("portal_visible", true).OrderBy("name").Get(r)
+	found, err := model.Query[Domain]().Scope(visible).Scope(managed).WhereEq("portal_visible", true).OrderBy("name").Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}

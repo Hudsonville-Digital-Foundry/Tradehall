@@ -58,7 +58,7 @@ func yearlyPrice(domain Domain, options Options) numeric.Decimal {
 // charge for the years added to the client's next invoice. It runs once per new expiry date, so a
 // later sync that sees the same date again bills nothing.
 func Renewed(ctx context.Context, domain Domain, from *date.Date) (*Renewal, error) {
-	if from == nil || from.IsZero() || domain.ExpiresOn == nil || !domain.ExpiresOn.After(*from) {
+	if domain.ExcludedAt != nil || from == nil || from.IsZero() || domain.ExpiresOn == nil || !domain.ExpiresOn.After(*from) {
 		return nil, nil
 	}
 	exists, err := model.Query[Renewal]().WhereEq("domain_id", domain.ID).WhereEq("expires_on", *domain.ExpiresOn).Exists(ctx)

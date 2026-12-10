@@ -22,7 +22,7 @@ func loadDashboard(ctx context.Context, user *models.User) ([]dashboard.Widget, 
 		return nil, err
 	}
 	today := date.Today(ctx)
-	upcoming, err := model.Query[Domain]().Scope(visible).With("client").
+	upcoming, err := model.Query[Domain]().Scope(visible).Scope(managed).With("client").
 		WhereNotNull("expires_on").WhereNull("missing_since").
 		Where("expires_on", "<=", today.AddDays(renewalWindow)).
 		OrderBy("expires_on").Get(ctx)

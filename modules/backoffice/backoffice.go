@@ -17,6 +17,7 @@ import (
 	"tradehall/core"
 	"tradehall/core/catalog"
 	"tradehall/core/dashboard"
+	"tradehall/core/models"
 	"tradehall/core/signals"
 	"tradehall/core/tools"
 )
@@ -37,10 +38,14 @@ func New() *Backoffice {
 }
 
 func (*Backoffice) Register(app *laravel.Registrar) error {
-	app.Migrations(db.Migration{Name: "2026_12_10_300000_create_backoffice_tables", Run: createTables})
-	app.Commands(&remindCommand{})
+	app.Migrations(
+		db.Migration{Name: "2026_12_10_300000_create_backoffice_tables", Run: createTables},
+		db.Migration{Name: "2026_12_10_730000_create_backoffice_bank_tables", Run: createBankTables},
+	)
+	app.Commands(&remindCommand{}, &bankSyncCommand{})
 	app.Schedule(func(_ context.Context, s *schedule.Schedule) {
 		s.Command("backoffice:remind").DailyAt("07:25").WithoutOverlapping()
+		s.Command("backoffice:bank-sync").HourlyAt(35).WithoutOverlapping()
 	})
 	app.Web(func(route *routing.Router, _ *config.Config) {
 		route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
@@ -60,6 +65,13 @@ func (*Backoffice) Register(app *laravel.Registrar) error {
 			route.Get("/backoffice/accounts/{account}/edit", editAccount)
 			route.Put("/backoffice/accounts/{account}", updateAccount)
 			route.Delete("/backoffice/accounts/{account}", destroyAccount)
+			route.Get("/backoffice/bank", bankIndex)
+			route.Post("/backoffice/bank/sessions", storeBankSession)
+			route.Post("/backoffice/bank/accounts", storeBankAccounts)
+			route.Delete("/backoffice/bank/accounts/{account}", destroyBankAccount)
+			route.Post("/backoffice/bank/syncs", storeBankSync)
+			route.Post("/backoffice/bank/reviews", storeReview)
+			route.Delete("/backoffice/bank/rules/{rule}", destroyBankRule)
 			route.Get("/settings/backoffice", editSettings)
 			route.Put("/settings/backoffice", updateSettings)
 		})
@@ -85,7 +97,13 @@ func (*Backoffice) Permissions() []core.Permission {
 }
 
 func (*Backoffice) Navigation() []core.NavItem {
-	return []core.NavItem{{Label: "Back office", Href: "/backoffice", Group: core.NavAdmin, Icon: "wallet", Order: 5, Permission: ViewPermission}}
+	return []core.NavItem{{
+		Label: "Back office", Href: "/backoffice", Group: core.NavAdmin, Icon: "wallet", Order: 5, Permission: ViewPermission,
+		Check: func(ctx context.Context, _ *models.User) (bool, int, error) {
+			waiting, err := waitingCount(ctx)
+			return true, waiting, err
+		},
+	}}
 }
 
 func (*Backoffice) QuickActions() []core.QuickAction {
@@ -98,10 +116,10 @@ func (*Backoffice) Settings() []core.SettingsSection {
 	return []core.SettingsSection{{
 		Label:       "Back office",
 		Href:        "/settings/backoffice",
-		Description: "The client record that stands for your business, and the monthly revenue you're working toward.",
+		Description: "The client record that stands for your business, the monthly revenue you're working toward, and the Stripe key for linking a bank.",
 		Group:       core.Workspace,
 		Permission:  ManagePermission,
-		Keywords:    []string{"budget", "company", "revenue goal", "costs"},
+		Keywords:    []string{"budget", "company", "revenue goal", "costs", "bank", "financial connections", "publishable key"},
 	}}
 }
 
