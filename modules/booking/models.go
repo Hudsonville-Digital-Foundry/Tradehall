@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"html/template"
+	"slices"
 	"strings"
 	"time"
 
@@ -145,6 +146,18 @@ type Options struct {
 	NotifyEmail string `json:"notify_email"`
 	// FeedToken is the secret in the calendar feed's address.
 	FeedToken string `json:"feed_token"`
+	// BlockedDates are whole days nobody can book, such as holidays, in the business's time zone.
+	BlockedDates []BlockedDate `json:"blocked_dates"`
+}
+
+// BlockedDate is a day off, as 2026-12-25, with an optional note such as "Christmas".
+type BlockedDate struct {
+	Date  string `json:"date"`
+	Label string `json:"label"`
+}
+
+func (o Options) blocked(day date.Date) bool {
+	return slices.ContainsFunc(o.BlockedDates, func(b BlockedDate) bool { return b.Date == day.String() })
 }
 
 type Window struct {
@@ -216,9 +229,10 @@ type Day struct {
 
 const slotStep = 30 * time.Minute
 
-// Slots lists the times service can start over the booking window, skipping times inside the
-// notice period and times that would overlap a booking (with the buffer either side). except is
-// an appointment to ignore, such as the one being moved.
+// Slots lists the times service can start over the booking window, skipping blocked dates, times
+// inside the notice period, and times that would overlap a booking or a busy time on a connected
+// calendar (with the buffer either side). except is an appointment to ignore, such as the one
+// being moved.
 func Slots(ctx context.Context, options Options, service Service, except int64) ([]Day, error) {
 	loc := options.Location()
 	now := date.Now(ctx)
@@ -230,11 +244,22 @@ func Slots(ctx context.Context, options Options, service Service, except int64) 
 	if err != nil {
 		return nil, err
 	}
+	today := date.TodayIn(ctx, loc)
+	busy, err := model.Query[BusyTime]().Where("ends_at", ">", now.Add(-buffer)).
+		Where("starts_at", "<", today.AddDays(options.WindowDays+2).In(loc)).Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, b := range busy {
+		taken = append(taken, Appointment{StartsAt: b.StartsAt, EndsAt: b.EndsAt})
+	}
 
 	days := []Day{}
-	today := date.TodayIn(ctx, loc)
 	for offset := 0; offset <= options.WindowDays; offset++ {
 		day := today.AddDays(offset)
+		if options.blocked(day) {
+			continue
+		}
 		window := options.Hours[day.Weekday()]
 		open, close, ok := window.on(day, loc)
 		if !ok {
@@ -270,7 +295,7 @@ func (w Window) on(day date.Date, loc *time.Location) (time.Time, time.Time, boo
 
 func overlaps(taken []Appointment, from, to time.Time, except int64) bool {
 	for _, appointment := range taken {
-		if appointment.ID != except && appointment.StartsAt.Before(to) && appointment.EndsAt.After(from) {
+		if (except == 0 || appointment.ID != except) && appointment.StartsAt.Before(to) && appointment.EndsAt.After(from) {
 			return true
 		}
 	}

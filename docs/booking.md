@@ -37,15 +37,33 @@ The link in every email lets the person pick a new time or cancel, up until the 
 
 Settings > Booking shows a private calendar address. Subscribe to it in Google Calendar (Other calendars, From URL), Apple Calendar, or Outlook to see every booking there; calendar apps check it every few hours. Anyone with the address can read your bookings, so keep it to yourself. Check **Make a new address when I save** to replace it if it gets out.
 
-Tradehall doesn't read your calendar, so block time off by narrowing your hours or booking it yourself.
+## Your own calendars
+
+Settings > Calendars (under Connections) keeps the booking page off times you're already busy, such as a dentist appointment on your personal Google Calendar or meetings on a work Outlook calendar. Connect as many as you like; each one is someone's, and every connected calendar's busy times block the booking page, with your gap between bookings either side.
+
+Each calendar connects by its secret iCal address, so there's no sign-in or Google Cloud app to set up:
+
+- **Google Calendar.** On a computer, open Settings, pick the calendar under Settings for my calendars, and copy **Secret address in iCal format**. A Google Workspace admin can turn this off.
+- **Outlook or Microsoft 365.** In Outlook on the web, open Settings › Calendar › Shared calendars, publish the calendar with **Can view when I'm busy**, and copy the ICS link. Some work accounts don't allow publishing.
+- **Apple iCloud.** Share the calendar as a public calendar and copy its webcal:// link.
+
+Tradehall reads the calendar when you connect it, so a wrong address says so at once, then again every 15 minutes (`booking:sync-calendars`), or when you choose **Read now**. It keeps busy times for the next six months. Repeating events, moved occurrences, and Outlook's time zone names are understood. Events marked free (Google's all-day events are, by default) and cancelled events don't block time, and neither do Tradehall's own bookings if you connect the booking feed. If a read fails, the calendar shows the error and its last busy times keep counting until a read works again.
+
+The address is a secret: anyone with it can read that calendar. Tradehall encrypts it with `APP_KEY` (moved by `secrets:reencrypt`), never shows it again, and only reads `https://` addresses on the internet. If you reset the address in Google, connect the calendar again with the new one.
+
+Settings > Integrations has a Calendars card that shows what's connected and tests every calendar.
+
+## Blocked dates
+
+Under **Blocked dates** on Settings > Booking, block whole days nobody can book, such as holidays or a vacation, each with an optional note. **Add US holidays** fills in the usual ones for the next twelve months (New Year's Day, Memorial Day, Independence Day, Labor Day, Thanksgiving and the day after, Christmas Eve, Christmas, and New Year's Eve); remove any you work. Save to apply. Days are in the booking time zone, and bookings already on a day you block stay.
 
 ## Permissions
 
 | Permission | Allows |
 | --- | --- |
 | `booking.appointments.view` | Seeing bookings and the dashboard list |
-| `booking.appointments.manage` | Cancelling bookings, and Settings > Booking |
+| `booking.appointments.manage` | Cancelling bookings, Settings > Booking, and Settings > Calendars |
 
 ## Automations, agents, and MCP
 
-Automations can run when someone books (`booking.appointment_booked`), moves a booking (`booking.appointment_moved`), or cancels (`booking.appointment_cancelled`). Agents can start on the `booking.appointment_booked` signal, for example to research the business before the visit. Agents and MCP clients get `booking_list`, `booking_list_open_times`, and `booking_cancel`, checked against the same permissions as the pages.
+Automations can run when someone books (`booking.appointment_booked`), moves a booking (`booking.appointment_moved`), or cancels (`booking.appointment_cancelled`). Agents can start on the `booking.appointment_booked` signal, for example to research the business before the visit. Agents and MCP clients get `booking_list`, `booking_list_open_times`, and `booking_cancel`, plus `booking_list_calendars`, `booking_add_calendar`, `booking_sync_calendars`, `booking_block_dates`, and `booking_unblock_dates`, checked against the same permissions as the pages. Disconnecting a calendar stays on the settings page.
