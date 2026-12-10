@@ -2,6 +2,7 @@ package models
 
 import (
 	"context"
+	"strconv"
 	"strings"
 	"time"
 
@@ -93,6 +94,22 @@ func (u User) HasTwoFactor() bool {
 // TwoFactorByText says the user gets sign-in codes by text message.
 func (u User) TwoFactorByText() bool {
 	return u.TwoFactorMethod != nil && *u.TwoFactorMethod == TwoFactorByText
+}
+
+func (u User) AuthIdentifier() string {
+	return strconv.FormatInt(u.ID, 10)
+}
+
+func (u User) AuthPassword() string {
+	return u.Password
+}
+
+func (u User) AuthRememberToken() string {
+	if u.RememberToken == nil {
+		return ""
+	}
+
+	return *u.RememberToken
 }
 
 func (u *User) BelongsToClient(clientID int64) bool {

@@ -1,5 +1,5 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { ChevronLeft, Compass, Ellipsis, Pin, PinOff, Search, X } from 'lucide-react';
+import { ChevronDown, ChevronLeft, Compass, Ellipsis, Pin, PinOff, Search, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import AppearanceToggle from '@/components/AppearanceToggle';
@@ -150,6 +150,7 @@ export default function AppLayout({ title, children }: { title: string; children
     );
 
     const groups = groupNavigation(navigation);
+    const [collapsed, toggleGroup] = useCollapsedGroups();
 
     const sidebar = (
         <>
@@ -175,7 +176,16 @@ export default function AppLayout({ title, children }: { title: string; children
                     <NavSection label="Pinned">{pinned.map(({ item }) => navLink(item, 'pinned'))}</NavSection>
                 )}
                 {groups.map((group) => (
-                    <NavSection key={group.label || 'top'} label={group.label}>
+                    <NavSection
+                        key={group.label || 'top'}
+                        label={group.label}
+                        collapsed={
+                            collapsed.includes(group.label) &&
+                            !group.items.some((item) => item.href === activeHref || item.href === tourHref)
+                        }
+                        onToggle={() => toggleGroup(group.label)}
+                        badge={group.items.reduce((sum, item) => sum + (item.badge ?? 0), 0)}
+                    >
                         {group.items.map((item) => navLink(item, group.label))}
                     </NavSection>
                 ))}
@@ -351,15 +361,74 @@ export default function AppLayout({ title, children }: { title: string; children
     );
 }
 
-function NavSection({ label, children }: { label: string; children: ReactNode }) {
+function NavSection({
+    label,
+    children,
+    collapsed = false,
+    onToggle,
+    badge = 0,
+}: {
+    label: string;
+    children: ReactNode;
+    collapsed?: boolean;
+    onToggle?: () => void;
+    /** The group's badges added up, shown while it's collapsed. */
+    badge?: number;
+}) {
     return (
         <div>
-            {label && (
-                <div className="px-3 pb-1 text-[11px] font-medium tracking-wide uppercase opacity-55">{label}</div>
-            )}
-            <div className="space-y-0.5">{children}</div>
+            {label &&
+                (onToggle ? (
+                    <button
+                        type="button"
+                        onClick={onToggle}
+                        aria-expanded={!collapsed}
+                        className="group flex w-full items-center gap-1 rounded px-3 pb-1 text-[11px] font-medium tracking-wide uppercase opacity-55 hover:opacity-90"
+                    >
+                        {label}
+                        <ChevronDown
+                            className={cn('size-3 transition-transform', collapsed && '-rotate-90')}
+                            aria-hidden
+                        />
+                        {collapsed && badge > 0 && (
+                            <span className="ml-auto rounded-full bg-primary px-1.5 text-[10px] text-primary-foreground tabular-nums">
+                                {badge}
+                            </span>
+                        )}
+                    </button>
+                ) : (
+                    <div className="px-3 pb-1 text-[11px] font-medium tracking-wide uppercase opacity-55">{label}</div>
+                ))}
+            {!collapsed && <div className="space-y-0.5">{children}</div>}
         </div>
     );
+}
+
+const collapsedKey = 'sidebar.collapsed';
+
+/** The sidebar headings the person folded away, kept in this browser. */
+function useCollapsedGroups(): [string[], (label: string) => void] {
+    const [collapsed, setCollapsed] = useState<string[]>(() => {
+        if (typeof window === 'undefined') return [];
+        try {
+            const saved = JSON.parse(window.localStorage.getItem(collapsedKey) ?? '[]');
+            return Array.isArray(saved) ? saved.filter((label) => typeof label === 'string') : [];
+        } catch {
+            return [];
+        }
+    });
+    const toggle = (label: string) =>
+        setCollapsed((current) => {
+            const next = current.includes(label) ? current.filter((l) => l !== label) : [...current, label];
+            try {
+                window.localStorage.setItem(collapsedKey, JSON.stringify(next));
+            } catch {
+                // Private browsing can refuse storage; the fold then lasts until the next page.
+            }
+            return next;
+        });
+
+    return [collapsed, toggle];
 }
 
 function NavLink({
