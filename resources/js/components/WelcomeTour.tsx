@@ -1,3 +1,4 @@
+import { Link } from '@inertiajs/react';
 import { ChevronDown, ChevronUp, Compass, Lightbulb, X } from 'lucide-react';
 import { useEffect, useId, useRef, type KeyboardEvent } from 'react';
 
@@ -202,6 +203,24 @@ export default function WelcomeTour({ path, hasTabBar }: { path: string; hasTabB
                     {step.title}
                 </h2>
                 <p className="mt-1.5 text-sm text-muted-foreground">{step.body}</p>
+                {step.pages && step.pages.length > 0 && (
+                    <ul className="mt-3 space-y-2">
+                        {step.pages.map((page) => (
+                            <li key={page.href} className="text-sm">
+                                <Link
+                                    href={page.href}
+                                    className={cn(
+                                        'font-medium hover:underline',
+                                        page.href === path ? 'text-foreground' : 'text-primary',
+                                    )}
+                                >
+                                    {page.title}
+                                </Link>
+                                <span className="text-muted-foreground"> {page.body}</span>
+                            </li>
+                        ))}
+                    </ul>
+                )}
                 {step.try && !elsewhere && (
                     <p className="mt-3 flex gap-2 rounded-md bg-muted px-3 py-2 text-sm">
                         <Lightbulb className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
@@ -214,7 +233,7 @@ export default function WelcomeTour({ path, hasTabBar }: { path: string; hasTabB
                         onClick={() => visitStep(step)}
                         className="mt-3 text-sm font-medium text-primary underline-offset-4 hover:underline"
                     >
-                        Open {step.title}
+                        Open {step.pages?.[0]?.title ?? step.title}
                     </button>
                 )}
             </div>

@@ -39,9 +39,18 @@ Shortcuts without Ctrl or ⌘ never fire while you type in a field. If they get 
 
 With nothing typed, the search palette lists the records you opened lately on this device, then quick actions such as **New invoice**, then pages. A module offers quick actions from `QuickActions()` (see [Writing a module](modules.md)).
 
+## Arranging the sidebar and dashboard
+
+Each person can arrange their own sidebar and dashboard; nobody else's changes.
+
+- **Pin** a page with the pin beside it in the sidebar. Pinned pages lead the sidebar and the phone tab bar.
+- **Arrange the sidebar**, at the bottom of the sidebar, moves headings and pages up and down and hides pages you don't use. A hidden page still opens from search, shortcuts, and links, and shows in the sidebar while you're on it. **Reset** puts everything back.
+- Headings fold with a click. Folding is kept per browser.
+- **Arrange** on the dashboard moves and hides its numbers and lists the same way.
+
 ## The welcome tour
 
-Each person gets a short tour the first time they sign in. Staff get a stop on every page in their sidebar, so the tour follows their role and the modules installed; a technician who can't see invoices isn't shown them. Client contacts get a tour of the portal. The tour moves from page to page, outlines the page's entry in the sidebar, and suggests one thing to try there.
+Each person gets a short tour the first time they sign in. Staff get one stop per sidebar heading, such as Work or Sales, which names the pages under it, so the tour follows their role and the modules installed; a technician who can't see invoices isn't shown them. Client contacts get a tour of the portal. The tour moves from page to page, outlines the page's entry in the sidebar, and suggests one thing to try there.
 
 The card can shrink to a small bar with the arrow beside the close button, and the page leaves room below itself for the card, so nothing on it ends up stuck underneath. Closing the tour keeps the place. Take the tour at the bottom of the sidebar, or Take the tour in Ctrl+K, picks it up there, or starts over once it's finished. You can also give it a keyboard shortcut under Settings > Keyboard shortcuts. Tradehall remembers each person's progress on the server, so the tour opens once per person on any device. A public demo (`TRADEHALL_DEMO=true`) shares its accounts between visitors, so there each browser keeps its own progress instead.
 

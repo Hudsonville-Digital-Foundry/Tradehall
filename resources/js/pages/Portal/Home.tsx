@@ -5,6 +5,7 @@ import ActivityFeed from '@/components/ActivityFeed';
 import { type CustomFieldPanel, PortalCustomFields } from '@/components/CustomFields';
 import { ButtonLink, PageHeader, Panel } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
+import { cn } from '@/lib/utils';
 import type { Activity, Client, SharedProps } from '@/types';
 
 export default function PortalHome({
@@ -12,14 +13,17 @@ export default function PortalHome({
     welcome_html,
     activities,
     custom_fields,
+    tasks,
 }: {
     client: Client;
     /** The business's welcome note, rendered from Markdown. */
     welcome_html: string;
     activities: Activity[];
     custom_fields?: CustomFieldPanel;
+    /** What the contact has to do, urgent first. */
+    tasks: { action: string; title: string; detail: string; href: string; urgent: boolean }[];
 }) {
-    const { auth, navigation, brand } = usePage<SharedProps>().props;
+    const { auth, brand } = usePage<SharedProps>().props;
 
     return (
         <AppLayout title="Home">
@@ -54,16 +58,36 @@ export default function PortalHome({
                     </Panel>
                 </div>
             )}
-            <Panel>
-                <div className="flex flex-wrap gap-2">
-                    {navigation
-                        .filter((item) => item.href !== '/portal' && item.href !== '/settings')
-                        .map((item) => (
-                            <ButtonLink key={item.href} href={item.href} variant="outline">
-                                {item.label}
-                            </ButtonLink>
+            <Panel
+                title="Waiting on you"
+                description={tasks.length === 0 ? undefined : 'Things to pay, sign, or answer.'}
+            >
+                {tasks.length === 0 ? (
+                    <p className="py-2 text-sm text-muted-foreground">
+                        You're all caught up. Nothing needs you right now.
+                    </p>
+                ) : (
+                    <ul className="-my-2 divide-y divide-border">
+                        {tasks.map((task) => (
+                            <li key={task.href} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                                <div className="min-w-0">
+                                    <div className="font-medium break-words">{task.title}</div>
+                                    <div
+                                        className={cn(
+                                            'text-sm',
+                                            task.urgent ? 'font-medium text-destructive' : 'text-muted-foreground',
+                                        )}
+                                    >
+                                        {task.detail}
+                                    </div>
+                                </div>
+                                <ButtonLink href={task.href} variant={task.urgent ? 'default' : 'outline'}>
+                                    {task.action}
+                                </ButtonLink>
+                            </li>
                         ))}
-                </div>
+                    </ul>
+                )}
             </Panel>
             {custom_fields && custom_fields.fields.length > 0 && (
                 <div className="mt-6">

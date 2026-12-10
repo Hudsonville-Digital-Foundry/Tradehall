@@ -1,5 +1,5 @@
 import { usePage } from '@inertiajs/react';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 
 import { Archive } from 'lucide-react';
 
@@ -20,12 +20,26 @@ export default function ClientLayout({
 }) {
     const path = usePage().url.split('?')[0];
     const overview = `/clients/${client.id}`;
-    const tabs = [{ label: 'Overview', href: overview }, ...useClientTabs()];
+    const all: ClientTab[] = [{ label: 'Overview', href: overview }, ...useClientTabs()];
     const active =
-        tabs.find((tab) => tab.href === path) ??
-        tabs.filter((tab) => tab.href !== overview && path.startsWith(tab.href + '/')).pop();
+        all.find((tab) => tab.href === path) ??
+        all.filter((tab) => tab.href !== overview && path.startsWith(tab.href + '/')).pop();
+    const [showAll, setShowAll] = useShowAll();
+    const empty = (tab: ClientTab) => tab.optional && tab.summary?.count === 0 && tab.href !== active?.href;
+    const hidden = all.filter(empty);
+    const tabs = showAll ? all : all.filter((tab) => !empty(tab));
     const top = groupTabs(tabs);
     const activeTop = top.find((entry) => entry.tabs.some((tab) => tab.href === active?.href));
+    const toggle = hidden.length > 0 && (
+        <button
+            type="button"
+            onClick={() => setShowAll(!showAll)}
+            title={showAll ? undefined : `Empty for this client: ${hidden.map((tab) => tab.label).join(', ')}`}
+            className="-mb-px shrink-0 border-b-2 border-transparent px-2 py-2 text-sm whitespace-nowrap text-muted-foreground hover:text-foreground sm:px-3"
+        >
+            {showAll ? 'Hide empty' : `+${hidden.length} empty`}
+        </button>
+    );
 
     return (
         <AppLayout title={client.name}>
@@ -37,7 +51,7 @@ export default function ClientLayout({
                     choices on new work.
                 </div>
             )}
-            <PageTabs label="Client sections" tabs={top} current={activeTop?.href} />
+            <PageTabs label="Client sections" tabs={top} current={activeTop?.href} after={toggle} />
             {activeTop && activeTop.tabs.length > 1 && (
                 <SubTabs label={activeTop.label} tabs={activeTop.tabs} current={active?.href} />
             )}
@@ -46,12 +60,46 @@ export default function ClientLayout({
     );
 }
 
-type ClientTab = PageTab & { group?: string };
+type ClientTab = PageTab & {
+    group?: string;
+    summary?: { count: number; badge?: number; detail?: string; attention?: boolean };
+    optional?: boolean;
+};
 
-function useClientTabs(): ClientTab[] {
+const showAllKey = 'clientTabs.showAll';
+
+/** Whether empty tabs show, for the rest of this browser session. */
+function useShowAll(): [boolean, (show: boolean) => void] {
+    const [show, setShow] = useState(() => {
+        if (typeof window === 'undefined') return false;
+        try {
+            return window.sessionStorage.getItem(showAllKey) === '1';
+        } catch {
+            return false;
+        }
+    });
+
+    return [
+        show,
+        (next: boolean) => {
+            setShow(next);
+            try {
+                window.sessionStorage.setItem(showAllKey, next ? '1' : '0');
+            } catch {
+                // Storage can be refused; the choice then lasts until the next page.
+            }
+        },
+    ];
+}
+
+export function useClientTabs(): ClientTab[] {
     const { props } = usePage<{ client_tabs?: ClientTab[] }>();
 
-    return props.client_tabs ?? [];
+    return (props.client_tabs ?? []).map((tab) => ({
+        ...tab,
+        badge: tab.summary?.badge,
+        attention: tab.summary?.attention,
+    }));
 }
 
 /**
@@ -59,17 +107,26 @@ function useClientTabs(): ClientTab[] {
  * stays short however many modules add tabs. A group with only one tab the person can see shows
  * that tab under its own name.
  */
-function groupTabs(tabs: ClientTab[]): (PageTab & { tabs: PageTab[] })[] {
-    const top: (PageTab & { tabs: PageTab[]; group?: string })[] = [];
+export function groupTabs<T extends ClientTab>(tabs: T[]): (PageTab & { tabs: T[]; group?: string })[] {
+    const top: (PageTab & { tabs: T[]; group?: string })[] = [];
     for (const tab of tabs) {
         const entry = tab.group ? top.find((t) => t.group === tab.group) : undefined;
         if (entry) entry.tabs.push(tab);
-        else top.push({ label: tab.label, href: tab.href, group: tab.group, tabs: [tab] });
+        else top.push({ ...tab, tabs: [tab] });
     }
 
     return top.map((entry) =>
         entry.tabs.length > 1
-            ? { ...entry, label: entry.group ?? entry.label, title: entry.tabs.map((tab) => tab.label).join(', ') }
+            ? {
+                  ...entry,
+                  label: entry.group ?? entry.label,
+                  href: entry.tabs[0].href,
+                  title: entry.tabs.map((tab) => tab.label).join(', '),
+                  badge: undefined,
+                  attention: entry.tabs.some((tab) => tab.attention),
+              }
             : entry,
     );
 }
+
+export type { ClientTab };

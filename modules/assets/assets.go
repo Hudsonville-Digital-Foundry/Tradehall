@@ -97,7 +97,7 @@ func (*Assets) PortalNavigation() []core.NavItem {
 }
 
 func (*Assets) ClientTabs() []core.ClientTab {
-	return []core.ClientTab{{Label: "Assets", Path: "/clients/{client}/assets", Group: core.ClientServices, Order: 29, Permission: ViewPermission}}
+	return []core.ClientTab{{Label: "Assets", Path: "/clients/{client}/assets", Group: core.ClientServices, Order: 29, Permission: ViewPermission, Summary: assetSummary, Optional: true}}
 }
 
 func (*Assets) QuickActions() []core.QuickAction {

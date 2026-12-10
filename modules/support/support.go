@@ -231,7 +231,7 @@ func (*Support) PortalNavigation() []core.NavItem {
 
 func (*Support) ClientTabs() []core.ClientTab {
 	return []core.ClientTab{
-		{Label: "Tickets", Path: "/clients/{client}/tickets", Group: core.ClientSupport, Order: 10, Permission: viewTickets},
+		{Label: "Tickets", Path: "/clients/{client}/tickets", Group: core.ClientSupport, Order: 10, Permission: viewTickets, Summary: ticketSummary},
 		{Label: "Texts", Path: "/clients/{client}/texts", Group: core.ClientSupport, Order: 11, Permission: manageTickets},
 	}
 }
@@ -253,7 +253,8 @@ func (*Support) Settings() []core.SettingsSection {
 		Label:       "Phone calls",
 		Href:        "/settings/calls",
 		Description: "The virtual attendant that answers the Twilio number: who it rings, when, and how it sounds.",
-		Group:       core.Services,
+		Group:       core.Connections,
+		Parent:      "/settings/integrations",
 		Permission:  manageTexting,
 		Keywords:    []string{"attendant", "voice", "forward", "spam", "twilio", "receptionist"},
 	}}

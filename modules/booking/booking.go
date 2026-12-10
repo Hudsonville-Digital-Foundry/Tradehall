@@ -131,7 +131,8 @@ func (*Booking) Settings() []core.SettingsSection {
 		Label:       "Calendars",
 		Href:        "/settings/calendars",
 		Description: "Your own calendars, such as Google or Outlook, whose busy times the booking page keeps free.",
-		Group:       core.Connections,
+		Group:       core.Services,
+		Parent:      "/settings/booking",
 		Permission:  manageBooking,
 		Keywords:    []string{"google calendar", "outlook", "ical", "busy", "availability", "free busy", "booking"},
 	}}
@@ -152,7 +153,7 @@ func (*Booking) Integrations() []integrations.Integration {
 		ManageLabel: "Manage calendars",
 		Guide: []string{
 			"In Google Calendar, open the calendar's Settings and copy Secret address in iCal format. In Outlook, publish the calendar under Settings › Calendar › Shared calendars and copy the ICS link.",
-			"Add it on Settings > Calendars. Add one for each calendar, such as personal and work.",
+			"Add it on Settings > Booking > Calendars. Add one for each calendar, such as personal and work.",
 		},
 		DocsURL: "https://hudsonville-digital-foundry.github.io/tradehall/docs/booking/",
 		Status:  calendarStatus,

@@ -48,6 +48,9 @@ type Module interface {
 	Navigation() []NavItem
 	// PortalNavigation is the module's entries in the client portal's sidebar, which has no groups.
 	PortalNavigation() []NavItem
+	// PortalTasks lists what the signed-in contact has to do, such as invoices to pay or contracts
+	// to sign, for the "Waiting on you" panel on their portal home.
+	PortalTasks(ctx context.Context, user *models.User) ([]PortalTask, error)
 	// ClientTabs are tabs on a client's page. {client} in a tab's path becomes the client's ID.
 	ClientTabs() []ClientTab
 	// InvoiceActions are buttons on an unpaid invoice in the client portal, such as a payment
@@ -95,6 +98,9 @@ func (Defaults) PortalPermissions() []Permission { return nil }
 func (Defaults) Resources() []access.Resource    { return nil }
 func (Defaults) Navigation() []NavItem           { return nil }
 func (Defaults) PortalNavigation() []NavItem     { return nil }
+func (Defaults) PortalTasks(context.Context, *models.User) ([]PortalTask, error) {
+	return nil, nil
+}
 func (Defaults) ClientTabs() []ClientTab         { return nil }
 func (Defaults) InvoiceActions() []InvoiceAction { return nil }
 func (Defaults) Tools() []tools.Tool             { return nil }
@@ -218,6 +224,24 @@ type ClientTab struct {
 	// Order sorts the tabs within their group, lower first.
 	Order      int    `json:"-"`
 	Permission string `json:"-"`
+	// Summary, when set, sums up the tab's records for one client, as the person may see them: its
+	// count goes on the tab and its line on the client's Overview. Keep it to a quick query or two.
+	Summary func(ctx context.Context, user *models.User, clientID int64) (TabSummary, error) `json:"-"`
+	// Optional tabs with a Summary hide while the client has nothing there, behind Show all, such
+	// as Google Workspace for a client on Microsoft 365.
+	Optional bool `json:"-"`
+}
+
+// TabSummary is what a client tab holds for one client.
+type TabSummary struct {
+	// Count is every record, so an empty optional tab can hide.
+	Count int `json:"count"`
+	// Badge is the number worth a look, such as open tickets, shown beside the tab's name.
+	Badge int `json:"badge,omitempty"`
+	// Detail is one short line for the client's Overview, such as "2 open, 1 waiting on the client".
+	Detail string `json:"detail,omitempty"`
+	// Attention marks something to act on, such as an overdue invoice or a site that's down.
+	Attention bool `json:"attention,omitempty"`
 }
 
 // ClientTabGroup is a heading on a client's page. A group with more than one tab shows its tabs
@@ -252,6 +276,9 @@ type Link struct {
 	Href  string `json:"href"`
 	// Group is a client tab's heading.
 	Group string `json:"group,omitempty"`
+	// Summary and Optional come from a client tab's Summary.
+	Summary  *TabSummary `json:"summary,omitempty"`
+	Optional bool        `json:"optional,omitempty"`
 }
 
 type InvoiceAction struct {
@@ -385,3 +412,22 @@ type QuestionTurn struct {
 
 // ErrNoAssistant is why an Assistant didn't answer: no module offers one, or Claude isn't connected.
 var ErrNoAssistant = errors.New("Claude isn't connected")
+
+// Quantity reads a count with its noun, such as "1 domain" or "3 domains".
+func Quantity(n int, one, many string) string {
+	if n == 1 {
+		return "1 " + one
+	}
+	return fmt.Sprintf("%d %s", n, many)
+}
+
+// PortalTask is one thing waiting on a client contact, shown on their portal home.
+type PortalTask struct {
+	// Action is the verb on its button, such as "Pay" or "Sign".
+	Action string `json:"action"`
+	Title  string `json:"title"`
+	Detail string `json:"detail"`
+	Href   string `json:"href"`
+	// Urgent marks something late, such as an overdue invoice.
+	Urgent bool `json:"urgent"`
+}

@@ -514,6 +514,30 @@ func (r *Registry) InvoiceActionsFor(ctx context.Context, invoiceID int64) []Lin
 	return links
 }
 
+// PortalTasksFor lists what's waiting on the contact across every module, urgent ones first.
+func (r *Registry) PortalTasksFor(ctx context.Context, user *models.User) ([]PortalTask, error) {
+	tasks := []PortalTask{}
+	for _, module := range r.modules {
+		found, err := module.PortalTasks(ctx, user)
+		if err != nil {
+			return nil, err
+		}
+		tasks = append(tasks, found...)
+	}
+	slices.SortStableFunc(tasks, func(a, b PortalTask) int {
+		switch {
+		case a.Urgent == b.Urgent:
+			return 0
+		case a.Urgent:
+			return -1
+		default:
+			return 1
+		}
+	})
+
+	return tasks, nil
+}
+
 func (r *Registry) ClientTabsFor(ctx context.Context, user *models.User, clientID int64) ([]Link, error) {
 	tabs := []ClientTab{}
 	for _, module := range r.modules {
@@ -536,11 +560,20 @@ func (r *Registry) ClientTabsFor(ctx context.Context, user *models.User, clientI
 
 	links := []Link{}
 	for _, tab := range tabs {
-		links = append(links, Link{
+		link := Link{
 			Label: tab.Label,
 			Href:  strings.ReplaceAll(tab.Path, "{client}", strconv.FormatInt(clientID, 10)),
 			Group: string(tab.Group),
-		})
+		}
+		if tab.Summary != nil {
+			summary, err := tab.Summary(ctx, user, clientID)
+			if err != nil {
+				return nil, err
+			}
+			link.Summary = &summary
+			link.Optional = tab.Optional
+		}
+		links = append(links, link)
 	}
 
 	return links, nil

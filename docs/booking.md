@@ -39,7 +39,7 @@ Settings > Booking shows a private calendar address. Subscribe to it in Google C
 
 ## Your own calendars
 
-Settings > Calendars (under Connections) keeps the booking page off times you're already busy, such as a dentist appointment on your personal Google Calendar or meetings on a work Outlook calendar. Connect as many as you like; each one is someone's, and every connected calendar's busy times block the booking page, with your gap between bookings either side.
+The Calendars tab of Settings > Booking keeps the booking page off times you're already busy, such as a dentist appointment on your personal Google Calendar or meetings on a work Outlook calendar. Connect as many as you like; each one is someone's, and every connected calendar's busy times block the booking page, with your gap between bookings either side.
 
 Each calendar connects by its secret iCal address, so there's no sign-in or Google Cloud app to set up:
 
@@ -62,7 +62,7 @@ Under **Blocked dates** on Settings > Booking, block whole days nobody can book,
 | Permission | Allows |
 | --- | --- |
 | `booking.appointments.view` | Seeing bookings and the dashboard list |
-| `booking.appointments.manage` | Cancelling bookings, Settings > Booking, and Settings > Calendars |
+| `booking.appointments.manage` | Cancelling bookings, Settings > Booking, and Settings > Booking > Calendars |
 
 ## Automations, agents, and MCP
 
