@@ -1,6 +1,8 @@
 // Package domains shows staff and clients the domains a business manages in Cloudflare: each
 // domain's registration with Cloudflare Registrar (expiry, auto-renew, transfer lock, WHOIS
-// privacy) and its Cloudflare zone (nameservers, SSL mode, DNSSEC, DNS records).
+// privacy) and its Cloudflare zone (nameservers, SSL mode, DNSSEC, DNS records). Domains registered
+// at Namecheap, for TLDs Cloudflare Registrar doesn't offer, sync from a Namecheap account connected
+// on Settings > Integrations, with each TLD's renewal price as the domain's renewal cost.
 //
 // Owners connect one or more Cloudflare accounts with read-only API tokens in Settings > Domains.
 // A scheduled sync reads every account, staff assign domains to clients, and each client sees
@@ -26,6 +28,7 @@ import (
 	"tradehall/core/catalog"
 	"tradehall/core/dashboard"
 	"tradehall/core/fields"
+	"tradehall/core/integrations"
 	"tradehall/core/models"
 	"tradehall/core/runs"
 	"tradehall/core/signals"
@@ -54,8 +57,9 @@ func (*Domains) Register(app *laravel.Registrar) error {
 	app.Migrations(
 		db.Migration{Name: "2026_12_06_400000_create_domains_tables", Run: createDomainTables},
 		db.Migration{Name: "2026_12_10_400000_add_domain_exclusions", Run: addDomainExclusions},
+		db.Migration{Name: "2026_12_10_410000_create_namecheap_syncs", Run: createNamecheapSyncs},
 	)
-	app.Jobs(SyncDomains{})
+	app.Jobs(SyncDomains{}, SyncNamecheap{})
 	app.Listeners(
 		laravel.Listen(publishFound),
 		laravel.Listen(publishChanged),
@@ -91,6 +95,7 @@ func (*Domains) Register(app *laravel.Registrar) error {
 			route.Get("/settings/domains", editSettings)
 			route.Put("/settings/domains", updateSettings)
 			route.Post("/settings/domains/connections/{connection}/syncs", syncConnection)
+			route.Post("/settings/domains/namecheap/syncs", syncNamecheap)
 		})
 	})
 
@@ -102,7 +107,7 @@ func (*Domains) Manifest() core.Manifest {
 		ID:          "domains",
 		Name:        "Domains",
 		Version:     "0.1.0",
-		Description: "Client domains from Cloudflare Registrar and DNS, with renewal reminders and a portal view.",
+		Description: "Client domains from Cloudflare Registrar, Namecheap, and Cloudflare DNS, with renewal reminders and a portal view.",
 	}
 }
 
@@ -138,6 +143,10 @@ func (*Domains) Settings() []core.SettingsSection {
 		Permission:  ManagePermission,
 		Keywords:    []string{"renewals", "registrar", "dns"},
 	}}
+}
+
+func (*Domains) Integrations() []integrations.Integration {
+	return []integrations.Integration{namecheapIntegration()}
 }
 
 func (*Domains) Dashboard() []dashboard.Source {
