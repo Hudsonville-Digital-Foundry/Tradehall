@@ -132,7 +132,7 @@ func (*Forms) PortalNavigation() []core.NavItem {
 }
 
 func (*Forms) ClientTabs() []core.ClientTab {
-	return []core.ClientTab{{Label: "Forms", Path: "/clients/{client}/forms", Order: 25, Permission: viewRequests}}
+	return []core.ClientTab{{Label: "Forms", Path: "/clients/{client}/forms", Group: core.ClientSupport, Order: 25, Permission: viewRequests}}
 }
 
 func (*Forms) Dashboard() []dashboard.Source {

@@ -124,7 +124,7 @@ func (*Projects) PortalNavigation() []core.NavItem {
 }
 
 func (*Projects) ClientTabs() []core.ClientTab {
-	return []core.ClientTab{{Label: "Projects", Path: "/clients/{client}/projects", Order: 20, Permission: viewProjects}}
+	return []core.ClientTab{{Label: "Projects", Path: "/clients/{client}/projects", Group: core.ClientWork, Order: 20, Permission: viewProjects}}
 }
 
 func (*Projects) Dashboard() []dashboard.Source {

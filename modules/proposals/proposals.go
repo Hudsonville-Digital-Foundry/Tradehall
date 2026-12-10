@@ -103,7 +103,7 @@ func (*Proposals) QuickActions() []core.QuickAction {
 }
 
 func (*Proposals) ClientTabs() []core.ClientTab {
-	return []core.ClientTab{{Label: "Proposals", Path: "/clients/{client}/proposals", Order: 30, Permission: viewProposals}}
+	return []core.ClientTab{{Label: "Proposals", Path: "/clients/{client}/proposals", Group: core.ClientBilling, Order: 30, Permission: viewProposals}}
 }
 
 func (*Proposals) Navigation() []core.NavItem {

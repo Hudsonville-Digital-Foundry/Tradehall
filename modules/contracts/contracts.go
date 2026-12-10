@@ -112,7 +112,7 @@ func (*Contracts) QuickActions() []core.QuickAction {
 }
 
 func (*Contracts) ClientTabs() []core.ClientTab {
-	return []core.ClientTab{{Label: "Contracts", Path: "/clients/{client}/contracts", Order: 50, Permission: viewContracts}}
+	return []core.ClientTab{{Label: "Contracts", Path: "/clients/{client}/contracts", Group: core.ClientBilling, Order: 50, Permission: viewContracts}}
 }
 
 func (*Contracts) Navigation() []core.NavItem {

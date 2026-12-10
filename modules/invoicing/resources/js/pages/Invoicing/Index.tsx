@@ -47,18 +47,22 @@ export default function InvoicesIndex({
             sort: 'number',
             sortFirst: 'desc',
             cell: (invoice) => (
-                <Link
-                    href={`/invoices/${invoice.id}`}
-                    className="font-medium whitespace-nowrap text-foreground hover:text-primary hover:underline"
-                >
-                    {invoice.number}
-                </Link>
+                <div>
+                    <Link
+                        href={`/invoices/${invoice.id}`}
+                        className="font-medium whitespace-nowrap text-foreground hover:text-primary hover:underline"
+                    >
+                        {invoice.number}
+                    </Link>
+                    <div className="mt-0.5 text-xs text-muted-foreground sm:hidden">{invoice.client?.name}</div>
+                </div>
             ),
         },
         {
             key: 'client',
             header: 'Client',
             sort: 'client',
+            hideOnPhones: true,
             cell: (invoice) =>
                 invoice.client && (
                     <Link href={`/clients/${invoice.client.id}`} className="hover:underline">

@@ -31,6 +31,8 @@ interface Props {
     client: Client;
     invoices: Invoice[];
     unbilled: BillableItem[];
+    /** Each module's name by its ID, for the From column. */
+    sources?: Record<string, string>;
     recurring: RecurringPlan[];
     quotes: Quote[];
     can_manage: boolean;
@@ -39,7 +41,16 @@ interface Props {
 
 const every = { monthly: 'Monthly', quarterly: 'Quarterly', yearly: 'Yearly' };
 
-export default function ClientInvoices({ client, invoices, unbilled, recurring, quotes, can_manage, today }: Props) {
+export default function ClientInvoices({
+    client,
+    invoices,
+    unbilled,
+    sources = {},
+    recurring,
+    quotes,
+    can_manage,
+    today,
+}: Props) {
     const unbilledTotal = unbilled.reduce((sum, item) => sum + Number(item.quantity) * Number(item.unit_price), 0);
 
     return (
@@ -63,7 +74,7 @@ export default function ClientInvoices({ client, invoices, unbilled, recurring, 
                     >
                         {unbilled.map((item) => (
                             <tr key={item.id}>
-                                <Cell className="text-muted-foreground">{item.source}</Cell>
+                                <Cell className="text-muted-foreground">{sources[item.source] ?? item.source}</Cell>
                                 <Cell>{item.description}</Cell>
                                 <Cell>{Number(item.quantity)}</Cell>
                                 <Cell>{formatMoney(item.unit_price)}</Cell>

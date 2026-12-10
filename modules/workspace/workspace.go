@@ -91,7 +91,7 @@ func (*Workspace) PortalPermissions() []core.Permission {
 }
 
 func (*Workspace) Navigation() []core.NavItem {
-	return []core.NavItem{{Label: "Google Workspace", Href: "/workspace", Group: core.NavWork, Icon: "mail", Order: 46, Permission: ViewPermission}}
+	return []core.NavItem{{Label: "Google Workspace", Href: "/workspace", Group: core.NavServices, Icon: "mail", Order: 46, Permission: ViewPermission}}
 }
 
 func (*Workspace) PortalNavigation() []core.NavItem {
@@ -99,7 +99,7 @@ func (*Workspace) PortalNavigation() []core.NavItem {
 }
 
 func (*Workspace) ClientTabs() []core.ClientTab {
-	return []core.ClientTab{{Label: "Google Workspace", Path: "/clients/{client}/workspace", Order: 28, Permission: ViewPermission}}
+	return []core.ClientTab{{Label: "Google Workspace", Path: "/clients/{client}/workspace", Group: core.ClientServices, Order: 28, Permission: ViewPermission}}
 }
 
 func (*Workspace) QuickActions() []core.QuickAction {

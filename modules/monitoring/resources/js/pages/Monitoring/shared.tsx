@@ -1,7 +1,7 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 
-import { Badge, Button, Card } from '@/components/ui';
+import { Badge, Button, Card, PageTabs } from '@/components/ui';
 import { formatDateTime, statusLabel } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
@@ -75,25 +75,7 @@ const tabs = [
 export function MonitoringTabs() {
     const path = usePage().url.split('?')[0];
 
-    return (
-        <nav aria-label="Monitoring" className="-mx-4 mb-6 flex gap-1 overflow-x-auto border-b px-4 md:mx-0 md:px-0">
-            {tabs.map((tab) => (
-                <Link
-                    key={tab.href}
-                    href={tab.href}
-                    aria-current={path === tab.href ? 'page' : undefined}
-                    className={cn(
-                        '-mb-px shrink-0 border-b-2 px-3 py-2 text-sm whitespace-nowrap',
-                        path === tab.href
-                            ? 'border-primary font-medium text-foreground'
-                            : 'border-transparent text-muted-foreground hover:text-foreground',
-                    )}
-                >
-                    {tab.label}
-                </Link>
-            ))}
-        </nav>
-    );
+    return <PageTabs label="Monitoring" tabs={tabs} current={path} />;
 }
 
 export function StatCard({
