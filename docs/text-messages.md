@@ -31,12 +31,12 @@ To set the account in the environment instead, set `TWILIO_ACCOUNT_SID`, `TWILIO
 
 - **A known contact's text** opens a ticket for their client, with the first line as the subject. Tradehall texts back the ticket number. The first text a number ever gets starts with the business name and adds "Msg & data rates may apply. Reply STOP to opt out, HELP for help.", as carriers expect. Their next texts within a week go on the same ticket while it's open. A text that names a ticket, such as "any news on #42?", goes on ticket 42 if it belongs to their client.
 - **Who wrote it.** A ticket needs an author, so a contact without a portal login gets one that can't sign in. Turning on portal access for the contact later reactivates that same login, and their texted tickets come along.
-- **Unknown numbers** are screened for spam first (see [Phone calls](phone-calls.md#spam-texts)), then wait under Texts, Needs a client, and the Texts sidebar entry shows how many. Pick the client and either an existing contact or a new one with their name. The number is saved on the contact (unless they already have a phone), the text and any later ones from the number become a ticket, and the next text goes straight through. Dismiss spam instead.
+- **Unknown numbers** are screened for spam first (see [Phone calls](phone-calls.md#spam-texts)), then wait on the Texts page marked Needs a client, and the Texts sidebar entry shows how many. Open the conversation and pick the client and either an existing contact or a new one with their name. The number is saved on the contact (unless they already have a phone), the text and any later ones from the number become a ticket, and the next text goes straight through. Dismiss spam instead.
 - **One number at two clients.** A number that belongs to contacts at more than one client waits for staff too, so a text never lands on the wrong client.
 - **Photos.** Pictures and files sent by text are added to the ticket, up to 5 per text and 10 MB each.
 - **Duplicates.** Each text is handled once, so Twilio retrying a webhook never posts twice.
 
-To text a contact about something that isn't a ticket, use the client's Texts tab (see [Phone calls](phone-calls.md#texts-outside-tickets)).
+To text a contact about something that isn't a ticket, reply from their conversation on the Texts page or use the client's Texts tab (see [Phone calls](phone-calls.md#texts-outside-tickets)).
 
 The ticket triage agent and automations see texted tickets like any other: `support.ticket_opened` and `support.client_replied` fire as usual.
 
@@ -56,7 +56,7 @@ A text reply goes to every number that texted the ticket, or to the contact's mo
 
 A ticket on text whose number replied STOP, or with Twilio not connected, is emailed instead; a ticket on email whose address bounced, unsubscribed, or reported spam is texted instead, if there's a mobile. The reply box says so. A contact without a portal login can answer an emailed reply by email while they're still a contact. Replies longer than 1,400 characters are cut short, and files attached to a reply aren't sent; the text says how many there were.
 
-Texts are sent from the queue and retried when Twilio is down. The Texts page lists recent texts both ways with their delivery status. A text carriers blocked shows Twilio's error, with a hint for common ones, such as 30034 for a number that isn't registered for 10DLC yet.
+Texts are sent from the queue and retried when Twilio is down. The Texts page is an inbox with one conversation per number, newest first. Opening one shows every text both ways, on tickets or not, with links to the tickets, and a failed text says so. A text carriers blocked shows Twilio's error, with a hint for common ones, such as 30034 for a number that isn't registered for 10DLC yet.
 
 ## Opting out
 

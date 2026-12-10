@@ -1,63 +1,46 @@
-import { Link, router } from '@inertiajs/react';
+import { Link, router, useForm } from '@inertiajs/react';
+import { useEffect, useRef, type FormEvent } from 'react';
 
-import { Badge, Button, ButtonLink, Cell, PageHeader, Panel, Table } from '@/components/ui';
+import { Badge, Button, ButtonLink, Field, PageHeader, Panel, Textarea } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDateTime } from '@/lib/format';
 
 import AssignToContact, { type AssignClient } from './AssignToContact';
+import { CallBackButton } from './Calls';
+import TextBubble, { type ThreadText } from './TextBubble';
 
-type Outcome = '' | 'opened' | 'replied' | 'ignored' | 'rejected' | 'triage' | 'conversation';
-type Status = 'received' | 'queued' | 'sent' | 'delivered' | 'failed' | 'undelivered';
-
-interface Text {
+interface Contact {
     id: number;
-    direction: 'in' | 'out';
+    name: string;
+    client_id: number;
+}
+
+interface Thread {
     phone: string;
     formatted_phone: string;
-    body: string;
-    media_count: number;
-    status: Status;
-    outcome: Outcome;
-    detail: string;
-    ticket_id: number | null;
-    created_at: string;
-    contact?: { id: number; name: string; client_id: number } | null;
-    user?: { id: number; name: string } | null;
+    contact: Contact | null;
+    last: ThreadText;
+    unread: boolean;
+    waiting: boolean;
+}
+
+interface OpenThread extends Thread {
+    client: { id: number; name: string } | null;
+    texts: ThreadText[];
+    waiting_id: number | null;
+    opted_out: boolean;
+    textable: boolean;
 }
 
 interface Props {
-    waiting: Text[];
-    replies: Text[];
-    texts: Text[];
+    threads: Thread[];
+    thread: OpenThread | null;
     clients: AssignClient[];
     ready: boolean;
     number: string;
     can_set_up: boolean;
+    can_call: boolean;
 }
-
-const outcomes: Record<
-    Exclude<Outcome, ''>,
-    {
-        label: string;
-        variant: 'success' | 'secondary' | 'destructive' | 'warning';
-    }
-> = {
-    opened: { label: 'New ticket', variant: 'success' },
-    replied: { label: 'Reply', variant: 'success' },
-    ignored: { label: 'Ignored', variant: 'secondary' },
-    rejected: { label: 'Turned away', variant: 'destructive' },
-    triage: { label: 'Needs a client', variant: 'warning' },
-    conversation: { label: 'Reply to a text', variant: 'secondary' },
-};
-
-const statuses: Record<Status, { label: string; variant: 'success' | 'secondary' | 'destructive' }> = {
-    received: { label: 'Received', variant: 'secondary' },
-    queued: { label: 'Sending', variant: 'secondary' },
-    sent: { label: 'Sent', variant: 'secondary' },
-    delivered: { label: 'Delivered', variant: 'success' },
-    failed: { label: 'Not sent', variant: 'destructive' },
-    undelivered: { label: 'Not delivered', variant: 'destructive' },
-};
 
 export function BlockButton({ phone }: { phone: string }) {
     return (
@@ -77,23 +60,165 @@ export function BlockButton({ phone }: { phone: string }) {
     );
 }
 
-function who(text: Text) {
-    if (text.direction === 'out') {
-        return text.user
-            ? `${text.user.name} to ${text.formatted_phone}`
-            : `Automatic reply to ${text.formatted_phone}`;
-    }
-    return text.contact ? `${text.contact.name}, ${text.formatted_phone}` : text.formatted_phone;
+function threadHref(phone: string) {
+    return `/support/texts?number=${encodeURIComponent(phone)}`;
 }
 
-export default function Texts({ waiting, replies, texts, clients, ready, number, can_set_up }: Props) {
+function ThreadList({ threads, open }: { threads: Thread[]; open: string | null }) {
+    if (threads.length === 0) {
+        return <p className="text-sm text-muted-foreground">No texts yet.</p>;
+    }
+
+    return (
+        <ul className="-mx-2 max-h-[70vh] space-y-1 overflow-y-auto">
+            {threads.map((thread) => (
+                <li key={thread.phone}>
+                    <Link
+                        href={threadHref(thread.phone)}
+                        preserveScroll
+                        className={`block rounded-md px-2 py-2 hover:bg-muted ${thread.phone === open ? 'bg-muted' : ''}`}
+                    >
+                        <span className="flex items-baseline justify-between gap-2">
+                            <span
+                                className={`truncate text-sm text-foreground ${thread.unread || thread.waiting ? 'font-semibold' : ''}`}
+                            >
+                                {thread.contact?.name ?? thread.formatted_phone}
+                            </span>
+                            <span className="shrink-0 text-xs text-muted-foreground">
+                                {formatDateTime(thread.last.created_at)}
+                            </span>
+                        </span>
+                        <span className="mt-0.5 flex items-center gap-2">
+                            <span className="truncate text-xs text-muted-foreground">
+                                {thread.last.direction === 'out' ? 'You: ' : ''}
+                                {thread.last.body || '(photo)'}
+                            </span>
+                            {thread.waiting && <Badge variant="warning">Needs a client</Badge>}
+                            {thread.unread && <Badge variant="secondary">New</Badge>}
+                        </span>
+                    </Link>
+                </li>
+            ))}
+        </ul>
+    );
+}
+
+function Reply({ thread, ready }: { thread: OpenThread; ready: boolean }) {
+    const form = useForm({ body: '' });
+    const contact = thread.contact;
+
+    if (!contact) {
+        return null;
+    }
+    if (!ready) {
+        return <p className="text-sm text-muted-foreground">Texting is off until Twilio is connected.</p>;
+    }
+    if (thread.opted_out) {
+        return (
+            <p className="text-sm text-muted-foreground">
+                {contact.name} replied STOP, so they can't be texted until they send START.
+            </p>
+        );
+    }
+    if (!thread.textable) {
+        return <p className="text-sm text-muted-foreground">{contact.name} has no mobile number on file.</p>;
+    }
+
+    function submit(event: FormEvent) {
+        event.preventDefault();
+        form.transform((d) => ({ contact_id: contact!.id, body: d.body }));
+        form.post('/support/texts', { preserveScroll: true, onSuccess: () => form.setData('body', '') });
+    }
+
+    return (
+        <form onSubmit={submit} className="space-y-3">
+            <Field
+                label={`Text ${contact.name}`}
+                error={form.errors.body}
+                hint="Their reply comes back here. Replies on a ticket text from the ticket instead."
+            >
+                <Textarea
+                    rows={3}
+                    maxLength={1400}
+                    value={form.data.body}
+                    onChange={(e) => form.setData('body', e.target.value)}
+                />
+            </Field>
+            <div className="flex justify-end">
+                <Button type="submit" disabled={form.processing || !form.data.body.trim()}>
+                    Send text
+                </Button>
+            </div>
+        </form>
+    );
+}
+
+function Conversation({
+    thread,
+    clients,
+    ready,
+    canCall,
+}: {
+    thread: OpenThread;
+    clients: AssignClient[];
+    ready: boolean;
+    canCall: boolean;
+}) {
+    const end = useRef<HTMLLIElement>(null);
+    useEffect(() => end.current?.scrollIntoView({ block: 'nearest' }), [thread.phone, thread.texts.length]);
+
+    return (
+        <Panel
+            title={thread.contact?.name ?? thread.formatted_phone}
+            description={
+                thread.contact
+                    ? `${thread.formatted_phone}${thread.client ? `, ${thread.client.name}` : ''}`
+                    : 'No contact has this number.'
+            }
+            actions={
+                <div className="flex flex-wrap items-center gap-2">
+                    {thread.client && (
+                        <ButtonLink href={`/clients/${thread.client.id}`} variant="outline">
+                            Client
+                        </ButtonLink>
+                    )}
+                    {canCall && <CallBackButton phone={thread.phone} contactId={thread.contact?.id} />}
+                    {!thread.contact && <BlockButton phone={thread.phone} />}
+                </div>
+            }
+        >
+            <div className="space-y-6">
+                <ul className="max-h-[55vh] space-y-3 overflow-y-auto">
+                    {thread.texts.map((text) => (
+                        <TextBubble key={text.id} text={text} />
+                    ))}
+                    <li ref={end} aria-hidden />
+                </ul>
+                {thread.waiting_id ? (
+                    <div className="space-y-3 border-t border-border pt-4">
+                        <p className="text-sm text-muted-foreground">
+                            Say who sent this and it becomes a ticket, along with any later texts from the number.
+                        </p>
+                        <AssignToContact action={`/support/texts/${thread.waiting_id}`} clients={clients} />
+                    </div>
+                ) : (
+                    <div className="border-t border-border pt-4">
+                        <Reply key={thread.phone} thread={thread} ready={ready} />
+                    </div>
+                )}
+            </div>
+        </Panel>
+    );
+}
+
+export default function Texts({ threads, thread, clients, ready, number, can_set_up, can_call }: Props) {
     return (
         <AppLayout title="Texts">
             <PageHeader
                 title="Texts"
                 description={
                     ready
-                        ? `Texts to and from ${number || 'your Twilio number'}. Texts from known contacts go straight to tickets.`
+                        ? `Conversations with ${number || 'your Twilio number'}. Texts from known contacts also go on their tickets.`
                         : 'Text messaging is off until a Twilio account is set up.'
                 }
                 actions={
@@ -104,102 +229,11 @@ export default function Texts({ waiting, replies, texts, clients, ready, number,
                     )
                 }
             />
-            <div className="space-y-6">
-                {replies.length > 0 && (
-                    <Panel
-                        title="Unread replies"
-                        description="Answers to texts sent from a client's Texts tab. Open the client to read and reply."
-                    >
-                        <ul className="divide-y divide-border">
-                            {replies.map((text) => (
-                                <li key={text.id} className="flex flex-wrap items-baseline justify-between gap-2 py-3">
-                                    <span className="text-sm text-foreground">
-                                        <span className="font-medium">{who(text)}</span>: {text.body || '(photo)'}
-                                    </span>
-                                    {text.contact && (
-                                        <Link
-                                            href={`/clients/${text.contact.client_id}/texts`}
-                                            className="text-sm text-primary underline"
-                                        >
-                                            Open
-                                        </Link>
-                                    )}
-                                </li>
-                            ))}
-                        </ul>
-                    </Panel>
-                )}
-                {waiting.length > 0 && (
-                    <Panel
-                        title="Needs a client"
-                        description="These came from numbers no contact has. Say who sent each one and it becomes a ticket, along with any later texts from the same number."
-                    >
-                        <ul className="divide-y divide-border">
-                            {waiting.map((text) => (
-                                <li key={text.id} className="space-y-3 py-4 first:pt-0 last:pb-0">
-                                    <div className="flex flex-wrap items-baseline justify-between gap-2">
-                                        <span className="font-medium text-foreground">{text.formatted_phone}</span>
-                                        <span className="text-xs text-muted-foreground">
-                                            {formatDateTime(text.created_at)}
-                                        </span>
-                                    </div>
-                                    <p className="text-sm whitespace-pre-wrap text-foreground">
-                                        {text.body || '(no text)'}
-                                        {text.media_count > 0 && (
-                                            <span className="ml-1 text-muted-foreground">
-                                                + {text.media_count} photo
-                                                {text.media_count === 1 ? '' : 's'}
-                                            </span>
-                                        )}
-                                    </p>
-                                    {text.detail && <p className="text-xs text-muted-foreground">{text.detail}</p>}
-                                    <AssignToContact action={`/support/texts/${text.id}`} clients={clients} />
-                                    <BlockButton phone={text.phone} />
-                                </li>
-                            ))}
-                        </ul>
-                    </Panel>
-                )}
-                <Panel title="Recent texts">
-                    <Table headers={['Who', 'Text', 'Result', 'When']} hideOnPhones={[3, 4]} empty="No texts yet.">
-                        {texts.map((text) => (
-                            <tr key={text.id}>
-                                <Cell>
-                                    <span className="block text-xs text-muted-foreground">
-                                        {text.direction === 'in' ? 'From' : 'To'}
-                                    </span>
-                                    <span className="text-foreground">{who(text)}</span>
-                                </Cell>
-                                <Cell>
-                                    <span className="line-clamp-3 whitespace-pre-wrap">{text.body || '(photo)'}</span>
-                                </Cell>
-                                <Cell>
-                                    {text.direction === 'in' && text.outcome ? (
-                                        <Badge variant={outcomes[text.outcome].variant}>
-                                            {outcomes[text.outcome].label}
-                                        </Badge>
-                                    ) : (
-                                        <Badge variant={statuses[text.status].variant}>
-                                            {statuses[text.status].label}
-                                        </Badge>
-                                    )}
-                                    {text.ticket_id && (
-                                        <Link
-                                            href={`/tickets/${text.ticket_id}`}
-                                            className="ml-2 text-sm text-muted-foreground underline"
-                                        >
-                                            #{text.ticket_id}
-                                        </Link>
-                                    )}
-                                    {text.detail && (
-                                        <span className="mt-1 block text-xs text-muted-foreground">{text.detail}</span>
-                                    )}
-                                </Cell>
-                                <Cell className="whitespace-nowrap">{formatDateTime(text.created_at)}</Cell>
-                            </tr>
-                        ))}
-                    </Table>
+            <div className="grid gap-6 lg:grid-cols-[20rem_1fr]">
+                <Panel title="Conversations">
+                    <ThreadList threads={threads} open={thread?.phone ?? null} />
                 </Panel>
+                {thread && <Conversation thread={thread} clients={clients} ready={ready} canCall={can_call} />}
             </div>
         </AppLayout>
     );

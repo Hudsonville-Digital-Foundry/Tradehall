@@ -572,3 +572,38 @@ func TestACallBackWaitsForThePasscodeOfWhoeverStartedIt(t *testing.T) {
 		t.Fatalf("the right passcode got %s", body)
 	}
 }
+
+func TestTheTextsInboxShowsOneThreadPerNumberToReadAndReplyTo(t *testing.T) {
+	c := withTwilio(t)
+	twilio := newFakeTwilio(c)
+	client := tests.Client(c)
+	contact := textingContact(t, c, client, "Todd Baker", "616.555.0123")
+	owner := tests.Owner(c)
+
+	c.ActingAs(owner).Post("/support/texts", url.Values{"contact_id": {fmt.Sprint(contact.ID)}, "body": {"Your laptop arrived."}}).
+		AssertRedirect("/support/texts?number=%2B16165550123")
+	if len(twilio.texts()) != 1 {
+		t.Fatalf("texted %v", twilio.texts())
+	}
+	postText(c, "+16165550123", "Great, bring it Tuesday")
+	reply := lastText(t, c, support.Incoming)
+	postText(c, "+16165550777", "Who is this?")
+
+	res := c.ActingAs(owner).Get("/support/texts").AssertOK()
+	tests.Page(res, "Support/Texts")
+	body := res.Body
+	if !strings.Contains(body, `"waiting":true`) || !strings.Contains(body, "Who is this?") {
+		t.Fatalf("the newest thread, the unknown number, should be open and waiting: %s", body)
+	}
+	if read, _ := model.Find[support.TextMessage](c.Context(), reply.ID); read.ResolvedAt != nil {
+		t.Fatal("Todd's reply was marked read before his thread was opened")
+	}
+
+	res = c.ActingAs(owner).Get("/support/texts?number=%2B16165550123").AssertOK()
+	if !strings.Contains(res.Body, "Great, bring it Tuesday") || !strings.Contains(res.Body, "Your laptop arrived.") {
+		t.Fatalf("Todd's thread is %s", res.Body)
+	}
+	if read, _ := model.Find[support.TextMessage](c.Context(), reply.ID); read.ResolvedAt == nil {
+		t.Error("opening Todd's thread didn't mark his reply read")
+	}
+}

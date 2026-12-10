@@ -165,6 +165,7 @@ func (s *Support) Register(app *laravel.Registrar) error {
 			route.Get("/clients/{client}/tickets", clientIndex)
 			route.Get("/support/inbound-email", inboundIndex)
 			route.Get("/support/texts", textsIndex)
+			route.Post("/support/texts", storeInboxText)
 			route.Post("/support/texts/{text}/assignment", assignText)
 			route.Post("/support/texts/{text}/dismissal", dismissText)
 			route.Get("/settings/texts", editTextSettings)

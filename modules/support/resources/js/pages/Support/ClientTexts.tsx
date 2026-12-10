@@ -1,27 +1,12 @@
-import { Link, router, useForm } from '@inertiajs/react';
+import { useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 
 import { Button, ButtonLink, Field, Panel, Select, Textarea } from '@/components/ui';
 import ClientLayout from '@/layouts/ClientLayout';
-import { formatDateTime } from '@/lib/format';
 import type { Client } from '@/types';
 
 import { CallBackButton } from './Calls';
-
-interface Text {
-    id: number;
-    direction: 'in' | 'out';
-    formatted_phone: string;
-    body: string;
-    media_count: number;
-    status: string;
-    outcome: string;
-    detail: string;
-    ticket_id: number | null;
-    created_at: string;
-    contact?: { id: number; name: string } | null;
-    user?: { id: number; name: string } | null;
-}
+import TextBubble, { type ThreadText } from './TextBubble';
 
 interface Contact {
     id: number;
@@ -32,65 +17,10 @@ interface Contact {
 
 interface Props {
     client: Client;
-    texts: Text[];
+    texts: ThreadText[];
     contacts: Contact[];
     ready: boolean;
     can_call: boolean;
-}
-
-const failed = ['failed', 'undelivered'];
-
-function Bubble({ text, clientId }: { text: Text; clientId: number }) {
-    const out = text.direction === 'out';
-    const author = out ? (text.user?.name ?? 'Automatic') : (text.contact?.name ?? text.formatted_phone);
-
-    return (
-        <li className={`flex ${out ? 'justify-end' : 'justify-start'}`}>
-            <div className="max-w-[85%] space-y-1 sm:max-w-[70%]">
-                <div
-                    className={`rounded-lg px-3 py-2 text-sm whitespace-pre-wrap ${
-                        out ? 'bg-primary text-primary-foreground' : 'bg-muted text-foreground'
-                    }`}
-                >
-                    {text.body || '(photo)'}
-                    {text.media_count > 0 && text.body && (
-                        <span className="block text-xs opacity-80">
-                            + {text.media_count} photo{text.media_count === 1 ? '' : 's'}
-                        </span>
-                    )}
-                </div>
-                <p className={`text-xs text-muted-foreground ${out ? 'text-right' : ''}`}>
-                    {author}, {formatDateTime(text.created_at)}
-                    {out && failed.includes(text.status) && (
-                        <span className="ml-1 text-destructive">Not delivered</span>
-                    )}
-                    {text.ticket_id && (
-                        <Link href={`/tickets/${text.ticket_id}`} className="ml-1 underline">
-                            #{text.ticket_id}
-                        </Link>
-                    )}
-                    {!out && text.outcome === 'conversation' && (
-                        <button
-                            type="button"
-                            className="ml-2 text-primary underline"
-                            onClick={() =>
-                                router.post(
-                                    `/clients/${clientId}/texts/${text.id}/ticket`,
-                                    {},
-                                    { preserveScroll: true },
-                                )
-                            }
-                        >
-                            Make a ticket
-                        </button>
-                    )}
-                </p>
-                {text.detail && !out && text.outcome === 'conversation' && (
-                    <p className="text-xs text-muted-foreground">{text.detail}</p>
-                )}
-            </div>
-        </li>
-    );
 }
 
 export default function ClientTexts({ client, texts, contacts, ready, can_call }: Props) {
@@ -122,7 +52,7 @@ export default function ClientTexts({ client, texts, contacts, ready, can_call }
                     ) : (
                         <ul className="space-y-3">
                             {texts.map((text) => (
-                                <Bubble key={text.id} text={text} clientId={client.id} />
+                                <TextBubble key={text.id} text={text} clientId={client.id} />
                             ))}
                         </ul>
                     )}

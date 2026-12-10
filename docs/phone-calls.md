@@ -40,7 +40,7 @@ Each staff member sets their own phone passcode, 4 to 8 digits, under Settings >
 
 ## Texts outside tickets
 
-A client's **Texts** tab shows every text with their contacts, and sends a one-off text to a contact that isn't about a ticket, such as "Your laptop arrived. Want it Tuesday?". Their reply within a week comes back to the same conversation instead of opening a ticket, and the Texts sidebar entry counts unread replies. **Make a ticket** turns a reply into a ticket, photos included. A reply that names a ticket, such as "#42", still goes on it. Keep these to account and service matters: marketing texts aren't covered by a Customer Care campaign.
+The Texts page and a client's **Texts** tab show every text with their contacts, and send a one-off text to a contact that isn't about a ticket, such as "Your laptop arrived. Want it Tuesday?". Their reply within a week comes back to the same conversation instead of opening a ticket, and the Texts sidebar entry counts unread replies. **Make a ticket** turns a reply into a ticket, photos included. A reply that names a ticket, such as "#42", still goes on it. Keep these to account and service matters: marketing texts aren't covered by a Customer Care campaign.
 
 ## Spam texts
 
