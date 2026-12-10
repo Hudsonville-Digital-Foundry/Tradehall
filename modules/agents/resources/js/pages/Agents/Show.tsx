@@ -107,6 +107,7 @@ export default function AgentShow({
                                 {agent.model}, {agent.effort} effort
                             </Row>
                             <Row label="Starts on">{startsOn(agent)}</Row>
+                            <Row label="Personality">{personalityOf(agent)}</Row>
                         </dl>
                     </Panel>
                     {intake_url && (
@@ -139,6 +140,20 @@ export default function AgentShow({
             </div>
         </AppLayout>
     );
+}
+
+function personalityOf(agent: Agent): string {
+    const personality = agent.personality;
+    const parts = [personality?.tone, personality?.length].filter(Boolean) as string[];
+    if (personality?.sign_off) {
+        parts.push(`signs as ${personality.sign_off}`);
+    }
+    if (parts.length === 0) {
+        return 'Not set';
+    }
+    const text = parts.join(', ');
+
+    return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
