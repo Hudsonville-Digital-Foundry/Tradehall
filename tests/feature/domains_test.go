@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -85,7 +86,7 @@ func (f *fakeCloudflare) answer(req *httpclienttest.Request) httpclienttest.Answ
 	case path == "/accounts/acc1":
 		return cloudflareResult(map[string]any{"id": "acc1", "name": "McNees Media"})
 	case path == "/accounts/acc1/registrar/registrations":
-		return cloudflareResult(f.registrations)
+		return f.registrationPage(req.URL)
 	case path == "/zones":
 		name := ""
 		if parts := strings.SplitN(req.URL, "?", 2); len(parts) == 2 {
@@ -123,6 +124,40 @@ func (f *fakeCloudflare) answer(req *httpclienttest.Request) httpclienttest.Answ
 	}
 
 	return httpclienttest.Status(http.StatusNotFound)
+}
+
+// registrationPage pages the registrations by cursor the way the Registrar API does: at most 50 at
+// a time, with the next page's cursor in result_info and an empty cursor on the last page.
+func (f *fakeCloudflare) registrationPage(rawURL string) httpclienttest.Answer {
+	query := url.Values{}
+	if parts := strings.SplitN(rawURL, "?", 2); len(parts) == 2 {
+		query, _ = url.ParseQuery(parts[1])
+	}
+	perPage := 20
+	if value := query.Get("per_page"); value != "" {
+		perPage, _ = strconv.Atoi(value)
+	}
+	if perPage < 1 || perPage > 50 {
+		return httpclienttest.JSON(map[string]any{"success": false, "errors": []map[string]any{{"code": 10000, "message": "per_page must be between 1 and 50"}}}).WithStatus(http.StatusBadRequest)
+	}
+	start := 0
+	if cursor := query.Get("cursor"); cursor != "" {
+		start, _ = strconv.Atoi(strings.TrimPrefix(cursor, "after-"))
+	}
+	end := min(start+perPage, len(f.registrations))
+	page := f.registrations[min(start, end):end]
+	if page == nil {
+		page = []map[string]any{}
+	}
+	next := ""
+	if end < len(f.registrations) {
+		next = "after-" + strconv.Itoa(end)
+	}
+
+	return httpclienttest.JSON(map[string]any{
+		"success": true, "errors": []any{}, "result": page,
+		"result_info": map[string]any{"count": len(page), "per_page": perPage, "cursor": next},
+	})
 }
 
 func (f *fakeCloudflare) set(change func(f *fakeCloudflare)) {
@@ -275,6 +310,21 @@ func TestATokenWithoutAccountSettingsReadStillConnects(t *testing.T) {
 		t.Fatalf("a wrong token was reported as %s", res.Body)
 	}
 	c.AssertDatabaseCount("cloudflare_connections", 3)
+}
+
+func TestSyncsReadEveryPageOfRegistrations(t *testing.T) {
+	c := tests.New(t)
+	cf := newFakeCloudflare(c)
+	cf.set(func(f *fakeCloudflare) {
+		for i := range 120 {
+			f.registrations = append(f.registrations, registrationFor(fmt.Sprintf("site%03d.com", i), time.Now().AddDate(0, 0, 200), true))
+		}
+	})
+
+	connection := connect(t, c)
+	c.AssertDatabaseHas("domain_syncs", db.Values{"connection_id": connection.ID, "status": domains.Succeeded, "found": 120, "added": 120})
+	domainNamed(t, c, "site000.com")
+	domainNamed(t, c, "site119.com")
 }
 
 func TestSyncsReportChangesWarningsAndMissingDomains(t *testing.T) {
