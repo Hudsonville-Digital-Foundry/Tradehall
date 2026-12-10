@@ -49,6 +49,7 @@ interface Domain {
     bill_renewals: boolean;
     synced_at: string | null;
     missing_since: string | null;
+    excluded_at: string | null;
 }
 
 interface Renewal {
@@ -105,6 +106,16 @@ export default function DomainShow({
             'portal_fields',
             on ? [...form.data.portal_fields, section] : form.data.portal_fields.filter((s) => s !== section),
         );
+    const exclude = () => {
+        if (
+            confirm(
+                `Exclude ${domain.name}? Syncs stop updating it, and it gets no reminders, billing, or portal page until you include it again.`,
+            )
+        ) {
+            router.post(`/domains/${domain.id}/exclusion`);
+        }
+    };
+    const include = () => router.delete(`/domains/${domain.id}/exclusion`);
     const remove = () => {
         if (confirm(`Remove ${domain.name} from Tradehall? A sync adds it back if it's still in Cloudflare.`)) {
             router.delete(`/domains/${domain.id}`);
@@ -129,12 +140,29 @@ export default function DomainShow({
                 }
                 actions={
                     can_manage && (
-                        <Button variant="outline" onClick={remove}>
-                            Remove
-                        </Button>
+                        <>
+                            {domain.excluded_at ? (
+                                <Button variant="outline" onClick={include}>
+                                    Include again
+                                </Button>
+                            ) : (
+                                <Button variant="outline" onClick={exclude}>
+                                    Exclude
+                                </Button>
+                            )}
+                            <Button variant="outline" onClick={remove}>
+                                Remove
+                            </Button>
+                        </>
                     )
                 }
             />
+            {domain.excluded_at && (
+                <div className="mb-4 rounded-lg border bg-muted px-4 py-3 text-sm text-muted-foreground">
+                    Excluded from Tradehall on {formatDateTime(domain.excluded_at)}. Syncs leave it alone, and it gets
+                    no renewal reminders, billing, or portal page. What's shown is from the last sync before that.
+                </div>
+            )}
             {domain.missing_since && (
                 <div className="mb-4 rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
                     The last sync on {formatDateTime(domain.missing_since)} didn't find this domain in{' '}
