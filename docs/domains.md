@@ -15,6 +15,10 @@ Every connection syncs every six hours (`domains:sync`), and staff with the mana
 
 A domain that a sync no longer finds in its account, such as one transferred away, is marked missing rather than deleted. Remove it from its page once you're sure. Each sync shows on the monitoring page under Domain syncs, where a failed one can be retried; a sync only reads Cloudflare, so retrying is always safe.
 
+### Excluding a domain
+
+A connected account can hold domains you don't manage through Tradehall, such as your own product's domain. Choose **Exclude** on the domain's page to leave it out: syncs stop updating it, and it gets no renewal reminders, renewal billing, dashboard entry, client tab entry, or portal page. Excluded domains are listed only under the Domains page's Excluded view. Choose **Include again** to undo it, and the next sync brings the domain up to date.
+
 ## Assigning domains and the portal
 
 On a domain's page, staff pick its client, whether the client sees it in the portal, and which sections they see:
@@ -61,9 +65,11 @@ Nothing is billed when billing is off, the domain is unticked for billing (for e
 
 | Tool | Does |
 | --- | --- |
-| `domains_list` | Lists domains, filtered by client, expiring within a number of days, unassigned, or part of the name |
+| `domains_list` | Lists domains, filtered by client, expiring within a number of days, unassigned, or part of the name. Excluded domains are left out unless `excluded` is true. |
 | `domains_get` | One domain by ID or name, with its DNS records |
 | `domains_assign` | Assigns a domain to a client, or unassigns it |
+| `domains_exclude` | Excludes a domain from syncs, reminders, billing, and the portal |
+| `domains_include` | Includes an excluded domain again |
 | `domains_sync` | Queues a sync of every connection |
 
 ## Permissions

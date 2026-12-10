@@ -61,7 +61,7 @@ func payload(d Domain) map[string]any {
 		"zone_status": d.ZoneStatus, "name_servers": d.NameServers.V, "original_registrar": d.OriginalRegistrar,
 		"ssl_mode": d.SSLMode, "dnssec": d.DNSSEC, "dns_record_count": len(d.DNSRecords.V),
 		"account_name": d.AccountName, "registrant": d.Registrant, "portal_visible": d.PortalVisible,
-		"missing_since": d.MissingSince, "url": fmt.Sprintf("/domains/%d", d.ID),
+		"missing_since": d.MissingSince, "excluded": d.ExcludedAt != nil, "url": fmt.Sprintf("/domains/%d", d.ID),
 	}
 }
 

@@ -37,6 +37,9 @@ func findDomains(ctx context.Context, user *models.User, query string) ([]search
 		if domain.ExpiresOn != nil {
 			detail += " · expires " + domain.ExpiresOn.Format("Jan 2, 2006")
 		}
+		if domain.ExcludedAt != nil {
+			detail += " · excluded"
+		}
 		results = append(results, search.Result{Kind: "Domain", Title: domain.Name, Detail: detail, Href: fmt.Sprintf("/domains/%d", domain.ID)})
 	}
 

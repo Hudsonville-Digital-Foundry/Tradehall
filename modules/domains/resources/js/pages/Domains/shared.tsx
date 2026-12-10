@@ -14,6 +14,7 @@ export interface DomainRow {
     name_servers: string[];
     account_name: string | null;
     missing_since: string | null;
+    excluded_at: string | null;
     portal_visible: boolean;
     client: { id: number; name: string } | null;
 }

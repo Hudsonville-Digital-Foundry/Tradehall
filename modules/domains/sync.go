@@ -137,7 +137,9 @@ type snapshot struct {
 	complete map[string]bool
 	// registrationsRead holds the accounts whose registrations were read.
 	registrationsRead map[string]bool
-	warnings          []string
+	// excluded holds the names of domains staff excluded, which the sync leaves alone.
+	excluded map[string]bool
+	warnings []string
 }
 
 func (s *snapshot) warn(message string) {
@@ -162,7 +164,14 @@ func refusedHint(err error, permission string) (string, bool) {
 
 func read(ctx context.Context, connection cloudflare.Connection) (*snapshot, error) {
 	cf := connection.Client()
-	snap := &snapshot{domains: map[string]*seen{}, complete: map[string]bool{}, registrationsRead: map[string]bool{}}
+	snap := &snapshot{domains: map[string]*seen{}, complete: map[string]bool{}, registrationsRead: map[string]bool{}, excluded: map[string]bool{}}
+	excluded, err := model.Query[Domain]().WhereNotNull("excluded_at").Pluck[string](ctx, "name")
+	if err != nil {
+		return nil, err
+	}
+	for _, name := range excluded {
+		snap.excluded[name] = true
+	}
 
 	accounts, err := cloudflare.Discover(ctx, cf, orEmpty(connection.AccountID))
 	if err != nil {
@@ -209,6 +218,9 @@ func read(ctx context.Context, connection cloudflare.Connection) (*snapshot, err
 			z := z
 			s := at(z.Name)
 			s.zone = &z
+			if snap.excluded[strings.ToLower(strings.TrimSuffix(z.Name, "."))] {
+				continue
+			}
 			if mode, err := cf.SSLMode(ctx, z.ID); err == nil {
 				s.ssl = &mode
 			} else if hint, refused := refusedHint(err, "Zone › Zone Settings › Read"); refused {
@@ -243,6 +255,9 @@ func apply(ctx context.Context, connection cloudflare.Connection, snap *snapshot
 
 	names := slices.Sorted(maps.Keys(snap.domains))
 	for _, name := range names {
+		if snap.excluded[name] {
+			continue
+		}
 		s := snap.domains[name]
 		values := db.Values{
 			"connection_id": connection.ID, "account_id": s.account.ID, "account_name": s.account.Name,
@@ -335,7 +350,7 @@ func apply(ctx context.Context, connection cloudflare.Connection, snap *snapshot
 		}
 	}
 	if len(complete) > 0 {
-		query := model.Query[Domain]().WhereEq("connection_id", connection.ID).WhereIn("account_id", complete).WhereNull("missing_since")
+		query := model.Query[Domain]().Scope(managed).WhereEq("connection_id", connection.ID).WhereIn("account_id", complete).WhereNull("missing_since")
 		if len(names) > 0 {
 			gone := make([]any, len(names))
 			for i, name := range names {

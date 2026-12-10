@@ -26,7 +26,7 @@ func row(domain Domain, today date.Date) map[string]any {
 		"id": domain.ID, "name": domain.Name, "registrar": domain.Registrar, "status": domain.Status,
 		"expires_on": domain.ExpiresOn, "auto_renew": domain.AutoRenew, "locked": domain.Locked,
 		"zone_status": domain.ZoneStatus, "name_servers": domain.NameServers.V, "account_name": domain.AccountName,
-		"missing_since": domain.MissingSince, "portal_visible": domain.PortalVisible, "client": nil, "days_left": nil,
+		"missing_since": domain.MissingSince, "excluded_at": domain.ExcludedAt, "portal_visible": domain.PortalVisible, "client": nil, "days_left": nil,
 	}
 	if domain.Client != nil {
 		out["client"] = map[string]any{"id": domain.Client.ID, "name": domain.Client.Name}
@@ -38,7 +38,25 @@ func row(domain Domain, today date.Date) map[string]any {
 	return out
 }
 
-var views = []string{"all", "renewals", "unassigned", "missing"}
+var views = []string{"all", "renewals", "unassigned", "missing", "excluded"}
+
+// inView narrows a query to one of the list's views. Excluded domains show only in their own view.
+func inView(query *model.Builder[Domain], view string, today date.Date) *model.Builder[Domain] {
+	if view == "excluded" {
+		return query.WhereNotNull("excluded_at")
+	}
+	query = query.Scope(managed)
+	switch view {
+	case "renewals":
+		return query.WhereNotNull("expires_on").WhereNull("missing_since").Where("expires_on", "<=", today.AddDays(renewalWindow))
+	case "unassigned":
+		return query.WhereNull("client_id").WhereNull("missing_since")
+	case "missing":
+		return query.WhereNotNull("missing_since")
+	}
+
+	return query
+}
 
 func index(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
@@ -57,16 +75,10 @@ func index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	query := model.Query[Domain]().Scope(visible).With("client")
-	switch view {
-	case "renewals":
-		query = query.WhereNotNull("expires_on").WhereNull("missing_since").
-			Where("expires_on", "<=", today.AddDays(renewalWindow)).OrderBy("expires_on")
-	case "unassigned":
-		query = query.WhereNull("client_id").WhereNull("missing_since").OrderBy("name")
-	case "missing":
-		query = query.WhereNotNull("missing_since").OrderBy("name")
-	default:
+	query := inView(model.Query[Domain]().Scope(visible).With("client"), view, today)
+	if view == "renewals" {
+		query = query.OrderBy("expires_on")
+	} else {
 		query = query.OrderBy("name")
 	}
 	if search != "" {
@@ -83,16 +95,7 @@ func index(r *web.Request) *web.Response {
 
 	counts := map[string]int{}
 	for _, v := range views {
-		q := model.Query[Domain]().Scope(visible)
-		switch v {
-		case "renewals":
-			q = q.WhereNotNull("expires_on").WhereNull("missing_since").Where("expires_on", "<=", today.AddDays(renewalWindow))
-		case "unassigned":
-			q = q.WhereNull("client_id").WhereNull("missing_since")
-		case "missing":
-			q = q.WhereNotNull("missing_since")
-		}
-		if counts[v], err = q.Count(r); err != nil {
+		if counts[v], err = inView(model.Query[Domain]().Scope(visible), v, today).Count(r); err != nil {
 			return web.Fail(err)
 		}
 	}
@@ -295,6 +298,42 @@ func destroy(r *web.Request) *web.Response {
 	return web.Redirect("/domains")
 }
 
+// exclude takes a domain out of Tradehall's care, such as one in a connected account that isn't
+// managed for a client.
+func exclude(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+	if err := access.Authorize(r, user, ManagePermission); err != nil {
+		return web.Fail(err)
+	}
+	domain, err := staffDomain(r, ManagePermission)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if _, err := Exclude(r, domain, &user.ID); err != nil {
+		return web.Fail(err)
+	}
+	inertia.Flash(r, "toast", domain.Name+" is excluded. Syncs leave it alone until you include it again.")
+
+	return web.Redirect(domainPath(domain))
+}
+
+// include puts an excluded domain back in Tradehall's care.
+func include(r *web.Request) *web.Response {
+	if err := access.Authorize(r, models.CurrentUser(r), ManagePermission); err != nil {
+		return web.Fail(err)
+	}
+	domain, err := staffDomain(r, ManagePermission)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if _, err := Include(r, domain); err != nil {
+		return web.Fail(err)
+	}
+	inertia.Flash(r, "toast", domain.Name+" is included again. The next sync brings it up to date.")
+
+	return web.Redirect(domainPath(domain))
+}
+
 func syncAll(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
 	if err := access.Authorize(r, user, ManagePermission); err != nil {
@@ -326,7 +365,7 @@ func clientTab(r *web.Request) *web.Response {
 	} else if !allowed {
 		return web.Fail(&web.Error{Status: http.StatusNotFound})
 	}
-	found, err := model.Query[Domain]().WhereEq("client_id", client.ID).OrderBy("name").Get(r)
+	found, err := model.Query[Domain]().Scope(managed).WhereEq("client_id", client.ID).OrderBy("name").Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}

@@ -6,6 +6,7 @@ import (
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/model"
 	"go.laravel.com/numeric"
 	"go.laravel.com/schema"
 
@@ -83,11 +84,21 @@ type Domain struct {
 	// MissingSince is when a sync last failed to find the domain in its account, such as after
 	// it was transferred away or deleted.
 	MissingSince *time.Time `json:"missing_since"`
-	CreatedAt    time.Time  `json:"created_at"`
-	UpdatedAt    time.Time  `json:"updated_at"`
+	// ExcludedAt is when staff took the domain out of Tradehall's care, such as one they own but
+	// don't manage for a client. Syncs leave it alone and it has no reminders, billing, or portal
+	// page until staff include it again.
+	ExcludedAt *time.Time `json:"excluded_at"`
+	ExcludedBy *int64     `json:"excluded_by"`
+	CreatedAt  time.Time  `json:"created_at"`
+	UpdatedAt  time.Time  `json:"updated_at"`
 
 	Client     *models.Client         `json:"client,omitzero" model:"belongs_to"`
 	Connection *cloudflare.Connection `json:"connection,omitzero" model:"belongs_to"`
+}
+
+// managed leaves out the domains staff excluded.
+func managed(query *model.Builder[Domain]) *model.Builder[Domain] {
+	return query.WhereNull("excluded_at")
 }
 
 // Record is one DNS record in a domain's zone.
@@ -158,6 +169,13 @@ type Reminder struct {
 }
 
 func (Reminder) TableName() string { return "domain_reminders" }
+
+func addDomainExclusions(ctx context.Context) error {
+	return schema.Alter(ctx, "domains", func(table *schema.Blueprint) {
+		table.Timestamp("excluded_at").Nullable()
+		table.ForeignID("excluded_by").Nullable().References("users").NullOnDelete()
+	})
+}
 
 func createDomainTables(ctx context.Context) error {
 	if err := schema.Create(ctx, "domain_connections", func(table *schema.Blueprint) {
