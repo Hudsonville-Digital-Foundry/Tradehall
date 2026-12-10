@@ -432,15 +432,15 @@ type syncCommand struct{}
 
 func (*syncCommand) Name() string { return "domains:sync" }
 func (*syncCommand) Description() string {
-	return "Queue a sync of every connected Cloudflare account's domains"
+	return "Queue a sync of every connected Cloudflare account's and the Namecheap account's domains"
 }
 
 func (*syncCommand) Run(ctx context.Context, out *console.Console) error {
-	queued, err := QueueAll(ctx, "schedule", nil)
+	queued, err := queueEverything(ctx, "schedule", nil)
 	if err != nil {
 		return err
 	}
-	out.Info(fmt.Sprintf("Queued %d syncs.", len(queued)))
+	out.Info(fmt.Sprintf("Queued %d syncs.", queued))
 
 	return nil
 }
