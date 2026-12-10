@@ -143,7 +143,7 @@ export default function CallSettings({ settings, twilio, number, webhook, voices
                 </Panel>
                 <Panel
                     title="Ringing you"
-                    description="When a call needs a person, the attendant rings this phone during these hours. You hear who is calling and why, and press 1 to take it. Outside these hours, or if you don't pick up, it becomes a ticket."
+                    description="When a call needs a person, the attendant rings this phone during these hours. You hear who is calling and why, then enter the phone passcode from your profile and # to take it (or press 1 until anyone has set a passcode). Outside these hours, or if you don't pick up, it becomes a ticket."
                 >
                     <div className="space-y-4">
                         <div className="grid gap-4 sm:grid-cols-2">

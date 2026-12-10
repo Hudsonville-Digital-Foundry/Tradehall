@@ -10,6 +10,8 @@ interface ProfileProps {
     email: string;
     /** Set for client logins, which choose how they hear back on tickets. */
     contact: { phone: string; reply_channel: ReplyChannel } | null;
+    /** Set for staff: whether they have a passcode for taking support calls. */
+    has_call_passcode: boolean | null;
 }
 
 export default function Profile({ profile }: { profile: ProfileProps }) {
@@ -79,6 +81,36 @@ export default function Profile({ profile }: { profile: ProfileProps }) {
                                         </span>
                                     </Field>
                                 </>
+                            )}
+                            {profile.has_call_passcode !== null && (
+                                <Field label="Phone passcode" error={errors.call_passcode}>
+                                    <input
+                                        name="call_passcode"
+                                        type="password"
+                                        inputMode="numeric"
+                                        autoComplete="off"
+                                        maxLength={8}
+                                        placeholder={
+                                            profile.has_call_passcode ? 'Leave blank to keep yours' : '4 to 8 digits'
+                                        }
+                                        className={inputClass}
+                                    />
+                                    <span className="mt-1 block text-xs text-muted-foreground">
+                                        You enter this on the phone, then #, to take a forwarded support call or start a
+                                        call back.
+                                    </span>
+                                    {profile.has_call_passcode && (
+                                        <label className="mt-2 flex items-center gap-2 text-sm">
+                                            <input
+                                                type="checkbox"
+                                                name="remove_call_passcode"
+                                                value="true"
+                                                className="size-4"
+                                            />
+                                            Remove my passcode
+                                        </label>
+                                    )}
+                                </Field>
                             )}
                             <Button type="submit" disabled={processing}>
                                 Save profile

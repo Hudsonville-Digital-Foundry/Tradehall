@@ -307,13 +307,24 @@ func storeCallWhisper(r *web.Request) *web.Response {
 	if about == "" {
 		about = "no subject given"
 	}
-	prompt := fmt.Sprintf("Support call from %s, about %s. Press 1 to take it.", who, about)
-	t := (&twiml{}).keypress(s.Voice, prompt, callURL(r, callAcceptPath, call)).say(s.Voice, "Sending it to a ticket.").hangup()
+	prompt := fmt.Sprintf("Support call from %s, about %s.", who, about)
+	locked, err := models.CallPasscodesInUse(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	t := &twiml{}
+	if locked {
+		t.passcode(s.Voice, prompt+" Enter your passcode, then pound, to take it.", callURL(r, callAcceptPath, call))
+	} else {
+		t.keypress(s.Voice, prompt+" Press 1 to take it.", callURL(r, callAcceptPath, call))
+	}
 
-	return respondTwiML(t)
+	return respondTwiML(t.say(s.Voice, "Sending it to a ticket.").hangup())
 }
 
-// storeCallAccept puts the caller through when staff press 1.
+// storeCallAccept puts the caller through once staff enter their passcode, or press 1 while
+// nobody has set one. A wrong passcode gets one more try. Hanging up the staff leg leaves the
+// caller to the attendant, which files the call.
 func storeCallAccept(r *web.Request) *web.Response {
 	form, res := twilioForm(r)
 	if res != nil {
@@ -323,8 +334,33 @@ func storeCallAccept(r *web.Request) *web.Response {
 	if res != nil {
 		return res
 	}
-	if form.Get("Digits") != "1" {
-		return respondTwiML((&twiml{}).hangup())
+	s, err := CurrentCallSettings(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	locked, err := models.CallPasscodesInUse(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	if !locked {
+		if form.Get("Digits") != "1" {
+			return respondTwiML((&twiml{}).hangup())
+		}
+	} else {
+		taker, err := models.StaffForCallPasscode(r, form.Get("Digits"))
+		if err != nil {
+			return web.Fail(err)
+		}
+		if taker == nil {
+			if r.URL.Query().Get("retry") != "" {
+				return respondTwiML((&twiml{}).say(s.Voice, "That passcode didn't work. Sending it to a ticket.").hangup())
+			}
+			retry := callURL(r, callAcceptPath, call) + "&retry=1"
+			t := (&twiml{}).passcode(s.Voice, "That passcode didn't work. Try again, then pound.", retry)
+			return respondTwiML(t.say(s.Voice, "Sending it to a ticket.").hangup())
+		}
+		call.UserID = &taker.ID
 	}
 	call.Status = "accepted"
 	if err := call.save(r); err != nil {
@@ -352,7 +388,7 @@ func storeCallDialed(r *web.Request) *web.Response {
 	t := &twiml{}
 	if call.Status == "accepted" && form.Get("DialCallStatus") == "completed" {
 		seconds, _ := strconv.Atoi(form.Get("DialCallDuration"))
-		if err := settleCall(r, &call, CallForwarded, fmt.Sprintf("Talked for %d minutes.", (seconds+59)/60)); err != nil {
+		if err := settleCall(r, &call, CallForwarded, takenBy(r, call)+fmt.Sprintf("Talked for %d minutes.", (seconds+59)/60)); err != nil {
 			return web.Fail(err)
 		}
 		return respondTwiML(t.hangup())
@@ -394,7 +430,7 @@ func storeCallStatus(r *web.Request) *web.Response {
 		return saved(r, &call)
 	}
 	if call.Status == "accepted" {
-		if err := settleCall(r, &call, CallForwarded, fmt.Sprintf("Talked for about %d minutes.", (call.Seconds+59)/60)); err != nil {
+		if err := settleCall(r, &call, CallForwarded, takenBy(r, call)+fmt.Sprintf("Talked for about %d minutes.", (call.Seconds+59)/60)); err != nil {
 			return web.Fail(err)
 		}
 		return web.NoContent()
@@ -425,4 +461,16 @@ func saved(r *web.Request, call *PhoneCall) *web.Response {
 		return web.Fail(err)
 	}
 	return web.NoContent()
+}
+
+// takenBy names who entered their passcode to take a forwarded call, for its detail.
+func takenBy(ctx context.Context, call PhoneCall) string {
+	if call.UserID == nil {
+		return ""
+	}
+	user, err := model.Find[models.User](ctx, *call.UserID)
+	if err != nil {
+		return ""
+	}
+	return "Taken by " + user.Name + ". "
 }

@@ -56,6 +56,15 @@ func (t *twiml) keypress(voice, prompt, action string) *twiml {
 	return t
 }
 
+// passcode asks for digits ended with # and posts them to action.
+func (t *twiml) passcode(voice, prompt, action string) *twiml {
+	t.b.WriteString("<Gather" + attrs("input", "dtmf", "finishOnKey", "#", "timeout", "10", "action", action, "method", "POST") + ">")
+	t.say(voice, prompt)
+	t.b.WriteString("</Gather>")
+
+	return t
+}
+
 // dial rings number, showing callerID, and plays whisper's TwiML to whoever answers before the
 // caller is connected. action hears how it went.
 func (t *twiml) dial(number, callerID, action, whisper string) *twiml {

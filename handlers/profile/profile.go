@@ -6,6 +6,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/hash"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
@@ -24,6 +25,9 @@ type ProfileForm struct {
 	// Phone and ReplyChannel are a client contact's own, for how they hear back on tickets.
 	Phone        *string             `json:"phone"`
 	ReplyChannel models.ReplyChannel `json:"reply_channel"`
+	// CallPasscode is staff's new phone passcode, left blank to keep the one they have.
+	CallPasscode       *string `json:"call_passcode"`
+	RemoveCallPasscode bool    `json:"remove_call_passcode"`
 }
 
 func (f *ProfileForm) Rules(r *web.Request) (validation.Rules, error) {
@@ -33,6 +37,7 @@ func (f *ProfileForm) Rules(r *web.Request) (validation.Rules, error) {
 		rule.Field(&f.Name, rule.Required, rule.Max(255)),
 		rule.Field(&f.Email, rule.Required, rule.Email, rule.Max(255), model.Unique[models.User]().Ignore(user.ID)),
 		rule.Field(&f.Phone, rule.Max(50)),
+		rule.Field(&f.CallPasscode, rule.DigitsBetween(4, 8)),
 	), nil
 }
 
@@ -41,6 +46,8 @@ type profile struct {
 	Email string `json:"email"`
 	// Contact is set for client logins, which choose how they hear back on tickets.
 	Contact *contactPrefs `json:"contact"`
+	// HasCallPasscode is set for staff, true once they have a phone passcode.
+	HasCallPasscode *bool `json:"has_call_passcode"`
 }
 
 type contactPrefs struct {
@@ -51,6 +58,10 @@ type contactPrefs struct {
 func Edit(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
 	shown := profile{Name: user.Name, Email: user.Email}
+	if user.IsStaff() {
+		has := user.CallPasscode != nil
+		shown.HasCallPasscode = &has
+	}
 	if user.ClientID != nil {
 		prefs := contactPrefs{ReplyChannel: models.ReplyByEmail}
 		contact, err := model.Query[models.ClientContact]().WhereEq("user_id", user.ID).First(r)
@@ -91,9 +102,34 @@ func Update(r *web.Request) *web.Response {
 		}
 	}
 
+	// The passcode is written by table, since the signed-in user may not carry the stored one.
+	passcode := db.Values{}
+	if user.IsStaff() {
+		switch {
+		case form.CallPasscode != nil && *form.CallPasscode != "":
+			if other, err := models.StaffForCallPasscode(r, *form.CallPasscode); err != nil {
+				return web.Fail(err)
+			} else if other != nil && other.ID != user.ID {
+				return web.Invalid("call_passcode", "Someone else uses that passcode. Pick another.")
+			}
+			hashed, err := hash.Make(r, *form.CallPasscode)
+			if err != nil {
+				return web.Fail(err)
+			}
+			passcode["call_passcode"] = hashed
+		case form.RemoveCallPasscode:
+			passcode["call_passcode"] = nil
+		}
+	}
+
 	err = db.Transaction(r, func(ctx context.Context) error {
 		if err := model.Update(ctx, user, db.Values{"name": form.Name, "email": form.Email}); err != nil {
 			return err
+		}
+		if len(passcode) > 0 {
+			if _, err := db.Table("users").WhereEq("id", user.ID).Update(ctx, passcode); err != nil {
+				return err
+			}
 		}
 		if user.ClientID == nil {
 			return nil

@@ -481,3 +481,94 @@ func TestCallToolsBlockNumbersAndListCalls(t *testing.T) {
 		t.Error("support_unblock_number didn't unblock the number")
 	}
 }
+
+func setPasscode(t *testing.T, c *laraveltest.Client, user *models.User, code string) *webtest.Response {
+	t.Helper()
+	return c.ActingAs(user).Put("/settings/profile", url.Values{"name": {user.Name}, "email": {user.Email}, "call_passcode": {code}})
+}
+
+func TestStaffSetTheirOwnPhonePasscodeInTheirProfile(t *testing.T) {
+	c := withAttendant(t)
+	owner := tests.Owner(c)
+	setPasscode(t, c, owner, "12").AssertInvalid("call_passcode")
+	setPasscode(t, c, owner, "2468").AssertRedirect("/settings/profile")
+	if found, err := models.StaffForCallPasscode(c.Context(), "2468"); err != nil || found == nil || found.ID != owner.ID {
+		t.Fatalf("passcode 2468 finds %v, %v", found, err)
+	}
+
+	other := tests.StaffWith(c)
+	setPasscode(t, c, other, "2468").AssertInvalid("call_passcode")
+
+	setPasscode(t, c, owner, "").AssertRedirect("/settings/profile")
+	if found, _ := models.StaffForCallPasscode(c.Context(), "2468"); found == nil {
+		t.Fatal("a blank passcode should keep the one set")
+	}
+	c.ActingAs(owner).Put("/settings/profile", url.Values{"name": {owner.Name}, "email": {owner.Email}, "remove_call_passcode": {"true"}}).AssertRedirect("/settings/profile")
+	if found, _ := models.StaffForCallPasscode(c.Context(), "2468"); found != nil {
+		t.Fatal("the passcode should be removed")
+	}
+}
+
+func TestOncePasscodesAreSetStaffEnterTheirsToTakeAForwardedCall(t *testing.T) {
+	c := withAttendant(t)
+	owner := tests.Owner(c)
+	setPasscode(t, c, owner, "2468").AssertRedirect("/settings/profile")
+	textingContact(t, c, tests.Client(c), "Todd Baker", "616.555.0123")
+	attendantSays(c, map[string]any{
+		"action": "forward", "say": "One moment.", "caller_name": "Todd", "business": "Craft",
+		"subject": "Email is down", "summary": "Email is down.", "urgency": "urgent",
+	})
+	sid, _ := placeCall(c, "+16165550123")
+	say(t, c, sid, "Our email is down.")
+	call := callBySID(t, c, sid)
+	leg := func(path string, digits string) string {
+		return postVoice(c, fmt.Sprintf("%s?call=%d", path, call.ID), url.Values{"CallSid": {"CAchild"}, "ParentCallSid": {sid}, "Digits": {digits}}).Body
+	}
+
+	whisper := postVoice(c, fmt.Sprintf("/support/twilio/voice/whisper?call=%d", call.ID), url.Values{"CallSid": {"CAchild"}, "ParentCallSid": {sid}}).Body
+	if !strings.Contains(whisper, "Enter your passcode") || !strings.Contains(whisper, `finishOnKey="#"`) || strings.Contains(whisper, "Press 1") {
+		t.Fatalf("the whisper is %s", whisper)
+	}
+	if body := leg("/support/twilio/voice/accept", "1"); !strings.Contains(body, "Try again") || !strings.Contains(body, "retry=1") {
+		t.Fatalf("pressing 1 got %s", body)
+	}
+	if body := leg("/support/twilio/voice/accept", "9999"); !strings.Contains(body, "<Hangup") {
+		t.Fatalf("a second wrong passcode got %s", body)
+	}
+	if call := callBySID(t, c, sid); call.Status == "accepted" {
+		t.Fatal("a wrong passcode took the call")
+	}
+
+	leg("/support/twilio/voice/accept", "2468")
+	postVoice(c, fmt.Sprintf("/support/twilio/voice/dialed?call=%d", call.ID), url.Values{"CallSid": {sid}, "DialCallStatus": {"completed"}, "DialCallDuration": {"200"}}).AssertOK()
+	call = callBySID(t, c, sid)
+	if call.Outcome != support.CallForwarded || call.UserID == nil || *call.UserID != owner.ID || !strings.Contains(call.Detail, "Taken by "+owner.Name) {
+		t.Errorf("call %+v, want forwarded and taken by the owner", call)
+	}
+}
+
+func TestACallBackWaitsForThePasscodeOfWhoeverStartedIt(t *testing.T) {
+	c := withAttendant(t)
+	owner := tests.Owner(c)
+	setPasscode(t, c, owner, "2468").AssertRedirect("/settings/profile")
+	contact := textingContact(t, c, tests.Client(c), "Todd Baker", "616.555.0123")
+	httpclienttest.New(c).Respond("api.twilio.com/2010-04-01/Accounts/*/Calls.json", httpclienttest.JSON(map[string]any{"sid": "CAout1", "status": "queued"}).WithStatus(http.StatusCreated))
+	c.ActingAs(owner).Post("/support/calls", url.Values{"phone": {"+16165550123"}, "contact_id": {fmt.Sprint(contact.ID)}})
+	call := callBySID(t, c, "CAout1")
+	bridge := func(query string, digits string) string {
+		return postVoice(c, fmt.Sprintf("/support/twilio/voice/bridge?call=%d%s", call.ID, query), url.Values{"CallSid": {"CAout1"}, "Digits": {digits}}).Body
+	}
+
+	if body := bridge("", ""); !strings.Contains(body, "enter your passcode") || strings.Contains(body, "<Dial") {
+		t.Fatalf("the bridge is %s", body)
+	}
+	if body := bridge("&entered=1", "1111"); !strings.Contains(body, "Try again") || strings.Contains(body, "<Dial") {
+		t.Fatalf("a wrong passcode got %s", body)
+	}
+	if body := bridge("&entered=1&retry=1", "1111"); !strings.Contains(body, "cancelled") || strings.Contains(body, "<Dial") {
+		t.Fatalf("a second wrong passcode got %s", body)
+	}
+	if body := bridge("&entered=1", "2468"); !strings.Contains(body, "<Number>+16165550123</Number>") {
+		t.Fatalf("the right passcode got %s", body)
+	}
+}

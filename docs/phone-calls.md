@@ -20,7 +20,7 @@ Like texts, the webhooks need a public HTTPS `APP_URL` and are checked against T
 
 - **Screening first.** A blocked number is refused without answering. A number that calls four times in ten minutes is refused as an autodialer. A caller ID the carrier marks as failing STIR/SHAKEN verification is treated as unknown, even if it matches a contact, since it may be faked.
 - **A client's call.** The caller ID is matched against contacts the same way texts are. The attendant greets them by name and knows their open tickets. When it has what it needs, it opens a ticket for them (or adds to the one they called about in the past day) with a summary and the whole conversation, and tells them the ticket number. Replies on the ticket go by the contact's preferred channel.
-- **Ringing you.** When the call needs a person and it's within your hours, the attendant says it's connecting them and rings your phone from the support number. You hear who is calling and why, and press 1 to take it. If you don't press 1 or don't answer, the caller is told nobody could pick up and the request becomes a ticket.
+- **Ringing you.** When the call needs a person and it's within your hours, the attendant says it's connecting them and rings your phone from the support number. You hear who is calling and why, then enter your phone passcode and # to take it. If you don't enter it or don't answer, the caller is told nobody could pick up and the request becomes a ticket.
 - **Unknown callers** who have a real request, such as a possible new client, wait under **Calls, Needs a client**, with the name and business they gave. Say who they are (an existing contact or a new one) and the request becomes a ticket, and the number is saved on the contact. Or dismiss it.
 - **Spam and scams.** Sales pitches, robocalls, and scams get a short goodbye and are logged as spam. Block the number from the call's row to refuse it from then on.
 - **Hang-ups.** A caller who hangs up partway still leaves their request, with a note that they hung up. A call where nobody said anything is logged as ended.
@@ -30,9 +30,13 @@ The attendant says it's a virtual assistant when asked, never asks for passwords
 
 Each turn waits on Claude, so there's a short pause after the caller speaks. Claude Haiku 5.5, picked under Settings > Phone calls, keeps it shortest.
 
+## Phone passcodes
+
+Each staff member sets their own phone passcode, 4 to 8 digits, under Settings > Profile. Once anyone has one, a forwarded call is only put through after someone enters a passcode, and the call log shows who took it. A wrong passcode gets one more try, then the call goes to a ticket. Until anyone sets a passcode, pressing 1 takes the call.
+
 ## Calling clients back
 
-**Call back** on a call, a ticket, or a client's Texts tab rings your phone first, then calls the client from the support number once you answer, so clients only ever see one number. It uses the phone set under Settings > Phone calls.
+**Call back** on a call, a ticket, or a client's Texts tab rings your phone first, then calls the client from the support number once you answer, so clients only ever see one number. It uses the phone set under Settings > Phone calls. If you have a phone passcode, you enter it before the client is rung.
 
 ## Texts outside tickets
 

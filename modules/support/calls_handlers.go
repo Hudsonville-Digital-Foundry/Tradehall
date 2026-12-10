@@ -309,6 +309,31 @@ func storeCallBridge(r *web.Request) *web.Response {
 		who = "the client"
 	}
 
+	// Staff with a passcode enter it before the client is rung, so a callback only goes through
+	// once the person who started it has picked up.
+	var caller models.User
+	if call.UserID != nil {
+		caller, err = model.Find[models.User](r, *call.UserID)
+		if err != nil && !db.IsNotFound(err) {
+			return web.Fail(err)
+		}
+	}
+	if caller.CallPasscode != nil {
+		query := r.URL.Query()
+		entered := query.Get("entered") != ""
+		if !entered || !caller.ChecksCallPasscode(form.Get("Digits")) {
+			if entered && query.Get("retry") != "" {
+				return respondTwiML((&twiml{}).say(s.Voice, "That passcode didn't work. The call back is cancelled.").hangup())
+			}
+			prompt, next := "To call "+who+", enter your passcode, then pound.", callURL(r, callBridgePath, call)+"&entered=1"
+			if entered {
+				prompt, next = "That passcode didn't work. Try again, then pound.", next+"&retry=1"
+			}
+			t := (&twiml{}).passcode(s.Voice, prompt, next)
+			return respondTwiML(t.say(s.Voice, "The call back is cancelled.").hangup())
+		}
+	}
+
 	t := (&twiml{}).say(s.Voice, "Calling "+who+" from the support number.")
 	t.b.WriteString("<Dial" + attrs("callerId", twilio.From, "answerOnBridge", "true", "timeout", "30") + "><Number>" + escapeXML(call.Phone) + "</Number></Dial>")
 
