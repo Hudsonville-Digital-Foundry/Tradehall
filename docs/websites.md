@@ -48,9 +48,24 @@ When a connected Cloudflare token reaches the zone that serves a website, its pa
 
 Sell care plans as [agreement plans](agreements.md), such as "Website care, $150 flat, 1 hour included", and start an agreement for each web client. The agreement bills every month through invoicing with any time you logged past the included hours.
 
+## Change requests
+
+Clients ask for changes to their sites under **Website changes** in the portal: which site, what they want, and the details. Staff can also take one down for them from a website's page (**Request a change**) or under Work > Website changes. Staff who can work on change requests for that client get an email.
+
+Each request then goes one of two ways:
+
+- **Plan hours.** For a small change. Pick **Start on plan hours**, with an estimate the client sees. Time you log on the request goes on the client's timesheet, so their [agreement's](agreements.md) included hours cover it first and the rest bills at the hourly rate on the next monthly invoice. The request's page shows each agreement's hours used and left this month.
+- **Quote.** For a bigger change. **Send a quote** prefills a line with the title, the estimate, and the hourly rate; change it as you like. Invoicing emails the quote. When the client accepts it, its invoice is issued and the request moves to in progress; when they decline, it shows **Quote declined**, and you can quote again, move it to plan hours, or cancel it. Time logged on a quoted request is kept on the request for the record and never billed again.
+
+When the work is ready, **Share a preview** with a link to a staging site or preview deployment. The client gets an email and, in the portal, either approves it or tells you what to change, which sends it back to in progress. You can share a new link as often as you need. Only an approved request can be marked live, and marking it live emails the client.
+
+Every step, comment, preview link, and approval stays in the request's history. Comments reach the client by email unless you tick **Internal note**; internal notes and time on quoted work stay with staff. A client can cancel a request until work starts; staff can cancel it any time before it goes live, which withdraws an unanswered quote.
+
+The dashboard lists requests waiting on you (new, approved, or with a declined quote), and the sidebar entry counts new and approved ones.
+
 ## In the portal
 
-Client contacts see **Websites** in the portal when their client has a site marked **Show it in the client's portal**. They see each site's address, whether it's up, its uptime over the last 30 days, and when its certificate renews. Staff notes, the host, and the admin and repository links stay private. Hide the portal entry for some contacts under Settings > Portal access (`websites.portal.websites`).
+Client contacts see **Websites** in the portal when their client has a site marked **Show it in the client's portal**. They see each site's address, whether it's up, its uptime over the last 30 days, and when its certificate renews. Staff notes, the host, and the admin and repository links stay private. Hide the portal entry for some contacts under Settings > Portal access (`websites.portal.websites`). Asking for changes and approving previews is its own portal area (`websites.portal.changes`).
 
 ## Permissions
 
@@ -58,11 +73,14 @@ Client contacts see **Websites** in the portal when their client has a site mark
 | --- | --- |
 | `websites.websites.view` | Seeing websites, their checks, and outages |
 | `websites.websites.manage` | Adding, changing, checking, and removing websites, and getting their alert emails |
+| `websites.changes.manage` | Working on change requests (plan hours, previews, marking live, comments, cancelling) and getting their emails. Quoting also needs `invoicing.invoices.manage`, and logging plan hours `timesheets.time.log` |
 
-Both can be limited to assigned clients under Settings > Roles.
+Seeing change requests needs `websites.websites.view`. All of them can be limited to assigned clients under Settings > Roles.
 
 ## Automations, agents, and MCP
 
 Automations can run when a site is added (`websites.website_added`), goes down (`websites.website_down`, with the reason), comes back (`websites.website_up`, with `downtime_minutes`), or has a certificate expiring (`websites.certificate_expiring`, with `days_left` and `threshold`). Agents can act on the `websites.website_down` and `websites.certificate_expiring` signals, for example to open a ticket or draft a note to the client.
 
-Agents and MCP clients get `websites_list`, `websites_get`, `websites_create`, `websites_update`, and `websites_check`, checked against the same permissions and assigned clients as the pages. Removing a site stays in the UI.
+Change requests publish `websites.change_requested`, `websites.change_quoted`, `websites.change_started`, `websites.preview_shared`, `websites.change_approved`, `websites.revisions_requested`, `websites.change_published`, `websites.change_commented`, and `websites.change_cancelled`. Agents can act on the `websites.change_requested`, `websites.change_approved`, and `websites.revisions_requested` signals, which fire only for what a client did.
+
+Agents and MCP clients get `websites_list`, `websites_get`, `websites_create`, `websites_update`, and `websites_check`, and for change requests `websites_list_changes`, `websites_get_change`, `websites_request_change`, `websites_plan_change`, `websites_quote_change`, `websites_log_change_time`, `websites_share_preview`, `websites_publish_change`, `websites_comment_change`, and `websites_cancel_change`, checked against the same permissions and assigned clients as the pages. Removing a site stays in the UI. Approving a preview is the client's alone, so no tool does it.

@@ -1,3 +1,5 @@
+import { Link } from '@inertiajs/react';
+
 import { type CustomFieldPanel, PortalCustomFields } from '@/components/CustomFields';
 import { PageHeader, Panel } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
@@ -19,7 +21,13 @@ interface PortalWebsite {
     panels: WebsitePanel[];
 }
 
-export default function PortalWebsites({ websites }: { websites: PortalWebsite[] }) {
+export default function PortalWebsites({
+    websites,
+    can_ask_changes,
+}: {
+    websites: PortalWebsite[];
+    can_ask_changes: boolean;
+}) {
     return (
         <AppLayout title="Websites">
             <PageHeader
@@ -75,6 +83,14 @@ export default function PortalWebsites({ websites }: { websites: PortalWebsite[]
                                 )}
                             </dl>
                             <PortalCustomFields panel={website.custom_fields} />
+                            {can_ask_changes && (
+                                <Link
+                                    href={`/portal/website-changes?website=${website.id}`}
+                                    className="mt-4 inline-block text-sm text-primary hover:underline"
+                                >
+                                    Ask for a change to this site
+                                </Link>
+                            )}
                             <WebsitePanels panels={website.panels} />
                         </Panel>
                     ))}

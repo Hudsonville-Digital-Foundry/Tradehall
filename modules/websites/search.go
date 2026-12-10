@@ -11,7 +11,7 @@ import (
 )
 
 func (*Websites) Search() []search.Source {
-	return []search.Source{{Permission: ViewPermission, Find: findWebsites}}
+	return []search.Source{{Permission: ViewPermission, Find: findWebsites}, {Permission: ViewPermission, Find: findChanges}}
 }
 
 // findWebsites matches a website's name or address.
@@ -34,6 +34,29 @@ func findWebsites(ctx context.Context, user *models.User, query string) ([]searc
 	for _, website := range found {
 		results = append(results, search.Result{
 			Kind: "Website", Title: website.Name, Detail: search.ClientName(website.Client) + " · " + website.URL, Href: websitePath(website),
+		})
+	}
+
+	return results, nil
+}
+
+// findChanges matches a change request's title.
+func findChanges(ctx context.Context, user *models.User, query string) ([]search.Result, error) {
+	visible, err := visibleChanges(ctx, user, ViewPermission)
+	if err != nil {
+		return nil, err
+	}
+	found, err := model.Query[ChangeRequest]().Scope(visible).With("client").
+		WhereLike("title", search.Pattern(strings.ToLower(query)), false).
+		OrderByDesc("updated_at").Limit(search.Limit).Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	results := []search.Result{}
+	for _, change := range found {
+		results = append(results, search.Result{
+			Kind: "Website change", Title: change.Title, Detail: search.ClientName(change.Client) + " · " + statusWords[change.Status], Href: changePath(change),
 		})
 	}
 

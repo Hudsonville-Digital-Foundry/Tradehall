@@ -38,6 +38,10 @@ const (
 	// ManagePermission lets a person add, change, and remove websites, run checks, and get alerts.
 	ManagePermission = "websites.websites.manage"
 	portalWebsites   = "websites.portal.websites"
+	// ChangesPermission lets a person work on website change requests: take them on with plan
+	// hours or a quote, log time, share previews, comment, and mark them live.
+	ChangesPermission = "websites.changes.manage"
+	portalChanges     = "websites.portal.changes"
 )
 
 //go:embed resources/views
@@ -52,7 +56,10 @@ func New() *Websites {
 }
 
 func (*Websites) Register(app *laravel.Registrar) error {
-	app.Migrations(db.Migration{Name: "2026_12_09_500000_create_websites_tables", Run: createWebsitesTables})
+	app.Migrations(
+		db.Migration{Name: "2026_12_09_500000_create_websites_tables", Run: createWebsitesTables},
+		db.Migration{Name: "2026_12_10_800000_create_website_change_tables", Run: createChangeTables},
+	)
 	files, err := fs.Sub(views, "resources/views")
 	if err != nil {
 		return err
@@ -70,6 +77,30 @@ func (*Websites) Register(app *laravel.Registrar) error {
 		laravel.Listen(alertCertificateExpiring),
 		laravel.Listen(recordDown),
 		laravel.Listen(recordUp),
+		laravel.Listen(quoteAccepted),
+		laravel.Listen(quoteDeclined),
+		laravel.Listen(publishChangeRequested),
+		laravel.Listen(publishChangeQuoted),
+		laravel.Listen(publishChangeStarted),
+		laravel.Listen(publishPreviewShared),
+		laravel.Listen(publishChangeApproved),
+		laravel.Listen(publishRevisionsRequested),
+		laravel.Listen(publishChangeLive),
+		laravel.Listen(publishChangeCommented),
+		laravel.Listen(publishChangeCancelled),
+		laravel.Listen(signalChangeRequested),
+		laravel.Listen(signalChangeApproved),
+		laravel.Listen(signalRevisionsRequested),
+		laravel.Listen(recordChangeRequested),
+		laravel.Listen(recordChangeApproved),
+		laravel.Listen(recordChangeLive),
+		laravel.Listen(mailRequested),
+		laravel.Listen(mailApproved),
+		laravel.Listen(mailRevisions),
+		laravel.Listen(mailCancelled),
+		laravel.Listen(mailComment),
+		laravel.Listen(mailPreview),
+		laravel.Listen(mailLive),
 	)
 	app.Commands(&checkCommand{})
 	app.Schedule(func(_ context.Context, s *schedule.Schedule) {
@@ -88,7 +119,26 @@ func (*Websites) Register(app *laravel.Registrar) error {
 			route.Post("/websites/{website}/checks", storeCheck)
 			route.Get("/clients/{client}/websites", clientTab)
 
+			route.Get("/website-changes", changeIndex)
+			route.Get("/website-changes/create", changeCreate)
+			route.Post("/website-changes", changeStore)
+			route.Get("/website-changes/{change}", changeShow)
+			route.Post("/website-changes/{change}/hours", changeHours)
+			route.Post("/website-changes/{change}/quote", changeQuote)
+			route.Post("/website-changes/{change}/time", changeTime)
+			route.Post("/website-changes/{change}/preview", changePreview)
+			route.Post("/website-changes/{change}/live", changeLive)
+			route.Post("/website-changes/{change}/comments", changeComment)
+			route.Post("/website-changes/{change}/cancel", changeCancel)
+
 			route.Get("/portal/websites", portalIndex)
+			route.Get("/portal/website-changes", portalChangeIndex)
+			route.Post("/portal/website-changes", portalChangeStore)
+			route.Get("/portal/website-changes/{change}", portalChangeShow)
+			route.Post("/portal/website-changes/{change}/comments", portalChangeComment)
+			route.Post("/portal/website-changes/{change}/approve", portalChangeApprove)
+			route.Post("/portal/website-changes/{change}/revisions", portalChangeRevisions)
+			route.Post("/portal/website-changes/{change}/cancel", portalChangeCancel)
 		})
 	})
 
@@ -99,8 +149,8 @@ func (*Websites) Manifest() core.Manifest {
 	return core.Manifest{
 		ID:          "websites",
 		Name:        "Websites",
-		Version:     "0.1.0",
-		Description: "Client websites with hosting details, uptime and certificate checks, alerts, and a portal view.",
+		Version:     "0.2.0",
+		Description: "Client websites with hosting details, uptime and certificate checks, alerts, a portal view, and change requests clients sign off on.",
 	}
 }
 
@@ -108,19 +158,29 @@ func (*Websites) Permissions() []core.Permission {
 	return []core.Permission{
 		{Key: ViewPermission, Label: "See websites and their checks", Resource: websiteResource.Type},
 		{Key: ManagePermission, Label: "Add, change, and remove websites, and get their alerts", Resource: websiteResource.Type},
+		{Key: ChangesPermission, Label: "Work on website change requests and get their emails", Resource: changeResource.Type},
 	}
 }
 
 func (*Websites) PortalPermissions() []core.Permission {
-	return []core.Permission{{Key: portalWebsites, Label: "See their websites and uptime", Resource: websiteResource.Type}}
+	return []core.Permission{
+		{Key: portalWebsites, Label: "See their websites and uptime", Resource: websiteResource.Type},
+		{Key: portalChanges, Label: "Ask for website changes and sign off on previews", Resource: changeResource.Type},
+	}
 }
 
 func (*Websites) Navigation() []core.NavItem {
-	return []core.NavItem{{Label: "Websites", Href: "/websites", Group: core.NavWork, Icon: "monitor", Order: 45, Permission: ViewPermission, Check: downBadge}}
+	return []core.NavItem{
+		{Label: "Websites", Href: "/websites", Group: core.NavWork, Icon: "monitor", Order: 45, Permission: ViewPermission, Check: downBadge},
+		{Label: "Website changes", Href: "/website-changes", Group: core.NavWork, Icon: "file-pen", Order: 45, Permission: ViewPermission, Check: changesBadge},
+	}
 }
 
 func (*Websites) PortalNavigation() []core.NavItem {
-	return []core.NavItem{{Label: "Websites", Href: "/portal/websites", Icon: "monitor", Order: 27, Permission: portalWebsites, Check: portalHasWebsites}}
+	return []core.NavItem{
+		{Label: "Websites", Href: "/portal/websites", Icon: "monitor", Order: 27, Permission: portalWebsites, Check: portalHasWebsites},
+		{Label: "Website changes", Href: "/portal/website-changes", Icon: "file-pen", Order: 28, Permission: portalChanges, Check: portalMayAskForChanges},
+	}
 }
 
 func (*Websites) ClientTabs() []core.ClientTab {
@@ -128,11 +188,17 @@ func (*Websites) ClientTabs() []core.ClientTab {
 }
 
 func (*Websites) QuickActions() []core.QuickAction {
-	return []core.QuickAction{{Key: "websites.create", Label: "New website", Href: "/websites/create", Icon: "monitor", Permission: ManagePermission}}
+	return []core.QuickAction{
+		{Key: "websites.create", Label: "New website", Href: "/websites/create", Icon: "monitor", Permission: ManagePermission},
+		{Key: "websites.changes.create", Label: "New website change request", Href: "/website-changes/create", Icon: "file-pen", Permission: ChangesPermission},
+	}
 }
 
 func (*Websites) Dashboard() []dashboard.Source {
-	return []dashboard.Source{{Order: 36, Permission: ViewPermission, Load: loadDashboard}}
+	return []dashboard.Source{
+		{Order: 36, Permission: ViewPermission, Load: loadDashboard},
+		{Order: 36, Permission: ChangesPermission, Load: loadChangesDashboard},
+	}
 }
 
 func (*Websites) Events() []catalog.Kind {
@@ -143,11 +209,14 @@ func (*Websites) Signals() []signals.Kind {
 	return []signals.Kind{
 		{Key: "websites.website_down", Label: "A client website stops answering"},
 		{Key: "websites.certificate_expiring", Label: "A website's TLS certificate nears expiry"},
+		{Key: "websites.change_requested", Label: "A client asks for a website change"},
+		{Key: "websites.change_approved", Label: "A client approves a website change's preview"},
+		{Key: "websites.revisions_requested", Label: "A client asks for revisions to a website change's preview"},
 	}
 }
 
 func (*Websites) Tools() []tools.Tool {
-	return allTools()
+	return append(allTools(), changeTools()...)
 }
 
 func (*Websites) CustomFields() []fields.Entity {
@@ -165,6 +234,12 @@ func (*Websites) Tour() []core.TourStep {
 		Body:  "The sites you build and look after, with where each is hosted and what it runs on. Tradehall checks every site every five minutes and emails you when one goes down or its certificate is about to expire.",
 		Try:   "Add a client's site and run its first check.",
 		Href:  "/websites",
+	}, {
+		Key:   "websites.changes",
+		Title: "Website changes",
+		Body:  "Changes clients ask for on their sites. Take a small one on with their plan hours or send a quote for a bigger one, then share a preview. Nothing goes live until the client approves it.",
+		Try:   "Open a request and share a preview link.",
+		Href:  "/website-changes",
 	}}
 }
 
@@ -174,6 +249,11 @@ func (*Websites) PortalTour() []core.TourStep {
 		Title: "Websites",
 		Body:  "The websites we look after for you, whether each is up right now, and how reliably it has run this month.",
 		Href:  "/portal/websites",
+	}, {
+		Key:   "websites.changes",
+		Title: "Website changes",
+		Body:  "Ask for a change to one of your websites here. We'll tell you whether it fits your plan's hours or needs a quote, and send you a preview to approve before anything goes live.",
+		Href:  "/portal/website-changes",
 	}}
 }
 
@@ -195,6 +275,37 @@ func portalHasWebsites(ctx context.Context, user *models.User) (bool, int, error
 		return false, 0, err
 	}
 	exists, err := model.Query[Website]().Scope(visible).WhereEq("portal_visible", true).Exists(ctx)
+
+	return exists, 0, err
+}
+
+// changesBadge counts the change requests the person can see that wait on staff: new ones and
+// approved ones ready to go live.
+func changesBadge(ctx context.Context, user *models.User) (bool, int, error) {
+	visible, err := visibleChanges(ctx, user, ViewPermission)
+	if err != nil {
+		return true, 0, err
+	}
+	waiting, err := model.Query[ChangeRequest]().Scope(visible).WhereIn("status", []any{string(Requested), string(Approved)}).Count(ctx)
+
+	return true, int(waiting), err
+}
+
+// portalMayAskForChanges shows the portal entry to contacts with a website to ask about or a
+// request already made.
+func portalMayAskForChanges(ctx context.Context, user *models.User) (bool, int, error) {
+	websites, err := visibleWebsites(ctx, user, portalChanges)
+	if err != nil {
+		return false, 0, err
+	}
+	if exists, err := model.Query[Website]().Scope(websites).WhereEq("portal_visible", true).Exists(ctx); err != nil || exists {
+		return exists, 0, err
+	}
+	changes, err := visibleChanges(ctx, user, portalChanges)
+	if err != nil {
+		return false, 0, err
+	}
+	exists, err := model.Query[ChangeRequest]().Scope(changes).Exists(ctx)
 
 	return exists, 0, err
 }

@@ -1,0 +1,11 @@
+{{template "mail::layout" .}}
+
+{{define "content"}}
+<h1>{{.Headline}}</h1>
+<p>{{.Detail}}</p>
+{{if .Body}}{{template "mail::panel" (render "body" .)}}{{end}}
+
+{{template "mail::button" (dict "Label" .Label "URL" .URL)}}
+{{end}}
+
+{{define "body"}}{{.BodyHTML}}{{end}}
