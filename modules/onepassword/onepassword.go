@@ -79,11 +79,11 @@ func (*OnePassword) EncryptedColumns() []core.EncryptedColumn {
 }
 
 func (*OnePassword) Navigation() []core.NavItem {
-	return []core.NavItem{{Label: "1Password", Href: "/1password", Group: core.NavWork, Icon: "key-round", Order: 46, Permission: ViewPermission}}
+	return []core.NavItem{{Label: "1Password", Href: "/1password", Group: core.NavServices, Icon: "key-round", Order: 46, Permission: ViewPermission}}
 }
 
 func (*OnePassword) ClientTabs() []core.ClientTab {
-	return []core.ClientTab{{Label: "1Password", Path: "/clients/{client}/1password", Order: 29, Permission: ViewPermission}}
+	return []core.ClientTab{{Label: "1Password", Path: "/clients/{client}/1password", Group: core.ClientServices, Order: 29, Permission: ViewPermission}}
 }
 
 func (*OnePassword) QuickActions() []core.QuickAction {

@@ -6,6 +6,7 @@ import AppLayout from '@/layouts/AppLayout';
 import { formatDate, formatDateTime, formatMoney } from '@/lib/format';
 
 import { BackofficeTabs, type BankAccountRow, type StripeSnapshot } from './shared';
+import IntegrationsLink from '@/components/IntegrationsLink';
 
 type Review = 'unreviewed' | 'business' | 'personal' | 'ignored';
 
@@ -210,9 +211,7 @@ export default function Bank({
                                     Open Settings, Back office
                                 </Link>
                             ) : (
-                                <Link href="/settings/integrations" className="text-primary hover:underline">
-                                    Open Settings, Integrations
-                                </Link>
+                                <IntegrationsLink>Open Settings, Integrations</IntegrationsLink>
                             )}
                         </p>
                     </Panel>

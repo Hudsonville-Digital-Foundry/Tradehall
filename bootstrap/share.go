@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/web"
 
 	"tradehall/core"
+	"tradehall/core/access"
 	"tradehall/core/branding"
 	"tradehall/core/impersonation"
 	"tradehall/core/models"
@@ -25,6 +26,8 @@ type sharedUser struct {
 	Name    string `json:"name"`
 	Email   string `json:"email"`
 	IsStaff bool   `json:"is_staff"`
+	// CanIntegrations hides "connect it on Settings > Integrations" links from people who'd get a 403.
+	CanIntegrations bool `json:"can_integrations"`
 }
 
 func share(r *web.Request) (inertia.Props, error) {
@@ -60,7 +63,11 @@ func share(r *web.Request) (inertia.Props, error) {
 	}
 
 	registry := core.RegistryFrom(r)
-	props["auth.user"] = sharedUser{ID: user.ID, Name: user.Name, Email: user.Email, IsStaff: user.IsStaff()}
+	canIntegrations, err := user.Can(r, access.Integrations)
+	if err != nil {
+		return nil, err
+	}
+	props["auth.user"] = sharedUser{ID: user.ID, Name: user.Name, Email: user.Email, IsStaff: user.IsStaff(), CanIntegrations: canIntegrations}
 	if banner := impersonation.BannerFor(r, user); banner != nil {
 		props["impersonation"] = banner
 	}

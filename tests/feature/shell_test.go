@@ -1,6 +1,7 @@
 package feature_test
 
 import (
+	"net/http"
 	"net/url"
 	"strconv"
 	"testing"
@@ -126,4 +127,14 @@ func TestMigrateSafelyRefusesADatabaseTooOldToUpdate(t *testing.T) {
 
 func itoa(n int64) string {
 	return strconv.FormatInt(n, 10)
+}
+
+func TestAnExpiredFormGoesBackWithANotice(t *testing.T) {
+	c := tests.New(t)
+	c.ActingAs(tests.Owner(c))
+
+	stale := c.WithoutRedirects().WithHeader("Sec-Fetch-Site", "cross-site").WithHeader("Referer", "/settings/profile")
+	stale.WithHeader("X-Inertia", "true").Put("/settings/profile", url.Values{"name": {"Olivia"}}).
+		AssertStatus(http.StatusSeeOther).AssertRedirect("/settings/profile")
+	stale.Put("/settings/profile", url.Values{"name": {"Olivia"}}).AssertForbidden()
 }

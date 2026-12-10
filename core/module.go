@@ -182,7 +182,9 @@ type NavItem struct {
 type NavGroup string
 
 const (
-	NavWork       NavGroup = "Work"
+	NavWork NavGroup = "Work"
+	// NavServices holds what you look after for clients, such as their websites and accounts.
+	NavServices   NavGroup = "Services"
 	NavSales      NavGroup = "Sales"
 	NavAutomation NavGroup = "Automation"
 	NavAdmin      NavGroup = "Admin"
@@ -194,6 +196,8 @@ func (g NavGroup) rank() int {
 		return 0
 	case NavWork:
 		return 10
+	case NavServices:
+		return 15
 	case NavSales:
 		return 20
 	case NavAutomation:
@@ -208,15 +212,46 @@ func (g NavGroup) rank() int {
 type ClientTab struct {
 	Label string `json:"label"`
 	Path  string `json:"path"`
-	// Order sorts the tabs, lower first. Core's modules use the order of their portal entries.
+	// Group puts the tab under one of the client page's headings. Without one, the tab stands on
+	// its own after the groups.
+	Group ClientTabGroup `json:"-"`
+	// Order sorts the tabs within their group, lower first.
 	Order      int    `json:"-"`
 	Permission string `json:"-"`
+}
+
+// ClientTabGroup is a heading on a client's page. A group with more than one tab shows its tabs
+// in a row under the headings, so the page stays one row wide however many modules are installed.
+type ClientTabGroup string
+
+const (
+	ClientSupport  ClientTabGroup = "Support"
+	ClientWork     ClientTabGroup = "Work"
+	ClientServices ClientTabGroup = "Services"
+	ClientBilling  ClientTabGroup = "Billing"
+)
+
+func (g ClientTabGroup) rank() int {
+	switch g {
+	case ClientSupport:
+		return 10
+	case ClientWork:
+		return 20
+	case ClientServices:
+		return 30
+	case ClientBilling:
+		return 40
+	default:
+		return 50
+	}
 }
 
 // Link is a tab or action with its path filled in.
 type Link struct {
 	Label string `json:"label"`
 	Href  string `json:"href"`
+	// Group is a client tab's heading.
+	Group string `json:"group,omitempty"`
 }
 
 type InvoiceAction struct {

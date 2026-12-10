@@ -1,6 +1,4 @@
-import { Link } from '@inertiajs/react';
-
-import { Badge } from '@/components/ui';
+import { Badge, PageTabs } from '@/components/ui';
 import { formatDate, formatMoney } from '@/lib/format';
 
 export type Cadence = 'monthly' | 'yearly' | 'one_time';
@@ -145,22 +143,5 @@ const sections = [
 
 /** The tabs across the top of every back office page. */
 export function BackofficeTabs({ current }: { current: string }) {
-    return (
-        <nav className="mb-4 flex flex-wrap gap-2" aria-label="Back office">
-            {sections.map((section) => (
-                <Link
-                    key={section.href}
-                    href={section.href}
-                    aria-current={current === section.href ? 'page' : undefined}
-                    className={`rounded-full border px-3 py-1 text-sm ${
-                        current === section.href
-                            ? 'border-primary bg-primary text-primary-foreground'
-                            : 'border-border bg-card text-foreground hover:bg-accent'
-                    }`}
-                >
-                    {section.label}
-                </Link>
-            ))}
-        </nav>
-    );
+    return <PageTabs label="Back office" tabs={sections} current={current} />;
 }

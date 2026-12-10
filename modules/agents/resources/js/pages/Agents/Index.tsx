@@ -10,6 +10,7 @@ import AppLayout from '@/layouts/AppLayout';
 
 import ActionList from './ActionList';
 import { type Agent, type AgentAction, type AgentRun, type MonthUsage, runTone } from './types';
+import IntegrationsLink from '@/components/IntegrationsLink';
 
 interface Props {
     agents: Agent[];
@@ -59,11 +60,8 @@ export default function AgentsIndex({ agents, list, pending, runs, configured, u
                 {!configured && (
                     <Panel>
                         <p className="text-sm text-primary">
-                            Agents are off until Claude is connected under{' '}
-                            <a href="/settings/integrations#anthropic" className="underline">
-                                Settings &gt; Integrations
-                            </a>
-                            . You can still set them up.
+                            Agents are off until Claude is connected under <IntegrationsLink hash="#anthropic" />. You
+                            can still set them up.
                         </p>
                     </Panel>
                 )}
