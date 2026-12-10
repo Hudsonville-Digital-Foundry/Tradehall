@@ -2,6 +2,14 @@
 
 What changed in each release, for the people running Tradehall. Each section opens that release's notes on GitHub and under Settings > About and updates.
 
+## 0.8.2
+
+Domains you don't manage through Tradehall can now be left out of it.
+
+### New
+
+- **Exclude a domain.** A domain's page has an Exclude button for domains in a connected Cloudflare account that you don't manage for a client. Syncs stop updating an excluded domain, and it gets no renewal reminders, renewal billing, dashboard entry, or portal page. Excluded domains are listed under a new Excluded view on the Domains page, where Include again undoes it. `domains_exclude` and `domains_include` let Claude and agents do the same. See [Excluding a domain](domains.md#excluding-a-domain).
+
 ## 0.8.1
 
 A patch release for the Cloudflare domain sync.

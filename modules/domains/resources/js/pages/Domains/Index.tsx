@@ -9,7 +9,7 @@ import { type DomainRow, ExpiryBadge, RenewBadge, expires } from './shared';
 
 interface Props {
     domains: DomainRow[];
-    view: 'all' | 'renewals' | 'unassigned' | 'missing';
+    view: 'all' | 'renewals' | 'unassigned' | 'missing' | 'excluded';
     q: string;
     counts: Record<string, number>;
     connected: boolean;
@@ -21,6 +21,7 @@ const tabs = [
     { key: 'renewals', label: 'Renewing in 60 days' },
     { key: 'unassigned', label: 'Unassigned' },
     { key: 'missing', label: 'Missing' },
+    { key: 'excluded', label: 'Excluded' },
 ] as const;
 
 export default function DomainsIndex({ domains, view, q, counts, connected, can_manage }: Props) {
@@ -54,7 +55,12 @@ export default function DomainsIndex({ domains, view, q, counts, connected, can_
             <div className="mb-4 flex flex-wrap items-center gap-2">
                 <div className="flex flex-wrap gap-1 rounded-lg bg-muted p-1">
                     {tabs
-                        .filter((tab) => tab.key !== 'missing' || counts.missing > 0)
+                        .filter(
+                            (tab) =>
+                                !(tab.key === 'missing' || tab.key === 'excluded') ||
+                                counts[tab.key] > 0 ||
+                                view === tab.key,
+                        )
                         .map((tab) => (
                             <button
                                 key={tab.key}

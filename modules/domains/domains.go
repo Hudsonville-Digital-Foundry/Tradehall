@@ -51,7 +51,10 @@ func New() *Domains {
 }
 
 func (*Domains) Register(app *laravel.Registrar) error {
-	app.Migrations(db.Migration{Name: "2026_12_06_400000_create_domains_tables", Run: createDomainTables})
+	app.Migrations(
+		db.Migration{Name: "2026_12_06_400000_create_domains_tables", Run: createDomainTables},
+		db.Migration{Name: "2026_12_10_400000_add_domain_exclusions", Run: addDomainExclusions},
+	)
 	app.Jobs(SyncDomains{})
 	app.Listeners(
 		laravel.Listen(publishFound),
@@ -77,6 +80,8 @@ func (*Domains) Register(app *laravel.Registrar) error {
 			route.Get("/domains/{domain}", show)
 			route.Put("/domains/{domain}", update)
 			route.Delete("/domains/{domain}", destroy)
+			route.Post("/domains/{domain}/exclusion", exclude)
+			route.Delete("/domains/{domain}/exclusion", include)
 			route.Post("/domain-syncs", syncAll)
 			route.Get("/clients/{client}/domains", clientTab)
 
@@ -172,7 +177,7 @@ func portalHasDomains(ctx context.Context, user *models.User) (bool, int, error)
 	if err != nil {
 		return false, 0, err
 	}
-	exists, err := model.Query[Domain]().Scope(visible).WhereEq("portal_visible", true).Exists(ctx)
+	exists, err := model.Query[Domain]().Scope(visible).Scope(managed).WhereEq("portal_visible", true).Exists(ctx)
 
 	return exists, 0, err
 }
@@ -199,6 +204,31 @@ func Assign(ctx context.Context, domain Domain, clientID *int64, portalVisible b
 	}
 
 	return updated, nil
+}
+
+// Exclude takes a domain out of Tradehall's care: later syncs leave it as it is, and it gets no
+// reminders, renewal billing, dashboard entry, or portal page. by is nil for the system.
+func Exclude(ctx context.Context, domain Domain, by *int64) (Domain, error) {
+	if domain.ExcludedAt != nil {
+		return domain, nil
+	}
+	if err := model.Update(ctx, &domain, db.Values{"excluded_at": time.Now(), "excluded_by": by, "updated_at": time.Now()}); err != nil {
+		return domain, err
+	}
+
+	return model.Find[Domain](ctx, domain.ID)
+}
+
+// Include puts an excluded domain back in Tradehall's care. The next sync brings it up to date.
+func Include(ctx context.Context, domain Domain) (Domain, error) {
+	if domain.ExcludedAt == nil {
+		return domain, nil
+	}
+	if err := model.Update(ctx, &domain, db.Values{"excluded_at": nil, "excluded_by": nil, "updated_at": time.Now()}); err != nil {
+		return domain, err
+	}
+
+	return model.Find[Domain](ctx, domain.ID)
 }
 
 func domainPath(domain Domain) string {
