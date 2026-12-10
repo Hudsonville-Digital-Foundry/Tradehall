@@ -161,12 +161,15 @@ type Registration struct {
 	PrivacyMode string     `json:"privacy_mode"`
 }
 
+// registrationsPerPage is the most the Registrar API returns at once; it refuses a larger per_page.
+const registrationsPerPage = 50
+
 // Registrations lists every domain registered in an account, following the cursor.
 func (c Client) Registrations(ctx context.Context, accountID string) ([]Registration, error) {
 	found := []Registration{}
 	cursor := ""
-	for range 100 {
-		query := url.Values{"per_page": {"100"}}
+	for range 200 {
+		query := url.Values{"per_page": {strconv.Itoa(registrationsPerPage)}}
 		if cursor != "" {
 			query.Set("cursor", cursor)
 		}
