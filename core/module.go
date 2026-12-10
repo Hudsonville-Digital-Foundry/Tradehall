@@ -333,6 +333,8 @@ type Question struct {
 	// Schema is the JSON schema the answer follows. Every object in it needs
 	// "additionalProperties": false and every property listed as required.
 	Schema map[string]any
+	// Purpose names what the question is for, such as "Phone attendant", on the usage report.
+	Purpose string
 	// Model and Effort are left empty for the assistant's defaults.
 	Model  string
 	Effort string

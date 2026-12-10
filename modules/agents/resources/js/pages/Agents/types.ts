@@ -21,7 +21,21 @@ export interface Agent {
     tools: AgentTool[];
     signals: string[];
     intake_key: string | null;
+    monthly_budget_cents: number | null;
+    daily_at: string | null;
+    daily_task: string | null;
     active: boolean;
+}
+
+export interface MonthUsage {
+    month: string;
+    spent: string;
+    spent_micros: number;
+    budget: string;
+    budget_cents: number;
+    agents: { agent_id: number; name: string; spent: string; budget?: string; runs: number }[];
+    other: { purpose: string; spent: string; calls: number }[];
+    calls: number;
 }
 
 export type RunStatus = 'queued' | 'running' | 'waiting' | 'completed' | 'failed' | 'cancelled';
@@ -29,7 +43,7 @@ export type RunStatus = 'queued' | 'running' | 'waiting' | 'completed' | 'failed
 export interface AgentRun {
     id: number;
     agent_id: number;
-    trigger: 'manual' | 'signal' | 'intake' | 'chat';
+    trigger: 'manual' | 'signal' | 'intake' | 'chat' | 'daily';
     signal_key: string | null;
     input: string;
     status: RunStatus;
