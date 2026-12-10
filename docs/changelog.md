@@ -2,6 +2,52 @@
 
 What changed in each release, for the people running Tradehall. Each section opens that release's notes on GitHub and under Settings > About and updates.
 
+## 0.10.0
+
+The hardening release on the way to 1.0. Tradehall keeps an audit log of sensitive changes, staff can sign in with Pocket ID or another OpenID Connect provider, and the public endpoints that had no rate limit now do. Outbound requests stay on the public internet, and the code is checked for known vulnerabilities on every change. The client page, sidebar, dashboard, and portal home are easier to find your way around, and every staff list fits on a phone.
+
+### New
+
+- **Audit log.** Settings > System > Audit log records who changed what, how (web, MCP client, agent, automation, or Tradehall itself), and when: settings pages, integrations, people and roles, portal views, archived clients, issued and voided invoices, payments recorded by hand, contracts sent and withdrawn, agent approvals, and every write tool call from Claude, agents, and automations. Secrets are never written to it. Filter by kind, who, client, and date; `audit_list` does the same for Claude. Entries are kept for a year by default. See [Audit log](audit-log.md).
+- **Single sign-on.** Staff can sign in with Pocket ID, Google, Microsoft, or another OpenID Connect provider from a button on the login page. Connect it under Settings > Integrations. It only signs in people who already have a staff account, and Tradehall's two-factor is still asked unless you mark the provider as handling it. Settings > Users can unlink a person. See [Single sign-on](single-sign-on.md).
+- **Client page groups.** The client page's tabs sit under Overview, Support, Work, Services, and Billing, with the group's tabs in a row beneath. Each tab shows a count, empty optional tabs fold behind "+N empty", and Overview has an "At a glance" card per group, such as "1 waiting for a signature". Shopify gets a client tab under Services.
+- **Arrange your dashboard and sidebar.** Arrange on the dashboard moves and hides numbers and lists, and "Arrange the sidebar" moves headings and pages and hides pages. Both are per person. Hidden pages still open from search, shortcuts, and links.
+- **Sidebar Services group.** Websites, website changes, Microsoft 365, Google Workspace, 1Password, Assets, Shopify, and Domains move from Work to a new Services group. Group headings fold away, and a folded group shows its badge total.
+- **Waiting on you in the portal.** The portal home leads with what a client needs to do: invoices to pay (overdue first), quotes and proposals to review, contracts to sign, forms to fill in, and website changes to approve.
+- **Lists on phones.** Staff lists show each row as a card on phones, with a Sort by menu and row actions kept, and status tabs scroll on one line.
+- **Shorter welcome tour.** Staff pages fold into one stop per sidebar heading, so an owner's tour has 9 stops instead of about 30.
+- **Rate limits.** Forgot password, password reset, `/mcp`, wrong MCP tokens, and OAuth client registration and tokens are limited per address, and each email address gets at most three reset links an hour. Past 15 texts from one number in 10 minutes, the rest are kept but open no ticket and get no reply or screening, so a runaway sender can't run up Twilio or Claude costs. STOP and HELP always work. See [Connecting Claude with MCP](ai-and-mcp.md#connecting-claude-with-mcp) and [How texts are routed](text-messages.md#how-texts-are-routed).
+- **Outbound requests stay on the public internet.** Booking calendar feeds, MCP client documents, website checks, and automation fetches refuse loopback, private, and cloud metadata addresses, checked after DNS. A website on a private address now fails its check with "Tradehall only checks websites on the public internet."
+- **Security headers.** HTTPS responses send `Strict-Transport-Security` for a year (without subdomains), and every response sends `Referrer-Policy: strict-origin-when-cross-origin`.
+- **Security policy and vulnerability checks.** `SECURITY.md` explains how to report a vulnerability privately and how fast we answer. Every change is checked with `govulncheck` and `npm audit`, and Dependabot proposes dependency updates weekly.
+- **Restore drill.** A runbook for checking that a backup restores without touching production, with the first timed results. See [Restore drill](restore-drill.md).
+
+### Changed
+
+- **Laravel for Go v0.3.0.** Sessions and remember-me cookies carry over. A form whose session expired goes back to the form with "The page expired. Please try again." instead of an error page.
+- **Settings moves.** Calendars is now a tab of Settings > Booking, and Phone calls a tab of Settings > Integrations.
+- **One tab style.** The client page, Settings, Monitoring, and Back office share the same underline tabs; a row too wide for the screen fades at its edge and keeps the current tab in view.
+- **Dependencies.** Inertia 3.11, React 19.3, TypeScript 7, and current Go, site, and Actions dependencies.
+
+### Fixed
+
+- **Client tabs** no longer run off the side of the page on desktop or phone.
+- **Invoices, quotes, proposals, and contracts lists** fit on phones: the client shows under the number.
+- **Unbilled work** on a client's Invoices tab names the module, such as Timesheets, instead of its ID.
+
+### After you update
+
+1. **Audit log.** Owners can open it under Settings > System > Audit log. Give `system.audit` to any other role that should read it under Settings > Roles. Pick how long to keep entries there (90 days to forever; the default is a year).
+2. **Single sign-on** (optional). It stays off until you connect a provider under Settings > Integrations > Single sign-on. Register your Tradehall address followed by `/login/sso/callback` as the callback URL at the provider; the card shows the exact address. Each person links on their first sign-in by matching their staff email. See [Setting it up with Pocket ID](single-sign-on.md#setting-it-up-with-pocket-id).
+3. **Check `TRUSTED_PROXIES`.** Rate limits count by address. Behind a proxy or load balancer, set `TRUSTED_PROXIES` so each person is counted by their own address rather than the proxy's. Installs from `install.sh`, Coolify, Dokploy, and Fly already set it.
+4. **Private addresses.** If a client website, booking calendar feed, or automation fetch points at a private address (a server on your own network), it now fails. Use a public address, or move that check elsewhere. Servers that only reach the internet through an `HTTP_PROXY` can't make these requests.
+5. **HTTPS only.** Once a browser has seen Tradehall over HTTPS, it refuses plain HTTP on that address for a year. Setting up by IP over plain HTTP is unaffected.
+6. **Arrange.** Try Arrange on the dashboard and "Arrange the sidebar" at the bottom of the sidebar to set up your own view.
+
+### Before you update
+
+- Two migrations run on start: the audit log table and the single sign-on link on staff accounts. Both only add, so rolling back to 0.9.0 works; the audit log stops recording until you roll forward again.
+
 ## 0.9.0
 
 Every staff list gets filters, sorting, and row actions, and clients can be archived. Google Workspace and 1Password accounts join Microsoft 365 with seats that bill agreements. Clients can ask for website changes from the portal. Emails about invoices, quotes, proposals, contracts, and ticket replies show when they were opened. Claude's spend is tracked and capped, agents can run every day, and Shopify revenue shares are billed only under a signed contract.
