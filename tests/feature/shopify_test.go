@@ -20,6 +20,7 @@ import (
 	"go.laravel.com/numeric"
 
 	"tradehall/core/models"
+	"tradehall/modules/contracts"
 	"tradehall/modules/shopify"
 	"tradehall/modules/websites"
 	"tradehall/tests"
@@ -238,6 +239,7 @@ func TestAMonthsShareIsReviewedBeforeItIsBilled(t *testing.T) {
 		t.Fatal("the portal showed a draft share, or no sales")
 	}
 
+	signedShareContract(t, c, store, client, true)
 	tests.Page(c.ActingAs(tests.Owner(c)).Get("/shopify"), "Shopify/Index")
 	c.ActingAs(tests.Owner(c)).PutJSON("/shopify/shares/"+itoa(share.ID), map[string]any{"status": "approved"}).AssertRedirect("/shopify")
 	item, err := model.Query[models.BillableItem]().WhereEq("client_id", client.ID).First(c.Context())
@@ -262,7 +264,7 @@ func TestAMonthsShareIsReviewedBeforeItIsBilled(t *testing.T) {
 
 func TestSharesNeverBillALoss(t *testing.T) {
 	c := tests.New(t)
-	fake, store, _, _ := connectedStore(t, c)
+	fake, store, _, client := connectedStore(t, c)
 	fake.mu.Lock()
 	fake.rows = []map[string]any{{"day": "2026-10-10", "orders": "1", "net_sales": "100.00", "net_sales_with_cost_recorded": "100.00",
 		"net_sales_without_cost_recorded": "0", "cost_of_goods_sold": "180.00", "gross_profit": "-80.00"}}
@@ -282,6 +284,7 @@ func TestSharesNeverBillALoss(t *testing.T) {
 	if last := fake.queries[len(fake.queries)-1]; !strings.Contains(last, "WHERE is_pos_sale = false") || !strings.Contains(last, "SINCE 2026-10-01 UNTIL 2026-10-31") {
 		t.Fatalf("the read asked %q", last)
 	}
+	signedShareContract(t, c, store, client, true)
 	approved, err := callTool(c, tests.Owner(c), "shopify_approve_share", map[string]any{"share_id": share.ID})
 	if err != nil || approved.(map[string]any)["billed_on_next_invoice"] != false {
 		t.Fatalf("approving a loss answered %v, %v", approved, err)
@@ -342,5 +345,49 @@ func TestAStoreWithoutCustomerDataAccessSaysHowToGrantIt(t *testing.T) {
 	_, err := callTool(c, tests.Owner(c), "shopify_sync", map[string]any{"store_id": store.ID})
 	if err == nil || !strings.Contains(err.Error(), "Protected customer data access > Manage") {
 		t.Fatalf("the read answered %v", err)
+	}
+}
+
+// signedShareContract links a revenue share contract to the store, signed by the client's contact
+// unless sign is false.
+func signedShareContract(t *testing.T, c *laraveltest.Client, store shopify.Store, client *models.Client, sign bool) contracts.Contract {
+	t.Helper()
+	contract, err := contracts.CreateDraft(c.Context(), client.ID, "Online Sales Profit Share Agreement", "TCB pays 2% of gross profit.")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := contracts.Send(c.Context(), &contract, tests.Owner(c), false); err != nil {
+		t.Fatal(err)
+	}
+	if sign {
+		if err := contracts.Sign(c.Context(), &contract, contracts.Signature{User: tests.ContactOf(c, client), Name: "Todd N", IP: "127.0.0.1"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := callTool(c, tests.Owner(c), "shopify_update", map[string]any{"store_id": store.ID, "contract_id": contract.ID}); err != nil {
+		t.Fatal(err)
+	}
+
+	return contract
+}
+
+func TestAShareIsBilledOnlyUnderASignedContract(t *testing.T) {
+	c := tests.New(t)
+	_, store, _, client := connectedStore(t, c)
+	result, err := callTool(c, tests.Owner(c), "shopify_calculate_share", map[string]any{"store_id": store.ID, "month": "2026-11"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	share := result.(map[string]any)["share"].(shopify.Share)
+
+	if _, err := callTool(c, tests.Owner(c), "shopify_approve_share", map[string]any{"share_id": share.ID}); err == nil || !strings.Contains(err.Error(), "signed") {
+		t.Fatalf("approving without a contract answered %v", err)
+	}
+	signedShareContract(t, c, store, client, false)
+	c.ActingAs(tests.Owner(c)).PutJSON("/shopify/shares/"+itoa(share.ID), map[string]any{"status": "approved"}).AssertInvalid("status")
+	c.AssertDatabaseCount("billable_items", 0)
+
+	if _, err := callTool(c, tests.Owner(c), "shopify_update", map[string]any{"store_id": store.ID, "contract_id": 999}); err == nil {
+		t.Fatal("linked a contract that doesn't exist")
 	}
 }

@@ -32,6 +32,8 @@ export interface StoreRow {
     share_percent: string | null;
     share_starts_on: string | null;
     exclude_pos: boolean;
+    contract_id: number | null;
+    contract: { id: number; number: string; title: string; status: string; signed_at: string | null } | null;
     last_30_days: Totals;
     uncosted_percent: number;
 }
@@ -88,7 +90,7 @@ export function ShareFigures({ share }: { share: Share }) {
     );
 }
 
-export function DecideButtons({ share }: { share: Share }) {
+export function DecideButtons({ share, unsigned = false }: { share: Share; unsigned?: boolean }) {
     const decide = (status: 'approved' | 'skipped') => {
         if (status === 'approved') {
             if (
@@ -110,7 +112,12 @@ export function DecideButtons({ share }: { share: Share }) {
 
     return (
         <div className="flex flex-wrap justify-end gap-2">
-            <Button size="sm" onClick={() => decide('approved')}>
+            <Button
+                size="sm"
+                disabled={unsigned}
+                title={unsigned ? 'Link a signed contract to the store first' : undefined}
+                onClick={() => decide('approved')}
+            >
                 Approve
             </Button>
             <Button size="sm" variant="ghost" onClick={() => decide('skipped')}>

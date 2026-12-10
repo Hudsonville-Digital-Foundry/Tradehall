@@ -14,18 +14,20 @@ interface Store {
     share_percent: string | null;
     share_starts_on: string | null;
     exclude_pos: boolean;
+    contract_id: number | null;
 }
 
 interface Props {
     store: Store | null;
     clients: { id: number; name: string }[];
     websites: { id: number; client_id: number; name: string; url: string }[];
+    contracts: { id: number; client_id: number; number: string; title: string; status: string }[];
     client_id: number | null;
     website_id: number | null;
     setup: Setup;
 }
 
-export default function StoreForm({ store, clients, websites, client_id, website_id, setup }: Props) {
+export default function StoreForm({ store, clients, websites, contracts, client_id, website_id, setup }: Props) {
     const form = useForm({
         client_id: client_id ? String(client_id) : '',
         website_id: website_id ? String(website_id) : '',
@@ -36,9 +38,11 @@ export default function StoreForm({ store, clients, websites, client_id, website
         share_percent: store?.share_percent ? String(Number(store.share_percent)) : '',
         share_starts_on: store?.share_starts_on ?? '',
         exclude_pos: store?.exclude_pos ?? false,
+        contract_id: store?.contract_id ? String(store.contract_id) : '',
     });
     const errors = form.errors as Record<string, string | undefined>;
     const sites = websites.filter((site) => String(site.client_id) === form.data.client_id);
+    const clientContracts = contracts.filter((contract) => String(contract.client_id) === form.data.client_id);
 
     function submit(event: FormEvent) {
         event.preventDefault();
@@ -48,6 +52,7 @@ export default function StoreForm({ store, clients, websites, client_id, website
             website_id: data.website_id ? Number(data.website_id) : null,
             share_percent: data.share_percent === '' ? null : data.share_percent,
             share_starts_on: data.share_starts_on || null,
+            contract_id: data.contract_id ? Number(data.contract_id) : null,
         }));
         if (store) {
             form.put(`/shopify/${store.id}`);
@@ -77,6 +82,7 @@ export default function StoreForm({ store, clients, websites, client_id, website
                                         ...data,
                                         client_id: event.target.value,
                                         website_id: '',
+                                        contract_id: '',
                                     }));
                                 }}
                             >
@@ -162,6 +168,23 @@ export default function StoreForm({ store, clients, websites, client_id, website
                                 value={form.data.share_starts_on}
                                 onChange={(event) => form.setData('share_starts_on', event.target.value)}
                             />
+                        </Field>
+                        <Field
+                            label="Contract"
+                            error={errors.contract_id}
+                            hint="Shares are billed only once this contract is signed."
+                        >
+                            <Select
+                                value={form.data.contract_id}
+                                onChange={(event) => form.setData('contract_id', event.target.value)}
+                            >
+                                <option value="">None</option>
+                                {clientContracts.map((contract) => (
+                                    <option key={contract.id} value={contract.id}>
+                                        {contract.number} {contract.title} ({contract.status})
+                                    </option>
+                                ))}
+                            </Select>
                         </Field>
                     </div>
                     <label className="mt-4 flex items-center gap-2 text-sm">

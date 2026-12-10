@@ -43,6 +43,8 @@ Each share freezes the month's figures: orders, net sales, sales without a cost,
 - **Approve** adds the share as one line to the client's next invoice, through billing intake like logged hours, so a client with an agreement sees it on the agreement's monthly invoice. The line shows how it was worked out, such as "Revenue share, November 2026: 2% of 550.00 gross profit on 1500.00 net sales (tcb.myshopify.com)".
 - **Skip** leaves the month unbilled, with an optional note.
 
+A share is billed only under a signed contract. Draft the agreement in Contracts for the same client, send it, and pick it as the store's **Contract** once it's linked. Until that contract is signed, Approve is turned off and the store's page says why. Drafts are still worked out each month, so nothing is lost while the contract is pending.
+
 A draft can be worked out again until it's decided. Approved and skipped months stay as they are.
 
 The website's page shows the store's last 30 days and its latest shares. Clients see the same panel in their portal, with only approved shares.

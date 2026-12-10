@@ -26,6 +26,7 @@ func (*Shopify) Tools() []tools.Tool {
 		"app_secret":      map[string]any{"type": "string", "description": "The app's client secret. Only send it when the user gives it to you; it is encrypted and never shown again."},
 		"share_percent":   map[string]any{"type": "string", "description": "The business's share of the store's gross profit, such as \"2\" for 2%. \"0\" removes the share."},
 		"share_starts_on": day,
+		"contract_id":     map[string]any{"type": "integer", "description": "The client's revenue share contract. A share can only be approved once this contract is signed; 0 unlinks it."},
 		"exclude_pos":     map[string]any{"type": "boolean", "description": "Leave Shopify POS sales out of the share. Defaults to false: every channel that runs through Shopify counts."},
 	}
 	figures := " Figures come from Shopify's analytics: net sales are gross sales less discounts and returns, without tax, shipping, " +
@@ -96,6 +97,7 @@ func (*Shopify) Tools() []tools.Tool {
 		{
 			Name: "shopify_approve_share", Module: "shopify", Title: "Approve a Shopify revenue share",
 			Description: "Approve a draft revenue share, which adds it as a line to the client's next invoice, so it bills the client. " +
+				"The store's linked contract must be signed first. " +
 				"Confirm the month and amount with the user first.",
 			Schema:     map[string]any{"type": "object", "properties": map[string]any{"share_id": id}, "required": []string{"share_id"}},
 			Permission: ApprovePermission, Effect: tools.Write, Run: approveTool,
@@ -131,6 +133,7 @@ type storeRequest struct {
 	SharePercent  *numeric.Decimal `json:"share_percent"`
 	ShareStartsOn *date.Date       `json:"share_starts_on"`
 	ExcludePOS    *bool            `json:"exclude_pos"`
+	ContractID    *int64           `json:"contract_id"`
 	Days          int              `json:"days"`
 	Month         string           `json:"month"`
 	From          *date.Date       `json:"from"`
@@ -168,6 +171,12 @@ func apply(in storeRequest, details Details) Details {
 	if in.ExcludePOS != nil {
 		details.ExcludePOS = *in.ExcludePOS
 	}
+	if in.ContractID != nil {
+		details.ContractID = in.ContractID
+		if *in.ContractID == 0 {
+			details.ContractID = nil
+		}
+	}
 
 	return details
 }
@@ -177,7 +186,7 @@ func toolError(err error) error {
 	if bad, ok := IsInvalid(err); ok {
 		return tools.InvalidInput(bad.Field + ": " + bad.Message)
 	}
-	if IsRefused(err) || errors.Is(err, ErrDecided) || errors.Is(err, ErrNoShare) {
+	if IsRefused(err) || errors.Is(err, ErrDecided) || errors.Is(err, ErrNoShare) || errors.Is(err, ErrUnsigned) {
 		return &tools.Error{Kind: tools.KindFailed, Message: err.Error()}
 	}
 

@@ -42,7 +42,10 @@ func New() *Shopify {
 }
 
 func (*Shopify) Register(app *laravel.Registrar) error {
-	app.Migrations(db.Migration{Name: "2026_12_10_520000_create_shopify_tables", Run: createTables})
+	app.Migrations(
+		db.Migration{Name: "2026_12_10_520000_create_shopify_tables", Run: createTables},
+		db.Migration{Name: "2026_12_10_530000_add_contract_to_shopify_stores", Run: addContract},
+	)
 	app.Jobs(ReadSales{})
 	app.Commands(&salesCommand{}, &sharesCommand{})
 	app.Schedule(func(_ context.Context, s *schedule.Schedule) {
