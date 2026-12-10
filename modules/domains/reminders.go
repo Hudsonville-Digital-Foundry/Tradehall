@@ -70,7 +70,7 @@ func Remind(ctx context.Context) (int, error) {
 	}
 	thresholds := slices.Sorted(slices.Values(options.ReminderDays))
 
-	domains, err := model.Query[Domain]().WhereNotNull("expires_on").WhereNull("missing_since").OrderBy("expires_on").Get(ctx)
+	domains, err := model.Query[Domain]().Scope(managed).WhereNotNull("expires_on").WhereNull("missing_since").OrderBy("expires_on").Get(ctx)
 	if err != nil {
 		return 0, err
 	}

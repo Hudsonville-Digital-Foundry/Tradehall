@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/eventtest"
 	"go.laravel.com/httpclienttest"
@@ -596,5 +597,104 @@ func TestRenewalsGoOnTheClientsNextInvoiceOnce(t *testing.T) {
 	tests.Page(page, "Domains/Show")
 	if renewals := page.Prop[[]map[string]any]("renewals"); len(renewals) != 1 || renewals[0]["billable_item_id"] == nil {
 		t.Fatalf("the domain page showed renewals %v", renewals)
+	}
+}
+
+func TestExcludedDomainsAreLeftAloneUntilIncluded(t *testing.T) {
+	c := tests.New(t)
+	events := eventtest.New(c, eventtest.Only(catalog.Event{}))
+	cf := newFakeCloudflare(c)
+	expires := time.Now().AddDate(0, 0, 20)
+	cf.set(func(f *fakeCloudflare) {
+		f.registrations = []map[string]any{
+			registrationFor("whitfield.com", time.Now().AddDate(0, 0, 200), true),
+			registrationFor("arborlane.app", expires, false),
+		}
+		f.zones = []map[string]any{zoneFor("z1", "arborlane.app")}
+	})
+	connection := connect(t, c)
+	owner := tests.Owner(c)
+	client := tests.Client(c)
+	c.ActingAs(owner).PutJSON("/settings/domains", map[string]any{"reminder_days": []int{30}, "bill_renewals": true, "renewal_price": "25"}).
+		AssertRedirect("/settings/domains")
+	arbor := domainNamed(t, c, "arborlane.app")
+	path := fmt.Sprintf("/domains/%d", arbor.ID)
+	c.ActingAs(owner).PutJSON(path, map[string]any{"client_id": client.ID, "portal_visible": true, "bill_renewals": true}).AssertRedirect(path)
+
+	c.ActingAs(tests.StaffWith(c, domains.ViewPermission)).PostJSON(path+"/exclusion", map[string]any{}).AssertForbidden()
+	c.ActingAs(owner).PostJSON(path+"/exclusion", map[string]any{}).AssertRedirect(path)
+	c.AssertDatabaseHas("domains", db.Values{"id": arbor.ID, "excluded_by": owner.ID})
+
+	// Syncs leave it alone: a renewal and a transfer out change nothing, bill nothing, and don't mark it missing.
+	cf.set(func(f *fakeCloudflare) {
+		f.registrations = []map[string]any{
+			registrationFor("whitfield.com", time.Now().AddDate(0, 0, 200), true),
+			registrationFor("arborlane.app", expires.AddDate(1, 0, 0), true),
+		}
+	})
+	if _, err := domains.QueueSync(c.Context(), connection, "manual", nil); err != nil {
+		t.Fatal(err)
+	}
+	c.AssertDatabaseHas("domain_syncs", db.Values{"trigger": "manual", "status": domains.Succeeded, "found": 1})
+	if excluded := domainNamed(t, c, "arborlane.app"); excluded.ExpiresOn.String() != date.Of(expires.UTC()).String() ||
+		*excluded.AutoRenew || excluded.MissingSince != nil {
+		t.Fatalf("the sync changed the excluded domain: %+v", excluded)
+	}
+	c.AssertDatabaseCount("domain_renewals", 0)
+	cf.set(func(f *fakeCloudflare) {
+		f.registrations = []map[string]any{registrationFor("whitfield.com", time.Now().AddDate(0, 0, 200), true)}
+		f.zones = []map[string]any{}
+	})
+	if _, err := domains.QueueSync(c.Context(), connection, "manual", nil); err != nil {
+		t.Fatal(err)
+	}
+	if domainNamed(t, c, "arborlane.app").MissingSince != nil {
+		t.Fatal("the excluded domain was marked missing")
+	}
+
+	// No reminders, dashboard entry, client tab, or portal page.
+	if fired, err := domains.Remind(c.Context()); err != nil || fired != 0 {
+		t.Fatalf("reminders fired %d for an excluded domain: %v", fired, err)
+	}
+	events.AssertNotDispatched(func(e catalog.Event) bool { return e.Key == "domains.domain_renewed" })
+	if dashboard := c.ActingAs(owner).Get("/"); strings.Contains(dashboard.Body, "Domains renewing in 30 days") {
+		t.Fatal("the dashboard's renewals listed the excluded domain")
+	}
+	if rows := tests.Page(c.ActingAs(owner).Get("/domains"), "Domains/Index").Prop[[]map[string]any]("domains"); len(rows) != 1 || rows[0]["name"] != "whitfield.com" {
+		t.Fatalf("the domains list showed %v", rows)
+	}
+	excludedView := tests.Page(c.ActingAs(owner).Get("/domains?view=excluded"), "Domains/Index")
+	if rows := excludedView.Prop[[]map[string]any]("domains"); len(rows) != 1 || rows[0]["name"] != "arborlane.app" {
+		t.Fatalf("the excluded view showed %v", rows)
+	}
+	if rows := tests.Page(c.ActingAs(owner).Get("/clients/"+itoa(client.ID)+"/domains"), "Domains/ClientTab").Prop[[]map[string]any]("domains"); len(rows) != 0 {
+		t.Fatalf("the client tab showed %v", rows)
+	}
+	contact := tests.ContactOf(c, client)
+	c.ActingAs(contact).Get(fmt.Sprintf("/portal/domains/%d", arbor.ID)).AssertNotFound()
+	if list := runTool(t, c, owner, "domains_list", map[string]any{}); strings.Contains(list, "arborlane.app") {
+		t.Fatalf("domains_list showed the excluded domain: %s", list)
+	}
+	if list := runTool(t, c, owner, "domains_list", map[string]any{"excluded": true}); !strings.Contains(list, "arborlane.app") || strings.Contains(list, "whitfield.com") {
+		t.Fatalf("domains_list excluded answered %s", list)
+	}
+
+	// Including it again, here through the tool, lets the next sync bring it up to date.
+	runTool(t, c, owner, "domains_include", map[string]any{"domain_id": arbor.ID})
+	c.AssertDatabaseHas("domains", db.Values{"id": arbor.ID, "excluded_at": nil})
+	cf.set(func(f *fakeCloudflare) {
+		f.registrations = append(f.registrations, registrationFor("arborlane.app", expires.AddDate(1, 0, 0), true))
+	})
+	if _, err := domains.QueueSync(c.Context(), connection, "manual", nil); err != nil {
+		t.Fatal(err)
+	}
+	if included := domainNamed(t, c, "arborlane.app"); !*included.AutoRenew {
+		t.Fatalf("the sync didn't update the included domain: %+v", included)
+	}
+	c.ActingAs(contact).Get(fmt.Sprintf("/portal/domains/%d", arbor.ID)).AssertOK()
+
+	runTool(t, c, owner, "domains_exclude", map[string]any{"domain_id": arbor.ID})
+	if domainNamed(t, c, "arborlane.app").ExcludedAt == nil {
+		t.Fatal("domains_exclude didn't exclude the domain")
 	}
 }

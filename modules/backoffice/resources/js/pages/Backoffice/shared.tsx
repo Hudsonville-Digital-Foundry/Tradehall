@@ -40,6 +40,49 @@ export interface AccountRow {
     path: string;
 }
 
+export interface BankAccountRow {
+    id: number;
+    institution: string;
+    name: string;
+    last4: string | null;
+    category: string;
+    status: 'active' | 'inactive' | 'disconnected';
+    balance: string | null;
+    balance_as_of: string | null;
+    synced_at: string | null;
+    sync_error: string | null;
+    label: string;
+}
+
+export interface ActualMonth {
+    month: string;
+    budgeted: string;
+    spent: string;
+    unbudgeted: string;
+    waiting: number;
+}
+
+export interface StripeSnapshot {
+    available: string;
+    pending: string;
+    payouts: { amount: string; arrives_on: string; status: string }[] | null;
+    read_at: string;
+}
+
+export interface BankSummary {
+    cash: string;
+    accounts: BankAccountRow[];
+    actuals: ActualMonth[];
+    waiting: number;
+    stripe: StripeSnapshot | null;
+}
+
+export function monthLabel(month: string, long = false): string {
+    const date = new Date(`${month}-01T00:00:00`);
+
+    return date.toLocaleDateString('en-US', long ? { month: 'long', year: 'numeric' } : { month: 'short' });
+}
+
 export const cadenceLabels: Record<Cadence, string> = { monthly: 'Monthly', yearly: 'Yearly', one_time: 'One time' };
 export const cadenceSuffix: Record<Cadence, string> = { monthly: '/mo', yearly: '/yr', one_time: ' once' };
 export const statusLabels: Record<Status, string> = {
@@ -97,6 +140,7 @@ const sections = [
     { href: '/backoffice', label: 'Budget' },
     { href: '/backoffice/costs', label: 'Costs' },
     { href: '/backoffice/accounts', label: 'Accounts' },
+    { href: '/backoffice/bank', label: 'Bank' },
 ];
 
 /** The tabs across the top of every back office page. */
