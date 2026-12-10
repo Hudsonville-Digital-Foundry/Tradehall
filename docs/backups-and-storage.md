@@ -78,3 +78,5 @@ docker compose exec app tradehall backup:restore --file /tmp/restore.dump
 4. Restart. Uploads in the bucket open as before; uploads that were only in the old server's volume are gone, which is why the bucket is worth it.
 
 Kubernetes: `kubectl exec deploy/tradehall -- tradehall backup:restore NAME --force` with the worker and scheduler scaled to zero.
+
+To check that a backup restores without touching production, and how long it takes, follow the [restore drill](restore-drill.md).

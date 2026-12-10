@@ -31,6 +31,7 @@ export default defineConfig({
                         'docs/sqlite',
                         'docs/updating',
                         'docs/backups-and-storage',
+                        'docs/restore-drill',
                         'docs/demo',
                         'docs/license',
                     ],
