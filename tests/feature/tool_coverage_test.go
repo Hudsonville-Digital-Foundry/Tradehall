@@ -101,6 +101,13 @@ var toolsFor = map[string][]string{
 	"POST /tickets/{ticket}/replies":                  {"support_reply"},
 	"POST /support/texts/{text}/assignment":           {"support_assign_text"},
 	"POST /support/texts/{text}/dismissal":            {"support_dismiss_text"},
+	"POST /support/calls":                             {"support_call_back"},
+	"POST /support/calls/{call}/assignment":           {"support_assign_call"},
+	"POST /support/calls/{call}/dismissal":            {"support_dismiss_call"},
+	"POST /support/blocked-numbers":                   {"support_block_number"},
+	"DELETE /support/blocked-numbers/{block}":         {"support_unblock_number"},
+	"POST /clients/{client}/texts":                    {"support_send_text"},
+	"POST /clients/{client}/texts/{text}/ticket":      {"support_open_ticket_from_text"},
 	"POST /clients/{client}/time":                     {"timesheets_log_time"},
 }
 

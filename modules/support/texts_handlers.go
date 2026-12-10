@@ -94,7 +94,7 @@ func twilioForm(r *web.Request) (url.Values, *web.Response) {
 
 // textsBadge counts texts waiting in triage, and hides the page until Twilio is set up.
 func textsBadge(ctx context.Context, _ *models.User) (bool, int, error) {
-	waiting, err := model.Query[TextMessage]().WhereEq("outcome", Triage).WhereNull("resolved_at").Count(ctx)
+	waiting, err := model.Query[TextMessage]().WhereIn("outcome", []Outcome{Triage, Conversed}).WhereNull("resolved_at").Count(ctx)
 	if err != nil || waiting > 0 {
 		return true, int(waiting), err
 	}
@@ -119,12 +119,16 @@ func textsIndex(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	texts, err := model.Query[TextMessage]().With("contact", "user").
-		WhereRaw("(outcome <> ? or resolved_at is not null)", Triage).
+		WhereRaw("(outcome not in (?, ?) or resolved_at is not null)", Triage, Conversed).
 		OrderByDesc("id").Limit(100).Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}
 	s, err := CurrentTextSettings(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	replies, err := model.Query[TextMessage]().With("contact").WhereEq("outcome", Conversed).WhereNull("resolved_at").OrderBy("id").Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -142,6 +146,7 @@ func textsIndex(r *web.Request) *web.Response {
 
 	return inertia.Render("Support/Texts", inertia.Props{
 		"waiting":    withFormattedPhones(waiting),
+		"replies":    withFormattedPhones(replies),
 		"texts":      withFormattedPhones(texts),
 		"clients":    clients,
 		"ready":      s.Ready(),

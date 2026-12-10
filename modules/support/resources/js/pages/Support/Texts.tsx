@@ -1,11 +1,12 @@
-import { Link, router, useForm } from '@inertiajs/react';
-import type { FormEvent } from 'react';
+import { Link, router } from '@inertiajs/react';
 
-import { Badge, Button, ButtonLink, Cell, Field, Input, PageHeader, Panel, Select, Table } from '@/components/ui';
+import { Badge, Button, ButtonLink, Cell, PageHeader, Panel, Table } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDateTime } from '@/lib/format';
 
-type Outcome = '' | 'opened' | 'replied' | 'ignored' | 'rejected' | 'triage';
+import AssignToContact, { type AssignClient } from './AssignToContact';
+
+type Outcome = '' | 'opened' | 'replied' | 'ignored' | 'rejected' | 'triage' | 'conversation';
 type Status = 'received' | 'queued' | 'sent' | 'delivered' | 'failed' | 'undelivered';
 
 interface Text {
@@ -20,26 +21,15 @@ interface Text {
     detail: string;
     ticket_id: number | null;
     created_at: string;
-    contact?: { id: number; name: string } | null;
+    contact?: { id: number; name: string; client_id: number } | null;
     user?: { id: number; name: string } | null;
-}
-
-interface Contact {
-    id: number;
-    name: string;
-    phone: string | null;
-}
-
-interface Client {
-    id: number;
-    name: string;
-    contacts: Contact[];
 }
 
 interface Props {
     waiting: Text[];
+    replies: Text[];
     texts: Text[];
-    clients: Client[];
+    clients: AssignClient[];
     ready: boolean;
     number: string;
     can_set_up: boolean;
@@ -47,13 +37,17 @@ interface Props {
 
 const outcomes: Record<
     Exclude<Outcome, ''>,
-    { label: string; variant: 'success' | 'secondary' | 'destructive' | 'warning' }
+    {
+        label: string;
+        variant: 'success' | 'secondary' | 'destructive' | 'warning';
+    }
 > = {
     opened: { label: 'New ticket', variant: 'success' },
     replied: { label: 'Reply', variant: 'success' },
     ignored: { label: 'Ignored', variant: 'secondary' },
     rejected: { label: 'Turned away', variant: 'destructive' },
     triage: { label: 'Needs a client', variant: 'warning' },
+    conversation: { label: 'Reply to a text', variant: 'secondary' },
 };
 
 const statuses: Record<Status, { label: string; variant: 'success' | 'secondary' | 'destructive' }> = {
@@ -65,80 +59,21 @@ const statuses: Record<Status, { label: string; variant: 'success' | 'secondary'
     undelivered: { label: 'Not delivered', variant: 'destructive' },
 };
 
-function Assign({ text, clients }: { text: Text; clients: Client[] }) {
-    const form = useForm({ client_id: '', contact_id: '', name: '' });
-    const { data, setData, errors, processing } = form;
-    const client = clients.find((c) => String(c.id) === data.client_id);
-
-    function submit(event: FormEvent) {
-        event.preventDefault();
-        form.transform((d) =>
-            d.contact_id === 'new' || d.contact_id === ''
-                ? { client_id: d.client_id ? Number(d.client_id) : null, name: d.name }
-                : { contact_id: Number(d.contact_id) },
-        );
-        form.post(`/support/texts/${text.id}/assignment`, { preserveScroll: true });
-    }
-
+export function BlockButton({ phone }: { phone: string }) {
     return (
-        <form onSubmit={submit} className="grid gap-3 sm:grid-cols-3 sm:items-start">
-            <Field label="Client" error={errors.client_id}>
-                <Select
-                    value={data.client_id}
-                    onChange={(e) => {
-                        setData((d) => ({ ...d, client_id: e.target.value, contact_id: '' }));
-                    }}
-                >
-                    <option value="">Choose a client</option>
-                    {clients.map((c) => (
-                        <option key={c.id} value={c.id}>
-                            {c.name}
-                        </option>
-                    ))}
-                </Select>
-            </Field>
-            <Field label="Who sent it" error={errors.contact_id}>
-                <Select
-                    value={data.contact_id}
-                    disabled={!client}
-                    onChange={(e) => setData('contact_id', e.target.value)}
-                >
-                    <option value="">A new contact</option>
-                    {client?.contacts.map((c) => (
-                        <option key={c.id} value={c.id}>
-                            {c.name}
-                            {c.phone ? ` (has ${c.phone})` : ''}
-                        </option>
-                    ))}
-                </Select>
-            </Field>
-            {data.contact_id === '' ? (
-                <Field label="Their name" error={errors.name}>
-                    <Input
-                        value={data.name}
-                        onChange={(e) => setData('name', e.target.value)}
-                        placeholder="Jake Smith"
-                    />
-                </Field>
-            ) : (
-                <p className="text-xs text-muted-foreground sm:field-offset">
-                    The number is saved on the contact unless they already have one.
-                </p>
-            )}
-            <div className="flex gap-2 sm:col-span-3 sm:justify-end">
-                <Button
-                    type="button"
-                    variant="ghost"
-                    disabled={processing}
-                    onClick={() => router.post(`/support/texts/${text.id}/dismissal`, {}, { preserveScroll: true })}
-                >
-                    Dismiss
-                </Button>
-                <Button type="submit" disabled={processing || !data.client_id}>
-                    Open ticket
-                </Button>
-            </div>
-        </form>
+        <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="text-destructive"
+            onClick={() => {
+                if (window.confirm('Block this number? Its calls are refused and its texts set aside.')) {
+                    router.post('/support/blocked-numbers', { phone }, { preserveScroll: true });
+                }
+            }}
+        >
+            Block number
+        </Button>
     );
 }
 
@@ -151,7 +86,7 @@ function who(text: Text) {
     return text.contact ? `${text.contact.name}, ${text.formatted_phone}` : text.formatted_phone;
 }
 
-export default function Texts({ waiting, texts, clients, ready, number, can_set_up }: Props) {
+export default function Texts({ waiting, replies, texts, clients, ready, number, can_set_up }: Props) {
     return (
         <AppLayout title="Texts">
             <PageHeader
@@ -170,6 +105,30 @@ export default function Texts({ waiting, texts, clients, ready, number, can_set_
                 }
             />
             <div className="space-y-6">
+                {replies.length > 0 && (
+                    <Panel
+                        title="Unread replies"
+                        description="Answers to texts sent from a client's Texts tab. Open the client to read and reply."
+                    >
+                        <ul className="divide-y divide-border">
+                            {replies.map((text) => (
+                                <li key={text.id} className="flex flex-wrap items-baseline justify-between gap-2 py-3">
+                                    <span className="text-sm text-foreground">
+                                        <span className="font-medium">{who(text)}</span>: {text.body || '(photo)'}
+                                    </span>
+                                    {text.contact && (
+                                        <Link
+                                            href={`/clients/${text.contact.client_id}/texts`}
+                                            className="text-sm text-primary underline"
+                                        >
+                                            Open
+                                        </Link>
+                                    )}
+                                </li>
+                            ))}
+                        </ul>
+                    </Panel>
+                )}
                 {waiting.length > 0 && (
                     <Panel
                         title="Needs a client"
@@ -188,12 +147,14 @@ export default function Texts({ waiting, texts, clients, ready, number, can_set_
                                         {text.body || '(no text)'}
                                         {text.media_count > 0 && (
                                             <span className="ml-1 text-muted-foreground">
-                                                + {text.media_count} photo{text.media_count === 1 ? '' : 's'}
+                                                + {text.media_count} photo
+                                                {text.media_count === 1 ? '' : 's'}
                                             </span>
                                         )}
                                     </p>
                                     {text.detail && <p className="text-xs text-muted-foreground">{text.detail}</p>}
-                                    <Assign text={text} clients={clients} />
+                                    <AssignToContact action={`/support/texts/${text.id}`} clients={clients} />
+                                    <BlockButton phone={text.phone} />
                                 </li>
                             ))}
                         </ul>

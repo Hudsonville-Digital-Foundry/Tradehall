@@ -8,6 +8,7 @@ Tickets are conversations between a client and your staff about one request. Cli
 - **Staff** choose New ticket (`N T`) to log a request that came in by phone or in person. Pick the client and priority. The client gets the first message by email, the same as a staff reply, so they can answer it.
 - **Email** opens a ticket when email-to-ticket is set up (see [Email-to-ticket](email-to-ticket.md)).
 - **Text messages** open a ticket when a client contact texts your Twilio number (see [Text messages](text-messages.md)).
+- **Phone calls** open a ticket when the virtual attendant takes a client's request (see [Phone calls](phone-calls.md)).
 - **Agents and MCP clients** use `support_open_ticket`.
 
 ## Statuses

@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	laravel "go.laravel.com"
 
@@ -313,3 +314,37 @@ var ErrCantText = errors.New("can't text this number")
 
 // ErrOptedOut is ErrCantText for a number that replied STOP.
 var ErrOptedOut = fmt.Errorf("%w: it replied STOP", ErrCantText)
+
+// Assistant is a module that can ask Claude for a quick answer in a fixed shape, such as agents.
+// Support's phone attendant asks it what to say next while a caller waits, so it answers in one
+// model turn, without tools.
+type Assistant interface {
+	// CanAsk says whether Claude is connected, so a page can say what's missing.
+	CanAsk(ctx context.Context) bool
+	// Ask sends the conversation and returns Claude's answer as JSON matching the question's
+	// schema. It returns an error wrapping ErrNoAssistant when Claude isn't connected.
+	Ask(ctx context.Context, q Question) ([]byte, error)
+}
+
+// Question is one request to an Assistant.
+type Question struct {
+	System string
+	Turns  []QuestionTurn
+	// Schema is the JSON schema the answer follows. Every object in it needs
+	// "additionalProperties": false and every property listed as required.
+	Schema map[string]any
+	// Model and Effort are left empty for the assistant's defaults.
+	Model  string
+	Effort string
+	// Timeout caps the request, since a caller is waiting. Zero means 30 seconds.
+	Timeout time.Duration
+}
+
+// QuestionTurn is one message in a Question: Role is "user" or "assistant".
+type QuestionTurn struct {
+	Role string
+	Text string
+}
+
+// ErrNoAssistant is why an Assistant didn't answer: no module offers one, or Claude isn't connected.
+var ErrNoAssistant = errors.New("Claude isn't connected")

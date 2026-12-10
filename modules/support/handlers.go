@@ -234,7 +234,13 @@ func show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	callBack, err := callBackTarget(r, ticket, canManage)
+	if err != nil {
+		return web.Fail(err)
+	}
+
 	return inertia.Render("Support/Show", inertia.Props{
+		"call_back":     callBack,
 		"reach":         reach,
 		"ticket":        ticket,
 		"client":        client,
