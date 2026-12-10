@@ -100,6 +100,9 @@ export default function AgentForm({
         active: agent?.active ?? true,
         client_ids: client_ids,
         assigned_clients_only: assigned_clients_only,
+        monthly_budget: agent?.monthly_budget_cents ? String(agent.monthly_budget_cents / 100) : '',
+        daily_at: agent?.daily_at ?? '',
+        daily_task: agent?.daily_task ?? '',
     });
     const { data, setData, errors, processing } = form;
     const fieldError = (key: string) => (errors as Record<string, string | undefined>)[key];
@@ -140,6 +143,10 @@ export default function AgentForm({
     const submit = (event: React.FormEvent) => {
         event.preventDefault();
 
+        form.transform((values) => ({
+            ...values,
+            monthly_budget: values.monthly_budget.trim() === '' ? null : Number(values.monthly_budget),
+        }));
         if (agent) {
             form.put(`/agents/${agent.id}`);
         } else {
@@ -167,6 +174,9 @@ export default function AgentForm({
     if (data.intake) {
         chosenSignals.push('someone posts to its public intake address');
     }
+    if (data.daily_at) {
+        chosenSignals.push(`every day at ${data.daily_at}, with its summary emailed to you`);
+    }
     const startsWhen =
         chosenSignals.length === 0
             ? 'only when you run it by hand or talk with it in chat.'
@@ -177,7 +187,7 @@ export default function AgentForm({
     const step = (n: number, title: string) => (agent ? title : `${n}. ${title}`);
 
     // Advanced settings open by themselves when one of them has an error, so it isn't hidden.
-    const advancedError = ['role_id', 'model', 'effort', 'client_ids'].some((key) => fieldError(key));
+    const advancedError = ['role_id', 'model', 'effort', 'client_ids', 'monthly_budget'].some((key) => fieldError(key));
     const toolsError = Boolean(errors.tools);
 
     return (
@@ -377,7 +387,10 @@ export default function AgentForm({
                             <p className="px-3 py-2.5 text-sm">
                                 <span className="font-medium">Starts when:</span> {startsWhen}
                             </p>
-                            <details open={Boolean(errors.signals) || undefined} className="border-t border-border">
+                            <details
+                                open={Boolean(errors.signals || errors.daily_at || errors.daily_task) || undefined}
+                                className="border-t border-border"
+                            >
                                 <summary className="cursor-pointer px-3 py-2 text-sm text-muted-foreground hover:text-foreground">
                                     Choose when it starts
                                 </summary>
@@ -401,6 +414,44 @@ export default function AgentForm({
                                             {signal.label}
                                         </label>
                                     ))}
+                                    <label className="flex items-center gap-2">
+                                        <input
+                                            type="checkbox"
+                                            checked={data.daily_at !== ''}
+                                            onChange={(event) =>
+                                                setData('daily_at', event.target.checked ? '07:00' : '')
+                                            }
+                                        />
+                                        Every day at a set time, emailing you its summary
+                                    </label>
+                                    {data.daily_at !== '' && (
+                                        <div className="space-y-3 pl-6">
+                                            <Field
+                                                label="Time"
+                                                error={errors.daily_at}
+                                                hint="In the portal's time zone."
+                                            >
+                                                <input
+                                                    type="time"
+                                                    value={data.daily_at}
+                                                    onChange={(event) => setData('daily_at', event.target.value)}
+                                                    className={cn(inputClass, 'w-36')}
+                                                />
+                                            </Field>
+                                            <Field
+                                                label="What to do each day"
+                                                error={errors.daily_task}
+                                                hint="Its task for the daily run, such as a morning digest."
+                                            >
+                                                <textarea
+                                                    rows={3}
+                                                    value={data.daily_task}
+                                                    onChange={(event) => setData('daily_task', event.target.value)}
+                                                    className={inputClass}
+                                                />
+                                            </Field>
+                                        </div>
+                                    )}
                                 </div>
                             </details>
                         </div>
@@ -523,7 +574,11 @@ export default function AgentForm({
                                     ))}
                                 </select>
                             </Field>
-                            <Field label="Model" error={errors.model} hint="The first one is the most capable.">
+                            <Field
+                                label="Model"
+                                error={errors.model}
+                                hint="The first one is the most capable. Haiku costs about a fortieth of Opus and suits triage and digests."
+                            >
                                 <select
                                     value={data.model}
                                     onChange={(event) => setData('model', event.target.value)}
@@ -588,6 +643,23 @@ export default function AgentForm({
                                 </div>
                             )}
                         </div>
+
+                        <Field
+                            label="Monthly budget (USD)"
+                            error={errors.monthly_budget}
+                            hint="Optional. It pauses until the 1st once it has spent this much on Claude. The overall budget on the Agents page still applies."
+                        >
+                            <input
+                                type="number"
+                                min="0"
+                                step="1"
+                                inputMode="decimal"
+                                placeholder="No limit of its own"
+                                value={data.monthly_budget}
+                                onChange={(event) => setData('monthly_budget', event.target.value)}
+                                className={cn(inputClass, 'w-48')}
+                            />
+                        </Field>
 
                         <label className="flex items-center gap-2 text-sm">
                             <input

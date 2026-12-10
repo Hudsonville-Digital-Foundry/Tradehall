@@ -60,7 +60,13 @@ func index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	usage, err := ThisMonth(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
 	return inertia.Render("Agents/Index", inertia.Props{
+		"usage":      usage,
 		"agents":     agents,
 		"list":       list,
 		"pending":    pending,
@@ -171,6 +177,11 @@ type AgentForm struct {
 	// ClientIDs are the clients the agent is assigned to, and AssignedClientsOnly keeps it to them.
 	ClientIDs           []int64 `json:"client_ids"`
 	AssignedClientsOnly bool    `json:"assigned_clients_only"`
+	// MonthlyBudget is the agent's own monthly Claude budget in US dollars; empty or zero means none.
+	MonthlyBudget *float64 `json:"monthly_budget"`
+	// DailyAt runs the agent each day at HH:MM with DailyTask as its task; empty means no schedule.
+	DailyAt   string `json:"daily_at"`
+	DailyTask string `json:"daily_task"`
 }
 
 func (f *AgentForm) Rules() validation.Rules {
@@ -185,6 +196,7 @@ func (f *AgentForm) Rules() validation.Rules {
 		rule.Field(&f.Personality.Length, rule.In(keys(Lengths)...)),
 		rule.Field(&f.Personality.SignOff, rule.Max(100)),
 		rule.Field(&f.Personality.Notes, rule.Max(1000)),
+		rule.Field(&f.DailyTask, rule.Max(5000)),
 	)
 }
 
@@ -206,6 +218,17 @@ func checked(r *web.Request, form *AgentForm) ([]AgentTool, *web.Response) {
 		if !slices.ContainsFunc(known, func(kind signals.Kind) bool { return kind.Key == key }) {
 			return nil, web.Invalid("signals", "One of the signals isn't offered by an installed module.")
 		}
+	}
+
+	if form.MonthlyBudget != nil && (*form.MonthlyBudget < 0 || *form.MonthlyBudget > 100000) {
+		return nil, web.Invalid("monthly_budget", "Enter a budget between $0 and $100,000, or leave it empty.")
+	}
+	form.DailyAt = strings.TrimSpace(form.DailyAt)
+	if form.DailyAt != "" && !clock.MatchString(form.DailyAt) {
+		return nil, web.Invalid("daily_at", "Enter a time such as 07:00.")
+	}
+	if form.DailyAt != "" && strings.TrimSpace(form.DailyTask) == "" {
+		return nil, web.Invalid("daily_task", "Say what it should do each day.")
 	}
 
 	if form.AssignedClientsOnly && len(form.ClientIDs) == 0 {
@@ -246,6 +269,16 @@ func assignClients(r *web.Request, agent Agent, form *AgentForm) *web.Response {
 	return nil
 }
 
+// daily returns the schedule as stored: both empty when the agent doesn't run daily.
+func (f *AgentForm) daily() (*string, *string) {
+	if f.DailyAt == "" {
+		return nil, nil
+	}
+	at, task := f.DailyAt, strings.TrimSpace(f.DailyTask)
+
+	return &at, &task
+}
+
 func signalsOf(form *AgentForm) []string {
 	if form.Signals == nil {
 		return []string{}
@@ -268,16 +301,20 @@ func store(r *web.Request) *web.Response {
 		return invalid
 	}
 
+	dailyAt, dailyTask := form.daily()
 	agent := Agent{
-		Name:         form.Name,
-		Description:  form.description(),
-		Model:        form.Model,
-		Effort:       form.Effort,
-		Instructions: form.Instructions,
-		Personality:  db.NewJSON(form.Personality),
-		Tools:        db.NewJSON(chosen),
-		Signals:      db.NewJSON(signalsOf(&form)),
-		Active:       form.Active,
+		MonthlyBudgetCents: centsOf(form.MonthlyBudget),
+		DailyAt:            dailyAt,
+		DailyTask:          dailyTask,
+		Name:               form.Name,
+		Description:        form.description(),
+		Model:              form.Model,
+		Effort:             form.Effort,
+		Instructions:       form.Instructions,
+		Personality:        db.NewJSON(form.Personality),
+		Tools:              db.NewJSON(chosen),
+		Signals:            db.NewJSON(signalsOf(&form)),
+		Active:             form.Active,
 	}
 	if form.Intake {
 		key := str.Random(32)
@@ -332,17 +369,22 @@ func update(r *web.Request) *web.Response {
 			return err
 		}
 
+		dailyAt, dailyTask := form.daily()
+
 		return model.Update(tx, &agent, db.Values{
-			"name":         form.Name,
-			"description":  form.description(),
-			"model":        form.Model,
-			"effort":       form.Effort,
-			"instructions": form.Instructions,
-			"personality":  db.NewJSON(form.Personality),
-			"tools":        db.NewJSON(chosen),
-			"signals":      db.NewJSON(signalsOf(&form)),
-			"intake_key":   intakeKey,
-			"active":       form.Active,
+			"monthly_budget_cents": centsOf(form.MonthlyBudget),
+			"daily_at":             dailyAt,
+			"daily_task":           dailyTask,
+			"name":                 form.Name,
+			"description":          form.description(),
+			"model":                form.Model,
+			"effort":               form.Effort,
+			"instructions":         form.Instructions,
+			"personality":          db.NewJSON(form.Personality),
+			"tools":                db.NewJSON(chosen),
+			"signals":              db.NewJSON(signalsOf(&form)),
+			"intake_key":           intakeKey,
+			"active":               form.Active,
 		})
 	})
 	if err != nil {

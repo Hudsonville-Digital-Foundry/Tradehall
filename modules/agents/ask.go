@@ -12,8 +12,9 @@ import (
 	"tradehall/core"
 )
 
-// AskModel is what core.Question uses when it names no model.
-const AskModel = DefaultModel
+// AskModel is what core.Question uses when it names no model. Quick questions, such as whether a
+// text is spam, are simple, so they go to the cheapest model.
+const AskModel = "claude-haiku-5-5"
 
 // CanAsk says whether Claude is connected.
 func (*Agents) CanAsk(ctx context.Context) bool { return configured(ctx) }
@@ -27,6 +28,16 @@ func (*Agents) Ask(ctx context.Context, q core.Question) ([]byte, error) {
 	}
 	if q.Model == "" {
 		q.Model = AskModel
+	}
+	if blocked, err := allowed(ctx, nil); err != nil || blocked != "" {
+		if err != nil {
+			return nil, err
+		}
+		return nil, ErrBudgetSpent
+	}
+	purpose := q.Purpose
+	if purpose == "" {
+		purpose = "Quick question"
 	}
 	if q.Effort == "" {
 		q.Effort = "low"
@@ -64,6 +75,9 @@ func (*Agents) Ask(ctx context.Context, q core.Question) ([]byte, error) {
 	}
 	message, err := response.JSON[claudeMessage]()
 	if err != nil {
+		return nil, err
+	}
+	if err := record(ctx, spend{Purpose: purpose, Model: q.Model}, message); err != nil {
 		return nil, err
 	}
 	switch message.StopReason {

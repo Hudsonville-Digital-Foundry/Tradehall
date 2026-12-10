@@ -1,0 +1,8 @@
+{{template "mail::layout" .}}
+
+{{define "content"}}
+<h1>{{.Agent}}: {{.Date}}</h1>
+{{.Summary}}
+
+{{template "mail::button" (dict "Label" "Open the run" "URL" .URL)}}
+{{end}}
