@@ -14,6 +14,7 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
 	"go.laravel.com/db"
+	"go.laravel.com/middleware"
 	"go.laravel.com/routing"
 	"go.laravel.com/schema"
 
@@ -43,8 +44,8 @@ func (*MCP) Register(app *laravel.Registrar) error {
 		route.Get("/.well-known/oauth-protected-resource", protectedResource)
 		route.Get("/.well-known/oauth-protected-resource/mcp", protectedResource)
 		route.Get("/.well-known/oauth-authorization-server", authorizationServer)
-		route.Post("/oauth/register", registerClient)
-		route.Post("/oauth/token", issueToken)
+		route.Post("/oauth/register", registerClient).Middleware(middleware.ThrottlePerHour(20).WithBucket("mcp:register"))
+		route.Post("/oauth/token", issueToken).Middleware(middleware.ThrottlePerMinute(20).WithBucket("mcp:token"))
 	})
 	app.Web(func(route *routing.Router, _ *config.Config) {
 		route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {

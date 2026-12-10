@@ -17,6 +17,8 @@ Every module adds its own tools, so a client can work with tickets, clients, inv
 
 Tools that email, text, or invoice a client say so, and ask Claude to check with you before running them.
 
+Each staff member's connected clients share a limit of 120 requests a minute and 2,000 an hour (a batch counts once); past it, `/mcp` answers 429 with `Retry-After`. Ten wrong tokens a minute from one address are refused the same way, and OAuth sign-ups and token exchanges are limited per address too.
+
 A tool can also hand the model a picture or PDF to look at, such as `support_get_attachment` with a client's screenshot. MCP clients get it as an image or embedded resource next to the JSON result, and agents get it as an image or document block in the tool result; the run page notes how many files the agent saw instead of showing them. A module returns `tools.WithFiles{Result: ..., Files: ...}` from its tool for this.
 
 ### Importing past invoices

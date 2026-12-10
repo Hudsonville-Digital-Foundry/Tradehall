@@ -22,6 +22,8 @@ Agents and MCP clients add sites with `websites_create`.
 - answers with an HTTP 4xx or 5xx status, or
 - doesn't contain the **Text the page must contain**, when you set one. Use this to catch a page that answers but shows an error, such as "Error establishing a database connection" on a broken WordPress site.
 
+Checks only reach addresses on the public internet. A site whose name points at this server, a private network, or a cloud metadata address fails with "Tradehall only checks websites on the public internet." Calendar feeds, MCP client documents, and automation requests follow the same rule.
+
 A site is **down** after two failed checks in a row, so one dropped request doesn't wake anyone. Tradehall then records an outage, emails staff, and adds an entry to the client's activity. When a check passes again, the outage closes and staff get a "back up" email that says how long the site was down. A site that stays down doesn't send more email.
 
 **Check now** on a site's page, or `websites_check`, runs a check immediately.

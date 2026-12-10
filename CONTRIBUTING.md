@@ -21,6 +21,10 @@ Owners run their business from Claude over MCP and from Tradehall's own agents, 
 
 [docs/modules.md](docs/modules.md) ("Tools for AI agents and MCP clients") has the details.
 
+## Security issues
+
+Don't open a public issue for a vulnerability. [SECURITY.md](SECURITY.md) explains how to report one privately. CI runs `govulncheck` and `npm audit` on every pull request as part of "CI ok", so a dependency bump that pulls in a known vulnerability fails there.
+
 ## License
 
 Tradehall is open source under the AGPL-3.0 ([LICENSE](LICENSE)).

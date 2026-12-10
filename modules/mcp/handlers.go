@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -15,6 +16,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
+	"go.laravel.com/rate"
 	"go.laravel.com/str"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
@@ -27,13 +29,36 @@ import (
 
 const maxBody = 1 << 20
 
+// Each staff member's assistants share these limits. A batch counts once, and an agent working
+// through a long task stays well under them.
+var (
+	requestsPerMinute = rate.PerMinute(120)
+	requestsPerHour   = rate.PerHour(2000)
+	badTokenLimit     = rate.PerMinute(10)
+)
+
 // endpoint is the MCP endpoint. Every request carries a bearer token from OAuth or a personal
 // token.
 func endpoint(r *web.Request) *web.Response {
 	var user *models.User
 	if bearer := r.BearerToken(); bearer != "" {
+		// A request with no token is how a client finds the OAuth server, so only wrong tokens count.
+		guessKey := "mcp:bad-token:" + r.IP()
+		if _, err := rate.Check(r, guessKey, badTokenLimit); err != nil {
+			return web.Fail(err)
+		}
 		var err error
 		if user, err = Authenticate(r, bearer); err != nil {
+			return web.Fail(err)
+		}
+		if user == nil {
+			if err := rate.Hit(r, guessKey, badTokenLimit); err != nil {
+				return web.Fail(err)
+			}
+		}
+	}
+	if user != nil {
+		if _, err := rate.Attempt(r, "mcp:user:"+strconv.FormatInt(user.ID, 10), requestsPerMinute, requestsPerHour); err != nil {
 			return web.Fail(err)
 		}
 	}

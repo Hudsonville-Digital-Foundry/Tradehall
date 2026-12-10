@@ -44,6 +44,7 @@ func Options() laravel.Options {
 			Health:   "/up",
 		},
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
+			m.Global.Append(web.MiddlewareFunc(secureHeaders))
 			m.Global.Append(web.MiddlewareFunc(cacheGrants))
 			m.Web.Append(auth.Session[models.User]{})
 			m.Web.Append(web.MiddlewareFunc(shareRootBranding))
