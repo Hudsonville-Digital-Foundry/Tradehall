@@ -16,8 +16,6 @@ export default function ClientsEdit({
 }) {
     const form = useForm({
         name: client.name,
-        email: client.email ?? '',
-        phone: client.phone ?? '',
         notes: client.notes ?? '',
         parent_id: client.parent_id ? String(client.parent_id) : '',
     });
@@ -26,8 +24,6 @@ export default function ClientsEdit({
         event.preventDefault();
         form.transform((data) => ({
             ...data,
-            email: data.email || null,
-            phone: data.phone || null,
             notes: data.notes || null,
             parent_id: data.parent_id ? Number(data.parent_id) : null,
         }));
@@ -63,19 +59,6 @@ export default function ClientsEdit({
                                 </option>
                             ))}
                         </Select>
-                    </Field>
-                    <Field label="Email" error={form.errors.email}>
-                        <Input
-                            type="email"
-                            value={form.data.email}
-                            onChange={(event) => form.setData('email', event.target.value)}
-                        />
-                    </Field>
-                    <Field label="Phone" error={form.errors.phone}>
-                        <Input
-                            value={form.data.phone}
-                            onChange={(event) => form.setData('phone', event.target.value)}
-                        />
                     </Field>
                     <Field label="Notes" error={form.errors.notes}>
                         <Textarea

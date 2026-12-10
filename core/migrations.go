@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"go.laravel.com/db"
@@ -34,6 +35,7 @@ var migrations = []db.Migration{
 	{Name: "2026_12_09_700000_add_assigned_clients_only_to_users", Run: addAssignedClientsOnlyToUsers},
 	{Name: "2026_12_10_200000_add_call_passcode_to_users", Run: addCallPasscodeToUsers},
 	{Name: "2026_12_10_600000_add_archived_at_to_clients", Run: addArchivedAtToClients},
+	{Name: "2026_12_10_700000_move_client_email_and_phone_to_contacts", Run: moveClientEmailAndPhoneToContacts},
 }
 
 func createCoreTables(ctx context.Context) error {
@@ -293,6 +295,72 @@ func addArchivedAtToClients(ctx context.Context) error {
 	return schema.Alter(ctx, "clients", func(table *schema.Blueprint) {
 		table.Timestamp("archived_at").Nullable().Index()
 	})
+}
+
+// moveClientEmailAndPhoneToContacts puts each client's own email and phone, which now live on
+// contacts, on a "Main line" contact named for the business, unless a contact already has them.
+// It's the primary contact when the client had none. The clients table keeps its email and
+// phone columns, empty and unused.
+func moveClientEmailAndPhoneToContacts(ctx context.Context) error {
+	type client struct {
+		ID    int64   `json:"id"`
+		Name  string  `json:"name"`
+		Email *string `json:"email"`
+		Phone *string `json:"phone"`
+	}
+	type contact struct {
+		ID        int64   `json:"id"`
+		Email     *string `json:"email"`
+		Phone     *string `json:"phone"`
+		IsPrimary bool    `json:"is_primary"`
+	}
+	clients, err := db.Table("clients").Select("id", "name", "email", "phone").
+		WhereRaw("(email is not null or phone is not null)").
+		OrderBy("id").Get[client](ctx)
+	if err != nil {
+		return err
+	}
+	now := time.Now()
+	for _, c := range clients {
+		contacts, err := db.Table("client_contacts").Select("id", "email", "phone", "is_primary").
+			WhereEq("client_id", c.ID).OrderBy("id").Get[contact](ctx)
+		if err != nil {
+			return err
+		}
+		email, phone := filled(c.Email), filled(c.Phone)
+		hasPrimary := false
+		for _, existing := range contacts {
+			if email != nil && existing.Email != nil && strings.EqualFold(*existing.Email, *email) {
+				email = nil
+			}
+			if phone != nil && existing.Phone != nil && *existing.Phone == *phone {
+				phone = nil
+			}
+			hasPrimary = hasPrimary || existing.IsPrimary
+		}
+		if email != nil || phone != nil {
+			err := db.Table("client_contacts").Insert(ctx, db.Values{
+				"client_id": c.ID, "name": c.Name, "title": "Main line", "email": email, "phone": phone,
+				"is_primary": !hasPrimary, "is_billing": false, "reply_channel": "email", "created_at": now, "updated_at": now,
+			})
+			if err != nil {
+				return err
+			}
+		}
+	}
+
+	_, err = db.Table("clients").WhereRaw("(email is not null or phone is not null)").Update(ctx, db.Values{"email": nil, "phone": nil})
+
+	return err
+}
+
+func filled(value *string) *string {
+	if value == nil || strings.TrimSpace(*value) == "" {
+		return nil
+	}
+	trimmed := strings.TrimSpace(*value)
+
+	return &trimmed
 }
 
 // addConditionsToGrants lets a grant carry conditions and deny instead of allow, and lets a person

@@ -3,7 +3,6 @@ package core
 import (
 	"context"
 	"strconv"
-	"strings"
 
 	"go.laravel.com/model"
 
@@ -43,7 +42,7 @@ func findClients(ctx context.Context, user *models.User, query string) ([]search
 	pattern := search.Pattern(query)
 	clients, err := model.Query[models.Client]().Scope(visible).
 		WhereGroup(func(q *model.Builder[models.Client]) *model.Builder[models.Client] {
-			return q.WhereLike("name", pattern, false).OrWhereLike("email", pattern, false).OrWhereLike("phone", pattern, false)
+			return q.WhereLike("clients.name", pattern, false)
 		}).
 		OrderBy("name").Limit(search.Limit).Get(ctx)
 	if err != nil {
@@ -53,11 +52,8 @@ func findClients(ctx context.Context, user *models.User, query string) ([]search
 	results := []search.Result{}
 	for _, client := range clients {
 		detail := ""
-		if client.Email != nil {
-			detail = *client.Email
-		}
 		if client.ArchivedAt != nil {
-			detail = strings.TrimPrefix(detail+", archived", ", ")
+			detail = "Archived"
 		}
 		results = append(results, search.Result{Kind: "Client", Title: client.Name, Detail: detail, Href: "/clients/" + strconv.FormatInt(client.ID, 10)})
 	}

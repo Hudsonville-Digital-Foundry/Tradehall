@@ -15,11 +15,14 @@ import (
 func coreEvents() []catalog.Kind {
 	return []catalog.Kind{
 		{
-			Key:         "core.client_created",
-			Module:      "core",
-			Label:       "Client added",
-			Description: "A client business was added, by staff, an agent, or an automation.",
-			Example:     map[string]any{"client": exampleClient()},
+			Key:    "core.client_created",
+			Module: "core",
+			Label:  "Client added",
+			Description: "A client business was added, by staff, an agent, or an automation. contact is the first " +
+				"person added with it, its primary and billing contact, or null.",
+			Example: map[string]any{"client": exampleClient(), "contact": map[string]any{
+				"id": 12, "name": "Dan Whitfield", "title": "Agency principal", "email": "dan@lakeshore.test", "phone": "616-555-0143",
+			}},
 		},
 		{
 			Key:         "core.client_archived",
@@ -65,22 +68,26 @@ func coreEvents() []catalog.Kind {
 
 func exampleClient() map[string]any {
 	return map[string]any{
-		"id": 7, "name": "Lakeshore Insurance Agency", "email": "office@lakeshore.test", "phone": "616-555-0142",
+		"id": 7, "name": "Lakeshore Insurance Agency", "notes": nil, "parent_id": nil,
 		"custom_fields": map[string]any{"lead_stage": "Proposal sent", "referral_source": "Chamber of commerce"},
 	}
 }
 
-// CreateClient adds a client with its custom field values, cleaned by fields.Validate, and
-// announces it.
-func CreateClient(ctx context.Context, client *models.Client, values fields.Values) error {
+// CreateClient adds a client with its custom field values, cleaned by fields.Validate, and its
+// first contact when one is given, and announces it.
+func CreateClient(ctx context.Context, client *models.Client, values fields.Values, first FirstContact, by *models.User) error {
 	if err := model.Create(ctx, client); err != nil {
 		return err
 	}
 	if err := fields.SaveNew(ctx, "client", client.ID, values); err != nil {
 		return err
 	}
+	contact, err := addFirstContact(ctx, *client, first, by)
+	if err != nil {
+		return err
+	}
 
-	return catalog.Publish(ctx, "core.client_created", &client.ID, map[string]any{"client": client})
+	return catalog.Publish(ctx, "core.client_created", &client.ID, map[string]any{"client": client, "contact": contact})
 }
 
 func coreEntities() []fields.Entity {

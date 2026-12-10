@@ -48,11 +48,16 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	primaries, err := models.PrimaryContacts(r, ids...)
+	if err != nil {
+		return web.Fail(err)
+	}
+
 	name := fmt.Sprintf("clients-%s.csv", time.Now().Format(time.DateOnly))
 
 	return web.StreamDownload(name, func(w io.Writer) error {
 		out := csv.NewWriter(w)
-		header := []string{"ID", "Name", "Email", "Phone", "Notes", "Added"}
+		header := []string{"ID", "Name", "Primary contact", "Email", "Phone", "Notes", "Added"}
 		for _, field := range page.Fields {
 			header = append(header, field.Label)
 		}
@@ -61,8 +66,9 @@ func Show(r *web.Request) *web.Response {
 		}
 
 		for _, client := range clients {
+			contact := primaries[client.ID]
 			row := []string{
-				fmt.Sprint(client.ID), client.Name, text(client.Email), text(client.Phone), text(client.Notes),
+				fmt.Sprint(client.ID), client.Name, contact.Name, text(contact.Email), text(contact.Phone), text(client.Notes),
 				client.CreatedAt.Format(time.DateOnly),
 			}
 			for _, field := range page.Fields {

@@ -23,11 +23,7 @@ export default function ClientLayout({
 
     return (
         <AppLayout title={client.name}>
-            <PageHeader
-                title={client.name}
-                description={[client.email, client.phone].filter(Boolean).join(' · ')}
-                actions={actions}
-            />
+            <PageHeader title={client.name} actions={actions} />
             {client.archived_at && (
                 <div className="mb-4 flex items-center gap-2 rounded-lg border bg-muted/50 px-4 py-2.5 text-sm text-muted-foreground">
                     <Archive className="size-4 shrink-0" aria-hidden />

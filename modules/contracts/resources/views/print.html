@@ -61,7 +61,7 @@
 
         <div class="parties">
             <div><div class="muted">From</div><strong>{{.Brand.Name}}</strong>{{with .Brand.SupportEmail}}<br>{{.}}{{end}}</div>
-            <div><div class="muted">Prepared for</div><strong>{{.Client.Name}}</strong>{{with .Client.Email}}<br>{{.}}{{end}}</div>
+            <div><div class="muted">Prepared for</div><strong>{{.Client.Name}}</strong>{{with .Contact}}<br>{{.Name}}{{with .Email}}<br>{{.}}{{end}}{{end}}</div>
         </div>
 
         <div class="body">{{.Body}}</div>

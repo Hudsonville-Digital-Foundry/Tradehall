@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/numeric"
 
+	"tradehall/core/models"
 	"tradehall/modules/invoicing"
 	"tradehall/tests"
 )
@@ -15,7 +16,8 @@ func TestImportingAPastInvoiceKeepsItsRecordAndEmailsNobody(t *testing.T) {
 	c := tests.New(t)
 	mails := mailtest.New(c)
 	client := tests.Client(c)
-	if err := model.Update(c.Context(), client, map[string]any{"email": "billing@example.com"}); err != nil {
+	email := "billing@example.com"
+	if err := model.Create(c.Context(), &models.ClientContact{ClientID: client.ID, Name: "Billing", Email: &email, IsBilling: true}); err != nil {
 		t.Fatal(err)
 	}
 	token := personalToken(t, c, tests.Owner(c))

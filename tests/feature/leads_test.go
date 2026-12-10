@@ -147,9 +147,9 @@ func TestMakingALeadAClient(t *testing.T) {
 		t.Fatal(err)
 	}
 	res.AssertRedirect("/clients/" + itoa(client.ID))
-	if client.Email == nil || *client.Email != "dana@lakeshore.example" {
-		t.Fatalf("the client was made as %+v", client)
-	}
+	c.AssertDatabaseHas("client_contacts", db.Values{
+		"client_id": client.ID, "email": "dana@lakeshore.example", "is_primary": true, "is_billing": true, "user_id": nil,
+	})
 	c.AssertDatabaseHas("leads", db.Values{"id": lead.ID, "stage": "won", "client_id": client.ID})
 	c.AssertDatabaseHas("activities", db.Values{
 		"client_id": client.ID, "module": "leads", "description": "Became a client from a lead, referred by Pat Kowalski (Kowalski Agency).",

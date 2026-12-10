@@ -157,14 +157,6 @@ export default function ClientsShow({
                             </div>
                         )}
                         <div>
-                            <dt className="text-muted-foreground">Email</dt>
-                            <dd>{client.email ?? 'None'}</dd>
-                        </div>
-                        <div>
-                            <dt className="text-muted-foreground">Phone</dt>
-                            <dd>{client.phone ?? 'None'}</dd>
-                        </div>
-                        <div>
                             <dt className="text-muted-foreground">Notes</dt>
                             <dd>{notes_html ? <Markdown html={notes_html} /> : 'None'}</dd>
                         </div>
@@ -200,7 +192,6 @@ export default function ClientsShow({
                                         >
                                             {brand.name}
                                         </Link>
-                                        <span className="text-muted-foreground">{brand.email ?? brand.phone}</span>
                                     </li>
                                 ))}
                             </ul>

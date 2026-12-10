@@ -262,7 +262,13 @@ func quotePrintable(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	contact, err := models.ContactToAddress(r, client.ID, false)
+	if err != nil {
+		return web.Fail(err)
+	}
+
 	page := printPage{
+		Contact:  contact,
 		Business: config.From(r).App.Name,
 		Kind:     "Quote",
 		Number:   quote.Number,

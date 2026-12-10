@@ -11,13 +11,11 @@ import type { ListState } from '@/types';
 interface ClientRow {
     id: number;
     name: string;
-    email: string | null;
-    phone: string | null;
     parent_id: number | null;
     parent_name: string;
     archived_at: string | null;
     created_at: string;
-    contact: { name: string; title: string | null } | null;
+    contact: { name: string; title: string | null; email: string | null; phone: string | null } | null;
     contact_count: number;
     staff: string[];
     sub_brands: number;
@@ -69,7 +67,9 @@ export default function ClientsIndex({
                             </div>
                         )
                     )}
-                    <div className="mt-0.5 text-xs text-muted-foreground sm:hidden">{client.email ?? client.phone}</div>
+                    {client.contact && (
+                        <div className="mt-0.5 text-xs text-muted-foreground sm:hidden">{client.contact.name}</div>
+                    )}
                 </div>
             ),
         },
@@ -92,21 +92,20 @@ export default function ClientsIndex({
                 ),
         },
         {
-            key: 'email',
+            key: 'reach',
             header: 'Email and phone',
-            sort: 'email',
             hideOnPhones: true,
             cell: (client) => (
                 <div className="text-sm">
-                    {client.email ? (
-                        <a href={`mailto:${client.email}`} className="break-all hover:underline">
-                            {client.email}
+                    {client.contact?.email ? (
+                        <a href={`mailto:${client.contact.email}`} className="break-all hover:underline">
+                            {client.contact.email}
                         </a>
                     ) : (
-                        !client.phone && <span className="text-muted-foreground">Not set</span>
+                        !client.contact?.phone && <span className="text-muted-foreground">Not set</span>
                     )}
-                    {client.phone && (
-                        <div className="text-xs whitespace-nowrap text-muted-foreground">{client.phone}</div>
+                    {client.contact?.phone && (
+                        <div className="text-xs whitespace-nowrap text-muted-foreground">{client.contact.phone}</div>
                     )}
                 </div>
             ),

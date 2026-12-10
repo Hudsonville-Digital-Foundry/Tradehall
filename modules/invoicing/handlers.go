@@ -329,8 +329,10 @@ type printPage struct {
 	Dates    []printDate
 	Badge    string
 	Client   models.Client
-	Lines    []printLine
-	Total    numeric.Decimal
+	// Contact is who it's addressed to at the client, or nil.
+	Contact *models.ClientContact
+	Lines   []printLine
+	Total   numeric.Decimal
 	// Paid and Balance are set for an invoice paid in part.
 	Paid    string
 	Balance string
@@ -375,7 +377,13 @@ func printable(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	contact, err := models.ContactToAddress(r, client.ID, true)
+	if err != nil {
+		return web.Fail(err)
+	}
+
 	page := printPage{
+		Contact:  contact,
 		Business: config.From(r).App.Name,
 		Kind:     "Invoice",
 		Number:   invoice.Number,

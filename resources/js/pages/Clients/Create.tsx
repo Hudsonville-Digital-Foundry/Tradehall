@@ -16,13 +16,14 @@ export default function ClientsCreate({
 }) {
     const form = useForm({
         name: '',
-        email: '',
-        phone: '',
+        contact: { name: '', title: '', email: '', phone: '' },
         notes: '',
         parent_id: parent_id ? String(parent_id) : '',
         custom_fields: {} as CustomValues,
     });
     const errors = form.errors as Record<string, string | undefined>;
+    const setContact = (key: keyof typeof form.data.contact, value: string) =>
+        form.setData('contact', { ...form.data.contact, [key]: value });
 
     function submit(event: FormEvent) {
         event.preventDefault();
@@ -57,19 +58,42 @@ export default function ClientsCreate({
                             </Select>
                         </Field>
                     )}
-                    <Field label="Email" error={errors.email}>
-                        <Input
-                            type="email"
-                            value={form.data.email}
-                            onChange={(event) => form.setData('email', event.target.value)}
-                        />
-                    </Field>
-                    <Field label="Phone" error={errors.phone}>
-                        <Input
-                            value={form.data.phone}
-                            onChange={(event) => form.setData('phone', event.target.value)}
-                        />
-                    </Field>
+                    <fieldset className="space-y-4 rounded-lg border border-border p-4">
+                        <legend className="px-1 text-sm font-medium text-foreground">Main contact</legend>
+                        <p className="text-sm text-muted-foreground">
+                            The person you deal with. They become the primary and billing contact, with no portal login
+                            until you turn it on. Leave it blank to add people later.
+                        </p>
+                        <div className="grid gap-4 sm:grid-cols-2">
+                            <Field label="Name" error={errors['contact.name']}>
+                                <Input
+                                    value={form.data.contact.name}
+                                    onChange={(event) => setContact('name', event.target.value)}
+                                />
+                            </Field>
+                            <Field label="Title" error={errors['contact.title']}>
+                                <Input
+                                    value={form.data.contact.title}
+                                    placeholder="Owner"
+                                    onChange={(event) => setContact('title', event.target.value)}
+                                />
+                            </Field>
+                            <Field label="Email" error={errors['contact.email']}>
+                                <Input
+                                    type="email"
+                                    value={form.data.contact.email}
+                                    onChange={(event) => setContact('email', event.target.value)}
+                                />
+                            </Field>
+                            <Field label="Phone" error={errors['contact.phone']}>
+                                <Input
+                                    type="tel"
+                                    value={form.data.contact.phone}
+                                    onChange={(event) => setContact('phone', event.target.value)}
+                                />
+                            </Field>
+                        </div>
+                    </fieldset>
                     <Field label="Notes" error={errors.notes}>
                         <Textarea
                             rows={3}

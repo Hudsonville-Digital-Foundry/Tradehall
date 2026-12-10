@@ -332,9 +332,11 @@ type printPage struct {
 	Brand    branding.Brand
 	Contract Contract
 	Client   models.Client
-	Body     any
-	SentBy   string
-	Intact   bool
+	// Contact is who it's prepared for at the client, or nil.
+	Contact *models.ClientContact
+	Body    any
+	SentBy  string
+	Intact  bool
 }
 
 // printable is the contract and its signing record as a standalone page, for staff and the
@@ -368,11 +370,16 @@ func printable(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	contact, err := models.ContactToAddress(r, client.ID, false)
+	if err != nil {
+		return web.Fail(err)
+	}
 
 	return web.View("contracts::print", printPage{
 		Brand:    brand,
 		Contract: contract,
 		Client:   client,
+		Contact:  contact,
 		Body:     markdown.HTML(contract.Body),
 		SentBy:   sender,
 		Intact:   contract.Intact(),

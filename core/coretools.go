@@ -55,13 +55,21 @@ func coreTools() []tools.Tool {
 			Name: "clients_create", Module: "core", Title: "Add a client",
 			Description: "Add a new client business. Search first so you don't add one that already exists. Set " +
 				"parent_id to add it as a sub-brand of another client, such as one shop of an owner's several. " +
-				"clients_add_contact adds its people.",
+				"A client's email addresses and phone numbers live on its contacts: give contact to add the first " +
+				"person as its primary and billing contact, and clients_add_contact adds more.",
 			Schema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
-					"name":      map[string]any{"type": "string"},
-					"email":     map[string]any{"type": "string"},
-					"phone":     map[string]any{"type": "string"},
+					"name": map[string]any{"type": "string"},
+					"contact": map[string]any{
+						"type":        "object",
+						"description": "The first person at the client. No portal login is made; clients_set_portal_access does that.",
+						"properties": map[string]any{
+							"name": map[string]any{"type": "string"}, "title": map[string]any{"type": "string"},
+							"email": map[string]any{"type": "string"}, "phone": map[string]any{"type": "string"},
+						},
+						"required": []string{"name"},
+					},
 					"notes":     map[string]any{"type": "string"},
 					"parent_id": map[string]any{"type": "integer", "description": "The client this one is a sub-brand of."},
 					"custom_fields": map[string]any{
@@ -175,7 +183,7 @@ func searchClients(ctx context.Context, call tools.Invocation) (any, error) {
 	if term := strings.TrimSpace(input.Query); term != "" {
 		pattern := "%" + term + "%"
 		query = query.WhereGroup(func(q *model.Builder[models.Client]) *model.Builder[models.Client] {
-			return q.WhereLike("name", pattern, false).OrWhereLike("email", pattern, false).OrWhereLike("phone", pattern, false)
+			return models.OrHasContactMatching(q.WhereLike("clients.name", pattern, false), pattern)
 		})
 	}
 
@@ -192,12 +200,17 @@ func searchClients(ctx context.Context, call tools.Invocation) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	primaries, err := models.PrimaryContacts(ctx, ids...)
+	if err != nil {
+		return nil, err
+	}
 	found := []map[string]any{}
 	for _, client := range clients {
-		found = append(found, map[string]any{
-			"id": client.ID, "name": client.Name, "email": client.Email, "phone": client.Phone,
-			"custom_fields": values[client.ID],
-		})
+		row := map[string]any{"id": client.ID, "name": client.Name, "primary_contact": nil, "custom_fields": values[client.ID]}
+		if contact, ok := primaries[client.ID]; ok {
+			row["primary_contact"] = map[string]any{"id": contact.ID, "name": contact.Name, "email": contact.Email, "phone": contact.Phone}
+		}
+		found = append(found, row)
 	}
 
 	return map[string]any{"clients": found}, nil
@@ -284,8 +297,7 @@ func contactsFor(ctx context.Context, clientID int64) ([]map[string]any, error) 
 
 type newClient struct {
 	Name         string         `json:"name"`
-	Email        *string        `json:"email"`
-	Phone        *string        `json:"phone"`
+	Contact      FirstContact   `json:"contact"`
 	Notes        *string        `json:"notes"`
 	ParentID     *int64         `json:"parent_id"`
 	CustomFields map[string]any `json:"custom_fields"`
@@ -322,15 +334,23 @@ func addClient(ctx context.Context, call tools.Invocation) (any, error) {
 		return nil, tools.InvalidInput(problems(invalid))
 	}
 
-	client := models.Client{Name: strings.TrimSpace(input.Name), Email: input.Email, Phone: input.Phone, Notes: input.Notes, ParentID: input.ParentID}
-	if err := CreateClient(ctx, &client, values); err != nil {
+	if problem := input.Contact.Problem(); problem != "" {
+		return nil, tools.InvalidInput(problem)
+	}
+
+	client := models.Client{Name: strings.TrimSpace(input.Name), Notes: input.Notes, ParentID: input.ParentID}
+	if err := CreateClient(ctx, &client, values, input.Contact, call.User); err != nil {
 		return nil, err
 	}
 	if err := AssignCreator(ctx, call.User, client); err != nil {
 		return nil, err
 	}
+	contacts, err := models.ContactsOf(ctx, client.ID)
+	if err != nil {
+		return nil, err
+	}
 
-	return map[string]any{"client": client, "custom_fields": values}, nil
+	return map[string]any{"client": client, "contacts": contacts, "custom_fields": values}, nil
 }
 
 type accessCheck struct {

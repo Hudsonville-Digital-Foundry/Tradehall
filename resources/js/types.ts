@@ -141,8 +141,6 @@ export interface Demo {
 export interface Client {
     id: number;
     name: string;
-    email: string | null;
-    phone: string | null;
     notes: string | null;
     parent_id: number | null;
     archived_at: string | null;

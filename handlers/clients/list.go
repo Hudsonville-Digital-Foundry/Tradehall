@@ -17,15 +17,10 @@ func ListSpec(user *models.User) lists.Spec[models.Client] {
 	return lists.Spec[models.Client]{
 		SearchPlaceholder: "Find a client or contact",
 		Search: func(q *clients, pattern string) *clients {
-			return q.WhereLike("clients.name", pattern, false).
-				OrWhereLike("clients.email", pattern, false).
-				OrWhereLike("clients.phone", pattern, false).
-				OrWhereRaw("exists (select 1 from client_contacts cc where cc.client_id = clients.id and "+
-					"(lower(cc.name) like lower(?) or lower(cc.email) like lower(?)))", pattern, pattern)
+			return models.OrHasContactMatching(q.WhereLike("clients.name", pattern, false), pattern)
 		},
 		Sorts: map[string]string{
 			"name":    "lower(clients.name)",
-			"email":   "lower(clients.email)",
 			"created": "clients.created_at",
 		},
 		Sort:     "name",
@@ -85,8 +80,6 @@ func ListSpec(user *models.User) lists.Spec[models.Client] {
 type Row struct {
 	ID         int64      `json:"id"`
 	Name       string     `json:"name"`
-	Email      *string    `json:"email"`
-	Phone      *string    `json:"phone"`
 	ParentID   *int64     `json:"parent_id"`
 	ParentName string     `json:"parent_name"`
 	ArchivedAt *time.Time `json:"archived_at"`
@@ -101,6 +94,8 @@ type Row struct {
 type RowContact struct {
 	Name  string  `json:"name"`
 	Title *string `json:"title"`
+	Email *string `json:"email"`
+	Phone *string `json:"phone"`
 }
 
 func rows(ctx context.Context, page []models.Client) ([]Row, error) {
@@ -136,7 +131,7 @@ func rows(ctx context.Context, page []models.Client) ([]Row, error) {
 	for _, contact := range contacts {
 		counts[contact.ClientID]++
 		if first[contact.ClientID] == nil {
-			first[contact.ClientID] = &RowContact{Name: contact.Name, Title: contact.Title}
+			first[contact.ClientID] = &RowContact{Name: contact.Name, Title: contact.Title, Email: contact.Email, Phone: contact.Phone}
 		}
 	}
 
@@ -176,7 +171,7 @@ func rows(ctx context.Context, page []models.Client) ([]Row, error) {
 
 	for _, client := range page {
 		row := Row{
-			ID: client.ID, Name: client.Name, Email: client.Email, Phone: client.Phone, ParentID: client.ParentID,
+			ID: client.ID, Name: client.Name, ParentID: client.ParentID,
 			ArchivedAt: client.ArchivedAt, CreatedAt: client.CreatedAt,
 			Contact: first[client.ID], ContactCount: counts[client.ID], Staff: staff[client.ID], SubBrands: subBrands[client.ID],
 		}
