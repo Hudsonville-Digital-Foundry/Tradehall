@@ -33,6 +33,7 @@ import {
     Signature,
     Target,
     Users,
+    Wallet,
     Workflow,
     Wrench,
     type LucideIcon,
@@ -76,6 +77,7 @@ export const navIcons: Record<string, LucideIcon> = {
     signature: Signature,
     target: Target,
     users: Users,
+    wallet: Wallet,
     workflow: Workflow,
     wrench: Wrench,
 };

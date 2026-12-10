@@ -34,7 +34,7 @@ func TestTheOwnersTourStopsAtEveryPageInSidebarOrder(t *testing.T) {
 		"welcome", "clients", "support.tickets", "projects.projects", "forms.forms", "chat.chat", "websites.websites", "m365.tenants", "assets.assets", "reports.reports",
 		"shopify.stores", "domains.domains",
 		"leads.leads", "leads.partners", "booking.appointments", "assessments.checkups", "proposals.proposals", "invoicing.quotes", "contracts.contracts", "agreements.agreements", "invoicing.invoices",
-		"agents.agents", "automations.automations", "monitoring.monitoring", "search", "settings", "done",
+		"agents.agents", "automations.automations", "backoffice.budget", "monitoring.monitoring", "search", "settings", "done",
 	}
 	if fmt.Sprint(keys) != fmt.Sprint(want) {
 		t.Errorf("the owner's tour is\n%v\nwant\n%v", keys, want)

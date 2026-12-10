@@ -62,6 +62,7 @@ export default defineConfig({
                         'docs/microsoft-365',
                         'docs/shopify',
                         'docs/assets',
+                        'docs/back-office',
                         'docs/client-reports',
                         'docs/analytics-and-errors',
                         'docs/automations',
