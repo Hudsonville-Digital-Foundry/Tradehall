@@ -91,7 +91,7 @@ func TestMovingALeadKeepsItsHistory(t *testing.T) {
 	lead := leadFor(t, c, "Lakeshore Insurance Group", nil)
 	path := "/leads/" + itoa(lead.ID)
 
-	c.ActingAs(tests.Owner(c)).PostJSON(path+"/stage", map[string]any{"stage": "checkup_booked", "note": "Booked for Thursday at 9."}).
+	c.ActingAs(tests.Owner(c)).From(path).PostJSON(path+"/stage", map[string]any{"stage": "checkup_booked", "note": "Booked for Thursday at 9."}).
 		AssertRedirect(path)
 	c.AssertDatabaseHas("leads", db.Values{"id": lead.ID, "stage": "checkup_booked"})
 	c.AssertDatabaseHas("lead_activities", db.Values{
@@ -147,9 +147,9 @@ func TestMakingALeadAClient(t *testing.T) {
 		t.Fatal(err)
 	}
 	res.AssertRedirect("/clients/" + itoa(client.ID))
-	if client.Email == nil || *client.Email != "dana@lakeshore.example" {
-		t.Fatalf("the client was made as %+v", client)
-	}
+	c.AssertDatabaseHas("client_contacts", db.Values{
+		"client_id": client.ID, "email": "dana@lakeshore.example", "is_primary": true, "is_billing": true, "user_id": nil,
+	})
 	c.AssertDatabaseHas("leads", db.Values{"id": lead.ID, "stage": "won", "client_id": client.ID})
 	c.AssertDatabaseHas("activities", db.Values{
 		"client_id": client.ID, "module": "leads", "description": "Became a client from a lead, referred by Pat Kowalski (Kowalski Agency).",

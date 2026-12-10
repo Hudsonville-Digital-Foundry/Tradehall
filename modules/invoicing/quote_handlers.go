@@ -19,6 +19,7 @@ import (
 	"tradehall/core/access"
 	"tradehall/core/activity"
 	"tradehall/core/fields"
+	"tradehall/core/lists"
 	"tradehall/core/markdown"
 	"tradehall/core/models"
 )
@@ -60,16 +61,53 @@ func quoteIndex(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	list := fields.ListFrom(r.URL.Query())
-	query, err := fields.Apply(r, model.Query[Quote]().Scope(visible).With("client"), "quote", list)
+	clients, err := access.ScopeClients(r, user, viewInvoices)
 	if err != nil {
 		return web.Fail(err)
 	}
-	quotes, err := query.OrderByDesc("id").Get(r)
+	client, err := lists.ClientFilter[Quote](r, clients, "quotes.client_id")
 	if err != nil {
 		return web.Fail(err)
 	}
-	customFields, err := fields.ListPageFor(r, "quote", list, fields.IDs(quotes, func(q Quote) int64 { return q.ID }))
+	today := date.Today(r)
+	status := lists.Filter[Quote]{
+		Key: "status", Label: "Status", Tabs: true,
+		Options: []lists.Option{
+			{Value: "", Label: "All"}, {Value: "waiting", Label: "Waiting"}, {Value: "accepted", Label: "Accepted"},
+			{Value: "declined", Label: "Declined"}, {Value: "expired", Label: "Expired"}, {Value: "withdrawn", Label: "Withdrawn"},
+		},
+		Apply: func(q *model.Builder[Quote], value string) *model.Builder[Quote] {
+			switch value {
+			case "waiting":
+				return q.WhereEq("quotes.status", Sent).WhereGe("quotes.expires_on", today)
+			case "expired":
+				return q.WhereEq("quotes.status", Sent).WhereLt("quotes.expires_on", today)
+			}
+
+			return q.WhereEq("quotes.status", value)
+		},
+	}
+	custom := fields.ListFrom(r.URL.Query())
+	query, err := fields.Apply(r, model.Query[Quote]().Scope(visible).With("client"), "quote", custom)
+	if err != nil {
+		return web.Fail(err)
+	}
+	quotes, list, err := lists.Get(r, query, lists.Spec[Quote]{
+		SearchPlaceholder: "Find a quote or client",
+		Search: func(q *model.Builder[Quote], pattern string) *model.Builder[Quote] {
+			return lists.OrClientNamed(q.WhereLike("quotes.number", pattern, false), "quotes.client_id", pattern)
+		},
+		Sorts: map[string]string{
+			"number": "quotes.id", "client": lists.ClientName("quotes.client_id"),
+			"issued": "quotes.issued_on", "expires": "quotes.expires_on", "total": "quotes.total",
+		},
+		Sort: "number", Direction: "desc", Tiebreak: "quotes.id",
+		Filters: []lists.Filter[Quote]{status, client},
+	})
+	if err != nil {
+		return web.Fail(err)
+	}
+	customFields, err := fields.ListPageFor(r, "quote", custom, fields.IDs(quotes, func(q Quote) int64 { return q.ID }))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -80,9 +118,10 @@ func quoteIndex(r *web.Request) *web.Response {
 
 	return inertia.Render("Invoicing/Quotes/Index", inertia.Props{
 		"quotes":        quotes,
+		"list":          list,
 		"custom_fields": customFields,
 		"can_create":    canCreate,
-		"today":         date.Today(r),
+		"today":         today,
 	})
 }
 
@@ -223,7 +262,13 @@ func quotePrintable(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	contact, err := models.ContactToAddress(r, client.ID, false)
+	if err != nil {
+		return web.Fail(err)
+	}
+
 	page := printPage{
+		Contact:  contact,
 		Business: config.From(r).App.Name,
 		Kind:     "Quote",
 		Number:   quote.Number,

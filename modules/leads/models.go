@@ -5,6 +5,7 @@ import (
 	"errors"
 	"html/template"
 	"slices"
+	"strings"
 	"time"
 
 	"go.laravel.com/date"
@@ -383,8 +384,8 @@ func Convert(ctx context.Context, lead *Lead, clientID *int64, by *models.User) 
 				return err
 			}
 		} else {
-			client = models.Client{Name: lead.Company, Email: lead.Email, Phone: lead.Phone, Notes: contactNote(*lead)}
-			if err := core.CreateClient(ctx, &client, fields.Values{}); err != nil {
+			client = models.Client{Name: lead.Company}
+			if err := core.CreateClient(ctx, &client, fields.Values{}, firstContact(*lead), by); err != nil {
 				return err
 			}
 		}
@@ -429,9 +430,9 @@ func LinkClient(ctx context.Context, lead *Lead, by *models.User) (models.Client
 		return models.Client{}, ErrClosed
 	}
 
-	client := models.Client{Name: lead.Company, Email: lead.Email, Phone: lead.Phone, Notes: contactNote(*lead)}
+	client := models.Client{Name: lead.Company}
 	err := db.Transaction(ctx, func(ctx context.Context) error {
-		if err := core.CreateClient(ctx, &client, fields.Values{}); err != nil {
+		if err := core.CreateClient(ctx, &client, fields.Values{}, firstContact(*lead), by); err != nil {
 			return err
 		}
 		if err := model.Update(ctx, lead, db.Values{"client_id": client.ID}); err != nil {
@@ -450,13 +451,15 @@ func LinkClient(ctx context.Context, lead *Lead, by *models.User) (models.Client
 	return client, err
 }
 
-func contactNote(lead Lead) *string {
-	if lead.ContactName == nil || *lead.ContactName == "" {
-		return nil
+// firstContact is the lead's person, who becomes the new client's primary contact. A lead with
+// an email or phone but no contact name keeps them under the business's name.
+func firstContact(lead Lead) core.FirstContact {
+	name := lead.ContactName
+	if (name == nil || strings.TrimSpace(*name) == "") && (lead.Email != nil || lead.Phone != nil) {
+		name = &lead.Company
 	}
-	note := "Main contact: " + *lead.ContactName
 
-	return &note
+	return core.FirstContact{Name: name, Email: lead.Email, Phone: lead.Phone}
 }
 
 func record(ctx context.Context, lead Lead, by *models.User, kind, body string, from, to *Stage) error {

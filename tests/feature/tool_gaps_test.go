@@ -128,16 +128,19 @@ func TestToolsMakeAClientASubBrand(t *testing.T) {
 	manager := tests.StaffWith(c, "clients.view", "clients.manage")
 	parent := tests.Client(c)
 
-	created := succeeded(t)(call(manager, "clients_create", map[string]any{"name": "TCB Grandville", "parent_id": parent.ID}))
+	created := succeeded(t)(call(manager, "clients_create", map[string]any{
+		"name": "TCB Grandville", "parent_id": parent.ID, "contact": map[string]any{"name": "Jo Park", "email": "jo@tcb.test"},
+	}))
 	shop := idOf(created["client"])
 	c.AssertDatabaseHas("clients", db.Values{"id": shop, "parent_id": parent.ID})
+	c.AssertDatabaseHas("client_contacts", db.Values{"client_id": shop, "name": "Jo Park", "email": "jo@tcb.test", "is_primary": true, "is_billing": true, "user_id": nil})
 
 	if _, err := call(manager, "clients_update", map[string]any{"client_id": parent.ID, "parent_id": shop}); tools.KindOf(err) != tools.KindInvalidInput {
 		t.Errorf("a parent under its own sub-brand: %v", err)
 	}
 	other := tests.Client(c)
-	succeeded(t)(call(manager, "clients_update", map[string]any{"client_id": other.ID, "parent_id": parent.ID, "phone": "616-555-0100"}))
-	c.AssertDatabaseHas("clients", db.Values{"id": other.ID, "parent_id": parent.ID, "phone": "616-555-0100", "name": other.Name})
+	succeeded(t)(call(manager, "clients_update", map[string]any{"client_id": other.ID, "parent_id": parent.ID, "notes": "The Grandville shop."}))
+	c.AssertDatabaseHas("clients", db.Values{"id": other.ID, "parent_id": parent.ID, "notes": "The Grandville shop.", "name": other.Name})
 
 	succeeded(t)(call(manager, "clients_update", map[string]any{"client_id": other.ID, "parent_id": nil}))
 	c.AssertDatabaseHas("clients", db.Values{"id": other.ID, "parent_id": nil})

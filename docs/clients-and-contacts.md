@@ -2,11 +2,23 @@
 
 A client is a business you work for. Its page lists the people you deal with there, the businesses it owns that you also look after, and everything every module has done for it.
 
+A client has a name, notes, and custom fields. Email addresses and phone numbers belong to its contacts, so a business's main line is a contact too. Adding a client asks for a main contact, who becomes its primary and billing contact (without a portal login), and `clients_create` takes the same as `contact`. Making a lead a client turns the lead's contact into the primary contact. Updating to this release moves each client's old email and phone onto a new "Main line" contact named for the business, unless a contact already had them. It becomes the primary contact when the client had none.
+
+## The clients list
+
+Clients lists every client you can see, 25 to a page. Search finds a client by its name, or by one of its contacts' names, email addresses, or phone numbers. The tabs switch between active and archived clients, and the filters narrow it to main clients or sub-brands, clients assigned to you or to nobody, and clients with or without portal sign-ins. Click a column heading to sort by it. Custom fields marked "Show in lists" add their own columns and filters. Export CSV downloads what the list shows.
+
+The "..." menu on each row opens, edits, or archives the client, or adds a sub-brand to it.
+
+## Archiving a client
+
+Archive a client that's no longer active from its row's menu, or from the menu on its page. Its sub-brands are archived with it. An archived client leaves the clients list (it's under Archived), the dashboard's count, `clients_search` unless asked, and the client choices on new tickets, projects, invoices, quotes, and checkups. Everything else stays: its records, its history, and its contacts' portal sign-ins. Restore brings it back, with the sub-brands that were archived along with it. Claude and agents do the same with `clients_archive` and `clients_restore`. Automations can react to the `core.client_archived` and `core.client_restored` events.
+
 ## Contacts
 
 Add each person you work with at a client from Contacts on the client's Overview tab: their name, role (such as Owner or Office manager), email, phone, and notes that only staff see. A contact needs none of these but a name, and nobody gets an email when you add one.
 
-- **Primary contact.** The person you go to first. A client has one at most: marking someone primary clears the last one. When nobody at the client has a portal login, email that would go to portal users goes to the primary contact, and then to the client's own address.
+- **Primary contact.** The person you go to first. A client has one at most: marking someone primary clears the last one. When nobody at the client has a portal login, email that would go to portal users goes to the primary contact, or to the first contact added with an email address when the primary contact has none.
 - **Billing contact.** Invoices, payment reminders, and receipts go to every billing contact with an email address. With no billing contacts they go where other client email goes. Stripe uses the first of these addresses for the client's Stripe customer.
 - **Ticket replies by.** Email or text message, for tickets the contact opens in the portal and tickets staff open for the client (the primary contact's choice). Text needs a phone that takes texts. Clients change it themselves under Settings > Profile. A ticket they text or email in stays on that channel; see [Text messages](text-messages.md#replies).
 - **Portal access.** Turning this on creates the contact's portal login and emails them a link to choose a password, and turning it off signs them out and stops the login working. Their tickets and messages keep their name either way. A login needs an email address that no other account uses. Changing portal access takes permission to manage users as well as clients. Resend invite sends a fresh link to someone who hasn't chosen a password yet.

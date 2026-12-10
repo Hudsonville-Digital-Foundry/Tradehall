@@ -20,6 +20,7 @@ import (
 	"tradehall/core/access"
 	"tradehall/core/fields"
 	"tradehall/core/files"
+	"tradehall/core/lists"
 	"tradehall/core/markdown"
 	"tradehall/core/models"
 )
@@ -99,20 +100,12 @@ type CreateQuery struct {
 	Template string `json:"template"`
 }
 
-type IndexQuery struct {
-	Status string `json:"status"`
-}
-
 func index(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
 	if err := access.Authorize(r, user, viewRequests); err != nil {
 		return web.Fail(err)
 	}
 
-	query, err := r.Query[IndexQuery]()
-	if err != nil {
-		return web.Fail(err)
-	}
 	forms, err := model.Query[Form]().WhereNull("archived_at").OrderBy("name").Get(r)
 	if err != nil {
 		return web.Fail(err)
@@ -121,11 +114,49 @@ func index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	requests := model.Query[Request]().Scope(visible).With("client").OrderByDesc("id").Limit(100)
-	if query.Status == string(Open) || query.Status == string(Submitted) {
-		requests = requests.WhereEq("status", query.Status)
+	clients, err := access.ScopeClients(r, user, viewRequests)
+	if err != nil {
+		return web.Fail(err)
 	}
-	found, err := requests.Get(r)
+	client, err := lists.ClientFilter[Request](r, clients, "form_requests.client_id")
+	if err != nil {
+		return web.Fail(err)
+	}
+	formOptions := make([]lists.Option, len(forms))
+	for i, form := range forms {
+		formOptions[i] = lists.Option{Value: strconv.FormatInt(form.ID, 10), Label: form.Name}
+	}
+	today := date.Today(r)
+	found, list, err := lists.Get(r, model.Query[Request]().Scope(visible).With("client"), lists.Spec[Request]{
+		SearchPlaceholder: "Find a form or client",
+		Search: func(q *model.Builder[Request], pattern string) *model.Builder[Request] {
+			return lists.OrClientNamed(q.WhereLike("form_requests.title", pattern, false), "form_requests.client_id", pattern)
+		},
+		Sorts: map[string]string{
+			"title": "lower(form_requests.title)", "client": lists.ClientName("form_requests.client_id"),
+			"updated": "coalesce(form_requests.submitted_at, form_requests.updated_at)", "due": "form_requests.due_on",
+		},
+		Sort: "updated", Direction: "desc", Tiebreak: "form_requests.id",
+		Filters: []lists.Filter[Request]{
+			lists.Tabs(lists.Is[Request]("status", "Status", "form_requests.status",
+				lists.Option{Value: "", Label: "All"}, lists.Option{Value: string(Submitted), Label: "Answered"},
+				lists.Option{Value: string(Open), Label: "Waiting on clients"},
+			)),
+			lists.Is[Request]("form", "Form", "form_requests.form_id", formOptions...),
+			{
+				Key: "due", Label: "Due",
+				Options: []lists.Option{{Value: "overdue", Label: "Overdue"}, {Value: "none", Label: "No due date"}},
+				Apply: func(q *model.Builder[Request], value string) *model.Builder[Request] {
+					if value == "none" {
+						return q.WhereNull("form_requests.due_on")
+					}
+
+					return q.WhereEq("form_requests.status", Open).WhereLt("form_requests.due_on", today)
+				},
+			},
+			client,
+		},
+	})
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -133,11 +164,16 @@ func index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	canSend, err := user.Can(r, sendRequests)
+	if err != nil {
+		return web.Fail(err)
+	}
 
 	return inertia.Render("Forms/Index", inertia.Props{
+		"can_send":   canSend,
 		"forms":      forms,
 		"requests":   found,
-		"status":     query.Status,
+		"list":       list,
 		"can_manage": canManage,
 	})
 }
@@ -481,7 +517,7 @@ func reopenRequest(r *web.Request) *web.Response {
 
 	inertia.Flash(r, "toast", "Reopened. The client can change their answers and submit again.")
 
-	return web.Redirect(requestPath(request))
+	return web.Back()
 }
 
 func destroyRequest(r *web.Request) *web.Response {

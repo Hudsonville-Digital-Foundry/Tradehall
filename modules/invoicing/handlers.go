@@ -21,6 +21,7 @@ import (
 	"tradehall/core/access"
 	corebilling "tradehall/core/billing"
 	"tradehall/core/fields"
+	"tradehall/core/lists"
 	"tradehall/core/markdown"
 	"tradehall/core/models"
 )
@@ -70,16 +71,24 @@ func index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	list := fields.ListFrom(r.URL.Query())
-	query, err := fields.Apply(r, model.Query[Invoice]().Scope(visible).With("client"), "invoice", list)
+	clients, err := access.ScopeClients(r, user, viewInvoices)
 	if err != nil {
 		return web.Fail(err)
 	}
-	invoices, err := query.OrderByDesc("id").Get(r)
+	client, err := lists.ClientFilter[Invoice](r, clients, "invoices.client_id")
 	if err != nil {
 		return web.Fail(err)
 	}
-	customFields, err := fields.ListPageFor(r, "invoice", list, fields.IDs(invoices, func(i Invoice) int64 { return i.ID }))
+	custom := fields.ListFrom(r.URL.Query())
+	query, err := fields.Apply(r, model.Query[Invoice]().Scope(visible).With("client"), "invoice", custom)
+	if err != nil {
+		return web.Fail(err)
+	}
+	invoices, list, err := lists.Get(r, query, invoiceList(client, date.Today(r)))
+	if err != nil {
+		return web.Fail(err)
+	}
+	customFields, err := fields.ListPageFor(r, "invoice", custom, fields.IDs(invoices, func(i Invoice) int64 { return i.ID }))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -91,20 +100,63 @@ func index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	open, err := model.Query[Invoice]().Scope(visible).WhereEq("status", Open).Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
 	outstanding := numeric.FromInt(0)
-	for _, invoice := range invoices {
-		if invoice.IsOpen() {
-			outstanding = outstanding.Add(invoice.Balance())
+	overdue := 0
+	today := date.Today(r)
+	for _, invoice := range open {
+		outstanding = outstanding.Add(invoice.Balance())
+		if invoice.DueOn.Before(today) {
+			overdue++
 		}
 	}
 
 	return inertia.Render("Invoicing/Index", inertia.Props{
 		"invoices":        invoices,
+		"list":            list,
 		"outstanding":     outstanding.Round(2),
+		"overdue":         overdue,
 		"custom_fields":   customFields,
 		"monthly_revenue": monthly,
 		"can_create":      canCreate,
 	})
+}
+
+func invoiceList(client lists.Filter[Invoice], today date.Date) lists.Spec[Invoice] {
+	return lists.Spec[Invoice]{
+		SearchPlaceholder: "Find an invoice or client",
+		Search: func(q *model.Builder[Invoice], pattern string) *model.Builder[Invoice] {
+			return lists.OrClientNamed(q.WhereLike("invoices.number", pattern, false), "invoices.client_id", pattern)
+		},
+		Sorts: map[string]string{
+			"number": "invoices.id",
+			"client": lists.ClientName("invoices.client_id"),
+			"issued": "invoices.issued_on",
+			"due":    "invoices.due_on",
+			"total":  "invoices.total",
+		},
+		Sort: "number", Direction: "desc", Tiebreak: "invoices.id",
+		Filters: []lists.Filter[Invoice]{
+			{
+				Key: "status", Label: "Status", Tabs: true,
+				Options: []lists.Option{
+					{Value: "", Label: "All"}, {Value: "open", Label: "Open"}, {Value: "overdue", Label: "Overdue"},
+					{Value: "paid", Label: "Paid"}, {Value: "void", Label: "Void"},
+				},
+				Apply: func(q *model.Builder[Invoice], value string) *model.Builder[Invoice] {
+					if value == "overdue" {
+						return q.WhereEq("invoices.status", Open).WhereLt("invoices.due_on", today)
+					}
+
+					return q.WhereEq("invoices.status", value)
+				},
+			},
+			client,
+		},
+	}
 }
 
 func create(r *web.Request) *web.Response {
@@ -277,8 +329,10 @@ type printPage struct {
 	Dates    []printDate
 	Badge    string
 	Client   models.Client
-	Lines    []printLine
-	Total    numeric.Decimal
+	// Contact is who it's addressed to at the client, or nil.
+	Contact *models.ClientContact
+	Lines   []printLine
+	Total   numeric.Decimal
 	// Paid and Balance are set for an invoice paid in part.
 	Paid    string
 	Balance string
@@ -323,7 +377,13 @@ func printable(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	contact, err := models.ContactToAddress(r, client.ID, true)
+	if err != nil {
+		return web.Fail(err)
+	}
+
 	page := printPage{
+		Contact:  contact,
 		Business: config.From(r).App.Name,
 		Kind:     "Invoice",
 		Number:   invoice.Number,

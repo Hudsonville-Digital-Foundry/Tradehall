@@ -13,6 +13,7 @@ import (
 
 	"tradehall/core/access"
 	"tradehall/core/fields"
+	"tradehall/core/lists"
 	"tradehall/core/markdown"
 	"tradehall/core/models"
 	"tradehall/modules/forms"
@@ -86,20 +87,42 @@ func index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	list := fields.ListFrom(r.URL.Query())
+	custom := fields.ListFrom(r.URL.Query())
 	visible, err := visibleProjects(r, user, viewProjects)
 	if err != nil {
 		return web.Fail(err)
 	}
-	query, err := fields.Apply(r, model.Query[Project]().Scope(visible).With("client"), "project", list)
+	clients, err := access.ScopeClients(r, user, viewProjects)
 	if err != nil {
 		return web.Fail(err)
 	}
-	projects, err := query.OrderBy("status").OrderByDesc("id").Get(r)
+	client, err := lists.ClientFilter[Project](r, clients, "projects.client_id")
 	if err != nil {
 		return web.Fail(err)
 	}
-	customFields, err := fields.ListPageFor(r, "project", list, fields.IDs(projects, func(p Project) int64 { return p.ID }))
+	status := lists.Is[Project]("status", "Status", "projects.status", lists.Options(string(Active), string(Completed))...)
+	status.Options = append(status.Options, lists.Option{Value: "", Label: "All"})
+	status.Default, status.Tabs = string(Active), true
+	query, err := fields.Apply(r, model.Query[Project]().Scope(visible).With("client"), "project", custom)
+	if err != nil {
+		return web.Fail(err)
+	}
+	projects, list, err := lists.Get(r, query, lists.Spec[Project]{
+		SearchPlaceholder: "Find a project or client",
+		Search: func(q *model.Builder[Project], pattern string) *model.Builder[Project] {
+			return lists.OrClientNamed(q.WhereLike("projects.name", pattern, false), "projects.client_id", pattern)
+		},
+		Sorts: map[string]string{
+			"name": "lower(projects.name)", "client": lists.ClientName("projects.client_id"),
+			"due": "projects.due_on", "created": "projects.created_at",
+		},
+		Sort: "created", Direction: "desc", Tiebreak: "projects.id",
+		Filters: []lists.Filter[Project]{status, client},
+	})
+	if err != nil {
+		return web.Fail(err)
+	}
+	customFields, err := fields.ListPageFor(r, "project", custom, fields.IDs(projects, func(p Project) int64 { return p.ID }))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -110,6 +133,7 @@ func index(r *web.Request) *web.Response {
 
 	return inertia.Render("Projects/Index", inertia.Props{
 		"projects":      projects,
+		"list":          list,
 		"custom_fields": customFields,
 		"can_manage":    canManage,
 	})
@@ -128,7 +152,7 @@ func create(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	clients, err := model.Query[models.Client]().Scope(choices).OrderBy("name").Get(r)
+	clients, err := model.Query[models.Client]().Scope(choices).Scope(models.Unarchived).OrderBy("name").Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -234,7 +258,7 @@ func update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return web.Redirect(projectPath(project))
+	return web.Back()
 }
 
 func storeTask(r *web.Request) *web.Response {

@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/web"
 
 	"tradehall/core/access"
+	"tradehall/core/lists"
 	"tradehall/core/models"
 )
 
@@ -28,12 +29,19 @@ func templateIndex(r *web.Request) *web.Response {
 	if err := access.Authorize(r, models.CurrentUser(r), manageContracts); err != nil {
 		return web.Fail(err)
 	}
-	templates, err := model.Query[Template]().OrderBy("name").Get(r)
+	templates, list, err := lists.Get(r, model.Query[Template](), lists.Spec[Template]{
+		SearchPlaceholder: "Find a template",
+		Search: func(q *model.Builder[Template], pattern string) *model.Builder[Template] {
+			return q.WhereLike("contract_templates.name", pattern, false)
+		},
+		Sorts: map[string]string{"name": "lower(contract_templates.name)", "updated": "contract_templates.updated_at"},
+		Sort:  "name", Tiebreak: "contract_templates.id", PerPage: -1,
+	})
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	return inertia.Render("Contracts/Templates/Index", inertia.Props{"templates": templates})
+	return inertia.Render("Contracts/Templates/Index", inertia.Props{"templates": templates, "list": list})
 }
 
 func templateCreate(r *web.Request) *web.Response {

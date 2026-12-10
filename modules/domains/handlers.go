@@ -16,6 +16,7 @@ import (
 
 	"tradehall/core/access"
 	"tradehall/core/fields"
+	"tradehall/core/lists"
 	"tradehall/core/models"
 	"tradehall/modules/cloudflare"
 )
@@ -38,21 +39,19 @@ func row(domain Domain, today date.Date) map[string]any {
 	return out
 }
 
-var views = []string{"all", "renewals", "unassigned", "missing", "excluded"}
-
 // inView narrows a query to one of the list's views. Excluded domains show only in their own view.
 func inView(query *model.Builder[Domain], view string, today date.Date) *model.Builder[Domain] {
 	if view == "excluded" {
-		return query.WhereNotNull("excluded_at")
+		return query.WhereNotNull("domains.excluded_at")
 	}
 	query = query.Scope(managed)
 	switch view {
 	case "renewals":
-		return query.WhereNotNull("expires_on").WhereNull("missing_since").Where("expires_on", "<=", today.AddDays(renewalWindow))
+		return query.WhereNotNull("domains.expires_on").WhereNull("domains.missing_since").Where("domains.expires_on", "<=", today.AddDays(renewalWindow))
 	case "unassigned":
-		return query.WhereNull("client_id").WhereNull("missing_since")
+		return query.WhereNull("domains.client_id").WhereNull("domains.missing_since")
 	case "missing":
-		return query.WhereNotNull("missing_since")
+		return query.WhereNotNull("domains.missing_since")
 	}
 
 	return query
@@ -63,41 +62,79 @@ func index(r *web.Request) *web.Response {
 	if err := access.Authorize(r, user, ViewPermission); err != nil {
 		return web.Fail(err)
 	}
-
-	view := r.URL.Query().Get("view")
-	if !slices.Contains(views, view) {
-		view = "all"
-	}
-	search := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("q")))
 	today := date.Today(r)
 
 	visible, err := visibleDomains(r, user, ViewPermission)
 	if err != nil {
 		return web.Fail(err)
 	}
-	query := inView(model.Query[Domain]().Scope(visible).With("client"), view, today)
-	if view == "renewals" {
-		query = query.OrderBy("expires_on")
-	} else {
-		query = query.OrderBy("name")
+	clients, err := access.ScopeClients(r, user, ViewPermission)
+	if err != nil {
+		return web.Fail(err)
 	}
-	if search != "" {
-		query = query.WhereLike("name", "%"+search+"%", false)
+	client, err := lists.ClientFilter[Domain](r, clients, "domains.client_id")
+	if err != nil {
+		return web.Fail(err)
 	}
-	found, err := query.Get(r)
+	// Renewals read soonest first unless someone picks another order.
+	sort := "name"
+	if r.URL.Query().Get("view") == "renewals" {
+		sort = "expires"
+	}
+	found, list, err := lists.Get(r, model.Query[Domain]().Scope(visible).With("client"), lists.Spec[Domain]{
+		SearchPlaceholder: "Find a domain or client",
+		Search: func(q *model.Builder[Domain], pattern string) *model.Builder[Domain] {
+			return lists.OrClientNamed(q.WhereLike("domains.name", pattern, false), "domains.client_id", pattern)
+		},
+		Sorts: map[string]string{
+			"name": "domains.name", "client": lists.ClientName("domains.client_id"),
+			"expires": "domains.expires_on", "account": "lower(domains.account_name)",
+		},
+		Sort: sort, Tiebreak: "domains.id", PerPage: 50,
+		Filters: []lists.Filter[Domain]{
+			{
+				Key: "view", Label: "View", Default: "all", Tabs: true,
+				Options: []lists.Option{
+					{Value: "all", Label: "All"}, {Value: "renewals", Label: "Renewing in 60 days"},
+					{Value: "unassigned", Label: "Unassigned"}, {Value: "missing", Label: "Missing"},
+					{Value: "excluded", Label: "Excluded"},
+				},
+				Apply: func(q *model.Builder[Domain], value string) *model.Builder[Domain] { return inView(q, value, today) },
+			},
+			lists.Is[Domain]("registrar", "Registrar", "domains.registrar",
+				lists.Option{Value: string(Cloudflare), Label: "Cloudflare"},
+				lists.Option{Value: string(Namecheap), Label: "Namecheap"},
+				lists.Option{Value: string(Elsewhere), Label: "Another registrar"},
+			),
+			{
+				Key: "renewal", Label: "Renewal",
+				Options: []lists.Option{{Value: "auto", Label: "Renews on its own"}, {Value: "manual", Label: "Needs renewing by hand"}},
+				Apply: func(q *model.Builder[Domain], value string) *model.Builder[Domain] {
+					if value == "auto" {
+						return q.WhereEq("domains.auto_renew", true)
+					}
+
+					return q.WhereGroup(func(q *model.Builder[Domain]) *model.Builder[Domain] {
+						return q.WhereNull("domains.auto_renew").OrWhereEq("domains.auto_renew", false)
+					})
+				},
+			},
+			{
+				Key: "portal", Label: "Client portal",
+				Options: []lists.Option{{Value: "shown", Label: "Shown"}, {Value: "hidden", Label: "Hidden"}},
+				Apply: func(q *model.Builder[Domain], value string) *model.Builder[Domain] {
+					return q.WhereEq("domains.portal_visible", value == "shown")
+				},
+			},
+			client,
+		},
+	})
 	if err != nil {
 		return web.Fail(err)
 	}
 	rows := make([]map[string]any, len(found))
 	for i, domain := range found {
 		rows[i] = row(domain, today)
-	}
-
-	counts := map[string]int{}
-	for _, v := range views {
-		if counts[v], err = inView(model.Query[Domain]().Scope(visible), v, today).Count(r); err != nil {
-			return web.Fail(err)
-		}
 	}
 
 	connected, err := model.Query[cloudflare.Connection]().Exists(r)
@@ -111,8 +148,7 @@ func index(r *web.Request) *web.Response {
 	}
 
 	return inertia.Render("Domains/Index", inertia.Props{
-		"domains": rows, "view": view, "q": search, "counts": counts,
-		"connected": connected, "can_manage": canManage,
+		"domains": rows, "list": list, "connected": connected, "can_manage": canManage,
 	})
 }
 
@@ -315,7 +351,7 @@ func exclude(r *web.Request) *web.Response {
 	}
 	inertia.Flash(r, "toast", domain.Name+" is excluded. Syncs leave it alone until you include it again.")
 
-	return web.Redirect(domainPath(domain))
+	return web.Back()
 }
 
 // include puts an excluded domain back in Tradehall's care.
@@ -332,7 +368,7 @@ func include(r *web.Request) *web.Response {
 	}
 	inertia.Flash(r, "toast", domain.Name+" is included again. The next sync brings it up to date.")
 
-	return web.Redirect(domainPath(domain))
+	return web.Back()
 }
 
 func syncAll(r *web.Request) *web.Response {

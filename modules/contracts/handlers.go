@@ -15,6 +15,7 @@ import (
 	"tradehall/core/access"
 	"tradehall/core/branding"
 	"tradehall/core/fields"
+	"tradehall/core/lists"
 	"tradehall/core/markdown"
 	"tradehall/core/models"
 )
@@ -52,29 +53,47 @@ func index(r *web.Request) *web.Response {
 	if err := access.Authorize(r, user, viewContracts); err != nil {
 		return web.Fail(err)
 	}
-	query, err := r.Query[ListQuery]()
-	if err != nil {
-		return web.Fail(err)
-	}
-
 	visible, err := visibleContracts(r, user, viewContracts)
 	if err != nil {
 		return web.Fail(err)
 	}
-	filters := fields.ListFrom(r.URL.Query())
-	contracts, err := fields.Apply(r, model.Query[Contract]().Scope(visible).With("client"), "contract", filters)
+	clients, err := access.ScopeClients(r, user, viewContracts)
 	if err != nil {
 		return web.Fail(err)
 	}
-	contracts = contracts.OrderByDesc("id")
-	if query.Client != nil {
-		contracts = contracts.WhereEq("client_id", *query.Client)
-	}
-	list, err := contracts.Get(r)
+	client, err := lists.ClientFilter[Contract](r, clients, "contracts.client_id")
 	if err != nil {
 		return web.Fail(err)
 	}
-	customFields, err := fields.ListPageFor(r, "contract", filters, fields.IDs(list, func(c Contract) int64 { return c.ID }))
+	custom := fields.ListFrom(r.URL.Query())
+	query, err := fields.Apply(r, model.Query[Contract]().Scope(visible).With("client"), "contract", custom)
+	if err != nil {
+		return web.Fail(err)
+	}
+	found, list, err := lists.Get(r, query, lists.Spec[Contract]{
+		SearchPlaceholder: "Find by title, number, or client",
+		Search: func(q *model.Builder[Contract], pattern string) *model.Builder[Contract] {
+			q = q.WhereLike("contracts.title", pattern, false).OrWhereLike("contracts.number", pattern, false)
+
+			return lists.OrClientNamed(q, "contracts.client_id", pattern)
+		},
+		Sorts: map[string]string{
+			"title": "lower(contracts.title)", "number": "contracts.id", "client": lists.ClientName("contracts.client_id"),
+			"sent": "contracts.sent_at", "signed": "contracts.signed_at",
+		},
+		Sort: "number", Direction: "desc", Tiebreak: "contracts.id",
+		Filters: []lists.Filter[Contract]{
+			lists.Tabs(lists.Is[Contract]("status", "Status", "contracts.status",
+				lists.Option{Value: "", Label: "All"}, lists.Option{Value: string(Draft), Label: "Draft"},
+				lists.Option{Value: string(Sent), Label: "Waiting to sign"}, lists.Option{Value: string(Signed), Label: "Signed"},
+				lists.Option{Value: string(Declined), Label: "Declined"}, lists.Option{Value: string(Withdrawn), Label: "Withdrawn"})),
+			client,
+		},
+	})
+	if err != nil {
+		return web.Fail(err)
+	}
+	customFields, err := fields.ListPageFor(r, "contract", custom, fields.IDs(found, func(x Contract) int64 { return x.ID }))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -84,7 +103,8 @@ func index(r *web.Request) *web.Response {
 	}
 
 	return inertia.Render("Contracts/Index", inertia.Props{
-		"contracts":     list,
+		"contracts":     found,
+		"list":          list,
 		"custom_fields": customFields,
 		"can_manage":    canManage,
 	})
@@ -312,9 +332,11 @@ type printPage struct {
 	Brand    branding.Brand
 	Contract Contract
 	Client   models.Client
-	Body     any
-	SentBy   string
-	Intact   bool
+	// Contact is who it's prepared for at the client, or nil.
+	Contact *models.ClientContact
+	Body    any
+	SentBy  string
+	Intact  bool
 }
 
 // printable is the contract and its signing record as a standalone page, for staff and the
@@ -348,11 +370,16 @@ func printable(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	contact, err := models.ContactToAddress(r, client.ID, false)
+	if err != nil {
+		return web.Fail(err)
+	}
 
 	return web.View("contracts::print", printPage{
 		Brand:    brand,
 		Contract: contract,
 		Client:   client,
+		Contact:  contact,
 		Body:     markdown.HTML(contract.Body),
 		SentBy:   sender,
 		Intact:   contract.Intact(),

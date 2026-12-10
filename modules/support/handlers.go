@@ -15,12 +15,9 @@ import (
 
 	"tradehall/core/access"
 	"tradehall/core/fields"
+	"tradehall/core/lists"
 	"tradehall/core/models"
 )
-
-type Filters struct {
-	Status *Status `json:"status"`
-}
 
 type TicketChanges struct {
 	Status     Status   `json:"status"`
@@ -106,49 +103,82 @@ func (f *ClientReply) Rules() validation.Rules {
 }
 
 func index(r *web.Request) *web.Response {
-	if err := access.Authorize(r, models.CurrentUser(r), viewTickets); err != nil {
+	user := models.CurrentUser(r)
+	if err := access.Authorize(r, user, viewTickets); err != nil {
 		return web.Fail(err)
 	}
 
-	filters, err := r.Query[Filters]()
+	visible, err := visibleTickets(r, user, viewTickets)
 	if err != nil {
 		return web.Fail(err)
 	}
-	status := StatusOpen
-	if filters.Status != nil {
-		status = *filters.Status
-	}
-
-	visible, err := visibleTickets(r, models.CurrentUser(r), viewTickets)
+	spec, err := ticketList(r, user)
 	if err != nil {
 		return web.Fail(err)
 	}
-	list := fields.ListFrom(r.URL.Query())
-	query, err := fields.Apply(r, model.Query[Ticket]().Scope(visible).With("client").WhereEq("status", status), "ticket", list)
+	custom := fields.ListFrom(r.URL.Query())
+	query, err := fields.Apply(r, model.Query[Ticket]().Scope(visible).With("client").With("assignee"), "ticket", custom)
 	if err != nil {
 		return web.Fail(err)
 	}
-	tickets, err := query.OrderByDesc("updated_at").OrderByDesc("id").Get(r)
+	tickets, list, err := lists.Get(r, query, spec)
 	if err != nil {
 		return web.Fail(err)
 	}
-	customFields, err := fields.ListPageFor(r, "ticket", list, fields.IDs(tickets, func(t Ticket) int64 { return t.ID }))
+	customFields, err := fields.ListPageFor(r, "ticket", custom, fields.IDs(tickets, func(t Ticket) int64 { return t.ID }))
 	if err != nil {
 		return web.Fail(err)
 	}
 
-	canCreate, err := models.CurrentUser(r).Can(r, manageTickets)
+	canCreate, err := user.Can(r, manageTickets)
 	if err != nil {
 		return web.Fail(err)
 	}
 
 	return inertia.Render("Support/Index", inertia.Props{
 		"can_create":    canCreate,
+		"can_manage":    canCreate,
 		"tickets":       tickets,
+		"list":          list,
 		"custom_fields": customFields,
-		"status":        status,
+		"user_id":       user.ID,
 		"inbound_email": laravel.ServicesOf[*Support](r).inbound.enabled(),
 	})
+}
+
+func ticketList(r *web.Request, user *models.User) (lists.Spec[Ticket], error) {
+	clients, err := access.ScopeClients(r, user, viewTickets)
+	if err != nil {
+		return lists.Spec[Ticket]{}, err
+	}
+	client, err := lists.ClientFilter[Ticket](r, clients, "tickets.client_id")
+	if err != nil {
+		return lists.Spec[Ticket]{}, err
+	}
+	status := lists.Is[Ticket]("status", "Status", "tickets.status", lists.Options(string(StatusOpen), string(StatusWaiting), string(StatusClosed))...)
+	status.Options = append(status.Options, lists.Option{Value: "", Label: "All"})
+	status.Default, status.Tabs = string(StatusOpen), true
+
+	return lists.Spec[Ticket]{
+		SearchPlaceholder: "Find a ticket or client",
+		Search: func(q *model.Builder[Ticket], pattern string) *model.Builder[Ticket] {
+			return lists.OrClientNamed(q.WhereLike("tickets.subject", pattern, false), "tickets.client_id", pattern)
+		},
+		Sorts: map[string]string{
+			"subject":  "lower(tickets.subject)",
+			"client":   lists.ClientName("tickets.client_id"),
+			"priority": "case tickets.priority when 'urgent' then 4 when 'high' then 3 when 'normal' then 2 else 1 end",
+			"updated":  "tickets.updated_at",
+			"created":  "tickets.created_at",
+		},
+		Sort: "updated", Direction: "desc", Tiebreak: "tickets.id",
+		Filters: []lists.Filter[Ticket]{
+			status,
+			lists.Is[Ticket]("priority", "Priority", "tickets.priority", lists.Options("urgent", "high", "normal", "low")...),
+			lists.Assignee[Ticket](user, "tickets.assignee_id", "Assigned to"),
+			client,
+		},
+	}, nil
 }
 
 func create(r *web.Request) *web.Response {
@@ -164,7 +194,7 @@ func create(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	clients, err := model.Query[models.Client]().Scope(choices).OrderBy("name").Get(r)
+	clients, err := model.Query[models.Client]().Scope(choices).Scope(models.Unarchived).OrderBy("name").Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -286,7 +316,7 @@ func update(r *web.Request) *web.Response {
 
 	inertia.Flash(r, "toast", "Ticket updated.")
 
-	return web.Redirect(ticketPath(ticket))
+	return web.Back()
 }
 
 // updateChannel moves a ticket's replies to email or text, or keeps them where they are when staff

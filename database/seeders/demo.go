@@ -52,20 +52,20 @@ func demo(ctx context.Context) error {
 	owner := s.user(models.User{Name: "Olivia Owner", Email: "owner@tradehall.test", RoleID: &ownerRole.ID})
 	technician := s.user(models.User{Name: "Theo Technician", Email: "tech@tradehall.test", RoleID: &technicianRole.ID})
 
-	agency := s.client(models.Client{Name: "Lakeshore Insurance Agency", Email: text("office@lakeshore.test"), Phone: text("616-555-0142")})
-	bakery := s.client(models.Client{Name: "Main Street Bakery", Email: text("hello@mainstreetbakery.test")})
-	cpa := s.client(models.Client{Name: "Riverbend CPA", Email: text("front@riverbend.test")})
+	agency := s.client(models.Client{Name: "Lakeshore Insurance Agency"})
+	bakery := s.client(models.Client{Name: "Main Street Bakery"})
+	cpa := s.client(models.Client{Name: "Riverbend CPA"})
 
 	contact := s.user(models.User{Name: "Carla Contact", Email: "client@tradehall.test", ClientID: &agency.ID})
 	partner := s.user(models.User{Name: "Rita Partner", Email: "rita@riverbend.test", ClientID: &cpa.ID})
-	s.client(models.Client{Name: "Lakeshore Insurance, Holland office", Phone: text("616-555-0177"), ParentID: &agency.ID})
+	s.client(models.Client{Name: "Lakeshore Insurance, Holland office", ParentID: &agency.ID})
 	s.contacts(&contact, &partner)
 	s.contact(models.ClientContact{ClientID: agency.ID, Name: "Dan Whitfield", Title: text("Agency principal"),
 		Email: text("dan@lakeshore.test"), Phone: text("616-555-0143"), IsPrimary: true, Notes: text("Signs off on anything over $500.")})
 	s.contact(models.ClientContact{ClientID: agency.ID, Name: "Priya Shah", Title: text("Office manager"),
 		Email: text("billing@lakeshore.test"), Phone: text("616-555-0144"), IsBilling: true})
 	s.contact(models.ClientContact{ClientID: bakery.ID, Name: "Marco Lopez", Title: text("Owner"),
-		Phone: text("616-555-0190"), IsPrimary: true, Notes: text("Text before 6 AM, calls after 2 PM.")})
+		Email: text("hello@mainstreetbakery.test"), Phone: text("616-555-0190"), IsPrimary: true, Notes: text("Text before 6 AM, calls after 2 PM.")})
 
 	if s.err != nil {
 		return s.err

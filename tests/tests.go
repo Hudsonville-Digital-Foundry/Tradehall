@@ -93,16 +93,26 @@ func StaffWith(c *laraveltest.Client, permissions ...string) *models.User {
 	return user(c, models.User{RoleID: &role.ID})
 }
 
-// Client is a client business with nothing else set up.
+// Client is a client business with nothing else set up: no contacts, so no one to email.
 func Client(c *laraveltest.Client) *models.Client {
 	testOf[c].Helper()
 
-	n := next(c)
-	email := fmt.Sprintf("office%d@client.test", n)
-	client := models.Client{Name: fmt.Sprintf("Client %d", n), Email: &email}
+	client := models.Client{Name: fmt.Sprintf("Client %d", next(c))}
 	must(c, model.Create(c.Context(), &client))
 
 	return &client
+}
+
+// ClientWithOffice is a client whose only contact is its front office, as its primary and
+// billing contact, with no portal login.
+func ClientWithOffice(c *laraveltest.Client) *models.Client {
+	testOf[c].Helper()
+
+	client := Client(c)
+	email := fmt.Sprintf("office%d@client.test", client.ID)
+	must(c, model.Create(c.Context(), &models.ClientContact{ClientID: client.ID, Name: "Front office", Email: &email, IsPrimary: true, IsBilling: true}))
+
+	return client
 }
 
 // ContactOf is a portal contact who works at the client.

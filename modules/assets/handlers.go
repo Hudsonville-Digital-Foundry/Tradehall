@@ -15,14 +15,10 @@ import (
 	"go.laravel.com/web"
 
 	"tradehall/core/access"
+	"tradehall/core/lists"
 	"tradehall/core/markdown"
 	"tradehall/core/models"
 )
-
-type IndexQuery struct {
-	Client   *int64 `json:"client"`
-	Warranty string `json:"warranty"`
-}
 
 type CreateQuery struct {
 	Client *int64 `json:"client"`
@@ -141,23 +137,63 @@ func index(r *web.Request) *web.Response {
 	if err := access.Authorize(r, user, ViewPermission); err != nil {
 		return web.Fail(err)
 	}
-	filter, err := r.Query[IndexQuery]()
-	if err != nil {
-		return web.Fail(err)
-	}
 	visible, err := visibleAssets(r, user, ViewPermission)
 	if err != nil {
 		return web.Fail(err)
 	}
-	query := model.Query[Asset]().Scope(visible).With("client").With("site").OrderBy("name")
-	if filter.Client != nil {
-		query = query.WhereEq("client_id", *filter.Client)
+	clients, err := access.ScopeClients(r, user, ViewPermission)
+	if err != nil {
+		return web.Fail(err)
 	}
-	if filter.Warranty == "ending" {
-		today := date.Today(r)
-		query = query.WhereNe("status", string(Retired)).WhereNotNull("warranty_ends_on").WhereBetween("warranty_ends_on", today, today.AddDays(lookAhead))
+	client, err := lists.ClientFilter[Asset](r, clients, "assets.client_id")
+	if err != nil {
+		return web.Fail(err)
 	}
-	found, err := query.Get(r)
+	today := date.Today(r)
+	status := lists.Filter[Asset]{
+		Key: "status", Label: "Status", Default: "current", Tabs: true,
+		Options: []lists.Option{
+			{Value: "current", Label: "In use and spare"}, {Value: string(Retired), Label: "Retired"}, {Value: "", Label: "All"},
+		},
+		Apply: func(q *model.Builder[Asset], value string) *model.Builder[Asset] {
+			if value == "current" {
+				return q.WhereNe("assets.status", string(Retired))
+			}
+
+			return q.WhereEq("assets.status", value)
+		},
+	}
+	found, list, err := lists.Get(r, model.Query[Asset]().Scope(visible).With("client").With("site"), lists.Spec[Asset]{
+		SearchPlaceholder: "Find by name, serial, person, or client",
+		Search: func(q *model.Builder[Asset], pattern string) *model.Builder[Asset] {
+			q = q.WhereLike("assets.name", pattern, false).OrWhereLike("assets.serial", pattern, false).
+				OrWhereLike("assets.model", pattern, false).OrWhereLike("assets.assigned_to", pattern, false).
+				OrWhereLike("assets.ip_address", pattern, false)
+
+			return lists.OrClientNamed(q, "assets.client_id", pattern)
+		},
+		Sorts: map[string]string{
+			"name": "lower(assets.name)", "kind": "assets.kind", "client": lists.ClientName("assets.client_id"),
+			"assigned": "lower(assets.assigned_to)", "warranty": "assets.warranty_ends_on",
+		},
+		Sort: "name", Tiebreak: "assets.id",
+		Filters: []lists.Filter[Asset]{
+			status,
+			lists.Is[Asset]("kind", "Kind", "assets.kind", lists.Options(kinds...)...),
+			{
+				Key: "warranty", Label: "Warranty",
+				Options: []lists.Option{{Value: "ending", Label: fmt.Sprintf("Ends in %d days", lookAhead)}, {Value: "ended", Label: "Ended"}},
+				Apply: func(q *model.Builder[Asset], value string) *model.Builder[Asset] {
+					if value == "ended" {
+						return q.WhereNotNull("assets.warranty_ends_on").WhereLt("assets.warranty_ends_on", today)
+					}
+
+					return q.WhereNotNull("assets.warranty_ends_on").WhereBetween("assets.warranty_ends_on", today, today.AddDays(lookAhead))
+				},
+			},
+			client,
+		},
+	})
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -166,7 +202,7 @@ func index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return inertia.Render("Assets/Index", inertia.Props{"assets": rows(r, found, true), "can_manage": canManage, "warranty": filter.Warranty})
+	return inertia.Render("Assets/Index", inertia.Props{"assets": rows(r, found, true), "list": list, "can_manage": canManage})
 }
 
 // formProps are the clients the user may add assets for, and their sites.

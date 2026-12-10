@@ -15,6 +15,7 @@ import (
 	"go.laravel.com/web"
 
 	"tradehall/core/access"
+	"tradehall/core/lists"
 	"tradehall/core/markdown"
 	"tradehall/core/models"
 	"tradehall/modules/agreements"
@@ -171,7 +172,44 @@ func index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	found, err := model.Query[Tenant]().Scope(visible).With("client").With("subscriptions").OrderBy("name").Get(r)
+	clients, err := access.ScopeClients(r, user, ViewPermission)
+	if err != nil {
+		return web.Fail(err)
+	}
+	client, err := lists.ClientFilter[Tenant](r, clients, "m365_tenants.client_id")
+	if err != nil {
+		return web.Fail(err)
+	}
+	found, list, err := lists.Get(r, model.Query[Tenant]().Scope(visible).With("client").With("subscriptions"), lists.Spec[Tenant]{
+		SearchPlaceholder: "Find a tenant, domain, or client",
+		Search: func(q *model.Builder[Tenant], pattern string) *model.Builder[Tenant] {
+			q = q.WhereLike("m365_tenants.name", pattern, false).OrWhereLike("m365_tenants.domain", pattern, false)
+
+			return lists.OrClientNamed(q, "m365_tenants.client_id", pattern)
+		},
+		Sorts: map[string]string{
+			"name": "lower(m365_tenants.name)", "client": lists.ClientName("m365_tenants.client_id"),
+			"gdap": "m365_tenants.gdap_expires_on",
+		},
+		Sort: "name", Tiebreak: "m365_tenants.id",
+		Filters: []lists.Filter[Tenant]{
+			lists.Is[Tenant]("access", "Admin access", "m365_tenants.admin_access",
+				lists.Option{Value: string(GDAP), Label: "GDAP"}, lists.Option{Value: string(AdminAccount), Label: "Admin account"},
+				lists.Option{Value: string(NoAccess), Label: "None"}),
+			{
+				Key: "graph", Label: "Microsoft sync",
+				Options: []lists.Option{{Value: "on", Label: "Connected"}, {Value: "off", Label: "Not connected"}},
+				Apply: func(q *model.Builder[Tenant], value string) *model.Builder[Tenant] {
+					if value == "off" {
+						return q.WhereNull("m365_tenants.graph_consented_at")
+					}
+
+					return q.WhereNotNull("m365_tenants.graph_consented_at")
+				},
+			},
+			client,
+		},
+	})
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -180,7 +218,7 @@ func index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return inertia.Render("M365/Index", inertia.Props{"tenants": summaries(r, found), "can_manage": canManage})
+	return inertia.Render("M365/Index", inertia.Props{"tenants": summaries(r, found), "list": list, "can_manage": canManage})
 }
 
 func formProps(r *web.Request) (inertia.Props, error) {

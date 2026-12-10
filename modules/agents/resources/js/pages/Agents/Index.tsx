@@ -1,5 +1,9 @@
 import { Link } from '@inertiajs/react';
+import { Eye, Pencil } from 'lucide-react';
+
+import { type Column, DataTable } from '@/components/DataTable';
 import { statusLabel } from '@/lib/format';
+import type { ListState } from '@/types';
 
 import { Badge, ButtonLink, Cell, PageHeader, Panel, Table } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
@@ -9,12 +13,40 @@ import { type Agent, type AgentAction, type AgentRun, runTone } from './types';
 
 interface Props {
     agents: Agent[];
+    list: ListState;
     pending: AgentAction[];
     runs: AgentRun[];
     configured: boolean;
 }
 
-export default function AgentsIndex({ agents, pending, runs, configured }: Props) {
+const columns: Column<Agent>[] = [
+    {
+        key: 'name',
+        header: 'Name',
+        sort: 'name',
+        cell: (agent) => (
+            <div>
+                <Link
+                    className="font-medium text-foreground hover:text-primary hover:underline"
+                    href={`/agents/${agent.id}`}
+                >
+                    {agent.name}
+                </Link>
+                {agent.description && <div className="text-xs text-muted-foreground">{agent.description}</div>}
+            </div>
+        ),
+    },
+    { key: 'starts', header: 'Starts on', cell: (agent) => startsOn(agent) },
+    { key: 'tools', header: 'Tools', hideOnPhones: true, cell: (agent) => agent.tools.length },
+    {
+        key: 'status',
+        header: '',
+        align: 'right',
+        cell: (agent) => !agent.active && <Badge>Paused</Badge>,
+    },
+];
+
+export default function AgentsIndex({ agents, list, pending, runs, configured }: Props) {
     return (
         <AppLayout title="Agents">
             <PageHeader
@@ -37,28 +69,20 @@ export default function AgentsIndex({ agents, pending, runs, configured }: Props
                 <Panel title={`Waiting for approval (${pending.length})`}>
                     <ActionList actions={pending} showAgent />
                 </Panel>
-                <Panel title="Agents">
-                    <Table headers={['Name', 'Starts on', 'Tools', '']} hideOnPhones={[3]} empty="No agents yet.">
-                        {agents.map((agent) => (
-                            <tr key={agent.id}>
-                                <Cell>
-                                    <Link
-                                        className="font-medium text-primary hover:underline"
-                                        href={`/agents/${agent.id}`}
-                                    >
-                                        {agent.name}
-                                    </Link>
-                                    {agent.description && (
-                                        <div className="text-xs text-muted-foreground">{agent.description}</div>
-                                    )}
-                                </Cell>
-                                <Cell>{startsOn(agent)}</Cell>
-                                <Cell>{agent.tools.length}</Cell>
-                                <Cell className="text-right">{!agent.active && <Badge>Paused</Badge>}</Cell>
-                            </tr>
-                        ))}
-                    </Table>
-                </Panel>
+                <section className="space-y-3">
+                    <h2 className="text-base font-semibold text-foreground">Agents</h2>
+                    <DataTable
+                        list={list}
+                        rows={agents}
+                        columns={columns}
+                        rowKey={(agent) => agent.id}
+                        empty="No agents yet."
+                        rowActions={(agent) => [
+                            { label: 'Open', icon: Eye, href: `/agents/${agent.id}` },
+                            { label: 'Edit', icon: Pencil, href: `/agents/${agent.id}/edit` },
+                        ]}
+                    />
+                </section>
                 <Panel title="Recent runs">
                     <Table headers={['Run', 'Agent', 'Started by', 'Status']} hideOnPhones={[3]} empty="No runs yet.">
                         {runs.map((run) => (

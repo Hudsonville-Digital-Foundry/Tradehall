@@ -14,6 +14,7 @@ import (
 
 	"tradehall/core/access"
 	"tradehall/core/fields"
+	"tradehall/core/lists"
 	"tradehall/core/markdown"
 	"tradehall/core/models"
 	"tradehall/modules/contracts"
@@ -70,29 +71,62 @@ func index(r *web.Request) *web.Response {
 	if err := access.Authorize(r, user, viewProposals); err != nil {
 		return web.Fail(err)
 	}
-	query, err := r.Query[ListQuery]()
-	if err != nil {
-		return web.Fail(err)
-	}
-
 	visible, err := visibleProposals(r, user, viewProposals)
 	if err != nil {
 		return web.Fail(err)
 	}
-	filters := fields.ListFrom(r.URL.Query())
-	proposals, err := fields.Apply(r, model.Query[Proposal]().Scope(visible).With("client"), "proposal", filters)
+	clients, err := access.ScopeClients(r, user, viewProposals)
 	if err != nil {
 		return web.Fail(err)
 	}
-	proposals = proposals.OrderByDesc("id")
-	if query.Client != nil {
-		proposals = proposals.WhereEq("client_id", *query.Client)
-	}
-	list, err := proposals.Get(r)
+	client, err := lists.ClientFilter[Proposal](r, clients, "proposals.client_id")
 	if err != nil {
 		return web.Fail(err)
 	}
-	customFields, err := fields.ListPageFor(r, "proposal", filters, fields.IDs(list, func(p Proposal) int64 { return p.ID }))
+	today := date.Today(r)
+	custom := fields.ListFrom(r.URL.Query())
+	query, err := fields.Apply(r, model.Query[Proposal]().Scope(visible).With("client"), "proposal", custom)
+	if err != nil {
+		return web.Fail(err)
+	}
+	found, list, err := lists.Get(r, query, lists.Spec[Proposal]{
+		SearchPlaceholder: "Find by title, number, or client",
+		Search: func(q *model.Builder[Proposal], pattern string) *model.Builder[Proposal] {
+			q = q.WhereLike("proposals.title", pattern, false).OrWhereLike("proposals.number", pattern, false)
+
+			return lists.OrClientNamed(q, "proposals.client_id", pattern)
+		},
+		Sorts: map[string]string{
+			"title": "lower(proposals.title)", "number": "proposals.id", "client": lists.ClientName("proposals.client_id"),
+			"expires": "proposals.expires_on", "total": "proposals.total",
+		},
+		Sort: "number", Direction: "desc", Tiebreak: "proposals.id",
+		Filters: []lists.Filter[Proposal]{
+			{
+				Key: "status", Label: "Status", Tabs: true,
+				Options: []lists.Option{
+					{Value: "", Label: "All"}, {Value: string(Draft), Label: "Draft"}, {Value: "waiting", Label: "Waiting"},
+					{Value: string(Accepted), Label: "Accepted"}, {Value: string(Declined), Label: "Declined"},
+					{Value: "expired", Label: "Expired"}, {Value: string(Withdrawn), Label: "Withdrawn"},
+				},
+				Apply: func(q *model.Builder[Proposal], value string) *model.Builder[Proposal] {
+					switch value {
+					case "waiting":
+						return q.WhereEq("proposals.status", Sent).WhereGe("proposals.expires_on", today)
+					case "expired":
+						return q.WhereEq("proposals.status", Sent).WhereLt("proposals.expires_on", today)
+					}
+
+					return q.WhereEq("proposals.status", value)
+				},
+			},
+			client,
+		},
+	})
+	if err != nil {
+		return web.Fail(err)
+	}
+	customFields, err := fields.ListPageFor(r, "proposal", custom, fields.IDs(found, func(x Proposal) int64 { return x.ID }))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -102,10 +136,11 @@ func index(r *web.Request) *web.Response {
 	}
 
 	return inertia.Render("Proposals/Index", inertia.Props{
-		"proposals":     list,
+		"proposals":     found,
+		"list":          list,
 		"custom_fields": customFields,
 		"can_manage":    canManage,
-		"today":         date.Today(r),
+		"today":         today,
 	})
 }
 

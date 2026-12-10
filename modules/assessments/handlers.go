@@ -17,17 +17,12 @@ import (
 
 	"tradehall/core/access"
 	"tradehall/core/files"
+	"tradehall/core/lists"
 	"tradehall/core/markdown"
 	"tradehall/core/models"
 	"tradehall/modules/leads"
 	"tradehall/modules/proposals"
 )
-
-type ListQuery struct {
-	Status *string `json:"status"`
-}
-
-var listStatuses = []string{string(InProgress), string(Completed), "all"}
 
 func assessmentPath(assessment Assessment) string {
 	return fmt.Sprintf("/checkups/%d", assessment.ID)
@@ -38,23 +33,48 @@ func index(r *web.Request) *web.Response {
 	if err := access.Authorize(r, user, viewAssessments); err != nil {
 		return web.Fail(err)
 	}
-	query, err := r.Query[ListQuery]()
-	if err != nil {
-		return web.Fail(err)
-	}
-	status := "all"
-	if query.Status != nil && slices.Contains(listStatuses, *query.Status) {
-		status = *query.Status
-	}
 	visible, err := visibleAssessments(r, user, viewAssessments)
 	if err != nil {
 		return web.Fail(err)
 	}
-	builder := model.Query[Assessment]().Scope(visible).With("user").OrderByDesc("performed_on").OrderByDesc("id")
-	if status != "all" {
-		builder = builder.WhereEq("status", status)
+	clients, err := access.ScopeClients(r, user, viewAssessments)
+	if err != nil {
+		return web.Fail(err)
 	}
-	found, err := builder.Limit(200).Get(r)
+	client, err := lists.ClientFilter[Assessment](r, clients, "assessments.client_id")
+	if err != nil {
+		return web.Fail(err)
+	}
+	found, list, err := lists.Get(r, model.Query[Assessment]().Scope(visible).With("user"), lists.Spec[Assessment]{
+		SearchPlaceholder: "Find a checkup by business or checklist",
+		Search: func(q *model.Builder[Assessment], pattern string) *model.Builder[Assessment] {
+			return q.WhereLike("assessments.company", pattern, false).OrWhereLike("assessments.name", pattern, false)
+		},
+		Sorts: map[string]string{
+			"company": "lower(assessments.company)", "performed": "assessments.performed_on",
+		},
+		Sort: "performed", Direction: "desc", Tiebreak: "assessments.id",
+		Filters: []lists.Filter[Assessment]{
+			lists.Tabs(lists.Is[Assessment]("status", "Status", "assessments.status",
+				lists.Option{Value: "", Label: "All"},
+				lists.Option{Value: string(InProgress), Label: "Underway"},
+				lists.Option{Value: string(Completed), Label: "Finished"},
+			)),
+			{
+				Key: "for", Label: "For",
+				Options: []lists.Option{{Value: "client", Label: "Clients"}, {Value: "lead", Label: "Leads"}},
+				Apply: func(q *model.Builder[Assessment], value string) *model.Builder[Assessment] {
+					if value == "lead" {
+						return q.WhereNull("assessments.client_id")
+					}
+
+					return q.WhereNotNull("assessments.client_id")
+				},
+			},
+			lists.Assignee[Assessment](user, "assessments.user_id", "Done by"),
+			client,
+		},
+	})
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -67,7 +87,7 @@ func index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return inertia.Render("Assessments/Index", inertia.Props{"assessments": rows, "status": status, "can_manage": canManage})
+	return inertia.Render("Assessments/Index", inertia.Props{"assessments": rows, "list": list, "can_manage": canManage})
 }
 
 // summaries gives each checkup its progress and finding counts, for lists.
@@ -151,7 +171,7 @@ func create(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	clients, err := model.Query[models.Client]().Scope(choices).OrderBy("name").Get(r)
+	clients, err := model.Query[models.Client]().Scope(choices).Scope(models.Unarchived).OrderBy("name").Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}

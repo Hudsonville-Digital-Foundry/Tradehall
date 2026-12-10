@@ -18,6 +18,7 @@ import (
 	"tradehall/core"
 	"tradehall/core/access"
 	"tradehall/core/catalog"
+	"tradehall/core/lists"
 	"tradehall/core/markdown"
 	"tradehall/core/models"
 	"tradehall/modules/agents"
@@ -54,7 +55,24 @@ func index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	automations, err := model.Query[Automation]().OrderBy("name").Get(r)
+	triggerList := triggers(r)
+	triggerOptions := make([]lists.Option, len(triggerList))
+	for i, t := range triggerList {
+		triggerOptions[i] = lists.Option{Value: t.Key, Label: t.Label}
+	}
+	automations, list, err := lists.Get(r, model.Query[Automation](), lists.Spec[Automation]{
+		SearchPlaceholder: "Find an automation",
+		Search: func(q *model.Builder[Automation], pattern string) *model.Builder[Automation] {
+			return q.WhereLike("automations.name", pattern, false)
+		},
+		Sorts: map[string]string{"name": "lower(automations.name)", "updated": "automations.updated_at"},
+		Sort:  "name", Tiebreak: "automations.id", PerPage: -1,
+		Filters: []lists.Filter[Automation]{
+			lists.Is[Automation]("status", "Status", "automations.status",
+				lists.Option{Value: string(Active), Label: "Active"}, lists.Option{Value: string(Paused), Label: "Paused"}),
+			lists.Is[Automation]("trigger", "Runs on", "automations.trigger", triggerOptions...),
+		},
+	})
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -74,10 +92,11 @@ func index(r *web.Request) *web.Response {
 
 	return inertia.Render("Automations/Index", inertia.Props{
 		"automations": automations,
+		"list":        list,
 		"drafts":      drafts,
 		"runs":        runs,
 		"roles":       roleList,
-		"triggers":    triggers(r),
+		"triggers":    triggerList,
 		"ai":          agents.Configured(r),
 	})
 }

@@ -3,6 +3,7 @@ package backoffice
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"go.laravel.com/date"
@@ -15,6 +16,7 @@ import (
 	"go.laravel.com/web"
 
 	"tradehall/core/access"
+	"tradehall/core/lists"
 	"tradehall/core/markdown"
 	"tradehall/core/models"
 	"tradehall/modules/stripe"
@@ -113,11 +115,6 @@ func (f *ImportForm) Rules() validation.Rules {
 	return validation.For(f, rule.Field(&f.CSV, rule.Required, rule.Max(2_000_000)))
 }
 
-type CostsQuery struct {
-	Status string `json:"status"`
-	Due    string `json:"due"`
-}
-
 // costRow is a cost as pages and tools show it.
 func costRow(ctx context.Context, c Cost) map[string]any {
 	out := payload(c)
@@ -207,16 +204,81 @@ func costsIndex(r *web.Request) *web.Response {
 	if err := access.Authorize(r, models.CurrentUser(r), ViewPermission); err != nil {
 		return web.Fail(err)
 	}
-	filter, err := r.Query[CostsQuery]()
+	accounts, err := model.Query[Account]().OrderBy("name").Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}
-	var costs []Cost
-	if filter.Due == "soon" {
-		costs, err = upcoming(r, lookAhead)
-	} else {
-		costs, err = model.Query[Cost]().With("account").With("client").OrderBy("name").Get(r)
+	accountOptions := []lists.Option{{Value: "none", Label: "No account"}}
+	for _, account := range accounts {
+		accountOptions = append(accountOptions, lists.Option{Value: strconv.FormatInt(account.ID, 10), Label: account.Name})
 	}
+	categoryOptions := lists.Options(categories...)
+	for i := range categoryOptions {
+		switch categoryOptions[i].Value {
+		case "ai":
+			categoryOptions[i].Label = "AI"
+		case "legal":
+			categoryOptions[i].Label = "Legal and filings"
+		}
+	}
+	today := date.Today(r)
+	// Renewals read soonest first unless someone picks another order.
+	sort := "name"
+	if r.URL.Query().Get("due") == "soon" {
+		sort = "next_charge"
+	}
+	costs, list, err := lists.Get(r, model.Query[Cost]().With("account").With("client"), lists.Spec[Cost]{
+		SearchPlaceholder: "Find a cost, account, or client",
+		Search: func(q *model.Builder[Cost], pattern string) *model.Builder[Cost] {
+			return lists.OrClientNamed(q.WhereLike("backoffice_costs.name", pattern, false).
+				OrWhereRaw("exists (select 1 from backoffice_accounts search_accounts where search_accounts.id = backoffice_costs.account_id and lower(search_accounts.name) like lower(?))", pattern),
+				"backoffice_costs.client_id", pattern)
+		},
+		Sorts: map[string]string{
+			"name": "lower(backoffice_costs.name)",
+			"amount": "(case backoffice_costs.cadence when 'yearly' then backoffice_costs.amount / 12 " +
+				"when 'one_time' then 0 else backoffice_costs.amount end)",
+			"next_charge": "backoffice_costs.next_charge_on",
+		},
+		Sort: sort, Tiebreak: "backoffice_costs.id", PerPage: -1,
+		Filters: []lists.Filter[Cost]{
+			{
+				Key: "status", Label: "Status", Default: "counted", Tabs: true,
+				Options: append([]lists.Option{{Value: "counted", Label: "In the budget"}},
+					append(lists.Options(statuses...), lists.Option{Value: "", Label: "All"})...),
+				Apply: func(q *model.Builder[Cost], value string) *model.Builder[Cost] {
+					if value == "counted" {
+						return q.WhereIn("backoffice_costs.status", []any{string(Running), string(Proposed), string(Planned)})
+					}
+
+					return q.WhereEq("backoffice_costs.status", value)
+				},
+			},
+			{
+				Key: "due", Label: "Next charge",
+				Options: []lists.Option{{Value: "soon", Label: "Renewing in 30 days"}},
+				Apply: func(q *model.Builder[Cost], _ string) *model.Builder[Cost] {
+					return q.WhereIn("backoffice_costs.cadence", []any{string(Yearly), string(OneTime)}).
+						WhereNotNull("backoffice_costs.next_charge_on").
+						WhereBetween("backoffice_costs.next_charge_on", today, today.AddDays(lookAhead))
+				},
+			},
+			lists.Is[Cost]("category", "Category", "backoffice_costs.category", categoryOptions...),
+			lists.Is[Cost]("cadence", "Cadence", "backoffice_costs.cadence", lists.Options(cadences...)...),
+			lists.Is[Cost]("kind", "Kind", "backoffice_costs.kind",
+				lists.Option{Value: string(Overhead), Label: "Overhead"}, lists.Option{Value: string(PassThrough), Label: "Pass-through"}),
+			{
+				Key: "account", Label: "Account", Options: accountOptions,
+				Apply: func(q *model.Builder[Cost], value string) *model.Builder[Cost] {
+					if value == "none" {
+						return q.WhereNull("backoffice_costs.account_id")
+					}
+
+					return q.WhereEq("backoffice_costs.account_id", value)
+				},
+			},
+		},
+	})
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -225,7 +287,7 @@ func costsIndex(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return inertia.Render("Backoffice/Costs", inertia.Props{"costs": costRows(r, costs), "due": filter.Due, "can_manage": manage})
+	return inertia.Render("Backoffice/Costs", inertia.Props{"costs": costRows(r, costs), "list": list, "can_manage": manage})
 }
 
 // costFormProps are the accounts and clients a cost can belong to.
@@ -354,7 +416,45 @@ func accountsIndex(r *web.Request) *web.Response {
 	if err := access.Authorize(r, models.CurrentUser(r), ViewPermission); err != nil {
 		return web.Fail(err)
 	}
-	accounts, err := model.Query[Account]().With("costs").OrderBy("name").Get(r)
+	monthly := "(select coalesce(sum(case sort_costs.cadence when 'yearly' then sort_costs.amount / 12 when 'one_time' then 0 " +
+		"else sort_costs.amount end), 0) from backoffice_costs sort_costs where sort_costs.account_id = backoffice_accounts.id and sort_costs.status = 'running')"
+	accounts, list, err := lists.Get(r, model.Query[Account]().With("costs"), lists.Spec[Account]{
+		SearchPlaceholder: "Find an account or sign-in",
+		Search: func(q *model.Builder[Account], pattern string) *model.Builder[Account] {
+			return q.WhereLike("backoffice_accounts.name", pattern, false).
+				OrWhereLike("backoffice_accounts.login_email", pattern, false).
+				OrWhereLike("backoffice_accounts.paid_with", pattern, false)
+		},
+		Sorts: map[string]string{"name": "lower(backoffice_accounts.name)", "monthly": monthly},
+		Sort:  "name", Tiebreak: "backoffice_accounts.id", PerPage: -1,
+		Filters: []lists.Filter[Account]{
+			{
+				Key: "two_factor", Label: "Two-factor",
+				Options: []lists.Option{{Value: "on", Label: "Set up"}, {Value: "off", Label: "Not recorded"}},
+				Apply: func(q *model.Builder[Account], value string) *model.Builder[Account] {
+					if value == "on" {
+						return q.WhereNotNull("backoffice_accounts.two_factor").Where("backoffice_accounts.two_factor", "<>", "")
+					}
+
+					return q.WhereGroup(func(q *model.Builder[Account]) *model.Builder[Account] {
+						return q.WhereNull("backoffice_accounts.two_factor").OrWhereEq("backoffice_accounts.two_factor", "")
+					})
+				},
+			},
+			{
+				Key: "costs", Label: "Costs",
+				Options: []lists.Option{{Value: "running", Label: "Has running costs"}, {Value: "none", Label: "No running costs"}},
+				Apply: func(q *model.Builder[Account], value string) *model.Builder[Account] {
+					running := "exists (select 1 from backoffice_costs filter_costs where filter_costs.account_id = backoffice_accounts.id and filter_costs.status = 'running')"
+					if value == "none" {
+						return q.WhereRaw("not " + running)
+					}
+
+					return q.WhereRaw(running)
+				},
+			},
+		},
+	})
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -367,7 +467,7 @@ func accountsIndex(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return inertia.Render("Backoffice/Accounts", inertia.Props{"accounts": rows, "can_manage": manage})
+	return inertia.Render("Backoffice/Accounts", inertia.Props{"accounts": rows, "list": list, "can_manage": manage})
 }
 
 func showAccount(r *web.Request) *web.Response {

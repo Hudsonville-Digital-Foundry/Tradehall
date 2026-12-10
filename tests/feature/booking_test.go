@@ -221,7 +221,7 @@ func TestStaffSeeAndCancelBookings(t *testing.T) {
 	}
 	c.ActingAs(viewer).DeleteJSON("/appointments/"+itoa(appointment.ID), nil).AssertForbidden()
 
-	c.ActingAs(tests.Owner(c)).DeleteJSON("/appointments/"+itoa(appointment.ID), nil).AssertRedirect("/appointments")
+	c.ActingAs(tests.Owner(c)).From("/appointments").DeleteJSON("/appointments/"+itoa(appointment.ID), nil).AssertRedirect("/appointments")
 	c.AssertDatabaseHas("appointments", db.Values{"id": appointment.ID, "status": "cancelled"})
 	sent.AssertQueued(func(m booking.ConfirmationMail, _ lmail.QueuedEmail) bool { return m.Cancelled })
 	c.AssertDatabaseHas("lead_activities", db.Values{"lead_id": *appointment.LeadID, "body": "Cancelled the Tech Checkup."})

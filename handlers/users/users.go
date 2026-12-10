@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"slices"
+	"strconv"
 
 	"go.laravel.com/db"
 	"go.laravel.com/hash"
@@ -16,6 +17,7 @@ import (
 
 	"tradehall/actions"
 	"tradehall/core/access"
+	"tradehall/core/lists"
 	"tradehall/core/models"
 )
 
@@ -91,27 +93,80 @@ func Index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	filters, err := r.Query[Filters]()
+	roles, err := model.Query[models.Role]().OrderBy("name").Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}
-
-	kind := filters.kind()
-	query := model.Query[models.User]().WhereNull("client_id")
-	if kind == Contact {
-		query = model.Query[models.User]().WhereNotNull("client_id")
+	roleOptions := []lists.Option{{Value: "none", Label: "No role"}}
+	for _, role := range roles {
+		roleOptions = append(roleOptions, lists.Option{Value: strconv.FormatInt(role.ID, 10), Label: role.Name})
 	}
-	accounts, err := query.With("role", "client").OrderBy("name").Get(r)
+	client, err := lists.ClientFilter[models.User](r, nil, "users.client_id")
+	if err != nil {
+		return web.Fail(err)
+	}
+	// Service accounts, such as an agent's, sign in with no password and aren't people to manage.
+	people := model.Query[models.User]().With("role", "client").WhereRaw("users.email not like ?", "%.invalid")
+	accounts, list, err := lists.Get(r, people, lists.Spec[models.User]{
+		SearchPlaceholder: "Find a name or email",
+		Search: func(q *model.Builder[models.User], pattern string) *model.Builder[models.User] {
+			return lists.OrClientNamed(q.WhereLike("users.name", pattern, false).OrWhereLike("users.email", pattern, false), "users.client_id", pattern)
+		},
+		Sorts: map[string]string{"name": "lower(users.name)", "email": "lower(users.email)", "created": "users.created_at"},
+		Sort:  "name", Tiebreak: "users.id",
+		Filters: []lists.Filter[models.User]{
+			{
+				Key: "kind", Label: "Kind", Default: string(Staff), Tabs: true,
+				Options: []lists.Option{{Value: string(Staff), Label: "Staff"}, {Value: string(Contact), Label: "Client contacts"}},
+				Apply: func(q *model.Builder[models.User], value string) *model.Builder[models.User] {
+					if value == string(Contact) {
+						return q.WhereNotNull("users.client_id")
+					}
+
+					return q.WhereNull("users.client_id")
+				},
+			},
+			{
+				Key: "status", Label: "Status",
+				Options: []lists.Option{{Value: "active", Label: "Active"}, {Value: "deactivated", Label: "Deactivated"}},
+				Apply: func(q *model.Builder[models.User], value string) *model.Builder[models.User] {
+					if value == "deactivated" {
+						return q.WhereNotNull("users.deactivated_at")
+					}
+
+					return q.WhereNull("users.deactivated_at")
+				},
+			},
+			{
+				Key: "two_factor", Label: "Two-factor",
+				Options: []lists.Option{{Value: "on", Label: "On"}, {Value: "off", Label: "Off"}},
+				Apply: func(q *model.Builder[models.User], value string) *model.Builder[models.User] {
+					if value == "on" {
+						return q.WhereNotNull("users.two_factor_confirmed_at")
+					}
+
+					return q.WhereNull("users.two_factor_confirmed_at")
+				},
+			},
+			{
+				Key: "role", Label: "Role", Options: roleOptions,
+				Apply: func(q *model.Builder[models.User], value string) *model.Builder[models.User] {
+					if value == "none" {
+						return q.WhereNull("users.role_id")
+					}
+
+					return q.WhereEq("users.role_id", value)
+				},
+			},
+			client,
+		},
+	})
 	if err != nil {
 		return web.Fail(err)
 	}
 
 	rows := []Row{}
 	for _, account := range accounts {
-		if account.IsServiceAccount() {
-			continue
-		}
-
 		row := Row{
 			ID: account.ID, Name: account.Name, Email: account.Email, Kind: kindOf(&account),
 			Active: account.IsActive(), IsYou: account.ID == user.ID, TwoFactor: account.HasTwoFactor(),
@@ -125,7 +180,9 @@ func Index(r *web.Request) *web.Response {
 		rows = append(rows, row)
 	}
 
-	return inertia.Render("Settings/Users/Index", inertia.Props{"users": rows, "kind": kind})
+	return inertia.Render("Settings/Users/Index", inertia.Props{
+		"users": rows, "list": list, "kind": list.Filters["kind"],
+	})
 }
 
 func Create(r *web.Request) *web.Response {
