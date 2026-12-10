@@ -622,7 +622,7 @@ func TestExcludedDomainsAreLeftAloneUntilIncluded(t *testing.T) {
 	c.ActingAs(owner).PutJSON(path, map[string]any{"client_id": client.ID, "portal_visible": true, "bill_renewals": true}).AssertRedirect(path)
 
 	c.ActingAs(tests.StaffWith(c, domains.ViewPermission)).PostJSON(path+"/exclusion", map[string]any{}).AssertForbidden()
-	c.ActingAs(owner).PostJSON(path+"/exclusion", map[string]any{}).AssertRedirect(path)
+	c.ActingAs(owner).From(path).PostJSON(path+"/exclusion", map[string]any{}).AssertRedirect(path)
 	c.AssertDatabaseHas("domains", db.Values{"id": arbor.ID, "excluded_by": owner.ID})
 
 	// Syncs leave it alone: a renewal and a transfer out change nothing, bill nothing, and don't mark it missing.
