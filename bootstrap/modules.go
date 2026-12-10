@@ -26,6 +26,7 @@ import (
 	"tradehall/modules/projects"
 	"tradehall/modules/proposals"
 	"tradehall/modules/reports"
+	"tradehall/modules/shopify"
 	"tradehall/modules/stripe"
 	"tradehall/modules/support"
 	"tradehall/modules/timesheets"
@@ -59,6 +60,7 @@ func modules() []laravel.Package {
 		monitoring.New(),
 		projects.New(),
 		proposals.New(),
+		shopify.New(),
 		stripe.New(),
 		support.New(),
 		timesheets.New(),
