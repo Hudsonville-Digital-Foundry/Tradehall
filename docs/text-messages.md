@@ -35,6 +35,7 @@ To set the account in the environment instead, set `TWILIO_ACCOUNT_SID`, `TWILIO
 - **One number at two clients.** A number that belongs to contacts at more than one client waits for staff too, so a text never lands on the wrong client.
 - **Photos.** Pictures and files sent by text are added to the ticket, up to 5 per text and 10 MB each.
 - **Duplicates.** Each text is handled once, so Twilio retrying a webhook never posts twice.
+- **Floods.** After 15 texts from one number in ten minutes, the rest are kept in the number's conversation on the Texts page but not answered: no ticket, no reply, and no spam screening, so a runaway sender can't run up the Twilio or Claude bill. STOP and HELP still work, and texts go through normally again once the ten minutes pass. Delivery updates from Twilio are never limited.
 
 To text a contact about something that isn't a ticket, reply from their conversation on the Texts page or use the client's Texts tab (see [Phone calls](phone-calls.md#texts-outside-tickets)).
 

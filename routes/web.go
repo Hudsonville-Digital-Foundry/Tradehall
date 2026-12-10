@@ -81,7 +81,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/setup", setup.Store)
 		route.Get("/forgot-password", forgotpasswords.Create).Name("password.request")
 		route.Post("/forgot-password", forgotpasswords.Store)
-		route.Get("/reset-password/{token}", resetpasswords.Create).Name("password.reset")
+		route.Get("/reset-password/{token}", resetpasswords.Create).Name("password.reset").Middleware(middleware.ThrottlePerMinute(30).WithBucket("password-reset-link"))
 		route.Post("/reset-password", resetpasswords.Store)
 		route.Get("/two-factor-challenge", twofactorchallenges.Create)
 		route.Post("/two-factor-challenge", twofactorchallenges.Store)

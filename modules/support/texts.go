@@ -201,11 +201,30 @@ func ReceiveText(ctx context.Context, in IncomingText) (TextMessage, error) {
 		} else if blocked {
 			return settle(ctx, &record, Ignored, "The number is blocked.")
 		}
+		if flood, err := textedTooOften(ctx, phone); err != nil {
+			return err
+		} else if flood {
+			return settle(ctx, &record, Ignored, fmt.Sprintf("Sent more than %d texts in %d minutes, so it wasn't answered.", textFloodLimit, int(textFloodWindow.Minutes())))
+		}
 
 		return routeText(ctx, &record, nil)
 	})
 
 	return record, err
+}
+
+// textFloodLimit is how many texts one number may send in textFloodWindow before the rest are
+// kept but not answered: no ticket, no reply, no screening. STOP and HELP still work past it.
+const (
+	textFloodLimit  = 15
+	textFloodWindow = 10 * time.Minute
+)
+
+func textedTooOften(ctx context.Context, phone string) (bool, error) {
+	count, err := model.Query[TextMessage]().WhereEq("phone", phone).WhereEq("direction", Incoming).
+		WhereGe("created_at", date.Now(ctx).Add(-textFloodWindow)).Count(ctx)
+
+	return count > textFloodLimit, err
 }
 
 func optOut(ctx context.Context, phone string) error {
