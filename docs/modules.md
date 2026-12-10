@@ -258,7 +258,7 @@ Modules talk to each other through events, never through each other's tables. A 
 | Leads | `leads.LeadCreated`, `leads.LeadMoved` (with the stage it left), `leads.LeadConverted` (with the client) |
 | Domains | `domains.DomainFound`, `domains.DomainChanged`, `domains.DomainExpiring`, `domains.DomainExpired`, `domains.DomainRenewed`, `domains.DomainAssigned` |
 | Cloudflare | `cloudflare.ConnectionAdded`, `cloudflare.ConnectionChanged` |
-| Websites | `websites.WebsiteAdded`, `websites.WebsiteDown`, `websites.WebsiteUp`, `websites.CertificateExpiring` |
+| Websites | `websites.WebsiteAdded`, `websites.WebsiteDown`, `websites.WebsiteUp`, `websites.CertificateExpiring`, `websites.ChangeRequested`, `websites.ChangeQuoted`, `websites.ChangeStarted`, `websites.PreviewShared`, `websites.ChangeApproved`, `websites.RevisionsRequested`, `websites.ChangeLive`, `websites.ChangeCommented`, `websites.ChangeCancelled` |
 
 To react to another module's event, import its package and register a listener in `Register`. Projects does this to mark milestones paid when their invoice is paid:
 

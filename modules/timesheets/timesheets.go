@@ -345,3 +345,8 @@ func logTool(ctx context.Context, call tools.Invocation) (any, error) {
 
 	return map[string]any{"entry": entry}, nil
 }
+
+// Rate is what an hour of logged time bills at, for other modules that price work in hours.
+func Rate(ctx context.Context) numeric.Decimal {
+	return from(ctx).rate
+}

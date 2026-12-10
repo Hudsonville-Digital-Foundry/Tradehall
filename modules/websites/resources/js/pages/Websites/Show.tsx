@@ -83,6 +83,9 @@ export default function WebsiteShow({ website, outages, can_manage, custom_field
                                     Check now
                                 </Button>
                             )}
+                            <ButtonLink variant="outline" href={`/website-changes/create?website=${website.id}`}>
+                                Request a change
+                            </ButtonLink>
                             <ButtonLink variant="outline" href={`/websites/${website.id}/edit`}>
                                 Edit
                             </ButtonLink>
