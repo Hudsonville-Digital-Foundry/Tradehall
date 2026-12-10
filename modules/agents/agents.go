@@ -8,7 +8,9 @@ package agents
 
 import (
 	"context"
+	"embed"
 	"fmt"
+	"io/fs"
 	"strings"
 
 	laravel "go.laravel.com"
@@ -32,6 +34,9 @@ import (
 
 // Permission lets a staff member set up agents and approve their actions.
 const Permission = "agents.manage"
+
+//go:embed resources/views
+var views embed.FS
 
 type Agents struct {
 	core.Defaults
@@ -99,17 +104,25 @@ func (a *Agents) Register(app *laravel.Registrar) error {
 	}
 	app.Services(a)
 
+	files, err := fs.Sub(views, "resources/views")
+	if err != nil {
+		return err
+	}
+	app.Views("agents", files)
+
 	app.Migrations(
 		db.Migration{Name: "2026_12_04_100000_create_agents_tables", Run: createAgentsTables},
 		db.Migration{Name: "2026_12_06_800000_add_pending_results_to_agent_runs", Run: addPendingResults},
 		db.Migration{Name: "2026_12_07_300000_rename_agent_tools", Run: renameAgentTools},
 		db.Migration{Name: "2026_12_10_100000_add_personality_to_agents", Run: addPersonality},
+		db.Migration{Name: "2026_12_10_900000_add_agent_budgets_and_schedules", Run: addBudgetsAndSchedules},
 	)
-	app.Listeners(laravel.Listen(startAgents))
+	app.Listeners(laravel.Listen(startAgents), laravel.Listen(emailDailySummary))
 	app.Jobs(RunAgent{})
-	app.Commands(&pruneCommand{})
+	app.Commands(&pruneCommand{}, &dailyCommand{})
 	app.Schedule(func(_ context.Context, s *schedule.Schedule) {
 		s.Command("agents:prune").DailyAt("04:15").WithoutOverlapping()
+		s.Command("agents:daily").Cron("*/5 * * * *").WithoutOverlapping()
 	})
 
 	// Website forms post here from other origins, so the route takes no session or CSRF token.
@@ -120,6 +133,7 @@ func (a *Agents) Register(app *laravel.Registrar) error {
 		route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
 			route.Get("/agents", index)
 			route.Get("/agents/create", create)
+			route.Put("/agents/budget", updateBudget)
 			route.Post("/agents", store)
 			route.Get("/agent-runs/{run}", showRun)
 			route.Post("/agents/actions/{action}/decision", decide)
