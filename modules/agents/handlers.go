@@ -130,6 +130,8 @@ func formPage(r *web.Request, agent *Agent) *web.Response {
 		"presets":               Presets(),
 		"models":                Models,
 		"efforts":               Efforts,
+		"tones":                 Tones,
+		"lengths":               Lengths,
 	})
 }
 
@@ -145,6 +147,7 @@ type AgentForm struct {
 	Model        string       `json:"model"`
 	Effort       string       `json:"effort"`
 	Instructions string       `json:"instructions"`
+	Personality  Personality  `json:"personality"`
 	Tools        []ToolChoice `json:"tools"`
 	Signals      []string     `json:"signals"`
 	Intake       bool         `json:"intake"`
@@ -162,6 +165,10 @@ func (f *AgentForm) Rules() validation.Rules {
 		rule.Field(&f.Model, rule.Required, rule.In(Models...)),
 		rule.Field(&f.Effort, rule.Required, rule.In(Efforts...)),
 		rule.Field(&f.Instructions, rule.Required, rule.Max(20000)),
+		rule.Field(&f.Personality.Tone, rule.In(keys(Tones)...)),
+		rule.Field(&f.Personality.Length, rule.In(keys(Lengths)...)),
+		rule.Field(&f.Personality.SignOff, rule.Max(100)),
+		rule.Field(&f.Personality.Notes, rule.Max(1000)),
 	)
 }
 
@@ -251,6 +258,7 @@ func store(r *web.Request) *web.Response {
 		Model:        form.Model,
 		Effort:       form.Effort,
 		Instructions: form.Instructions,
+		Personality:  db.NewJSON(form.Personality),
 		Tools:        db.NewJSON(chosen),
 		Signals:      db.NewJSON(signalsOf(&form)),
 		Active:       form.Active,
@@ -314,6 +322,7 @@ func update(r *web.Request) *web.Response {
 			"model":        form.Model,
 			"effort":       form.Effort,
 			"instructions": form.Instructions,
+			"personality":  db.NewJSON(form.Personality),
 			"tools":        db.NewJSON(chosen),
 			"signals":      db.NewJSON(signalsOf(&form)),
 			"intake_key":   intakeKey,

@@ -29,6 +29,7 @@ type Agent struct {
 	Model        string               `json:"model"`
 	Effort       string               `json:"effort"`
 	Instructions string               `json:"instructions"`
+	Personality  db.JSON[Personality] `json:"personality"`
 	Tools        db.JSON[[]AgentTool] `json:"tools"`
 	Signals      db.JSON[[]string]    `json:"signals"`
 	IntakeKey    *string              `json:"intake_key"`

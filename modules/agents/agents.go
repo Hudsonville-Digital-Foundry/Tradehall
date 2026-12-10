@@ -103,6 +103,7 @@ func (a *Agents) Register(app *laravel.Registrar) error {
 		db.Migration{Name: "2026_12_04_100000_create_agents_tables", Run: createAgentsTables},
 		db.Migration{Name: "2026_12_06_800000_add_pending_results_to_agent_runs", Run: addPendingResults},
 		db.Migration{Name: "2026_12_07_300000_rename_agent_tools", Run: renameAgentTools},
+		db.Migration{Name: "2026_12_10_100000_add_personality_to_agents", Run: addPersonality},
 	)
 	app.Listeners(laravel.Listen(startAgents))
 	app.Jobs(RunAgent{})
@@ -220,13 +221,18 @@ func createAgentsTables(ctx context.Context) error {
 	})
 }
 
-// renameAgentTools moves agents' saved tools to the names tools took in 0.2.0.
+// renameAgentTools moves agents' saved tools to the names tools took in 0.2.0. It reads only the
+// columns it needs, since the Agent model has columns later migrations add.
 func renameAgentTools(ctx context.Context) error {
-	agents, err := model.Query[Agent]().Get(ctx)
+	type row struct {
+		ID    int64                `db:"id"`
+		Tools db.JSON[[]AgentTool] `db:"tools"`
+	}
+	rows, err := db.Table("agents").Select("id", "tools").Get[row](ctx)
 	if err != nil {
 		return err
 	}
-	for _, agent := range agents {
+	for _, agent := range rows {
 		chosen, changed := agent.Tools.V, false
 		for i, tool := range chosen {
 			if name, ok := tools.Renamed[tool.Name]; ok {
@@ -234,7 +240,7 @@ func renameAgentTools(ctx context.Context) error {
 			}
 		}
 		if changed {
-			if err := model.Update(ctx, &agent, db.Values{"tools": db.NewJSON(chosen)}); err != nil {
+			if _, err := db.Table("agents").WhereEq("id", agent.ID).Update(ctx, db.Values{"tools": db.NewJSON(chosen)}); err != nil {
 				return err
 			}
 		}
