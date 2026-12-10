@@ -19,6 +19,7 @@ func corePermissions() []Permission {
 		{Key: access.Email, Label: "Set up how Tradehall sends email and read every email it sent (the mail server login can send as your business, so grant only to owners)"},
 		{Key: access.Integrations, Label: "Connect and disconnect Stripe, Twilio, SendGrid, Claude, and other services (their keys can spend money and send as your business, so grant only to owners)"},
 		{Key: access.Storage, Label: "Set up file storage and database backups, and download backups (they hold every record, so grant only to owners)"},
+		{Key: access.AuditLog, Label: "Read the audit log of who changed settings, access, invoices, and contracts, and set how long it's kept"},
 	}
 }
 
@@ -119,6 +120,12 @@ func coreSettings() []SettingsSection {
 			Description: "Scheduled database backups, how many to keep, and how to restore one.",
 			Group:       System, Parent: "/settings/storage", Permission: access.Storage, StaffOnly: true,
 			Keywords: []string{"restore", "database", "schedule"},
+		},
+		{
+			Label: "Audit log", Href: "/settings/audit-log",
+			Description: "Who changed settings, access, invoices, and contracts, from the web, an MCP client, or an agent.",
+			Group:       System, Permission: access.AuditLog, StaffOnly: true,
+			Keywords: []string{"audit", "history", "who changed", "security", "log", "retention"},
 		},
 		{
 			Label: "About and updates", Href: "/settings/updates",

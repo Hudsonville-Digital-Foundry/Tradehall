@@ -10,6 +10,7 @@ import (
 
 	"tradehall/core/access"
 	"tradehall/core/activity"
+	"tradehall/core/audit"
 	"tradehall/core/models"
 	"tradehall/core/tools"
 )
@@ -110,9 +111,15 @@ func SetClientStaff(ctx context.Context, actor *models.User, client models.Clien
 	if actor != nil {
 		actorID = &actor.ID
 	}
-	_, err = activity.Record(ctx, activity.Entry{ClientID: client.ID, UserID: actorID, Module: "core", Description: description})
+	if _, err = activity.Record(ctx, activity.Entry{ClientID: client.ID, UserID: actorID, Module: "core", Description: description}); err != nil {
+		return "", err
+	}
 
-	return "", err
+	return "", audit.Record(ctx, audit.Change{
+		Action: "client.staff_assigned", Summary: description + " to " + client.Name, ClientID: &client.ID,
+		Subject: "client", SubjectID: client.ID, Actor: actor,
+		Details: map[string]any{"from_user_ids": current, "to_user_ids": userIDs},
+	})
 }
 
 // AssignCreator assigns a new client to the staff member who added it when they couldn't see it
@@ -261,7 +268,15 @@ func SetAssignedClients(ctx context.Context, actor *models.User, user models.Use
 				return err
 			}
 		}
+		slices.Sort(current)
+		if slices.Equal(current, clientIDs) {
+			return nil
+		}
 
-		return nil
+		return audit.Record(ctx, audit.Change{
+			Action: "user.clients_assigned", Summary: "Changed the clients " + user.Name + " is assigned to",
+			Subject: "user", SubjectID: user.ID, Actor: actor,
+			Details: map[string]any{"from_client_ids": current, "to_client_ids": clientIDs},
+		})
 	})
 }

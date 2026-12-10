@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -15,24 +16,49 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
+	"go.laravel.com/rate"
 	"go.laravel.com/str"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
 
 	"tradehall/core/access"
+	"tradehall/core/audit"
 	"tradehall/core/models"
 )
 
 const maxBody = 1 << 20
+
+// Each staff member's assistants share these limits. A batch counts once, and an agent working
+// through a long task stays well under them.
+var (
+	requestsPerMinute = rate.PerMinute(120)
+	requestsPerHour   = rate.PerHour(2000)
+	badTokenLimit     = rate.PerMinute(10)
+)
 
 // endpoint is the MCP endpoint. Every request carries a bearer token from OAuth or a personal
 // token.
 func endpoint(r *web.Request) *web.Response {
 	var user *models.User
 	if bearer := r.BearerToken(); bearer != "" {
+		// A request with no token is how a client finds the OAuth server, so only wrong tokens count.
+		guessKey := "mcp:bad-token:" + r.IP()
+		if _, err := rate.Check(r, guessKey, badTokenLimit); err != nil {
+			return web.Fail(err)
+		}
 		var err error
 		if user, err = Authenticate(r, bearer); err != nil {
+			return web.Fail(err)
+		}
+		if user == nil {
+			if err := rate.Hit(r, guessKey, badTokenLimit); err != nil {
+				return web.Fail(err)
+			}
+		}
+	}
+	if user != nil {
+		if _, err := rate.Attempt(r, "mcp:user:"+strconv.FormatInt(user.ID, 10), requestsPerMinute, requestsPerHour); err != nil {
 			return web.Fail(err)
 		}
 	}
@@ -54,6 +80,9 @@ func endpoint(r *web.Request) *web.Response {
 		return web.JSON(rpcError(nil, parseError, "The body isn't valid JSON.")).WithStatus(http.StatusBadRequest)
 	}
 
+	// The caller's address goes on any audit log entry a tool call writes.
+	ctx, _ := audit.Tracked(r, user, r.IP())
+
 	if body.Kind() == '[' {
 		var batch []jsontext.Value
 		if err := json.Unmarshal(body, &batch); err != nil {
@@ -62,7 +91,7 @@ func endpoint(r *web.Request) *web.Response {
 
 		responses := []any{}
 		for _, msg := range batch {
-			response, err := handle(r, user, msg)
+			response, err := handle(ctx, user, msg)
 			if err != nil {
 				return web.Fail(err)
 			}
@@ -77,7 +106,7 @@ func endpoint(r *web.Request) *web.Response {
 		return web.JSON(responses)
 	}
 
-	response, err := handle(r, user, body)
+	response, err := handle(ctx, user, body)
 	if err != nil {
 		return web.Fail(err)
 	}

@@ -15,6 +15,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/schema"
 
+	"tradehall/core/audit"
 	"tradehall/core/models"
 )
 
@@ -195,6 +196,9 @@ func Send(ctx context.Context, contract *Contract, by *models.User, notify bool)
 		if err := model.Update(ctx, contract, values); err != nil {
 			return err
 		}
+		if err := auditContract(ctx, "contract.sent", "Sent", *contract, by, map[string]any{"emailed": notify}); err != nil {
+			return err
+		}
 
 		return event.Dispatch(ctx, ContractSent{Contract: *contract, Notify: notify})
 	})
@@ -262,7 +266,31 @@ func Withdraw(ctx context.Context, contract *Contract) error {
 		return ErrNotSent
 	}
 
-	return model.Update(ctx, contract, db.Values{"status": Withdrawn})
+	return db.Transaction(ctx, func(ctx context.Context) error {
+		if err := model.Update(ctx, contract, db.Values{"status": Withdrawn}); err != nil {
+			return err
+		}
+
+		return auditContract(ctx, "contract.withdrawn", "Withdrew", *contract, nil, nil)
+	})
+}
+
+// auditContract records what happened to a contract in the audit log, such as "Sent contract
+// C-00001 (Managed services) to Acme".
+func auditContract(ctx context.Context, action, verb string, contract Contract, by *models.User, details map[string]any) error {
+	summary := verb + " contract " + contract.Number + " (" + contract.Title + ")"
+	if client, err := model.Find[models.Client](ctx, contract.ClientID); err == nil {
+		summary += map[bool]string{true: " to ", false: " from "}[action == "contract.sent"] + client.Name
+	}
+	if details == nil {
+		details = map[string]any{}
+	}
+	details["number"] = contract.Number
+
+	return audit.Record(ctx, audit.Change{
+		Action: action, Summary: summary, ClientID: &contract.ClientID,
+		Subject: "contract", SubjectID: contract.ID, Details: details, Actor: by,
+	})
 }
 
 // MarkViewed notes when the client first opened a sent contract, for the signing record.

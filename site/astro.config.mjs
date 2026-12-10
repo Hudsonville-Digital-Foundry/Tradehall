@@ -73,6 +73,7 @@ export default defineConfig({
                         'docs/chat',
                         'docs/two-factor',
                         'docs/portal-views',
+                        'docs/audit-log',
                         'docs/monitoring',
                     ],
                 },

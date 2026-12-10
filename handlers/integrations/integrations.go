@@ -16,6 +16,7 @@ import (
 
 	"tradehall/core"
 	"tradehall/core/access"
+	"tradehall/core/audit"
 	"tradehall/core/integrations"
 	"tradehall/core/models"
 )
@@ -170,6 +171,17 @@ func Logged(r *web.Request, integration integrations.Integration, action, messag
 		return web.Fail(logErr)
 	}
 	if err == nil {
+		if action == integrations.Tested {
+			return nil
+		}
+		verb := map[string]string{integrations.Connected: "Connected", integrations.Disconnected: "Disconnected"}[action]
+		if logErr := audit.Record(r, audit.Change{
+			Action: "integration." + action, Summary: verb + " " + integration.Name,
+			Subject: "integration", Details: map[string]any{"integration": integration.Key},
+		}); logErr != nil {
+			return web.Fail(logErr)
+		}
+
 		return nil
 	}
 

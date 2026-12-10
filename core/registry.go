@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"encoding/json/v2"
 	"fmt"
 	"log/slog"
 	"slices"
@@ -9,8 +10,10 @@ import (
 	"strings"
 
 	laravel "go.laravel.com"
+	"go.laravel.com/schedule"
 
 	"tradehall/core/access"
+	"tradehall/core/audit"
 	"tradehall/core/catalog"
 	"tradehall/core/dashboard"
 	"tradehall/core/fields"
@@ -51,7 +54,10 @@ func (r *Registry) Register(app *laravel.Registrar) error {
 	app.Services(fields.NewRegistry(entities))
 	app.Migrations(migrations...)
 	app.Listeners(laravel.Listen(publishFieldChanges))
-	app.Commands(&reencryptCommand{})
+	app.Commands(&reencryptCommand{}, &audit.PruneCommand{})
+	app.Schedule(func(ctx context.Context, s *schedule.Schedule) {
+		s.Command("audit:prune").DailyAt("04:40").WithoutOverlapping()
+	})
 
 	return nil
 }
@@ -321,7 +327,7 @@ func (r *Registry) Search(ctx context.Context, user *models.User, query string) 
 
 // Tools are every tool from core and the installed modules.
 func (r *Registry) Tools() []tools.Tool {
-	all := slices.Concat(coreTools(), archiveTools(), contactTools(), clientStaffTools(), portalAccessTools(), staffTools(), fieldTools(), emailTools())
+	all := slices.Concat(coreTools(), archiveTools(), contactTools(), clientStaffTools(), portalAccessTools(), staffTools(), fieldTools(), emailTools(), auditTools())
 	for _, module := range r.modules {
 		all = append(all, module.Tools()...)
 	}
@@ -355,6 +361,8 @@ func (r *Registry) Call(ctx context.Context, user *models.User, name string, cal
 		return nil, tools.UnknownTool(name)
 	}
 
+	ctx = audit.Calling(ctx, user, tool.Name)
+
 	allowed := user.IsStaff()
 	if allowed && tool.Permission != "" {
 		var err error
@@ -363,12 +371,63 @@ func (r *Registry) Call(ctx context.Context, user *models.User, name string, cal
 		}
 	}
 	if !allowed {
-		return nil, tools.Denied(fmt.Sprintf("%s doesn't have permission to use %s.", user.Name, tool.Name))
+		failure := tools.Denied(fmt.Sprintf("%s doesn't have permission to use %s.", user.Name, tool.Name))
+		if tool.Effect == tools.Write {
+			if err := auditToolCall(ctx, tool, call, failure); err != nil {
+				return nil, err
+			}
+		}
+
+		return nil, failure
 	}
 
 	call.User = user
+	if tool.Effect != tools.Write {
+		return tool.Run(ctx, call)
+	}
 
-	return tool.Run(ctx, call)
+	ctx, recorded := audit.Tracked(ctx, nil, "")
+	value, failure := tool.Run(ctx, call)
+	if failure != nil && tools.KindOf(failure) != tools.KindDenied {
+		return value, failure
+	}
+	if failure != nil || !recorded() {
+		if err := auditToolCall(ctx, tool, call, failure); err != nil {
+			return nil, err
+		}
+	}
+
+	return value, failure
+}
+
+// auditToolCall logs a tool that changed something, or that was refused, unless the change it made
+// recorded an entry of its own.
+func auditToolCall(ctx context.Context, tool tools.Tool, call tools.Invocation, failure error) error {
+	change := audit.Change{
+		Action:  "tool.called",
+		Summary: "Ran " + tool.Name + " (" + tool.Title + ")",
+		Details: map[string]any{"arguments": arguments(call)},
+	}
+	if failure != nil {
+		change.Action = "tool.denied"
+		change.Summary = "Was refused " + tool.Name + " (" + tool.Title + ")"
+		change.Details["error"] = failure.Error()
+	}
+	if clientID, ok := change.Details["arguments"].(map[string]any)["client_id"].(float64); ok && clientID > 0 {
+		id := int64(clientID)
+		change.ClientID = &id
+	}
+
+	return audit.Record(ctx, change)
+}
+
+func arguments(call tools.Invocation) map[string]any {
+	decoded := map[string]any{}
+	if len(call.Arguments) > 0 {
+		_ = json.Unmarshal(call.Arguments, &decoded)
+	}
+
+	return decoded
 }
 
 func (r *Registry) Signals() []signals.Kind {

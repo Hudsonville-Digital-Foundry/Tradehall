@@ -23,6 +23,7 @@ import (
 	"go.laravel.com/model"
 
 	"tradehall/core"
+	"tradehall/core/audit"
 	"tradehall/core/branding"
 	"tradehall/core/markdown"
 	"tradehall/core/models"
@@ -449,7 +450,7 @@ func (h *host) Tool(name string, arguments jsontext.Value) (any, error) {
 		return map[string]any{"dry_run": true}, nil
 	}
 
-	value, err := registry.Call(h.ctx, h.account, name, tools.Invocation{Arguments: arguments})
+	value, err := registry.Call(audit.Via(h.ctx, audit.ViaAutomation), h.account, name, tools.Invocation{Arguments: arguments})
 	call.Performed = tool.Effect == tools.Write
 	if err != nil {
 		return nil, h.refuse(call, err.Error())

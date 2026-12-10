@@ -36,6 +36,9 @@ func Store(r *web.Request) *web.Response {
 	if err := model.Update(r, &account, db.Values{"deactivated_at": date.Now(r), "password": password}); err != nil {
 		return web.Fail(err)
 	}
+	if err := users.Audit(r, "user.deactivated", "Deactivated "+account.Name, account, nil); err != nil {
+		return web.Fail(err)
+	}
 
 	inertia.Flash(r, "toast", account.Name+" can no longer sign in.")
 
@@ -51,6 +54,9 @@ func Destroy(r *web.Request) *web.Response {
 	}
 
 	if err := model.Update(r, &account, db.Values{"deactivated_at": nil}); err != nil {
+		return web.Fail(err)
+	}
+	if err := users.Audit(r, "user.reactivated", "Reactivated "+account.Name, account, nil); err != nil {
 		return web.Fail(err)
 	}
 	if err := actions.SendInvitation(r, &account, user); err != nil {

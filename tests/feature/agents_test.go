@@ -149,11 +149,16 @@ func TestANewTicketStartsTriageAndHoldsTheReplyForApproval(t *testing.T) {
 		t.Fatalf("the queued action is %s, %q", action.Tool, action.Status)
 	}
 
-	c.ActingAs(tests.Owner(c)).From("/agents").PostJSON(fmt.Sprintf("/agents/actions/%d/decision", action.ID), map[string]bool{"approve": true}).
+	owner := tests.Owner(c)
+	c.ActingAs(owner).From("/agents").PostJSON(fmt.Sprintf("/agents/actions/%d/decision", action.ID), map[string]bool{"approve": true}).
 		AssertRedirect("/agents")
 
 	c.AssertDatabaseHas("agent_actions", db.Values{"id": action.ID, "status": agents.Done})
 	c.AssertDatabaseHas("ticket_replies", db.Values{"ticket_id": ticket.ID, "user_id": agent.UserID, "internal": false})
+
+	c.AssertDatabaseHas("audit_log", db.Values{"action": "agent.action_approved", "user_id": owner.ID, "subject_id": action.ID})
+	c.AssertDatabaseHas("audit_log", db.Values{"action": "tool.called", "via": "agent", "user_id": agent.UserID, "tool": "support_update_ticket"})
+	c.AssertDatabaseHas("audit_log", db.Values{"action": "tool.called", "via": "agent", "user_id": agent.UserID, "tool": "support_reply"})
 }
 
 func TestAnAgentOnlyGetsToolsItsRolePermits(t *testing.T) {

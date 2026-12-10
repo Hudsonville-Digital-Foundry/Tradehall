@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/model"
 
 	"tradehall/core/activity"
+	"tradehall/core/audit"
 	"tradehall/core/catalog"
 	"tradehall/core/models"
 	"tradehall/core/tools"
@@ -60,6 +61,16 @@ func archiveNoted(ctx context.Context, actor *models.User, client models.Client,
 		actorID = &actor.ID
 	}
 	if _, err := activity.Record(ctx, activity.Entry{ClientID: client.ID, UserID: actorID, Module: "core", Description: description}); err != nil {
+		return err
+	}
+	action, verb := "client.archived", "Archived "
+	if event == "core.client_restored" {
+		action, verb = "client.restored", "Restored "
+	}
+	err := audit.Record(ctx, audit.Change{
+		Action: action, Summary: verb + client.Name, ClientID: &client.ID, Subject: "client", SubjectID: client.ID, Actor: actor,
+	})
+	if err != nil {
 		return err
 	}
 

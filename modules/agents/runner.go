@@ -18,6 +18,7 @@ import (
 	"go.laravel.com/queue"
 
 	"tradehall/core"
+	"tradehall/core/audit"
 	"tradehall/core/models"
 	"tradehall/core/signals"
 	"tradehall/core/tools"
@@ -336,7 +337,7 @@ func useTools(ctx context.Context, agent Agent, account *models.User, usable []t
 			result.Content = fmt.Sprintf("Queued as action #%d for a person to approve. It has NOT happened yet. Don't retry "+
 				"it; say in your summary what you queued and why.", action.ID)
 		default:
-			value, err := registry.Call(ctx, account, b.Name, tools.Invocation{Arguments: arguments})
+			value, err := registry.Call(audit.Via(ctx, audit.ViaAgent), account, b.Name, tools.Invocation{Arguments: arguments})
 			if err != nil {
 				result.Content, result.IsError = err.Error(), true
 			} else {
@@ -458,8 +459,12 @@ func Approve(ctx context.Context, action *AgentAction, by *models.User) error {
 		return err
 	}
 
+	if err := auditDecision(ctx, "agent.action_approved", "Approved", *action, agent, by); err != nil {
+		return err
+	}
+
 	status := Done
-	value, failure := core.RegistryFrom(ctx).Call(ctx, &account, action.Tool, tools.Invocation{Arguments: action.Arguments.V})
+	value, failure := core.RegistryFrom(ctx).Call(audit.Via(ctx, audit.ViaAgent), &account, action.Tool, tools.Invocation{Arguments: action.Arguments.V})
 	result := mustJSON(value)
 	if failure != nil {
 		status = ActionFailed
@@ -482,6 +487,13 @@ func Reject(ctx context.Context, action *AgentAction, by *models.User) error {
 	if err := model.Update(ctx, action, db.Values{"status": Rejected}); err != nil {
 		return err
 	}
+	agent, err := model.Find[Agent](ctx, action.AgentID)
+	if err != nil {
+		return err
+	}
+	if err := auditDecision(ctx, "agent.action_rejected", "Declined", *action, agent, by); err != nil {
+		return err
+	}
 
 	return decided(ctx, *action)
 }
@@ -502,4 +514,17 @@ func claim(ctx context.Context, action *AgentAction, by *models.User) (bool, err
 	action.DecidedBy, action.DecidedAt = &by.ID, &now
 
 	return true, nil
+}
+
+// auditDecision records a person's answer to an action an agent asked to take. The tool call
+// itself, if approved, is recorded as the agent's.
+func auditDecision(ctx context.Context, action, verb string, queued AgentAction, agent Agent, by *models.User) error {
+	arguments := map[string]any{}
+	_ = json.Unmarshal(queued.Arguments.V, &arguments)
+
+	return audit.Record(ctx, audit.Change{
+		Action: action, Summary: verb + " " + agent.Name + "'s request to run " + queued.Tool,
+		Subject: "agent_action", SubjectID: queued.ID, Actor: by,
+		Details: map[string]any{"agent": agent.Name, "tool": queued.Tool, "arguments": arguments},
+	})
 }

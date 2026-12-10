@@ -18,6 +18,7 @@ import (
 	"go.laravel.com/web"
 
 	"tradehall/core/activity"
+	"tradehall/core/audit"
 	"tradehall/core/models"
 )
 
@@ -33,6 +34,8 @@ const (
 	SignedOut = "signed_out"
 	TimedOut  = "timed_out"
 )
+
+var endings = map[string]string{Returned: "returned", SignedOut: "signed out", TimedOut: "timed out"}
 
 // Length is how long a session lasts before it ends by itself.
 const Length = time.Hour
@@ -145,6 +148,14 @@ func Start(r *web.Request, staff, contact *models.User, reason string, canAct bo
 	if err != nil {
 		return err
 	}
+	err = audit.Record(r, audit.Change{
+		Action: "impersonation.started", Summary: "Started viewing the portal as " + contact.Name + " of " + client.Name,
+		ClientID: &client.ID, Subject: "impersonation", SubjectID: session.ID, Actor: staff,
+		Details: map[string]any{"reason": reason, "contact_id": contact.ID, "can_act": canAct},
+	})
+	if err != nil {
+		return err
+	}
 
 	if err := auth.Login(r, contact, false); err != nil {
 		return err
@@ -186,6 +197,14 @@ func Act(r *web.Request, current Session, reason string) error {
 	if err := note(r, session, &staff, "switched to acting as the contact: "+reason); err != nil {
 		return err
 	}
+	err = audit.Record(r, audit.Change{
+		Action: "impersonation.acting", Summary: "Switched to acting as " + current.ContactName + " of " + current.ClientName,
+		ClientID: &current.ClientID, Subject: "impersonation", SubjectID: current.ID, Actor: &staff,
+		Details: map[string]any{"reason": reason},
+	})
+	if err != nil {
+		return err
+	}
 
 	current.Mode = ActAs
 	r.Session().Put(sessionKey, current)
@@ -205,6 +224,15 @@ func End(r *web.Request, current Session, how string) error {
 	r.Session().Forget(sessionKey)
 
 	staff, err := model.Find[models.User](r, current.ImpersonatorID)
+	if err == nil {
+		err = audit.Record(r, audit.Change{
+			Action: "impersonation.ended", Summary: "Stopped viewing the portal as " + current.ContactName + " (" + endings[how] + ")",
+			ClientID: &current.ClientID, Subject: "impersonation", SubjectID: current.ID, Actor: &staff,
+		})
+		if err != nil {
+			return err
+		}
+	}
 	if err != nil || !staff.IsActive() {
 		// A logout would rotate the contact's remember token and sign them out everywhere, so only
 		// this browser's session goes.

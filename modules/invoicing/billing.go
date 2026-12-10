@@ -11,7 +11,9 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/numeric"
 
+	"tradehall/core/audit"
 	corebilling "tradehall/core/billing"
+	"tradehall/core/models"
 )
 
 type Line struct {
@@ -69,6 +71,9 @@ func Issue(ctx context.Context, draft Draft) (Invoice, error) {
 		}
 
 		if err := model.Update(ctx, &invoice, db.Values{"total": total}); err != nil {
+			return err
+		}
+		if err := auditInvoice(ctx, "invoice.issued", "Issued", invoice, map[string]any{"total": total.String()}); err != nil {
 			return err
 		}
 
@@ -138,6 +143,9 @@ func VoidInvoice(ctx context.Context, invoice *Invoice, reason string) error {
 		if err := corebilling.Release(ctx, invoice.Number); err != nil {
 			return err
 		}
+		if err := auditInvoice(ctx, "invoice.voided", "Voided", *invoice, map[string]any{"reason": reason}); err != nil {
+			return err
+		}
 
 		return event.Dispatch(ctx, InvoiceVoided{Invoice: *invoice})
 	})
@@ -193,6 +201,11 @@ func RecordPayment(ctx context.Context, invoice *Invoice, draft PaymentDraft) (P
 			values["status"], values["paid_at"] = Paid, date.Now(ctx)
 		}
 		if err := model.Update(ctx, invoice, values); err != nil {
+			return err
+		}
+		err := auditInvoice(ctx, "invoice.payment_recorded", "Recorded a "+string(draft.Method)+" payment of "+draft.Amount.String()+" on", *invoice,
+			map[string]any{"amount": draft.Amount.String(), "method": draft.Method, "paid_on": draft.PaidOn.String(), "settled": settled})
+		if err != nil {
 			return err
 		}
 
@@ -259,4 +272,19 @@ func AttachDocument(ctx context.Context, invoice *Invoice, document Document) er
 	}
 
 	return model.Update(ctx, invoice, values)
+}
+
+// auditInvoice records what happened to an invoice in the audit log, such as "Voided invoice
+// INV-0042 for Acme".
+func auditInvoice(ctx context.Context, action, verb string, invoice Invoice, details map[string]any) error {
+	summary := verb + " invoice " + invoice.Number
+	if client, err := model.Find[models.Client](ctx, invoice.ClientID); err == nil {
+		summary += " for " + client.Name
+	}
+	details["number"] = invoice.Number
+
+	return audit.Record(ctx, audit.Change{
+		Action: action, Summary: summary, ClientID: &invoice.ClientID,
+		Subject: "invoice", SubjectID: invoice.ID, Details: details,
+	})
 }

@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
 
 	"go.laravel.com/db"
 	"go.laravel.com/hash"
@@ -17,6 +18,7 @@ import (
 
 	"tradehall/actions"
 	"tradehall/core/access"
+	"tradehall/core/audit"
 	"tradehall/core/lists"
 	"tradehall/core/models"
 )
@@ -241,6 +243,13 @@ func Store(r *web.Request) *web.Response {
 	if err := actions.SendInvitation(r, &account, user); err != nil {
 		return web.Fail(err)
 	}
+	summary := "Added staff member " + account.Name + " with the " + roleName(r, account.RoleID) + " role"
+	if form.Kind == Contact {
+		summary = "Added a portal login for " + account.Name + " at " + clientName(r, account.ClientID)
+	}
+	if err := Audit(r, "user.created", summary, account, nil); err != nil {
+		return web.Fail(err)
+	}
 
 	inertia.Flash(r, "toast", "Invitation sent to "+account.Email+".")
 
@@ -329,10 +338,14 @@ func Update(r *web.Request) *web.Response {
 		values["client_id"] = *form.ClientID
 	}
 
+	before := account
 	if err := model.Update(r, &account, values); err != nil {
 		return web.Fail(err)
 	}
 	if err := actions.SyncContact(r, &account); err != nil {
+		return web.Fail(err)
+	}
+	if err := auditUpdate(r, before, account); err != nil {
 		return web.Fail(err)
 	}
 
@@ -426,4 +439,78 @@ func ensureAssignable(ctx context.Context, user *models.User, roleID int64) erro
 
 func unrestrictedRoleIDs(ctx context.Context) ([]int64, error) {
 	return model.Query[models.RolePermission]().WhereEq("permission", access.Everything).Pluck[int64](ctx, "role_id")
+}
+
+// Audit records a change to account in the audit log.
+func Audit(ctx context.Context, action, summary string, account models.User, details map[string]any) error {
+	if details == nil {
+		details = map[string]any{}
+	}
+	details["email"] = account.Email
+
+	return audit.Record(ctx, audit.Change{
+		Action: action, Summary: summary, ClientID: account.ClientID,
+		Subject: "user", SubjectID: account.ID, Details: details,
+	})
+}
+
+func roleName(ctx context.Context, id *int64) string {
+	if id == nil {
+		return "no role"
+	}
+	role, err := model.Find[models.Role](ctx, *id)
+	if err != nil {
+		return "a removed role"
+	}
+
+	return role.Name
+}
+
+func clientName(ctx context.Context, id *int64) string {
+	if id == nil {
+		return "no client"
+	}
+	client, err := model.Find[models.Client](ctx, *id)
+	if err != nil {
+		return "a removed client"
+	}
+
+	return client.Name
+}
+
+// auditUpdate records what an edit changed: a new role or client on its own line, since those
+// change what the person can see.
+func auditUpdate(ctx context.Context, before, after models.User) error {
+	changed := []string{}
+	if before.Name != after.Name {
+		changed = append(changed, "name")
+	}
+	if before.Email != after.Email {
+		changed = append(changed, "email")
+	}
+	details := map[string]any{"changed": changed}
+	if before.Email != after.Email {
+		details["previous_email"] = before.Email
+	}
+
+	if !sameID(before.RoleID, after.RoleID) {
+		details["from_role"], details["to_role"] = roleName(ctx, before.RoleID), roleName(ctx, after.RoleID)
+		return Audit(ctx, "user.role_changed", "Changed "+after.Name+"'s role from "+details["from_role"].(string)+
+			" to "+details["to_role"].(string), after, details)
+	}
+	if !sameID(before.ClientID, after.ClientID) {
+		details["from_client"], details["to_client"] = clientName(ctx, before.ClientID), clientName(ctx, after.ClientID)
+		return Audit(ctx, "user.client_changed", "Moved "+after.Name+"'s portal login from "+details["from_client"].(string)+
+			" to "+details["to_client"].(string), after, details)
+	}
+	if len(changed) == 0 {
+		audit.Unchanged(ctx)
+		return nil
+	}
+
+	return Audit(ctx, "user.updated", "Changed "+after.Name+"'s "+strings.Join(changed, " and "), after, details)
+}
+
+func sameID(a, b *int64) bool {
+	return (a == nil) == (b == nil) && (a == nil || *a == *b)
 }

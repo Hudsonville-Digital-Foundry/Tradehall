@@ -5,10 +5,12 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
+	"go.laravel.com/middleware"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
 	"tradehall/handlers/accesscheck"
+	"tradehall/handlers/auditlog"
 	"tradehall/handlers/autoupdates"
 	"tradehall/handlers/backups"
 	"tradehall/handlers/backupschedules"
@@ -80,7 +82,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Post("/setup", setup.Store)
 		route.Get("/forgot-password", forgotpasswords.Create).Name("password.request")
 		route.Post("/forgot-password", forgotpasswords.Store)
-		route.Get("/reset-password/{token}", resetpasswords.Create).Name("password.reset")
+		route.Get("/reset-password/{token}", resetpasswords.Create).Name("password.reset").Middleware(middleware.ThrottlePerMinute(30).WithBucket("password-reset-link"))
 		route.Post("/reset-password", resetpasswords.Store)
 		route.Get("/two-factor-challenge", twofactorchallenges.Create)
 		route.Post("/two-factor-challenge", twofactorchallenges.Store)
@@ -158,6 +160,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Delete("/settings/roles/{role}", roles.Destroy)
 		route.Put("/settings/roles/{role}/two-factor", roletwofactors.Update)
 		route.Get("/settings/check-access", accesscheck.Index)
+		route.Get("/settings/audit-log", auditlog.Index)
+		route.Put("/settings/audit-log", auditlog.Update)
 		route.Get("/settings/portal-access", portalaccess.Index)
 		route.Put("/settings/portal-access", portalaccess.Update)
 
