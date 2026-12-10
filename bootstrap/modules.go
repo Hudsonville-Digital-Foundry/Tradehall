@@ -24,6 +24,7 @@ import (
 	"tradehall/modules/monitoring"
 	"tradehall/modules/projects"
 	"tradehall/modules/proposals"
+	"tradehall/modules/reports"
 	"tradehall/modules/stripe"
 	"tradehall/modules/support"
 	"tradehall/modules/timesheets"
@@ -51,6 +52,7 @@ func modules() []laravel.Package {
 		leads.New(),
 		m365.New(),
 		assets.New(),
+		reports.New(),
 		mcp.New(),
 		monitoring.New(),
 		projects.New(),
