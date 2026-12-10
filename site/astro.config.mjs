@@ -60,6 +60,7 @@ export default defineConfig({
                         'docs/domains',
                         'docs/websites',
                         'docs/microsoft-365',
+                        'docs/shopify',
                         'docs/assets',
                         'docs/client-reports',
                         'docs/analytics-and-errors',
