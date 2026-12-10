@@ -26,6 +26,7 @@ import (
 	"tradehall/core/branding"
 	"tradehall/core/markdown"
 	"tradehall/core/models"
+	"tradehall/core/netguard"
 	"tradehall/core/tools"
 )
 
@@ -168,6 +169,7 @@ func (h *host) Fetch(raw jsontext.Value) (any, error) {
 
 	client := httpclient.Headers(headers).
 		Timeout(15 * time.Second).
+		Transport(netguard.Shared()).
 		CheckRedirect(func(req *http.Request, via []*http.Request) error {
 			if len(via) >= 3 || req.URL.Scheme != "https" || !domainAllowed(h.allowed, req.URL.Hostname()) {
 				return http.ErrUseLastResponse
