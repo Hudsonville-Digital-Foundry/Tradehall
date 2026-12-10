@@ -33,7 +33,7 @@
         "vite": "npm:@voidzero-dev/vite-plus-core@8.4.0"
     },
     "devDependencies": {
-        "@types/node": "^22.13.5",
+        "@types/node": "^22.20.7",
         "concurrently": "^10.1.0",
         "laravel-vite-plugin": "^3.2.1",
         "vite-plus": "1.9.0"
