@@ -312,7 +312,7 @@ func storeCallBridge(r *web.Request) *web.Response {
 	t := (&twiml{}).say(s.Voice, "Calling "+who+" from the support number.")
 	t.b.WriteString("<Dial" + attrs("callerId", twilio.From, "answerOnBridge", "true", "timeout", "30") + "><Number>" + escapeXML(call.Phone) + "</Number></Dial>")
 
-	return answer(t)
+	return respondTwiML(t)
 }
 
 type CallbackForm struct {

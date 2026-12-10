@@ -29,7 +29,7 @@ func callURL(ctx context.Context, path string, call PhoneCall) string {
 	return publicURL(ctx, path+"?call="+strconv.FormatInt(call.ID, 10))
 }
 
-func answer(t *twiml) *web.Response {
+func respondTwiML(t *twiml) *web.Response {
 	return web.Text(t.String()).WithHeader("Content-Type", "text/xml")
 }
 
@@ -45,7 +45,7 @@ func storeCall(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return answer(t)
+	return respondTwiML(t)
 }
 
 func receiveCall(ctx context.Context, form url.Values) (*twiml, error) {
@@ -161,7 +161,7 @@ func storeCallTurn(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return answer(t)
+	return respondTwiML(t)
 }
 
 func callTurn(ctx context.Context, call *PhoneCall, said string) (*twiml, error) {
@@ -310,7 +310,7 @@ func storeCallWhisper(r *web.Request) *web.Response {
 	prompt := fmt.Sprintf("Support call from %s, about %s. Press 1 to take it.", who, about)
 	t := (&twiml{}).keypress(s.Voice, prompt, callURL(r, callAcceptPath, call)).say(s.Voice, "Sending it to a ticket.").hangup()
 
-	return answer(t)
+	return respondTwiML(t)
 }
 
 // storeCallAccept puts the caller through when staff press 1.
@@ -324,14 +324,14 @@ func storeCallAccept(r *web.Request) *web.Response {
 		return res
 	}
 	if form.Get("Digits") != "1" {
-		return answer((&twiml{}).hangup())
+		return respondTwiML((&twiml{}).hangup())
 	}
 	call.Status = "accepted"
 	if err := call.save(r); err != nil {
 		return web.Fail(err)
 	}
 
-	return answer(&twiml{})
+	return respondTwiML(&twiml{})
 }
 
 // storeCallDialed hears how forwarding went. If nobody took the call, the request goes to staff.
@@ -355,7 +355,7 @@ func storeCallDialed(r *web.Request) *web.Response {
 		if err := settleCall(r, &call, CallForwarded, fmt.Sprintf("Talked for %d minutes.", (seconds+59)/60)); err != nil {
 			return web.Fail(err)
 		}
-		return answer(t.hangup())
+		return respondTwiML(t.hangup())
 	}
 
 	t, err = wrapUp(r, &call, s, t, "Sorry, nobody could pick up just now. I've passed along what you told me, and someone will get back to you.")
@@ -363,7 +363,7 @@ func storeCallDialed(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return answer(t)
+	return respondTwiML(t)
 }
 
 // storeCallStatus hears that a call ended. A caller who hung up mid-call still gets their request
