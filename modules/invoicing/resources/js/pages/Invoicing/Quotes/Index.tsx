@@ -31,18 +31,22 @@ export default function QuotesIndex({
             sort: 'number',
             sortFirst: 'desc',
             cell: (quote) => (
-                <Link
-                    href={`/quotes/${quote.id}`}
-                    className="font-medium whitespace-nowrap text-foreground hover:text-primary hover:underline"
-                >
-                    {quote.number}
-                </Link>
+                <div>
+                    <Link
+                        href={`/quotes/${quote.id}`}
+                        className="font-medium whitespace-nowrap text-foreground hover:text-primary hover:underline"
+                    >
+                        {quote.number}
+                    </Link>
+                    <div className="mt-0.5 text-xs text-muted-foreground sm:hidden">{quote.client?.name}</div>
+                </div>
             ),
         },
         {
             key: 'client',
             header: 'Client',
             sort: 'client',
+            hideOnPhones: true,
             cell: (quote) =>
                 quote.client && (
                     <Link href={`/clients/${quote.client.id}`} className="hover:underline">
