@@ -61,6 +61,7 @@ export default defineConfig({
                         'docs/websites',
                         'docs/microsoft-365',
                         'docs/assets',
+                        'docs/back-office',
                         'docs/client-reports',
                         'docs/analytics-and-errors',
                         'docs/automations',
