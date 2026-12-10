@@ -3,6 +3,7 @@ export interface AuthUser {
     name: string;
     email: string;
     is_staff: boolean;
+    can_integrations?: boolean;
 }
 
 export interface NavItem {

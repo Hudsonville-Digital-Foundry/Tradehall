@@ -7,6 +7,7 @@ import type { Client } from '@/types';
 
 import { CallBackButton } from './Calls';
 import TextBubble, { type ThreadText } from './TextBubble';
+import { useCanIntegrations } from '@/components/IntegrationsLink';
 
 interface Contact {
     id: number;
@@ -24,6 +25,7 @@ interface Props {
 }
 
 export default function ClientTexts({ client, texts, contacts, ready, can_call }: Props) {
+    const canIntegrations = useCanIntegrations();
     const reachable = contacts.filter((c) => !c.opted_out);
     const form = useForm({
         contact_id: reachable[0] ? String(reachable[0].id) : '',
@@ -61,9 +63,11 @@ export default function ClientTexts({ client, texts, contacts, ready, can_call }
                     {!ready ? (
                         <div className="space-y-3 text-sm text-muted-foreground">
                             <p>Texting is off until Twilio is connected.</p>
-                            <ButtonLink href="/settings/integrations#twilio" variant="outline">
-                                Integrations
-                            </ButtonLink>
+                            {canIntegrations && (
+                                <ButtonLink href="/settings/integrations#twilio" variant="outline">
+                                    Integrations
+                                </ButtonLink>
+                            )}
                         </div>
                     ) : contacts.length === 0 ? (
                         <p className="text-sm text-muted-foreground">
