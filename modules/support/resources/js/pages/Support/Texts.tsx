@@ -8,6 +8,7 @@ import { formatDateTime } from '@/lib/format';
 import AssignToContact, { type AssignClient } from './AssignToContact';
 import { CallBackButton } from './Calls';
 import TextBubble, { type ThreadText } from './TextBubble';
+import { useCanIntegrations } from '@/components/IntegrationsLink';
 
 interface Contact {
     id: number;
@@ -212,6 +213,7 @@ function Conversation({
 }
 
 export default function Texts({ threads, thread, clients, ready, number, can_set_up, can_call }: Props) {
+    const canIntegrations = useCanIntegrations();
     return (
         <AppLayout title="Texts">
             <PageHeader
@@ -222,7 +224,8 @@ export default function Texts({ threads, thread, clients, ready, number, can_set
                         : 'Text messaging is off until a Twilio account is set up.'
                 }
                 actions={
-                    can_set_up && (
+                    can_set_up &&
+                    canIntegrations && (
                         <ButtonLink href="/settings/integrations#twilio" variant="outline">
                             Settings
                         </ButtonLink>
