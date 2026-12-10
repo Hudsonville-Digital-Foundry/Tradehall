@@ -225,3 +225,43 @@ export interface ListFilter {
     default: string;
     tabs: boolean;
 }
+
+/** Open and click tracking on emails about records, from Settings > Email. */
+export interface EmailTracking {
+    opens: boolean;
+    clicks: boolean;
+    /** Whether tracking can work with how email is sent; reason says what's missing. */
+    available: boolean;
+    reason: string;
+    /** Whether SendGrid's delivery events reach Tradehall, so delivery shows without tracking. */
+    events: boolean;
+}
+
+/** One email about a record (an invoice, quote, proposal, contract, or ticket reply) to one recipient. */
+export interface TrackedEmail {
+    id: number;
+    record_type: string;
+    record_id: number;
+    recipient: string;
+    subject: string;
+    /** Whether opens or clicks were tracked when it went out. */
+    tracked: boolean;
+    sent_at: string;
+    status: 'sent' | 'delivered' | 'deferred' | 'bounced' | 'blocked' | 'dropped';
+    status_detail: string | null;
+    status_at: string | null;
+    opened_at: string | null;
+    last_opened_at: string | null;
+    opens: number;
+    /** Opens SendGrid flagged as made by a machine, mostly Apple Mail Privacy Protection. */
+    machine_opens: number;
+    clicked_at: string | null;
+    last_clicked_at: string | null;
+    clicks: number;
+    last_url: string | null;
+}
+
+export interface EmailActivity {
+    tracking: EmailTracking;
+    emails: TrackedEmail[];
+}

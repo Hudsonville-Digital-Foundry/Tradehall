@@ -95,9 +95,15 @@ func Edit(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	tracking, err := mailers.CurrentTracking(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
 	return inertia.Render("Settings/Email", inertia.Props{
 		"settings":  current,
 		"events_on": events.PublicKey != "",
+		"tracking":  tracking,
 	})
 }
 

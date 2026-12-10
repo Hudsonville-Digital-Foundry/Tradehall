@@ -22,6 +22,7 @@ import (
 	corebilling "tradehall/core/billing"
 	"tradehall/core/fields"
 	"tradehall/core/lists"
+	"tradehall/core/mailers"
 	"tradehall/core/markdown"
 	"tradehall/core/models"
 )
@@ -239,7 +240,13 @@ func show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	emails, err := mailers.ActivityFor(r, TrackedInvoice, invoice.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
+
 	return inertia.Render("Invoicing/Show", inertia.Props{
+		"emails":        emails,
 		"invoice":       invoice,
 		"notes_html":    markdown.NoteOf(invoice.Notes),
 		"client":        client,
