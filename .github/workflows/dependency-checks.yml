@@ -1,0 +1,65 @@
+name: Dependency checks
+
+# Checks dependencies for published vulnerabilities. ci.yml calls this for every pull request and
+# push (as part of "CI ok"), passing which parts changed; the weekly run checks everything on main,
+# so an advisory published after the code last changed still turns up.
+on:
+    workflow_call:
+        inputs:
+            go:
+                type: boolean
+                default: true
+            frontend:
+                type: boolean
+                default: true
+            site:
+                type: boolean
+                default: true
+    schedule:
+        - cron: '23 11 * * 1'
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+jobs:
+    # govulncheck reports only vulnerabilities in code Tradehall actually calls, standard library
+    # included, so it fails when a Go patch release fixes something we reach.
+    govulncheck:
+        name: Go vulnerabilities
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || inputs.go
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v7
+
+            # The newest patch release, since that is what the Docker image builds with.
+            - uses: actions/setup-go@v6
+              with:
+                  go-version-file: go.mod
+                  check-latest: true
+
+            # Built with the toolchain above: a govulncheck built with an older Go can't read this code.
+            - name: Run govulncheck
+              run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+
+    npm-audit:
+        name: npm audit
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || inputs.frontend || inputs.site
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v7
+
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: 24
+
+            # The app's packages end up in the browser bundle, so any known issue fails.
+            - name: Audit app packages
+              if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || inputs.frontend
+              run: npm audit --audit-level=moderate
+
+            # The docs site is static HTML built from these packages, so only high and critical fail.
+            - name: Audit site packages
+              if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || inputs.site
+              working-directory: site
+              run: npm audit --audit-level=high

@@ -18,6 +18,8 @@ import (
 	"go.laravel.com/httpclient"
 	"go.laravel.com/model"
 	"go.laravel.com/urls"
+
+	"tradehall/core/netguard"
 )
 
 func issuer(ctx context.Context) string {
@@ -88,7 +90,7 @@ func findClient(ctx context.Context, clientID string) (*Client, error) {
 		return nil, nil
 	}
 
-	response, err := httpclient.Timeout(5*time.Second).Get(ctx, clientID)
+	response, err := httpclient.Timeout(5*time.Second).Transport(netguard.Shared()).Get(ctx, clientID)
 	if err != nil || !response.Successful() {
 		return nil, nil
 	}

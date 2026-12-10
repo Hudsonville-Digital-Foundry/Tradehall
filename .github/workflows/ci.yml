@@ -71,10 +71,12 @@ jobs:
                           - 'tsconfig.json'
                           - 'vite.config.ts'
                           - '.github/workflows/ci.yml'
+                          - '.github/workflows/dependency-checks.yml'
                       site:
                           - 'site/**'
                           - 'docs/**'
                           - '.github/workflows/ci.yml'
+                          - '.github/workflows/dependency-checks.yml'
                           - '.github/workflows/site.yml'
 
     go:
@@ -175,12 +177,24 @@ jobs:
             - name: Build
               run: npm run build
 
+    # govulncheck for Go changes, npm audit for frontend or site changes. Dependabot keeps the
+    # versions current; see SECURITY.md.
+    dependencies:
+        name: Dependencies
+        needs: changes
+        if: needs.changes.outputs.go == 'true' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.site == 'true'
+        uses: ./.github/workflows/dependency-checks.yml
+        with:
+            go: ${{ needs.changes.outputs.go == 'true' }}
+            frontend: ${{ needs.changes.outputs.frontend == 'true' }}
+            site: ${{ needs.changes.outputs.site == 'true' }}
+
     # The one check branch protection requires. It always runs and passes when every job above
     # passed or was skipped, so a pull request that skips jobs can still merge.
     ci-ok:
         name: CI ok
         if: always()
-        needs: [changes, go, frontend, site]
+        needs: [changes, go, frontend, site, dependencies]
         runs-on: ubuntu-latest
         steps:
             - name: Check the jobs
