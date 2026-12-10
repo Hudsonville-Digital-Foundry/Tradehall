@@ -17,6 +17,8 @@ Every module adds its own tools, so a client can work with tickets, clients, inv
 
 Tools that email, text, or invoice a client say so, and ask Claude to check with you before running them.
 
+A tool can also hand the model a picture or PDF to look at, such as `support_get_attachment` with a client's screenshot. MCP clients get it as an image or embedded resource next to the JSON result, and agents get it as an image or document block in the tool result; the run page notes how many files the agent saw instead of showing them. A module returns `tools.WithFiles{Result: ..., Files: ...}` from its tool for this.
+
 ### Importing past invoices
 
 `invoicing_import_invoice` records invoices another system already sent, such as PayPal's, with their original numbers, dates, and status. It emails nobody, creates nothing in Stripe, and runs no automations. A number already on record is refused, so running an import again doesn't duplicate anything.

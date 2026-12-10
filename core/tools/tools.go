@@ -147,3 +147,32 @@ var Renamed = map[string]string{
 	"proposals_send_proposal":  "proposals_send",
 	"forms_list_forms":         "forms_list",
 }
+
+// File is a picture or PDF a tool hands the model to look at, such as a screenshot on a ticket.
+type File struct {
+	Name string `json:"name"`
+	// ContentType is image/jpeg, image/png, image/gif, image/webp, or application/pdf, the types
+	// the Claude API and MCP clients take.
+	ContentType string `json:"content_type"`
+	// URI names the file for MCP clients, which need one for a PDF.
+	URI  string `json:"uri"`
+	Data []byte `json:"data"`
+}
+
+// WithFiles is a tool's result plus files for the model to see. It encodes as Result alone, so
+// automation scripts and anything else reading the JSON get the result without the bytes.
+type WithFiles struct {
+	Result any
+	Files  []File
+}
+
+func (w WithFiles) MarshalJSON() ([]byte, error) { return json.Marshal(w.Result) }
+
+// FilesOf returns the files a tool's result hands the model, if any.
+func FilesOf(result any) []File {
+	if w, ok := result.(WithFiles); ok {
+		return w.Files
+	}
+
+	return nil
+}

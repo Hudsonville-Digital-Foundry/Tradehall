@@ -26,13 +26,19 @@ Staff replies go out on the ticket's channel, email or text. A ticket keeps the 
 
 Client activity on an assigned ticket is emailed to the assignee. Activity on an unassigned ticket goes to `SUPPORT_NOTIFY_ADDRESS`, or nowhere when it's empty.
 
+## Attachments
+
+Replies show their pictures (JPEG, PNG, GIF, and WebP) as thumbnails and other files as chips with their size. Click a thumbnail or a PDF to preview it full screen; the arrow keys step through every picture and PDF on the ticket, and Escape closes the preview. The preview has buttons to open the file in a new tab or download it. Any other file downloads when clicked. Clients see the same previews in the portal, except for files on internal notes.
+
+Thumbnails are made the first time someone views them and kept next to the original as `<file>.thumb.jpg` on the uploads disk, turned upright for photos a phone took sideways. A picture over 40 megapixels shows as it is instead. Previews are served with the type read from the file itself, never its name, so an HTML file renamed to `.png` only downloads.
+
 ## Custom fields
 
 Owners can add fields to tickets under Settings, Custom fields. They show on the ticket, as filters and columns on the ticket list, and in the portal when a field is marked visible to clients (see [Custom fields](custom-fields.md)).
 
 ## For agents and automations
 
-MCP clients and agents can list, read, open, reply to, and update tickets. The "Support triage" agent preset reads new tickets and drafts replies for approval (see [AI agents and MCP](ai-and-mcp.md)). Agents can be set to act when a client opens a ticket or replies. Automations can run on these events (see [Automations](automations.md)):
+MCP clients and agents can list, read, open, reply to, and update tickets. `support_get_ticket` lists each reply's attachments, and `support_get_attachment` hands one to the model: pictures (shrunk to 1568 pixels on the long side) and PDFs to look at, and text files such as logs or CSVs as text. The "Support triage" agent preset reads new tickets and drafts replies for approval (see [AI agents and MCP](ai-and-mcp.md)). Agents can be set to act when a client opens a ticket or replies. Automations can run on these events (see [Automations](automations.md)):
 
 | Event | When |
 | --- | --- |

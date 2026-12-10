@@ -2,11 +2,13 @@ package agents
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"math"
+	"strings"
 	"time"
 
 	"go.laravel.com/config"
@@ -319,6 +321,7 @@ func useTools(ctx context.Context, agent Agent, account *models.User, usable []t
 				result.Content, result.IsError = err.Error(), true
 			} else {
 				result.Content = string(mustJSON(value))
+				result.Files = tools.FilesOf(value)
 			}
 		}
 
@@ -331,15 +334,41 @@ func useTools(ctx context.Context, agent Agent, account *models.User, usable []t
 func toolResults(results []PendingResult) jsontext.Value {
 	content := []map[string]any{}
 	for _, result := range results {
+		var answer any = result.Content
+		if len(result.Files) > 0 {
+			blocks := []map[string]any{{"type": "text", "text": result.Content}}
+			for _, file := range result.Files {
+				blocks = append(blocks, fileBlock(file))
+			}
+			answer = blocks
+		}
 		content = append(content, map[string]any{
 			"type":        "tool_result",
 			"tool_use_id": result.ToolUseID,
-			"content":     result.Content,
+			"content":     answer,
 			"is_error":    result.IsError,
 		})
 	}
 
 	return mustJSON(map[string]any{"role": "user", "content": content})
+}
+
+// fileBlock is a file as the Messages API takes it in a tool result: a picture as an image, a PDF
+// as a document.
+func fileBlock(file tools.File) map[string]any {
+	kind := "document"
+	if strings.HasPrefix(file.ContentType, "image/") {
+		kind = "image"
+	}
+
+	return map[string]any{
+		"type": kind,
+		"source": map[string]any{
+			"type":       "base64",
+			"media_type": file.ContentType,
+			"data":       base64.StdEncoding.EncodeToString(file.Data),
+		},
+	}
 }
 
 func needsApproval(agent Agent, tool tools.Tool) bool {

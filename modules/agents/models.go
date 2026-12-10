@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/db"
 
 	"tradehall/core/models"
+	"tradehall/core/tools"
 )
 
 // AgentTool is a tool an agent may use, and whether a person approves each use first. Only tools
@@ -109,6 +110,8 @@ type PendingResult struct {
 	Content   string         `json:"content"`
 	IsError   bool           `json:"is_error"`
 	ActionID  *int64         `json:"action_id,omitempty"`
+	// Files are pictures and PDFs the tool handed over for the model to see.
+	Files []tools.File `json:"files,omitempty"`
 }
 
 // IsUnfinished reports whether the run still has work to do or is paused for a person.
