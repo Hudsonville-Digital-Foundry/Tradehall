@@ -1,0 +1,14 @@
+{{template "mail::layout" .}}
+
+{{define "content"}}
+{{if .Reached}}
+<h1>This month's Claude budget is used up</h1>
+<p>Tradehall has spent {{.Spent}} of its {{.Budget}} Claude budget this month, so agents, chat, and AI features such as the phone attendant are paused until the 1st. Calls still ring through and texts still arrive; they just aren't sorted by AI.</p>
+<p>Raise the budget on the Agents page if this work can't wait.</p>
+{{else}}
+<h1>Claude spend is at 80% of this month's budget</h1>
+<p>Tradehall has spent {{.Spent}} of its {{.Budget}} Claude budget this month. When it reaches the budget, agents and AI features pause until the 1st.</p>
+{{end}}
+
+{{template "mail::button" (dict "Label" "Open agents" "URL" .URL)}}
+{{end}}

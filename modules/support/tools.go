@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
+	"tradehall/core/mailers"
 	"tradehall/core/models"
 	"tradehall/core/tools"
 )
@@ -39,7 +40,9 @@ func allTools() []tools.Tool {
 			Name: "support_get_ticket", Module: "support", Title: "Read a ticket",
 			Description: "A ticket with its full conversation, including internal notes the client can't see, and " +
 				"reach: who a staff reply goes to and whether by email or text. Each reply lists its attachments; " +
-				"look at one with support_get_attachment.",
+				"look at one with support_get_attachment. reply_emails, keyed by reply ID, says when each emailed staff reply went " +
+				"out, whether it arrived, and, with open and click tracking on, when it was first opened and clicked (opens in " +
+				"machine_opens were Apple Mail's privacy protection, not a person reading).",
 			Schema: map[string]any{
 				"type":       "object",
 				"properties": map[string]any{"ticket_id": map[string]any{"type": "integer"}},
@@ -217,7 +220,16 @@ func getTool(ctx context.Context, call tools.Invocation) (any, error) {
 		return nil, err
 	}
 
-	return map[string]any{"ticket": ticket, "client": client, "replies": replies, "reach": reach}, nil
+	ids := make([]int64, len(replies))
+	for i, reply := range replies {
+		ids[i] = reply.ID
+	}
+	emails, err := mailers.EmailsFor(ctx, TrackedReply, ids...)
+	if err != nil {
+		return nil, err
+	}
+
+	return map[string]any{"ticket": ticket, "client": client, "replies": replies, "reach": reach, "reply_emails": emails}, nil
 }
 
 type replyInput struct {

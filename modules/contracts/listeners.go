@@ -10,23 +10,28 @@ import (
 	"tradehall/core/activity"
 	"tradehall/core/branding"
 	"tradehall/core/catalog"
+	"tradehall/core/mailers"
 	"tradehall/core/models"
 	"tradehall/core/signals"
 )
 
+// Tracked is what emails about contracts are filed under, for open and click tracking.
+const Tracked = "contract"
+
 type SentMail struct {
-	Business string
-	Number   string
-	Title    string
-	URL      string
+	ContractID int64
+	Business   string
+	Number     string
+	Title      string
+	URL        string
 }
 
 func (m SentMail) Build() mail.Message {
-	return mail.Message{
+	return mailers.Track(mail.Message{
 		Subject: fmt.Sprintf("%s sent you %s to sign", m.Business, m.Title),
 		View:    "contracts::mail.sent",
 		Data:    m,
-	}
+	}, Tracked, m.ContractID)
 }
 
 // SignedMail gives everyone at the client a copy of the signed contract and its signing record.
@@ -61,10 +66,11 @@ func emailSent(ctx context.Context, e ContractSent) error {
 	}
 
 	return mail.To(recipients...).Queue(ctx, SentMail{
-		Business: brand.Name,
-		Number:   e.Contract.Number,
-		Title:    e.Contract.Title,
-		URL:      urls.To(ctx, portalPath(e.Contract)),
+		ContractID: e.Contract.ID,
+		Business:   brand.Name,
+		Number:     e.Contract.Number,
+		Title:      e.Contract.Title,
+		URL:        urls.To(ctx, portalPath(e.Contract)),
 	})
 }
 

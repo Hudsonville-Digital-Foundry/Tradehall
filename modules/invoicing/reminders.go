@@ -16,6 +16,7 @@ import (
 	"go.laravel.com/schema"
 
 	"tradehall/core/activity"
+	"tradehall/core/mailers"
 	"tradehall/core/models"
 	"tradehall/core/settings"
 )
@@ -173,12 +174,13 @@ func emailReminder(ctx context.Context, invoice Invoice, late int) error {
 	}
 
 	err = mail.To(recipients...).Queue(ctx, ReminderMail{
-		Business: config.From(ctx).App.Name,
-		Number:   invoice.Number,
-		Balance:  invoice.Balance().Round(2).String(),
-		DueOn:    invoice.DueOn.String(),
-		Late:     late,
-		URL:      portalURL(ctx, invoice),
+		InvoiceID: invoice.ID,
+		Business:  config.From(ctx).App.Name,
+		Number:    invoice.Number,
+		Balance:   invoice.Balance().Round(2).String(),
+		DueOn:     invoice.DueOn.String(),
+		Late:      late,
+		URL:       portalURL(ctx, invoice),
 	})
 	if err != nil {
 		return err
@@ -200,10 +202,11 @@ func emailReminder(ctx context.Context, invoice Invoice, late int) error {
 
 // ReminderMail asks a client to pay an invoice that is coming due or overdue.
 type ReminderMail struct {
-	Business string
-	Number   string
-	Balance  string
-	DueOn    string
+	InvoiceID int64
+	Business  string
+	Number    string
+	Balance   string
+	DueOn     string
 	// Late is days past the due date, or zero and below while it isn't due yet.
 	Late int
 	URL  string
@@ -215,7 +218,7 @@ func (m ReminderMail) Build() mail.Message {
 		subject = fmt.Sprintf("Invoice %s from %s is overdue", m.Number, m.Business)
 	}
 
-	return mail.Message{Subject: subject, View: "invoicing::mail.reminder", Data: m}
+	return mailers.Track(mail.Message{Subject: subject, View: "invoicing::mail.reminder", Data: m}, TrackedInvoice, m.InvoiceID)
 }
 
 type remindCommand struct{}

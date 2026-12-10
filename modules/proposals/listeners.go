@@ -10,27 +10,32 @@ import (
 	"tradehall/core/activity"
 	"tradehall/core/branding"
 	"tradehall/core/catalog"
+	"tradehall/core/mailers"
 	"tradehall/core/models"
 	"tradehall/core/signals"
 )
 
+// Tracked is what emails about proposals are filed under, for open and click tracking.
+const Tracked = "proposal"
+
 type SentMail struct {
-	Business  string
-	Number    string
-	Title     string
-	Total     string
-	Priced    bool
-	Contract  bool
-	ExpiresOn string
-	URL       string
+	ProposalID int64
+	Business   string
+	Number     string
+	Title      string
+	Total      string
+	Priced     bool
+	Contract   bool
+	ExpiresOn  string
+	URL        string
 }
 
 func (m SentMail) Build() mail.Message {
-	return mail.Message{
+	return mailers.Track(mail.Message{
 		Subject: fmt.Sprintf("Proposal from %s: %s", m.Business, m.Title),
 		View:    "proposals::mail.sent",
 		Data:    m,
-	}
+	}, Tracked, m.ProposalID)
 }
 
 func emailSent(ctx context.Context, e ProposalSent) error {
@@ -44,14 +49,15 @@ func emailSent(ctx context.Context, e ProposalSent) error {
 	}
 
 	return mail.To(recipients...).Queue(ctx, SentMail{
-		Business:  brand.Name,
-		Number:    e.Proposal.Number,
-		Title:     e.Proposal.Title,
-		Total:     e.Proposal.Total.Round(2).String(),
-		Priced:    e.Proposal.QuoteID != nil,
-		Contract:  e.Proposal.ContractID != nil,
-		ExpiresOn: e.Proposal.ExpiresOn.Format("January 2, 2006"),
-		URL:       urls.To(ctx, portalPath(e.Proposal)),
+		ProposalID: e.Proposal.ID,
+		Business:   brand.Name,
+		Number:     e.Proposal.Number,
+		Title:      e.Proposal.Title,
+		Total:      e.Proposal.Total.Round(2).String(),
+		Priced:     e.Proposal.QuoteID != nil,
+		Contract:   e.Proposal.ContractID != nil,
+		ExpiresOn:  e.Proposal.ExpiresOn.Format("January 2, 2006"),
+		URL:        urls.To(ctx, portalPath(e.Proposal)),
 	})
 }
 

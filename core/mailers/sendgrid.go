@@ -155,6 +155,7 @@ type sendGridMail struct {
 	Attachments      []sendGridAttachment      `json:"attachments,omitempty"`
 	Headers          map[string]string         `json:"headers,omitempty"`
 	CustomArgs       map[string]string         `json:"custom_args,omitempty"`
+	TrackingSettings *sendGridTracking         `json:"tracking_settings,omitempty"`
 }
 
 func sendGridAddresses(list []mail.Address) []sendGridAddress {
@@ -181,6 +182,9 @@ func sendGridPayload(ctx context.Context, email *mail.Email) (*sendGridMail, err
 		Subject:     email.Subject,
 		Headers:     email.Headers,
 		CustomArgs:  email.Tags,
+	}
+	if plan := planFrom(ctx); plan != nil {
+		p.TrackingSettings = plan.sendGrid()
 	}
 	// SendGrid wants plain text before HTML, and no empty parts.
 	if email.Text != "" {

@@ -51,6 +51,7 @@ func deliver(ctx context.Context, mailer string, transport mail.Transport, email
 		mailer, transport = Log, mail.LogTransport{}
 	}
 
+	ctx, about := prepare(ctx, transport, email)
 	err := transport.Send(ctx, email)
 	status := Sent
 	switch {
@@ -62,6 +63,11 @@ func deliver(ctx context.Context, mailer string, transport mail.Transport, email
 
 	if recordErr := record(ctx, mailer, status, email, err); recordErr != nil {
 		slog.ErrorContext(ctx, "mailers: couldn't keep a copy of an email for Sent email", "id", email.ID, "error", recordErr)
+	}
+	if about && err == nil {
+		if trackErr := recordTracked(ctx, email); trackErr != nil {
+			slog.ErrorContext(ctx, "mailers: couldn't note an email on its record", "id", email.ID, "error", trackErr)
+		}
 	}
 
 	return err

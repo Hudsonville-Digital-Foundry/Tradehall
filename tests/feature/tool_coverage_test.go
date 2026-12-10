@@ -175,6 +175,7 @@ var withoutTools = map[string]string{
 	"POST /agents":                                              "Agents are set up by a person, who decides what they may do.",
 	"PUT /agents/{agent}":                                       "Agents are set up by a person, who decides what they may do.",
 	"POST /agents/{agent}/runs":                                 "Agents run from their own triggers or a person's click.",
+	"PUT /agents/budget":                                        "A person sets the Claude budget; an agent mustn't raise its own spending limit.",
 	"POST /agents/actions/{action}/decision":                    "Approving an agent's action is the person's check on it.",
 	"POST /automations":                                         "Automations go live through a person; tools propose them as drafts.",
 	"PUT /automations/{automation}":                             "Automations go live through a person; tools propose them as drafts.",
@@ -263,7 +264,7 @@ func TestToolsFollowTheNamingRule(t *testing.T) {
 
 	snake := regexp.MustCompile(`^[a-z][a-z0-9]*(_[a-z0-9]+)+$`)
 	// Core's tools are named for the record they act on rather than for core.
-	coreAreas := []string{"clients", "custom_fields", "users", "integrations", "impersonations"}
+	coreAreas := []string{"clients", "custom_fields", "users", "integrations", "impersonations", "email"}
 	names := map[string]bool{}
 	for _, tool := range registry.Tools() {
 		if names[tool.Name] {

@@ -33,9 +33,18 @@ type Agent struct {
 	Tools        db.JSON[[]AgentTool] `json:"tools"`
 	Signals      db.JSON[[]string]    `json:"signals"`
 	IntakeKey    *string              `json:"intake_key"`
-	Active       bool                 `json:"active"`
-	CreatedAt    time.Time            `json:"created_at"`
-	UpdatedAt    time.Time            `json:"updated_at"`
+	// MonthlyBudgetCents caps what the agent spends on Claude in a calendar month. Nil means only
+	// the overall budget applies.
+	MonthlyBudgetCents *int64 `json:"monthly_budget_cents"`
+	// DailyAt is when the agent runs each day, as HH:MM in the app's time zone, with DailyTask as
+	// its task. Nil means it doesn't run on a schedule.
+	DailyAt   *string `json:"daily_at"`
+	DailyTask *string `json:"daily_task"`
+	// LastDailyOn is the date of its last scheduled run, as YYYY-MM-DD, so it runs once a day.
+	LastDailyOn *string   `json:"-"`
+	Active      bool      `json:"active"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
 
 	User *models.User `json:"user,omitzero" model:"belongs_to"`
 }
@@ -62,6 +71,9 @@ const (
 	// Chat runs answer people in a chat thread. A tool that needs approval pauses the run until
 	// someone decides, and the run then carries on with the result.
 	Chat Trigger = "chat"
+	// Daily runs start on the agent's daily schedule, and their summary is emailed to the people
+	// who manage agents.
+	Daily Trigger = "daily"
 )
 
 type RunStatus string
