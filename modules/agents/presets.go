@@ -9,6 +9,7 @@ type Preset struct {
 	Tools        []AgentTool `json:"tools"`
 	Signals      []string    `json:"signals"`
 	Intake       bool        `json:"intake"`
+	Personality  Personality `json:"personality"`
 }
 
 func Presets() []Preset {
@@ -34,7 +35,8 @@ Don't close tickets.`,
 				{Name: "support_update_ticket"},
 				{Name: "support_reply", Approval: true},
 			},
-			Signals: []string{"support.ticket_opened", "support.client_replied"},
+			Signals:     []string{"support.ticket_opened", "support.client_replied"},
+			Personality: Personality{Tone: "friendly", Length: "balanced"},
 		},
 		{
 			Key:  "intake",
@@ -53,8 +55,9 @@ If the message is spam or not a request for service, do nothing and say so in yo
 				{Name: "clients_create"},
 				{Name: "support_open_ticket"},
 			},
-			Signals: []string{},
-			Intake:  true,
+			Signals:     []string{},
+			Intake:      true,
+			Personality: Personality{Tone: "professional", Length: "brief"},
 		},
 		{
 			Key:  "assistant",
@@ -80,7 +83,8 @@ If the message is spam or not a request for service, do nothing and say so in yo
 				{Name: "projects_move_task", Approval: true},
 				{Name: "invoicing_create_invoice", Approval: true},
 			},
-			Signals: []string{},
+			Signals:     []string{},
+			Personality: Personality{Tone: "direct", Length: "brief"},
 		},
 	}
 }

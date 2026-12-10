@@ -3,6 +3,13 @@ export interface AgentTool {
     approval: boolean;
 }
 
+export interface Personality {
+    tone: string;
+    length: string;
+    sign_off: string;
+    notes: string;
+}
+
 export interface Agent {
     id: number;
     name: string;
@@ -10,6 +17,7 @@ export interface Agent {
     model: string;
     effort: string;
     instructions: string;
+    personality: Personality | null;
     tools: AgentTool[];
     signals: string[];
     intake_key: string | null;

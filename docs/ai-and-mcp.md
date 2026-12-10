@@ -28,13 +28,16 @@ A tool can also hand the model a picture or PDF to look at, such as `support_get
 Agents run on the Claude API with the same tools. Connect Claude under **Settings > Integrations** with an API key from the Claude Console to turn them on, or set `ANTHROPIC_API_KEY`, which wins over the card ([Integrations](integrations.md)). Each agent has:
 
 - **Instructions** that say what it does and how.
+- **A personality**: a name, a tone (Friendly, Professional, Casual, or Direct), how much it says (Brief, Balanced, or Thorough), an optional sign-off for replies to clients, and a few words on anything else about how it talks. These go into its prompt for every run and chat. Its instructions win where they say otherwise, and it says it's an AI assistant if anyone asks.
 - **Tools** it may use, picked from the same list MCP clients see.
 - **Triggers**: by hand, a signal such as a client opening a ticket, or a public intake address for a website form.
+
+The new agent page starts from a preset (or blank), then asks for its name and personality. Its job, instructions, triggers, and tools come filled in from the preset, with the full trigger and tool lists folded away until you open them. Role, model, effort, clients, and the Active switch sit under **Advanced**, whose summary line shows the current choices. Agent setup stays in the UI on purpose, so there are no tools for it.
 
 An agent works as its own staff account, so its role caps what it can do. Staff can also work with agents in [chat](chat.md) threads. Tools that change things can wait for a person to approve them, and the dashboard counts actions waiting for approval.
 
 The Clients panel on an agent's form assigns it to clients, the same assignment the client page's Assigned staff panel makes, and decides whether it works for **Any client its role allows** or **Only the clients it's assigned to**. Kept to its clients (and their sub-brands), the agent's tools can't find or change another client's records, even when its role covers every client. Permissions that belong to no client, such as agreement plans or the forms themselves, still follow the role alone. See [Assigned staff](clients-and-contacts.md).
 
-Presets cover support triage (reads a new ticket and the client's history, sets priority, leaves an internal note, and drafts a reply), website intake, and a back-office assistant. Agent runs go through the queue, so keep a worker running.
+Presets cover support triage (reads a new ticket and the client's history, sets priority, leaves an internal note, and drafts a reply; friendly and balanced), website intake (professional and brief), and a back-office assistant (direct and brief). Agent runs go through the queue, so keep a worker running.
 
 The demo seed adds a support triage agent and a website intake agent (intake address `/intake/demo-intake`) under a "Support agent" role.
