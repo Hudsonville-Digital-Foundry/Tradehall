@@ -14,12 +14,15 @@ A custom distribution app installs on one store, or on several stores in one Sho
    - the `read_reports` scope, which ShopifyQL needs;
    - your Tradehall address followed by `/shopify/launch` as the App URL, and followed by `/shopify/callback` as an allowed redirection URL;
    - embedding in the Shopify admin turned off;
-   - your Tradehall server's IP address on its IP allowlist. Shopify requires an allowlist for a custom app installed on a store outside your organization.
+   - your Tradehall server's IP address on its IP allowlist. Shopify requires an allowlist for a custom app installed on a store outside your organization;
+   - protected customer data access: under **Settings > Access requests**, open **Protected customer data access**, choose **Manage**, select name, email, phone, and address, and request access. ShopifyQL refuses to run without this Level 2 access, even though Tradehall only reads daily totals and never a customer's details. Custom apps get it right away, without a review.
 2. Under **Distribution**, choose **Custom distribution**, enter the store's `myshopify.com` domain, and send the install link to the store owner, or install it yourself if your collaborator access allows it.
 3. In Tradehall, open **Shopify** in the sidebar and choose **New store**. Pick the client and the website the store runs, and paste the app's client ID and secret. The secret is encrypted and never shown again.
 4. On the store's page, choose **Connect** and approve the app in Shopify. When the store owner installs the app from the install link instead, Shopify sends them through the same steps, and they see a page saying the store is connected; they don't need a Tradehall login.
 
 Tradehall asks Shopify for an expiring token and refreshes it as it goes. Once connected, it reads the store's sales back to the start of its revenue share (at least 90 days), then the last three days every night at 03:50.
+
+If a read fails with "Access denied for shopifyqlQuery field", the app is missing protected customer data access: request it as above, then choose **Read sales now** on the store's page. If it still fails, choose **Connect** again.
 
 ## What the figures mean
 

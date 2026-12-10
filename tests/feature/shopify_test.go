@@ -39,6 +39,7 @@ type fakeShopify struct {
 	queries  []string
 	rows     []map[string]any
 	rejected bool
+	noPCD    bool
 }
 
 func newFakeShopify(c *laraveltest.Client) *fakeShopify {
@@ -78,6 +79,9 @@ func (f *fakeShopify) answer(req *httpclienttest.Request) httpclienttest.Answer 
 	case "/admin/api/" + shopify.APIVersion + "/graphql.json":
 		if f.rejected || req.Header.Get("X-Shopify-Access-Token") != f.token {
 			return httpclienttest.JSON(map[string]any{"errors": "[API] Invalid API key or access token"}).WithStatus(http.StatusUnauthorized)
+		}
+		if f.noPCD {
+			return httpclienttest.JSON(map[string]any{"errors": []map[string]any{{"message": "Access denied for shopifyqlQuery field. Required access: `read_reports` access scope. Also: Level 2 access to Customer data including name, address, phone, and email fields. Please refer to protected customer data [requirements](https://shopify.dev/docs/apps/launch/protected-customer-data)."}}})
 		}
 		var body struct {
 			Variables struct {
@@ -325,5 +329,18 @@ func TestShopifyChecksTheStoreDomain(t *testing.T) {
 	query := signShopify(url.Values{"shop": {"tcb.myshopify.com"}, "timestamp": {"1"}})
 	if !shopify.Signed(query, shopSecret) || shopify.Signed(query, "other") {
 		t.Fatal("Signed didn't check the secret")
+	}
+}
+
+func TestAStoreWithoutCustomerDataAccessSaysHowToGrantIt(t *testing.T) {
+	c := tests.New(t)
+	fake, store, _, _ := connectedStore(t, c)
+	fake.mu.Lock()
+	fake.noPCD = true
+	fake.mu.Unlock()
+
+	_, err := callTool(c, tests.Owner(c), "shopify_sync", map[string]any{"store_id": store.ID})
+	if err == nil || !strings.Contains(err.Error(), "Protected customer data access > Manage") {
+		t.Fatalf("the read answered %v", err)
 	}
 }

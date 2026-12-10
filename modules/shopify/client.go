@@ -232,11 +232,21 @@ func GraphQL[T any](ctx context.Context, store Store, query string, variables ma
 		for i, e := range answer.Errors {
 			messages[i] = e.Message
 		}
-		return store, out, &Refused{Status: response.Status, Message: strings.Join(messages, "; ")}
+		message := strings.Join(messages, "; ")
+		if strings.Contains(message, "protected customer data") {
+			message = needsCustomerData
+		}
+		return store, out, &Refused{Status: response.Status, Message: message}
 	}
 
 	return store, answer.Data, nil
 }
+
+// needsCustomerData explains Shopify's refusal when the app hasn't asked for protected customer
+// data. ShopifyQL's sales report needs it even though Tradehall only reads totals.
+const needsCustomerData = "Shopify's sales report needs the app to have protected customer data access, even though Tradehall " +
+	"only reads totals. In the Dev Dashboard open the app, then Settings > Access requests > Protected customer data access > " +
+	"Manage, select name, email, phone, and address, and request access (custom apps get it right away). Then read sales again."
 
 // IsRefused says whether Shopify said no, rather than being unreachable.
 func IsRefused(err error) bool {

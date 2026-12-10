@@ -140,7 +140,7 @@ func (*Shopify) Integrations() []integrations.Integration {
 		ManageHref:  "/shopify",
 		ManageLabel: "Manage Shopify stores",
 		Guide: []string{
-			"In your Shopify Dev Dashboard, create an app for the client's store with the read_reports scope, the App URL and redirection URL shown on the store's page in Tradehall, and the IP allowlist set to your server's address.",
+			"In your Shopify Dev Dashboard, create an app for the client's store with the read_reports scope, the App URL and redirection URL shown on the store's page in Tradehall, the IP allowlist set to your server's address, and protected customer data access requested under Settings > Access requests (ShopifyQL needs it).",
 			"Under Distribution pick Custom distribution, enter the store's myshopify.com domain, and send the install link to the store owner.",
 			"Add the store in Tradehall with the app's client ID and secret, then connect it.",
 		},
