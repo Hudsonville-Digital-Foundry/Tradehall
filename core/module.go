@@ -48,6 +48,9 @@ type Module interface {
 	Navigation() []NavItem
 	// PortalNavigation is the module's entries in the client portal's sidebar, which has no groups.
 	PortalNavigation() []NavItem
+	// PortalTasks lists what the signed-in contact has to do, such as invoices to pay or contracts
+	// to sign, for the "Waiting on you" panel on their portal home.
+	PortalTasks(ctx context.Context, user *models.User) ([]PortalTask, error)
 	// ClientTabs are tabs on a client's page. {client} in a tab's path becomes the client's ID.
 	ClientTabs() []ClientTab
 	// InvoiceActions are buttons on an unpaid invoice in the client portal, such as a payment
@@ -95,6 +98,9 @@ func (Defaults) PortalPermissions() []Permission { return nil }
 func (Defaults) Resources() []access.Resource    { return nil }
 func (Defaults) Navigation() []NavItem           { return nil }
 func (Defaults) PortalNavigation() []NavItem     { return nil }
+func (Defaults) PortalTasks(context.Context, *models.User) ([]PortalTask, error) {
+	return nil, nil
+}
 func (Defaults) ClientTabs() []ClientTab         { return nil }
 func (Defaults) InvoiceActions() []InvoiceAction { return nil }
 func (Defaults) Tools() []tools.Tool             { return nil }
@@ -413,4 +419,15 @@ func Quantity(n int, one, many string) string {
 		return "1 " + one
 	}
 	return fmt.Sprintf("%d %s", n, many)
+}
+
+// PortalTask is one thing waiting on a client contact, shown on their portal home.
+type PortalTask struct {
+	// Action is the verb on its button, such as "Pay" or "Sign".
+	Action string `json:"action"`
+	Title  string `json:"title"`
+	Detail string `json:"detail"`
+	Href   string `json:"href"`
+	// Urgent marks something late, such as an overdue invoice.
+	Urgent bool `json:"urgent"`
 }
