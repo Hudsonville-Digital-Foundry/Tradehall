@@ -18,10 +18,10 @@ func allTools() []tools.Tool {
 	return []tools.Tool{
 		{
 			Name: "domains_list", Module: "domains", Title: "List domains",
-			Description: "List the domains synced from Cloudflare, soonest expiry first, with registrar, expiry date, " +
+			Description: "List the domains synced from Cloudflare and Namecheap, soonest expiry first, with registrar, expiry date, " +
 				"auto-renew, transfer lock, nameservers, and the client each belongs to. registrar is \"cloudflare\" " +
-				"for Cloudflare Registrar domains, or \"other\" for domains whose DNS is on Cloudflare but whose " +
-				"registration is elsewhere. Filter by client, by expiring within a number of days, or unassigned. " +
+				"for Cloudflare Registrar domains, \"namecheap\" for domains registered at the connected Namecheap " +
+				"account, or \"other\" for domains whose DNS is on Cloudflare but whose registration is elsewhere. Filter by client, by expiring within a number of days, or unassigned. " +
 				"Domains staff excluded from Tradehall are left out unless excluded is true, which lists only those.",
 			Schema: map[string]any{"type": "object", "properties": map[string]any{
 				"client_id":            id,
@@ -71,11 +71,30 @@ func allTools() []tools.Tool {
 			Permission:  ManagePermission, Effect: tools.Write, Run: includeTool,
 		},
 		{
-			Name: "domains_sync", Module: "domains", Title: "Sync domains from Cloudflare",
-			Description: "Queue a sync of every connected Cloudflare account now, instead of waiting for the next " +
-				"scheduled one. It only reads Cloudflare. Results show on the domains list in a minute or so.",
+			Name: "domains_sync", Module: "domains", Title: "Sync domains from the registrars",
+			Description: "Queue a sync of every connected Cloudflare account and, when connected, the Namecheap account, " +
+				"instead of waiting for the next scheduled one. It only reads them; it never renews or changes a domain. " +
+				"Namecheap syncs also update each domain's renewal cost from Namecheap's price. Results show on the domains " +
+				"list in a minute or so.",
 			Schema:     map[string]any{"type": "object", "properties": map[string]any{}},
 			Permission: ManagePermission, Effect: tools.Write, Run: syncTool,
+		},
+		{
+			Name: "domains_get_prices", Module: "domains", Title: "Get Namecheap renewal prices",
+			Description: "Look up what Namecheap charges this business's account to renew a domain for one year, by TLD " +
+				"(such as games or com) or domain name, including any fee Namecheap adds such as ICANN's. Use it to quote " +
+				"a client or check a domain's renewal cost. Needs Namecheap connected on Settings > Integrations. Read only.",
+			Schema: map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"tlds": map[string]any{
+						"type": "array", "items": map[string]any{"type": "string"}, "minItems": 1, "maxItems": 20,
+						"description": "TLDs or domain names, such as [\"games\", \"tcb-games.com\"].",
+					},
+				},
+				"required": []string{"tlds"},
+			},
+			Permission: ViewPermission, Effect: tools.Read, Run: pricesTool,
 		},
 	}
 }
@@ -282,13 +301,44 @@ func includeTool(ctx context.Context, call tools.Invocation) (any, error) {
 }
 
 func syncTool(ctx context.Context, call tools.Invocation) (any, error) {
-	queued, err := QueueAll(ctx, "manual", &call.User.ID)
+	queued, err := queueEverything(ctx, "manual", &call.User.ID)
 	if err != nil {
 		return nil, err
 	}
-	if len(queued) == 0 {
-		return nil, tools.InvalidInput("No Cloudflare account is connected. An owner connects one in Settings > Domains.")
+	if queued == 0 {
+		return nil, tools.InvalidInput("No Cloudflare account or Namecheap account is connected. An owner connects them on Settings > Integrations.")
 	}
 
-	return map[string]any{"queued_syncs": len(queued)}, nil
+	return map[string]any{"queued_syncs": queued}, nil
+}
+
+type pricesInput struct {
+	TLDs []string `json:"tlds"`
+}
+
+func pricesTool(ctx context.Context, call tools.Invocation) (any, error) {
+	input, err := tools.Input[pricesInput](call)
+	if err != nil {
+		return nil, err
+	}
+	if len(input.TLDs) == 0 || len(input.TLDs) > 20 {
+		return nil, tools.InvalidInput("Pass between 1 and 20 TLDs or domain names.")
+	}
+	if !NamecheapConnected(ctx) {
+		return nil, tools.InvalidInput("Namecheap isn't connected. An owner connects it on Settings > Integrations.")
+	}
+	tlds := make([]string, len(input.TLDs))
+	for i, entry := range input.TLDs {
+		entry = strings.ToLower(strings.Trim(strings.TrimSpace(entry), "."))
+		if strings.Contains(entry, ".") {
+			entry = tldOf(entry)
+		}
+		tlds[i] = entry
+	}
+	prices, missing, err := NamecheapPrices(ctx, tlds)
+	if err != nil {
+		return nil, err
+	}
+
+	return map[string]any{"prices": prices, "not_offered": missing, "term": "1 year renewal"}, nil
 }

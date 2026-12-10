@@ -4,7 +4,7 @@ import { formatDate } from '@/lib/format';
 export interface DomainRow {
     id: number;
     name: string;
-    registrar: 'cloudflare' | 'other';
+    registrar: 'cloudflare' | 'namecheap' | 'other';
     status: string | null;
     expires_on: string | null;
     days_left: number | null;

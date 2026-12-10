@@ -8,6 +8,7 @@
 | Twilio | Tickets by text, replies by text, sign-in codes by text | The number's "A message comes in" webhook, and the messaging service's when you give one |
 | SendGrid | Sending Tradehall's email, delivery events on contacts | Switches email to SendGrid and adds a signed event webhook, with its verification key |
 | Claude | Agents, chat replies, and automation drafts | Nothing; the key is checked and saved |
+| Namecheap | Domains registered at Namecheap, with expiry dates and renewal prices | Nothing at Namecheap; the key is checked against your domain list and a first sync runs. Needs API access on and this server's IPv4 address whitelisted ([how](domains.md#connecting-namecheap)) |
 
 Only roles with **Connect and disconnect Stripe, Twilio, SendGrid, Claude, and other services** (`system.integrations`) see the page. The Twilio card also needs `support.texts.manage`, the SendGrid card `system.email`, and the Claude card `agents.manage`. Keys can spend money and send as your business, so grant these only to owners.
 

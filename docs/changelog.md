@@ -2,6 +2,14 @@
 
 What changed in each release, for the people running Tradehall. Each section opens that release's notes on GitHub and under Settings > About and updates.
 
+## 0.8.3
+
+Domains registered at Namecheap now sync too.
+
+### New
+
+- **Namecheap.** Connect a Namecheap account on Settings > Integrations, for the extensions Cloudflare Registrar doesn't sell. Its domains sync every six hours with their expiry dates, auto-renew, and WHOIS privacy, and each extension's renewal price from Namecheap becomes the domain's yearly cost, so renewal billing and its markup work without typing prices in. Namecheap's API needs access turned on and this server's IPv4 address whitelisted first; the card walks through it. `domains_get_prices` looks up Namecheap's renewal price for quoting, and `domains_sync` syncs Namecheap too. See [Connecting Namecheap](domains.md#connecting-namecheap).
+
 ## 0.8.2
 
 Domains you don't manage through Tradehall can now be left out of it.
