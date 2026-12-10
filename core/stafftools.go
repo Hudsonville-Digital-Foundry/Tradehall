@@ -17,7 +17,7 @@ func staffTools() []tools.Tool {
 		{
 			Name: "users_list", Module: "core", Title: "List staff",
 			Description: "Active staff accounts with their user IDs, emails, and roles, for assigning tickets and " +
-				"tasks. Agents' own accounts are marked agent.",
+				"tasks. Agents' own accounts are marked agent; sso_linked says the person signs in through single sign-on.",
 			Schema: map[string]any{"type": "object", "properties": map[string]any{}},
 			Effect: tools.Read,
 			Run:    listStaff,
@@ -43,7 +43,7 @@ func listStaff(ctx context.Context, _ tools.Invocation) (any, error) {
 
 	staff := []map[string]any{}
 	for _, user := range users {
-		row := map[string]any{"id": user.ID, "name": user.Name, "email": user.Email, "agent": user.IsServiceAccount()}
+		row := map[string]any{"id": user.ID, "name": user.Name, "email": user.Email, "agent": user.IsServiceAccount(), "sso_linked": user.SSOSubject != nil}
 		if user.Role != nil {
 			row["role"] = user.Role.Name
 		}

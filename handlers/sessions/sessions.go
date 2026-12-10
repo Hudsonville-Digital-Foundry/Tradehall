@@ -13,6 +13,7 @@ import (
 
 	"tradehall/core/impersonation"
 	"tradehall/core/models"
+	"tradehall/core/sso"
 	"tradehall/core/twofactor"
 	"tradehall/handlers/setup"
 )
@@ -39,7 +40,23 @@ func Create(r *web.Request) *web.Response {
 		return web.RedirectRoute("setup")
 	}
 
-	return inertia.Render("Auth/Login")
+	return inertia.Render("Auth/Login", inertia.Props{"sso": ssoButton(r)})
+}
+
+// SSOButton is the login page's "Sign in with …" button.
+type SSOButton struct {
+	Label string `json:"label"`
+	Href  string `json:"href"`
+}
+
+// ssoButton is the button for the connected single sign-on provider, or nil when none is.
+func ssoButton(r *web.Request) *SSOButton {
+	cfg := sso.Current(r)
+	if !cfg.Ready() {
+		return nil
+	}
+
+	return &SSOButton{Label: cfg.ButtonLabel(), Href: "/login/sso"}
 }
 
 func Store(r *web.Request) *web.Response {

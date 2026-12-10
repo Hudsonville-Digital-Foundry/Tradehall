@@ -1,14 +1,32 @@
 import { Form, Link, usePage } from '@inertiajs/react';
 
 import AuthCard from '@/components/AuthCard';
-import { Button, Field, inputClass } from '@/components/ui';
+import { Button, buttonVariants, Field, inputClass } from '@/components/ui';
 import type { SharedProps } from '@/types';
 
-export default function Login() {
-    const { name, demo } = usePage<SharedProps>().props;
+export default function Login({ sso }: { sso: { label: string; href: string } | null }) {
+    const { name, demo, status } = usePage<SharedProps>().props;
 
     return (
         <AuthCard title="Log in" heading={`Log in to ${name}`}>
+            {status && (
+                <p role="status" className="mb-4 text-sm text-muted-foreground">
+                    {status}
+                </p>
+            )}
+            {sso && (
+                <div className="mb-6 space-y-6">
+                    {/* A full page load, since it leaves for the provider's sign-in page. */}
+                    <a href={sso.href} className={buttonVariants({ variant: 'outline', className: 'w-full' })}>
+                        Sign in with {sso.label}
+                    </a>
+                    <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                        <span className="h-px flex-1 bg-border" />
+                        or with your password
+                        <span className="h-px flex-1 bg-border" />
+                    </div>
+                </div>
+            )}
             <Form action="/login" method="post" className="space-y-4">
                 {({ errors, processing }) => (
                     <>

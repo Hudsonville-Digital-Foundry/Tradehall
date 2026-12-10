@@ -47,6 +47,9 @@ type User struct {
 	// CallPasscode is the hash of the digits staff enter on the phone to take a forwarded support
 	// call or start a callback.
 	CallPasscode *string `json:"-"`
+	// SSOSubject is the single sign-on provider's ID for the person, prefixed with its issuer, set
+	// at their first sign-in through it.
+	SSOSubject *string `json:"-" db:"sso_subject"`
 
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
