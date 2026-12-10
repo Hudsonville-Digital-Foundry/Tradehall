@@ -19,6 +19,7 @@ import (
 	"tradehall/handlers/brandingfavicons"
 	"tradehall/handlers/brandinglogos"
 	"tradehall/handlers/brandingthemes"
+	"tradehall/handlers/clientarchives"
 	"tradehall/handlers/clientcontactinvitations"
 	"tradehall/handlers/clientcontacts"
 	"tradehall/handlers/clientexports"
@@ -112,6 +113,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/clients/{client}/edit", clients.Edit)
 		route.Put("/clients/{client}", clients.Update)
 		route.Put("/clients/{client}/staff", clientstaff.Update)
+		route.Post("/clients/{client}/archive", clientarchives.Store)
+		route.Delete("/clients/{client}/archive", clientarchives.Destroy)
 		route.Post("/clients/{client}/contacts", clientcontacts.Store)
 		route.Put("/clients/{client}/contacts/{contact}", clientcontacts.Update)
 		route.Delete("/clients/{client}/contacts/{contact}", clientcontacts.Destroy)

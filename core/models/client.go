@@ -17,13 +17,22 @@ type Client struct {
 	Notes *string `json:"notes"`
 	// ParentID makes the client a sub-brand of another client, such as one shop of an owner's
 	// several. Only one level deep: a parent has no parent of its own.
-	ParentID  *int64    `json:"parent_id"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	ParentID *int64 `json:"parent_id"`
+	// ArchivedAt hides a client that's no longer active from the clients list and from the
+	// client choices on new records. Its records, history, and portal sign-ins stay.
+	ArchivedAt *time.Time `json:"archived_at"`
+	CreatedAt  time.Time  `json:"created_at"`
+	UpdatedAt  time.Time  `json:"updated_at"`
 
 	Users    []User          `json:"users,omitzero" model:"has_many"`
 	Contacts []ClientContact `json:"contacts,omitzero" model:"has_many"`
 	Parent   *Client         `json:"parent,omitzero" model:"belongs_to,foreign_key=parent_id"`
+}
+
+// Unarchived narrows a client query to clients that aren't archived, for the client choices on
+// a new record.
+func Unarchived(query *model.Builder[Client]) *model.Builder[Client] {
+	return query.WhereNull("clients.archived_at")
 }
 
 // Recipients are where email for a client goes: its active portal contacts, else its primary

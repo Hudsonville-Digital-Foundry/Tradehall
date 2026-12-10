@@ -164,7 +164,7 @@ func create(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	clients, err := model.Query[models.Client]().Scope(choices).OrderBy("name").Get(r)
+	clients, err := model.Query[models.Client]().Scope(choices).Scope(models.Unarchived).OrderBy("name").Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}

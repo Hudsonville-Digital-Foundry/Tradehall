@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"strconv"
+	"strings"
 
 	"go.laravel.com/model"
 
@@ -54,6 +55,9 @@ func findClients(ctx context.Context, user *models.User, query string) ([]search
 		detail := ""
 		if client.Email != nil {
 			detail = *client.Email
+		}
+		if client.ArchivedAt != nil {
+			detail = strings.TrimPrefix(detail+", archived", ", ")
 		}
 		results = append(results, search.Result{Kind: "Client", Title: client.Name, Detail: detail, Href: "/clients/" + strconv.FormatInt(client.ID, 10)})
 	}

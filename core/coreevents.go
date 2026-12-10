@@ -22,6 +22,20 @@ func coreEvents() []catalog.Kind {
 			Example:     map[string]any{"client": exampleClient()},
 		},
 		{
+			Key:         "core.client_archived",
+			Module:      "core",
+			Label:       "Client archived",
+			Description: "A client was archived because it's no longer active. Its sub-brands are archived with it.",
+			Example:     map[string]any{"client": exampleClient()},
+		},
+		{
+			Key:         "core.client_restored",
+			Module:      "core",
+			Label:       "Client restored",
+			Description: "An archived client was brought back to the clients list.",
+			Example:     map[string]any{"client": exampleClient()},
+		},
+		{
 			Key:         "core.contact_joined",
 			Module:      "core",
 			Label:       "Contact joined the portal",

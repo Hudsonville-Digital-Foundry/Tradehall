@@ -17,6 +17,7 @@ import (
 	"tradehall/core/activity"
 	"tradehall/core/deliveries"
 	"tradehall/core/fields"
+	"tradehall/core/lists"
 	"tradehall/core/markdown"
 	"tradehall/core/models"
 )
@@ -49,32 +50,34 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	list := fields.ListFrom(r.URL.Query())
-	query, err := fields.Apply(r, model.Query[models.Client]().Scope(visible), "client", list)
+	custom := fields.ListFrom(r.URL.Query())
+	query, err := fields.Apply(r, model.Query[models.Client]().Scope(visible), "client", custom)
 	if err != nil {
 		return web.Fail(err)
 	}
-	clients, err := query.OrderBy("name").Get(r)
+	page, list, err := lists.Get(r, query, ListSpec(user))
 	if err != nil {
 		return web.Fail(err)
 	}
-	ids := []int64{}
-	for _, client := range clients {
-		ids = append(ids, client.ID)
-	}
-	customFields, err := fields.ListPageFor(r, "client", list, ids)
+	clientRows, err := rows(r, page)
 	if err != nil {
 		return web.Fail(err)
 	}
-	canCreate, err := user.Can(r, "clients.manage")
+	customFields, err := fields.ListPageFor(r, "client", custom, fields.IDs(page, func(c models.Client) int64 { return c.ID }))
+	if err != nil {
+		return web.Fail(err)
+	}
+	canManage, err := user.Can(r, "clients.manage")
 	if err != nil {
 		return web.Fail(err)
 	}
 
 	return inertia.Render("Clients/Index", inertia.Props{
-		"clients":       clients,
+		"clients":       clientRows,
+		"list":          list,
 		"custom_fields": customFields,
-		"can_create":    canCreate,
+		"can_create":    canManage,
+		"can_manage":    canManage,
 	})
 }
 

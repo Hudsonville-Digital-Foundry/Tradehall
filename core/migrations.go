@@ -33,6 +33,7 @@ var migrations = []db.Migration{
 	{Name: "2026_12_09_600000_create_portal_permissions_table", Run: createPortalPermissionsTable},
 	{Name: "2026_12_09_700000_add_assigned_clients_only_to_users", Run: addAssignedClientsOnlyToUsers},
 	{Name: "2026_12_10_200000_add_call_passcode_to_users", Run: addCallPasscodeToUsers},
+	{Name: "2026_12_10_600000_add_archived_at_to_clients", Run: addArchivedAtToClients},
 }
 
 func createCoreTables(ctx context.Context) error {
@@ -285,6 +286,12 @@ func addReplyChannelToContacts(ctx context.Context) error {
 func addParentToClients(ctx context.Context) error {
 	return schema.Alter(ctx, "clients", func(table *schema.Blueprint) {
 		table.ForeignID("parent_id").Nullable().References("clients").NullOnDelete()
+	})
+}
+
+func addArchivedAtToClients(ctx context.Context) error {
+	return schema.Alter(ctx, "clients", func(table *schema.Blueprint) {
+		table.Timestamp("archived_at").Nullable().Index()
 	})
 }
 

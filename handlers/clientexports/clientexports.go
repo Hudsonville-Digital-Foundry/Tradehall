@@ -13,7 +13,9 @@ import (
 
 	"tradehall/core/access"
 	"tradehall/core/fields"
+	"tradehall/core/lists"
 	"tradehall/core/models"
+	clientlist "tradehall/handlers/clients"
 )
 
 // Show downloads the clients list as CSV, with a column for each custom field. It takes the
@@ -33,7 +35,7 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	clients, err := query.OrderBy("name").Get(r)
+	clients, err := lists.Apply(r.URL.Query(), query, clientlist.ListSpec(user)).Get(r)
 	if err != nil {
 		return web.Fail(err)
 	}

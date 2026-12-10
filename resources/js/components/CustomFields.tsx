@@ -89,7 +89,7 @@ export function formatCustomValue(field: CustomFieldDefinition, value: CustomVal
     }
 }
 
-function CustomValueView({ field, value }: { field: CustomFieldDefinition; value: CustomValue }) {
+export function CustomValueView({ field, value }: { field: CustomFieldDefinition; value: CustomValue }) {
     const text = formatCustomValue(field, value);
     if (text === '') return <span className="text-muted-foreground">None</span>;
     if (field.type === 'url') {

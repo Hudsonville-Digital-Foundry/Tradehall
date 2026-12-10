@@ -99,7 +99,7 @@ func clientChoices(ctx context.Context, user *models.User, permission string) ([
 		return nil, err
 	}
 
-	return model.Query[models.Client]().Scope(scope).OrderBy("name").Get(ctx)
+	return model.Query[models.Client]().Scope(scope).Scope(models.Unarchived).OrderBy("name").Get(ctx)
 }
 
 // PortalAllows says whether a client contact's portal access reaches the invoice.

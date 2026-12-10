@@ -145,6 +145,7 @@ export interface Client {
     phone: string | null;
     notes: string | null;
     parent_id: number | null;
+    archived_at: string | null;
     created_at: string;
 }
 
@@ -201,4 +202,28 @@ export interface Activity {
     url: string | null;
     created_at: string;
     user?: UserSummary | null;
+}
+
+/** A list page's search, filters, sort, and page, as core/lists reads them from its query string. */
+export interface ListState {
+    q: string;
+    searchable: boolean;
+    search_placeholder: string;
+    sort: string;
+    direction: 'asc' | 'desc';
+    sorts: string[];
+    filters: Record<string, string>;
+    filter_options: ListFilter[];
+    page: number;
+    per_page: number;
+    total: number;
+    last_page: number;
+}
+
+export interface ListFilter {
+    key: string;
+    label: string;
+    options: { value: string; label: string; count?: number }[];
+    default: string;
+    tabs: boolean;
 }

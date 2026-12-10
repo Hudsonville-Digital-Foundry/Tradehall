@@ -21,7 +21,8 @@ func coreTools() []tools.Tool {
 		{
 			Name: "clients_search", Module: "core", Title: "Search clients",
 			Description: "Find clients by part of their name, email, or phone, or by custom field. Returns up to 25 " +
-				"matches with their IDs and custom fields. Leave the query out to list clients alphabetically.",
+				"matches with their IDs and custom fields. Leave the query out to list clients alphabetically. Archived " +
+				"clients are left out unless include_archived is true.",
 			Schema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
@@ -32,7 +33,8 @@ func coreTools() []tools.Tool {
 							"matches part of the value; select, multi_select, user, and checkbox match exactly.",
 						"additionalProperties": map[string]any{"type": "string"},
 					},
-					"limit": map[string]any{"type": "integer", "minimum": 1, "maximum": 100},
+					"include_archived": map[string]any{"type": "boolean", "description": "Also find clients archived because they're no longer active."},
+					"limit":            map[string]any{"type": "integer", "minimum": 1, "maximum": 100},
 				},
 			},
 			Permission: "clients.view",
@@ -137,9 +139,10 @@ func listImpersonations(ctx context.Context, call tools.Invocation) (any, error)
 }
 
 type clientSearch struct {
-	Query        string            `json:"query"`
-	CustomFields map[string]string `json:"custom_fields"`
-	Limit        int               `json:"limit"`
+	Query           string            `json:"query"`
+	CustomFields    map[string]string `json:"custom_fields"`
+	IncludeArchived bool              `json:"include_archived"`
+	Limit           int               `json:"limit"`
 }
 
 func searchClients(ctx context.Context, call tools.Invocation) (any, error) {
@@ -160,6 +163,9 @@ func searchClients(ctx context.Context, call tools.Invocation) (any, error) {
 			return nil, err
 		}
 		query = query.Scope(visible)
+	}
+	if !input.IncludeArchived {
+		query = query.Scope(models.Unarchived)
 	}
 	query, err = fields.Apply(ctx, query, "client", fields.List{Filters: input.CustomFields})
 	if err != nil {
