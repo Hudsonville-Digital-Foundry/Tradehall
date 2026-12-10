@@ -27,9 +27,13 @@ func upcoming(ctx context.Context, within int) ([]Cost, error) {
 
 // loadDashboard is the monthly run rate against revenue, and the business's renewals coming up.
 func loadDashboard(ctx context.Context, user *models.User) ([]dashboard.Widget, error) {
+	widgets, err := bankWidgets(ctx)
+	if err != nil {
+		return nil, err
+	}
 	exists, err := model.Query[Cost]().Exists(ctx)
 	if err != nil || !exists {
-		return nil, err
+		return widgets, err
 	}
 	summary, err := Summarize(ctx, user)
 	if err != nil {
@@ -41,8 +45,9 @@ func loadDashboard(ctx context.Context, user *models.User) ([]dashboard.Widget, 
 	}
 	stat := dashboard.MoneyStat("Monthly costs", summary.RunRate).WithHref("/backoffice").
 		WithDetail(fmt.Sprintf("%s recurring revenue", money(summary.Revenue))).AttentionIf(summary.Net.Sign() < 0)
+	widgets = append([]dashboard.Widget{stat}, widgets...)
 	if len(coming) == 0 {
-		return []dashboard.Widget{stat}, nil
+		return widgets, nil
 	}
 	today := date.Today(ctx)
 	items := make([]dashboard.Item, 0, min(len(coming), 6))
@@ -55,5 +60,20 @@ func loadDashboard(ctx context.Context, user *models.User) ([]dashboard.Widget, 
 		items = append(items, dashboard.NewItem(title, money(cost.Amount), costPath(cost)).WithBadge(badge, dashboard.Attention))
 	}
 
-	return []dashboard.Widget{stat, dashboard.NewList("Business renewals", "", items).WithHref("/backoffice/costs?due=soon")}, nil
+	return append(widgets, dashboard.NewList("Business renewals", "", items).WithHref("/backoffice/costs?due=soon")), nil
+}
+
+// bankWidgets are the bank's cash balance and the charges waiting for someone to sort, once a bank is linked.
+func bankWidgets(ctx context.Context) ([]dashboard.Widget, error) {
+	bank, err := SummarizeBank(ctx)
+	if err != nil || bank == nil {
+		return nil, err
+	}
+	widgets := []dashboard.Widget{dashboard.MoneyStat("Bank balance", bank.Cash).WithHref("/backoffice/bank")}
+	if bank.Waiting > 0 {
+		widgets = append(widgets, dashboard.Count("Bank charges to review", int64(bank.Waiting)).WithHref("/backoffice/bank").
+			WithDetail("Business or personal?").AttentionIf(true))
+	}
+
+	return widgets, nil
 }

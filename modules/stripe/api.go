@@ -132,3 +132,24 @@ func asBadGateway(err error) error {
 
 	return err
 }
+
+// Ready says whether a Stripe secret key is set, from STRIPE_SECRET or Settings > Integrations.
+func Ready(ctx context.Context) bool {
+	return settingsReady(ctx)
+}
+
+// Live says whether the key in use is a live-mode key.
+func Live(ctx context.Context) bool {
+	return mode(settings(ctx).SecretKey) == "live"
+}
+
+// Get reads from Stripe's API with the connected account's key, for other modules that read
+// their own Stripe objects, such as the back office's bank accounts. A refusal is a *Refused.
+func Get(ctx context.Context, path string, query url.Values) (Object, error) {
+	return get(ctx, path, query)
+}
+
+// Post sends a form to Stripe's API with the connected account's key. A refusal is a *Refused.
+func Post(ctx context.Context, path string, params url.Values, idempotencyKey string) (Object, error) {
+	return post(ctx, path, params, idempotencyKey)
+}

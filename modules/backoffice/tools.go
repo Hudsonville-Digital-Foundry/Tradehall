@@ -39,12 +39,13 @@ func allTools() []tools.Tool {
 		"notes":          text,
 	}
 
-	return []tools.Tool{
+	return append([]tools.Tool{
 		{
 			Name: "backoffice_summary", Module: "backoffice", Title: "Business budget summary",
 			Description: "The business's own monthly costs against its recurring revenue: run rate (Running costs, yearly ones spread over 12), " +
 				"overhead and pass-through, committed (adds Proposed and Planned), monthly recurring revenue from recurring invoices and agreements, " +
-				"net, progress to the revenue goal, totals by category, and charges in the next 60 days. Set forecast_months (up to 36) " +
+				"net, progress to the revenue goal, totals by category, and charges in the next 60 days. When a bank is linked, bank holds the cash balance, " +
+				"budget vs actual for the last 6 months (budgeted, spent on business charges, unbudgeted spending, charges waiting for review), and the Stripe balance and payouts. Set forecast_months (up to 36) " +
 				"for a cash-basis forecast where yearly costs land in their renewal month.",
 			Schema:     map[string]any{"type": "object", "properties": map[string]any{"forecast_months": map[string]any{"type": "integer", "minimum": 0, "maximum": 36}}},
 			Permission: ViewPermission, Effect: tools.Read, Run: summaryTool,
@@ -109,7 +110,7 @@ func allTools() []tools.Tool {
 			Schema:      map[string]any{"type": "object", "properties": with("account_id", account), "required": []string{"account_id"}},
 			Permission:  ManagePermission, Effect: tools.Write, Run: updateAccountTool,
 		},
-	}
+	}, bankTools()...)
 }
 
 func with(key string, properties map[string]any) map[string]any {
@@ -137,6 +138,11 @@ func summaryTool(ctx context.Context, call tools.Invocation) (any, error) {
 		return nil, err
 	}
 	out := map[string]any{"summary": summary, "upcoming_charges": costRows(ctx, coming)}
+	bank, err := SummarizeBank(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out["bank"] = bank
 	if months := min(max(input.ForecastMonths, 0), 36); months > 0 {
 		costs, err := model.Query[Cost]().Get(ctx)
 		if err != nil {

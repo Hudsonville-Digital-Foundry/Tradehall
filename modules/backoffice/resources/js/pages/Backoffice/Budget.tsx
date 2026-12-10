@@ -5,7 +5,16 @@ import { ButtonLink, Cell, PageHeader, Panel, Table } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { formatMoney } from '@/lib/format';
 
-import { BackofficeTabs, categoryLabels, ChargeCell, type CostRow, priceOf } from './shared';
+import { ActualsChart } from './ActualsChart';
+import {
+    BackofficeTabs,
+    type BankSummary,
+    categoryLabels,
+    ChargeCell,
+    type CostRow,
+    monthLabel,
+    priceOf,
+} from './shared';
 
 interface Summary {
     run_rate: string;
@@ -37,12 +46,7 @@ interface Props {
     company: { id: number; name: string } | null;
     can_manage: boolean;
     empty: boolean;
-}
-
-function monthLabel(month: string, long = false): string {
-    const date = new Date(`${month}-01T00:00:00`);
-
-    return date.toLocaleDateString('en-US', long ? { month: 'long', year: 'numeric' } : { month: 'short' });
+    bank: BankSummary | null;
 }
 
 function Stat({ label, value, detail, tone }: { label: string; value: string; detail?: string; tone?: 'bad' }) {
@@ -157,7 +161,7 @@ function Row({ label, value }: { label: string; value: string }) {
     );
 }
 
-export default function Budget({ summary, forecast, upcoming, company, can_manage, empty }: Props) {
+export default function Budget({ summary, forecast, upcoming, company, can_manage, empty, bank }: Props) {
     const negative = Number(summary.net) < 0;
     const goal = Number(summary.revenue_goal);
 
@@ -210,6 +214,36 @@ export default function Budget({ summary, forecast, upcoming, company, can_manag
                             tone={negative ? 'bad' : undefined}
                         />
                     </div>
+                    {bank && (
+                        <Panel
+                            title="Budget against the bank"
+                            description="Running costs due each month against the charges marked business. Personal and ignored charges are left out."
+                            actions={
+                                <Link href="/backoffice/bank" className="text-sm text-primary hover:underline">
+                                    {bank.waiting > 0 ? `${bank.waiting} charges to review` : 'Bank'}
+                                </Link>
+                            }
+                        >
+                            <div className="mb-4 flex flex-wrap gap-x-8 gap-y-2 text-sm">
+                                <div>
+                                    <div className="text-xs text-muted-foreground">Bank balance</div>
+                                    <div className="text-lg font-semibold tabular-nums">{formatMoney(bank.cash)}</div>
+                                </div>
+                                {bank.stripe && (
+                                    <div>
+                                        <div className="text-xs text-muted-foreground">Stripe balance</div>
+                                        <div className="text-lg font-semibold tabular-nums">
+                                            {formatMoney(bank.stripe.available)}
+                                            <span className="ml-1 text-xs font-normal text-muted-foreground">
+                                                + {formatMoney(bank.stripe.pending)} pending
+                                            </span>
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                            <ActualsChart months={bank.actuals} />
+                        </Panel>
+                    )}
                     {goal > 0 && (
                         <Panel
                             title="Revenue goal"

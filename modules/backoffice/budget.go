@@ -27,6 +27,10 @@ type Options struct {
 	// RevenueGoal is the monthly recurring revenue the business is working toward, such as the
 	// point where the owner can leave a day job.
 	RevenueGoal numeric.Decimal `json:"revenue_goal"`
+	// StripePublishableKey opens Stripe's bank sign-in in the browser. It isn't a secret.
+	StripePublishableKey string `json:"stripe_publishable_key"`
+	// StripeCustomerID is the Stripe customer linked bank accounts belong to, made on the first link.
+	StripeCustomerID string `json:"stripe_customer_id"`
 }
 
 func defaultOptions() Options {
