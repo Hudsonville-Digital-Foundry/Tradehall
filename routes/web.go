@@ -97,6 +97,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 
 	route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
 		route.Get("/", dashboard.Show).Name("home")
+		route.Put("/dashboard/layout", dashboard.UpdateLayout)
 		route.Post("/logout", sessions.Destroy)
 		route.Put("/impersonation", impersonations.Update)
 		route.Delete("/impersonation", impersonations.Destroy)

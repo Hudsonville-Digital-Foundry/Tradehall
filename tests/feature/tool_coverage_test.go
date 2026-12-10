@@ -207,12 +207,12 @@ var withoutTools = map[string]string{
 }
 
 // staffAction is a route a signed-in staff member uses to change something. Settings pages, the
-// client portal, and a person's own session (pins, tour, logout) aren't business work.
+// client portal, and a person's own session (pins, tour, dashboard layout, logout) aren't business work.
 func staffAction(method, uri string, middleware []string) bool {
 	if method == "GET" || method == "HEAD" || !slices.ContainsFunc(middleware, func(m string) bool { return strings.HasSuffix(m, "auth.Authenticate") }) {
 		return false
 	}
-	for _, prefix := range []string{"/settings/", "/portal/", "/logout", "/pins", "/tour"} {
+	for _, prefix := range []string{"/settings/", "/portal/", "/logout", "/pins", "/tour", "/dashboard/layout"} {
 		if strings.HasPrefix(uri, prefix) {
 			return false
 		}

@@ -1,8 +1,11 @@
 import { Link, usePage } from '@inertiajs/react';
+import { ArrowLeft, ArrowRight, Eye, EyeOff } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
 
-import { Badge, Panel, PageHeader } from '@/components/ui';
+import { Badge, Button, Panel, PageHeader } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDateTime, formatMoney, titleCase } from '@/lib/format';
+import { cn } from '@/lib/utils';
 import type { Activity, SharedProps } from '@/types';
 
 type Tone = 'neutral' | 'attention' | 'good';
@@ -40,6 +43,8 @@ interface RecentActivity extends Activity {
 
 interface Props {
     widgets: Widget[];
+    /** The person's own arrangement: widget names in order, and the ones they hid. */
+    layout: Layout;
     clients: number;
     activity: RecentActivity[];
     update: { version: string; name: string } | null;
@@ -50,6 +55,7 @@ interface Props {
 
 export default function Dashboard({
     widgets,
+    layout: saved,
     clients,
     activity,
     update,
@@ -58,8 +64,47 @@ export default function Dashboard({
     can_install,
 }: Props) {
     const { auth } = usePage<SharedProps>().props;
-    const stats = widgets.filter((widget): widget is Stat => widget.kind === 'stat');
-    const lists = widgets.filter((widget): widget is List => widget.kind === 'list');
+    const [layout, setLayout] = useState<Layout>(saved);
+    const [editing, setEditing] = useState(false);
+    const arranged = arrange(widgets, layout);
+    const shown = editing ? arranged : arranged.filter((widget) => !layout.hidden.includes(nameOf(widget)));
+    const stats = shown.filter((widget): widget is Stat => widget.kind === 'stat');
+    const lists = shown.filter((widget): widget is List => widget.kind === 'list');
+    const change = (next: Layout) => {
+        setLayout(next);
+        void fetch('/dashboard/layout', {
+            method: 'PUT',
+            headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+            body: JSON.stringify(next),
+        }).catch(() => undefined);
+    };
+    const move = (widget: Widget, by: number) => {
+        const sameKind = arranged.filter((other) => other.kind === widget.kind).map(nameOf);
+        const from = sameKind.indexOf(nameOf(widget));
+        const to = from + by;
+        if (to < 0 || to >= sameKind.length) return;
+        [sameKind[from], sameKind[to]] = [sameKind[to], sameKind[from]];
+        const others = arranged.filter((other) => other.kind !== widget.kind).map(nameOf);
+        change({ ...layout, order: [...sameKind, ...others] });
+    };
+    const toggle = (widget: Widget) => {
+        const name = nameOf(widget);
+        change({
+            ...layout,
+            hidden: layout.hidden.includes(name)
+                ? layout.hidden.filter((hidden) => hidden !== name)
+                : [...layout.hidden, name],
+        });
+    };
+    const controls = (widget: Widget) =>
+        editing && (
+            <WidgetControls
+                hidden={layout.hidden.includes(nameOf(widget))}
+                onLeft={() => move(widget, -1)}
+                onRight={() => move(widget, 1)}
+                onToggle={() => toggle(widget)}
+            />
+        );
     const firstName = auth.user?.name.split(' ')[0] ?? '';
     const today = new Date().toLocaleDateString('en-US', {
         weekday: 'long',
@@ -72,7 +117,27 @@ export default function Dashboard({
             <PageHeader
                 title={`${greeting()}, ${firstName}`}
                 description={clients > 0 ? `${today} · ${clients} clients` : today}
+                actions={
+                    widgets.length > 0 && (
+                        <div className="flex gap-2">
+                            {editing && (layout.order.length > 0 || layout.hidden.length > 0) && (
+                                <Button variant="ghost" onClick={() => change({ order: [], hidden: [] })}>
+                                    Reset
+                                </Button>
+                            )}
+                            <Button variant={editing ? 'default' : 'outline'} onClick={() => setEditing(!editing)}>
+                                {editing ? 'Done' : 'Arrange'}
+                            </Button>
+                        </div>
+                    )
+                }
             />
+            {editing && (
+                <p className="-mt-3 mb-6 text-sm text-muted-foreground">
+                    Move cards with the arrows and hide the ones you don't need. Hidden cards stay here, faded, until
+                    you're done.
+                </p>
+            )}
 
             {backup_problem && (
                 <div className="mb-6 flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-foreground">
@@ -104,7 +169,10 @@ export default function Dashboard({
             {stats.length > 0 && (
                 <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
                     {stats.map((stat) => (
-                        <StatCard key={stat.label} stat={stat} />
+                        <Arranged key={stat.label} faded={editing && layout.hidden.includes(nameOf(stat))}>
+                            <StatCard stat={stat} />
+                            {controls(stat)}
+                        </Arranged>
                     ))}
                 </div>
             )}
@@ -112,7 +180,10 @@ export default function Dashboard({
             <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-3 [&>*]:min-w-0">
                 <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 xl:col-span-2 [&>*]:min-w-0">
                     {lists.map((list) => (
-                        <ListPanel key={list.title} list={list} />
+                        <Arranged key={list.title} faded={editing && layout.hidden.includes(nameOf(list))}>
+                            <ListPanel list={list} />
+                            {controls(list)}
+                        </Arranged>
                     ))}
                 </div>
                 {activity.length > 0 && (
@@ -126,6 +197,56 @@ export default function Dashboard({
                 )}
             </div>
         </AppLayout>
+    );
+}
+
+interface Layout {
+    order: string[];
+    hidden: string[];
+}
+
+const nameOf = (widget: Widget) => (widget.kind === 'stat' ? `stat:${widget.label}` : `list:${widget.title}`);
+
+/** Puts the widgets the person ordered first, in their order, and the rest after in the server's. */
+function arrange(widgets: Widget[], layout: Layout): Widget[] {
+    const rank = (widget: Widget) => {
+        const at = layout.order.indexOf(nameOf(widget));
+        return at === -1 ? layout.order.length + widgets.indexOf(widget) : at;
+    };
+
+    return [...widgets].sort((a, b) => rank(a) - rank(b));
+}
+
+function Arranged({ faded, children }: { faded: boolean; children: ReactNode }) {
+    return <div className={cn('relative min-w-0', faded && 'opacity-40')}>{children}</div>;
+}
+
+function WidgetControls({
+    hidden,
+    onLeft,
+    onRight,
+    onToggle,
+}: {
+    hidden: boolean;
+    onLeft: () => void;
+    onRight: () => void;
+    onToggle: () => void;
+}) {
+    const button =
+        'rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring';
+
+    return (
+        <div className="absolute top-2 right-2 flex gap-0.5 rounded-md border bg-background/95 p-0.5 shadow-sm">
+            <button type="button" className={button} onClick={onLeft} aria-label="Move earlier">
+                <ArrowLeft className="size-3.5" aria-hidden />
+            </button>
+            <button type="button" className={button} onClick={onRight} aria-label="Move later">
+                <ArrowRight className="size-3.5" aria-hidden />
+            </button>
+            <button type="button" className={button} onClick={onToggle} aria-label={hidden ? 'Show' : 'Hide'}>
+                {hidden ? <Eye className="size-3.5" aria-hidden /> : <EyeOff className="size-3.5" aria-hidden />}
+            </button>
+        </div>
     );
 }
 
