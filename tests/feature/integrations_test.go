@@ -32,7 +32,7 @@ func connectIntegration(c *laraveltest.Client, user *models.User, key string, va
 
 // card is the prop path of the integration's card on the page, or "".
 func card(page *webtest.Response, key string) string {
-	for i := range 10 {
+	for i := range 30 {
 		path := "integrations." + strconv.Itoa(i)
 		if page.Prop[string](path+".key") == key {
 			return path
