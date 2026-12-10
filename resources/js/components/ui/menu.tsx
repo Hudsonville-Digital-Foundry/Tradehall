@@ -25,7 +25,7 @@ interface ActionBase {
 
 /** One item in a row's actions menu: a link, a request (post, put, delete), or a callback. */
 export type MenuAction =
-    | (ActionBase & { href: string; method?: undefined; download?: boolean })
+    | (ActionBase & { href: string; method?: undefined; newTab?: boolean })
     | (ActionBase & {
           href: string;
           method: 'post' | 'put' | 'patch' | 'delete';
@@ -35,7 +35,7 @@ export type MenuAction =
     | (ActionBase & { onSelect: () => void; confirm?: Confirmation });
 
 /** Leave an item out with false, null, or undefined, such as `can_manage && {...}`. "-" draws a line. */
-export type MenuItem = MenuAction | '-' | false | null | undefined;
+export type MenuItem = MenuAction | '-' | false | null | undefined | '' | 0;
 
 /**
  * The "..." menu at the end of a table row. It opens in a layer over the page, so a table that
@@ -191,12 +191,14 @@ export function ActionsMenu({ items, label = 'Actions' }: { items: MenuItem[]; l
                                 </>
                             );
                             if ('href' in item && !item.method) {
-                                return item.download ? (
+                                return item.newTab ? (
                                     <a
                                         key={i}
                                         role="menuitem"
                                         tabIndex={-1}
                                         href={item.href}
+                                        target="_blank"
+                                        rel="noreferrer"
                                         className={itemClass(item)}
                                         onClick={() => close(false)}
                                     >

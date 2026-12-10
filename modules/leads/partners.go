@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/web"
 
 	"tradehall/core/access"
+	"tradehall/core/lists"
 	"tradehall/core/markdown"
 	"tradehall/core/models"
 )
@@ -62,7 +63,26 @@ func partnersIndex(r *web.Request) *web.Response {
 	if err := access.Authorize(r, user, viewLeads); err != nil {
 		return web.Fail(err)
 	}
-	partners, err := model.Query[Partner]().OrderBy("name").Get(r)
+	partners, list, err := lists.Get(r, model.Query[Partner](), lists.Spec[Partner]{
+		SearchPlaceholder: "Find a partner or company",
+		Search: func(q *model.Builder[Partner], pattern string) *model.Builder[Partner] {
+			return q.WhereLike("referral_partners.name", pattern, false).OrWhereLike("referral_partners.company", pattern, false).
+				OrWhereLike("referral_partners.email", pattern, false)
+		},
+		Sorts: map[string]string{
+			"name":     "lower(referral_partners.name)",
+			"referred": "(select count(*) from leads where leads.partner_id = referral_partners.id)",
+			"last":     "(select max(leads.created_at) from leads where leads.partner_id = referral_partners.id)",
+		},
+		Sort: "name", Tiebreak: "referral_partners.id",
+		Filters: []lists.Filter[Partner]{
+			lists.Is[Partner]("kind", "Kind", "referral_partners.kind",
+				lists.Option{Value: "insurance", Label: "Insurance agent"}, lists.Option{Value: "accounting", Label: "Accountant"},
+				lists.Option{Value: "legal", Label: "Attorney"}, lists.Option{Value: "banking", Label: "Banker"},
+				lists.Option{Value: "vendor", Label: "Vendor"}, lists.Option{Value: "client", Label: "Client"},
+				lists.Option{Value: "other", Label: "Other"}),
+		},
+	})
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -79,7 +99,7 @@ func partnersIndex(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return inertia.Render("Leads/Partners/Index", inertia.Props{"partners": rows, "can_manage": canManage})
+	return inertia.Render("Leads/Partners/Index", inertia.Props{"partners": rows, "list": list, "can_manage": canManage})
 }
 
 func partnersCreate(r *web.Request) *web.Response {

@@ -66,8 +66,9 @@ type Ticket struct {
 	CreatedAt      time.Time            `json:"created_at"`
 	UpdatedAt      time.Time            `json:"updated_at"`
 
-	Client *models.Client `json:"client,omitzero" model:"belongs_to"`
-	User   *models.User   `json:"user,omitzero" model:"belongs_to"`
+	Client   *models.Client `json:"client,omitzero" model:"belongs_to"`
+	User     *models.User   `json:"user,omitzero" model:"belongs_to"`
+	Assignee *models.User   `json:"assignee,omitzero" model:"belongs_to,foreign_key=assignee_id"`
 }
 
 type TicketReply struct {

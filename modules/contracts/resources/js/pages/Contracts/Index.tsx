@@ -1,23 +1,80 @@
 import { Link } from '@inertiajs/react';
+import { Ban, Eye, Pencil, Trash2 } from 'lucide-react';
 
-import { CustomFieldFilters, type CustomFieldList, listColumns } from '@/components/CustomFields';
-import { ButtonLink, Cell, PageHeader, Panel, Table } from '@/components/ui';
+import type { CustomFieldList } from '@/components/CustomFields';
+import { type Column, DataTable } from '@/components/DataTable';
+import { ButtonLink, PageHeader } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDate } from '@/lib/format';
+import type { ListState } from '@/types';
 
 import StatusBadge from './StatusBadge';
 import type { Contract } from './types';
 
 export default function ContractsIndex({
     contracts,
+    list,
     can_manage,
     custom_fields,
 }: {
     contracts: Contract[];
+    list: ListState;
     can_manage: boolean;
     custom_fields: CustomFieldList;
 }) {
-    const columns = listColumns(custom_fields);
+    const dateCell = (value: string | null) =>
+        value ? (
+            <span className="whitespace-nowrap">{formatDate(value)}</span>
+        ) : (
+            <span className="text-muted-foreground">Not yet</span>
+        );
+    const columns: Column<Contract>[] = [
+        {
+            key: 'title',
+            header: 'Contract',
+            sort: 'title',
+            cell: (contract) => (
+                <div>
+                    <Link
+                        href={`/contracts/${contract.id}`}
+                        className="font-medium text-foreground hover:text-primary hover:underline"
+                    >
+                        {contract.title}
+                    </Link>
+                    <div className="text-xs text-muted-foreground">{contract.number}</div>
+                </div>
+            ),
+        },
+        {
+            key: 'client',
+            header: 'Client',
+            sort: 'client',
+            cell: (contract) =>
+                contract.client && (
+                    <Link href={`/clients/${contract.client.id}`} className="hover:underline">
+                        {contract.client.name}
+                    </Link>
+                ),
+        },
+        {
+            key: 'sent',
+            header: 'Sent',
+            sort: 'sent',
+            sortFirst: 'desc',
+            hideOnPhones: true,
+            cell: (contract) => dateCell(contract.sent_at),
+        },
+        {
+            key: 'signed',
+            header: 'Signed',
+            sort: 'signed',
+            sortFirst: 'desc',
+            hideOnPhones: true,
+            cell: (contract) => dateCell(contract.signed_at),
+        },
+        { key: 'status', header: 'Status', cell: (contract) => <StatusBadge status={contract.status} /> },
+    ];
+
     return (
         <AppLayout title="Contracts">
             <PageHeader
@@ -33,35 +90,48 @@ export default function ContractsIndex({
                     )
                 }
             />
-            <CustomFieldFilters list={custom_fields} />
-            <Panel>
-                <Table
-                    headers={['Contract', 'Client', 'Sent', 'Signed', 'Status', ...columns.headers]}
-                    hideOnPhones={[3, 4]}
-                    empty="No contracts yet."
-                >
-                    {contracts.map((contract) => (
-                        <tr key={contract.id}>
-                            <Cell>
-                                <Link
-                                    href={`/contracts/${contract.id}`}
-                                    className="font-medium text-primary hover:underline"
-                                >
-                                    {contract.title}
-                                </Link>
-                                <div className="text-xs text-muted-foreground">{contract.number}</div>
-                            </Cell>
-                            <Cell>{contract.client?.name}</Cell>
-                            <Cell>{contract.sent_at ? formatDate(contract.sent_at) : '-'}</Cell>
-                            <Cell>{contract.signed_at ? formatDate(contract.signed_at) : '-'}</Cell>
-                            <Cell>
-                                <StatusBadge status={contract.status} />
-                            </Cell>
-                            {columns.cells(contract.id)}
-                        </tr>
-                    ))}
-                </Table>
-            </Panel>
+            <DataTable
+                list={list}
+                rows={contracts}
+                columns={columns}
+                rowKey={(contract) => contract.id}
+                customFields={custom_fields}
+                empty="No contracts yet."
+                rowActions={(contract) => [
+                    { label: 'Open', icon: Eye, href: `/contracts/${contract.id}` },
+                    can_manage &&
+                        contract.status === 'draft' && {
+                            label: 'Edit',
+                            icon: Pencil,
+                            href: `/contracts/${contract.id}/edit`,
+                        },
+                    '-',
+                    can_manage &&
+                        contract.status === 'sent' && {
+                            label: 'Withdraw',
+                            icon: Ban,
+                            destructive: true,
+                            method: 'post',
+                            href: `/contracts/${contract.id}/withdraw`,
+                            confirm: {
+                                title: `Withdraw ${contract.title}?`,
+                                description: 'The client can no longer sign it. It stays in the list as withdrawn.',
+                            },
+                        },
+                    can_manage &&
+                        contract.status === 'draft' && {
+                            label: 'Delete draft',
+                            icon: Trash2,
+                            destructive: true,
+                            method: 'delete',
+                            href: `/contracts/${contract.id}`,
+                            confirm: {
+                                title: `Delete ${contract.title}?`,
+                                description: 'The draft is removed for good.',
+                            },
+                        },
+                ]}
+            />
         </AppLayout>
     );
 }

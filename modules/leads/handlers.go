@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strconv"
 
 	"go.laravel.com/date"
 	"go.laravel.com/inertia"
@@ -14,14 +15,10 @@ import (
 
 	"tradehall/core/access"
 	"tradehall/core/fields"
+	"tradehall/core/lists"
 	"tradehall/core/markdown"
 	"tradehall/core/models"
 )
-
-type ListQuery struct {
-	Stage   *string `json:"stage"`
-	Partner *int64  `json:"partner"`
-}
 
 type LeadForm struct {
 	Company     string     `json:"company"`
@@ -62,34 +59,67 @@ func index(r *web.Request) *web.Response {
 	if err := access.Authorize(r, user, viewLeads); err != nil {
 		return web.Fail(err)
 	}
-	query, err := r.Query[ListQuery]()
+	custom := fields.ListFrom(r.URL.Query())
+	query, err := fields.Apply(r, model.Query[Lead]().With("partner").With("client"), "lead", custom)
 	if err != nil {
 		return web.Fail(err)
 	}
+	partners, err := model.Query[Partner]().OrderBy("name").Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	partnerOptions := []lists.Option{}
+	for _, partner := range partners {
+		partnerOptions = append(partnerOptions, lists.Option{Value: strconv.FormatInt(partner.ID, 10), Label: partner.Name})
+	}
+	stageOptions := []lists.Option{{Value: "open", Label: "Open"}}
+	for _, stage := range stages {
+		stageOptions = append(stageOptions, lists.Option{Value: string(stage), Label: stage.Label()})
+	}
+	stageOptions = append(stageOptions, lists.Option{Value: "", Label: "All"})
+	sourceOptions := lists.Options(string(Referral), string(Website), string(Event), string(Outreach), string(Other))
+	today := date.Today(r)
+	leads, list, err := lists.Get(r, query, lists.Spec[Lead]{
+		SearchPlaceholder: "Find a lead, contact, or email",
+		Search: func(q *model.Builder[Lead], pattern string) *model.Builder[Lead] {
+			return q.WhereLike("leads.company", pattern, false).OrWhereLike("leads.contact_name", pattern, false).
+				OrWhereLike("leads.email", pattern, false).OrWhereLike("leads.phone", pattern, false)
+		},
+		Sorts: map[string]string{
+			"company": "lower(leads.company)", "follow_up": "leads.follow_up_on",
+			"stage_changed": "leads.stage_changed_at", "created": "leads.created_at",
+		},
+		Sort: "created", Direction: "desc", Tiebreak: "leads.id",
+		Filters: []lists.Filter[Lead]{
+			{
+				Key: "stage", Label: "Stage", Default: "open", Tabs: true, Options: stageOptions,
+				Apply: func(q *model.Builder[Lead], value string) *model.Builder[Lead] {
+					if value == "open" {
+						return q.WhereIn("leads.stage", openStageValues())
+					}
 
-	filters := fields.ListFrom(r.URL.Query())
-	leads, err := fields.Apply(r, model.Query[Lead]().With("partner").With("client"), "lead", filters)
+					return q.WhereEq("leads.stage", value)
+				},
+			},
+			lists.Is[Lead]("source", "Source", "leads.source", sourceOptions...),
+			lists.Is[Lead]("partner", "Partner", "leads.partner_id", partnerOptions...),
+			{
+				Key: "follow_up", Label: "Follow up",
+				Options: []lists.Option{{Value: "due", Label: "Due today or earlier"}, {Value: "none", Label: "Not set"}},
+				Apply: func(q *model.Builder[Lead], value string) *model.Builder[Lead] {
+					if value == "none" {
+						return q.WhereNull("leads.follow_up_on")
+					}
+
+					return q.WhereNotNull("leads.follow_up_on").WhereLe("leads.follow_up_on", today)
+				},
+			},
+		},
+	})
 	if err != nil {
 		return web.Fail(err)
 	}
-	switch {
-	case query.Stage == nil || *query.Stage == "open":
-		leads = leads.WhereIn("stage", openStageValues())
-	case *query.Stage != "all":
-		leads = leads.WhereEq("stage", *query.Stage)
-	}
-	if query.Partner != nil {
-		leads = leads.WhereEq("partner_id", *query.Partner)
-	}
-	list, err := leads.OrderByDesc("id").Get(r)
-	if err != nil {
-		return web.Fail(err)
-	}
-	customFields, err := fields.ListPageFor(r, "lead", filters, fields.IDs(list, func(l Lead) int64 { return l.ID }))
-	if err != nil {
-		return web.Fail(err)
-	}
-	counts, err := stageCounts(r)
+	customFields, err := fields.ListPageFor(r, "lead", custom, fields.IDs(leads, func(l Lead) int64 { return l.ID }))
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -97,32 +127,13 @@ func index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	stage := "open"
-	if query.Stage != nil {
-		stage = *query.Stage
-	}
-
 	return inertia.Render("Leads/Index", inertia.Props{
-		"leads":         list,
-		"stage":         stage,
-		"counts":        counts,
+		"leads":         leads,
+		"list":          list,
 		"custom_fields": customFields,
 		"can_manage":    canManage,
 		"today":         date.Today(r),
 	})
-}
-
-func stageCounts(r *web.Request) (map[Stage]int, error) {
-	all, err := model.Query[Lead]().Get(r)
-	if err != nil {
-		return nil, err
-	}
-	counts := map[Stage]int{}
-	for _, lead := range all {
-		counts[lead.Stage]++
-	}
-
-	return counts, nil
 }
 
 func formProps(r *web.Request) (inertia.Props, error) {
@@ -319,7 +330,7 @@ func moveStage(r *web.Request) *web.Response {
 
 	inertia.Flash(r, "toast", "Moved to "+lead.Stage.Label()+".")
 
-	return web.Redirect(leadPath(lead))
+	return web.Back()
 }
 
 type NoteForm struct {

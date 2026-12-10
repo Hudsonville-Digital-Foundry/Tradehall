@@ -9,13 +9,16 @@
 package lists
 
 import (
+	"context"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
+	"tradehall/core/models"
 	"tradehall/core/search"
 )
 
@@ -247,4 +250,85 @@ func (s *State) optionsOf(key string, options []Option) {
 			s.FilterOptions[i].Options = options
 		}
 	}
+}
+
+// Is is a filter on a column that holds one of the options' values, such as a status.
+func Is[T any](key, label, column string, options ...Option) Filter[T] {
+	return Filter[T]{Key: key, Label: label, Options: options, Apply: func(q *model.Builder[T], value string) *model.Builder[T] {
+		return q.WhereEq(column, value)
+	}}
+}
+
+// Options are options whose labels are their values with the first letter capitalized and
+// underscores as spaces, such as "past_due" as "Past due".
+func Options(values ...string) []Option {
+	options := make([]Option, 0, len(values))
+	for _, value := range values {
+		label := strings.ReplaceAll(value, "_", " ")
+		if label != "" {
+			label = strings.ToUpper(label[:1]) + label[1:]
+		}
+		options = append(options, Option{Value: value, Label: label})
+	}
+
+	return options
+}
+
+// ClientFilter filters on a list's client column, offering the clients the user can see. Pass
+// the same client scope the list's own query uses.
+func ClientFilter[T any](ctx context.Context, visible func(*model.Builder[models.Client]) *model.Builder[models.Client], column string) (Filter[T], error) {
+	query := model.Query[models.Client]()
+	if visible != nil {
+		query = query.Scope(visible)
+	}
+	clients, err := query.OrderBy("name").Get(ctx)
+	if err != nil {
+		return Filter[T]{}, err
+	}
+	options := []Option{}
+	for _, client := range clients {
+		label := client.Name
+		if client.ArchivedAt != nil {
+			label += " (archived)"
+		}
+		options = append(options, Option{Value: strconv.FormatInt(client.ID, 10), Label: label})
+	}
+
+	return Filter[T]{Key: "client", Label: "Client", Options: options, Apply: func(q *model.Builder[T], value string) *model.Builder[T] {
+		return q.WhereEq(column, value)
+	}}, nil
+}
+
+// ClientName is an SQL expression for the name of the client in column, for sorting by client.
+func ClientName(column string) string {
+	return "(select lower(sort_clients.name) from clients sort_clients where sort_clients.id = " + column + ")"
+}
+
+// OrClientNamed widens a search to rows whose client's name matches pattern.
+func OrClientNamed[T any](q *model.Builder[T], column, pattern string) *model.Builder[T] {
+	return q.OrWhereRaw("exists (select 1 from clients search_clients where search_clients.id = "+column+
+		" and lower(search_clients.name) like lower(?))", pattern)
+}
+
+// Assignee filters on a column holding a staff member's ID: the current user's rows, or rows
+// nobody has.
+func Assignee[T any](user *models.User, column, label string) Filter[T] {
+	return Filter[T]{
+		Key: "assignee", Label: label,
+		Options: []Option{{Value: "me", Label: "Me"}, {Value: "nobody", Label: "Nobody"}},
+		Apply: func(q *model.Builder[T], value string) *model.Builder[T] {
+			if value == "nobody" {
+				return q.WhereNull(column)
+			}
+
+			return q.WhereEq(column, user.ID)
+		},
+	}
+}
+
+// Tabs draws a filter as a row of tabs with counts.
+func Tabs[T any](filter Filter[T]) Filter[T] {
+	filter.Tabs = true
+
+	return filter
 }

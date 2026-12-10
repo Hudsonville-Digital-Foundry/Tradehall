@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"slices"
 
 	"go.laravel.com/date"
 	"go.laravel.com/inertia"
@@ -16,12 +15,9 @@ import (
 
 	"tradehall/core/access"
 	"tradehall/core/markdown"
+	"tradehall/core/lists"
 	"tradehall/core/models"
 )
-
-type ListQuery struct {
-	Status *string `json:"status"`
-}
 
 type CreateQuery struct {
 	Client *int64 `json:"client"`
@@ -88,37 +84,66 @@ func agreementPath(agreement Agreement) string {
 	return fmt.Sprintf("/agreements/%d", agreement.ID)
 }
 
-var statuses = []string{"active", "upcoming", "ended", "all"}
-
 func index(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
 	if err := access.Authorize(r, user, viewAgreements); err != nil {
 		return web.Fail(err)
 	}
-	query, err := r.Query[ListQuery]()
-	if err != nil {
-		return web.Fail(err)
-	}
-	status := "active"
-	if query.Status != nil && slices.Contains(statuses, *query.Status) {
-		status = *query.Status
-	}
 	visible, err := visibleAgreements(r, user, viewAgreements)
 	if err != nil {
 		return web.Fail(err)
 	}
-	found, err := model.Query[Agreement]().Scope(visible).With("client").With("lines").OrderBy("id").Get(r)
+	clients, err := access.ScopeClients(r, user, viewAgreements)
+	if err != nil {
+		return web.Fail(err)
+	}
+	client, err := lists.ClientFilter[Agreement](r, clients, "agreements.client_id")
 	if err != nil {
 		return web.Fail(err)
 	}
 	today := date.Today(r)
-	counts := map[string]int{}
+	found, list, err := lists.Get(r, model.Query[Agreement]().Scope(visible).With("client").With("lines"), lists.Spec[Agreement]{
+		SearchPlaceholder: "Find an agreement or client",
+		Search: func(q *model.Builder[Agreement], pattern string) *model.Builder[Agreement] {
+			return lists.OrClientNamed(q.WhereLike("agreements.name", pattern, false), "agreements.client_id", pattern)
+		},
+		Sorts: map[string]string{
+			"client": lists.ClientName("agreements.client_id"), "name": "lower(agreements.name)",
+			"starts": "agreements.starts_on", "next_bill": "agreements.next_bill_on",
+		},
+		Sort: "client", Tiebreak: "agreements.id",
+		Filters: []lists.Filter[Agreement]{
+			{
+				Key: "status", Label: "Status", Default: "active", Tabs: true,
+				Options: []lists.Option{
+					{Value: "active", Label: "Active"}, {Value: "upcoming", Label: "Starting soon"},
+					{Value: "ended", Label: "Ended"}, {Value: "", Label: "All"},
+				},
+				Apply: func(q *model.Builder[Agreement], value string) *model.Builder[Agreement] {
+					switch value {
+					case "ended":
+						return q.WhereNotNull("agreements.ends_on").WhereLt("agreements.ends_on", today)
+					case "upcoming":
+						return q.WhereGt("agreements.starts_on", today).
+							WhereGroup(func(q *model.Builder[Agreement]) *model.Builder[Agreement] {
+								return q.WhereNull("agreements.ends_on").OrWhereGe("agreements.ends_on", today)
+							})
+					}
+
+					return q.WhereLe("agreements.starts_on", today).
+						WhereGroup(func(q *model.Builder[Agreement]) *model.Builder[Agreement] {
+							return q.WhereNull("agreements.ends_on").OrWhereGe("agreements.ends_on", today)
+						})
+				},
+			},
+			client,
+		},
+	})
+	if err != nil {
+		return web.Fail(err)
+	}
 	rows := []map[string]any{}
 	for _, agreement := range found {
-		counts[agreement.Status(today)]++
-		if status != "all" && agreement.Status(today) != status {
-			continue
-		}
 		row, err := summary(r, agreement)
 		if err != nil {
 			return web.Fail(err)
@@ -135,7 +160,7 @@ func index(r *web.Request) *web.Response {
 	}
 
 	return inertia.Render("Agreements/Index", inertia.Props{
-		"agreements": rows, "status": status, "counts": counts, "monthly_revenue": monthly, "can_manage": canManage,
+		"agreements": rows, "list": list, "monthly_revenue": monthly, "can_manage": canManage,
 	})
 }
 

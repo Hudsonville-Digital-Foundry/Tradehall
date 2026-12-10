@@ -91,7 +91,7 @@ func TestMovingALeadKeepsItsHistory(t *testing.T) {
 	lead := leadFor(t, c, "Lakeshore Insurance Group", nil)
 	path := "/leads/" + itoa(lead.ID)
 
-	c.ActingAs(tests.Owner(c)).PostJSON(path+"/stage", map[string]any{"stage": "checkup_booked", "note": "Booked for Thursday at 9."}).
+	c.ActingAs(tests.Owner(c)).From(path).PostJSON(path+"/stage", map[string]any{"stage": "checkup_booked", "note": "Booked for Thursday at 9."}).
 		AssertRedirect(path)
 	c.AssertDatabaseHas("leads", db.Values{"id": lead.ID, "stage": "checkup_booked"})
 	c.AssertDatabaseHas("lead_activities", db.Values{

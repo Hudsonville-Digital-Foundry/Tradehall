@@ -3,7 +3,6 @@ package websites
 import (
 	"context"
 	"net/http"
-	"slices"
 	"time"
 
 	"go.laravel.com/date"
@@ -15,13 +14,10 @@ import (
 
 	"tradehall/core/access"
 	"tradehall/core/fields"
+	"tradehall/core/lists"
 	"tradehall/core/markdown"
 	"tradehall/core/models"
 )
-
-type ListQuery struct {
-	Status *string `json:"status"`
-}
 
 type CreateQuery struct {
 	Client *int64 `json:"client"`
@@ -61,8 +57,6 @@ func (f WebsiteForm) details() Details {
 		ExpectedText: f.ExpectedText, Notes: f.Notes, Monitored: f.Monitored, PortalVisible: f.PortalVisible,
 	}
 }
-
-var statusFilters = []string{"all", string(Down), string(Up), string(Unknown), string(Paused)}
 
 // summary is a website with its uptime over the last 30 days and its certificate's days left.
 func summary(ctx context.Context, website Website) (map[string]any, error) {
@@ -111,29 +105,40 @@ func index(r *web.Request) *web.Response {
 	if err := access.Authorize(r, user, ViewPermission); err != nil {
 		return web.Fail(err)
 	}
-	query, err := r.Query[ListQuery]()
-	if err != nil {
-		return web.Fail(err)
-	}
-	status := "all"
-	if query.Status != nil && slices.Contains(statusFilters, *query.Status) {
-		status = *query.Status
-	}
 	visible, err := visibleWebsites(r, user, ViewPermission)
 	if err != nil {
 		return web.Fail(err)
 	}
-	found, err := model.Query[Website]().Scope(visible).With("client").OrderBy("name").Get(r)
+	clients, err := access.ScopeClients(r, user, ViewPermission)
 	if err != nil {
 		return web.Fail(err)
 	}
-	counts := map[string]int{"all": len(found)}
-	shown := []Website{}
-	for _, website := range found {
-		counts[string(website.Status)]++
-		if status == "all" || string(website.Status) == status {
-			shown = append(shown, website)
-		}
+	client, err := lists.ClientFilter[Website](r, clients, "websites.client_id")
+	if err != nil {
+		return web.Fail(err)
+	}
+	status := lists.Is[Website]("status", "Status", "websites.status",
+		lists.Option{Value: "", Label: "All"}, lists.Option{Value: string(Down), Label: "Down"}, lists.Option{Value: string(Up), Label: "Up"},
+		lists.Option{Value: string(Unknown), Label: "Not checked"}, lists.Option{Value: string(Paused), Label: "Checks off"})
+	status.Tabs = true
+	shown, list, err := lists.Get(r, model.Query[Website]().Scope(visible).With("client"), lists.Spec[Website]{
+		SearchPlaceholder: "Find a site, address, or client",
+		Search: func(q *model.Builder[Website], pattern string) *model.Builder[Website] {
+			q = q.WhereLike("websites.name", pattern, false).OrWhereLike("websites.url", pattern, false).OrWhereLike("websites.host", pattern, false)
+
+			return lists.OrClientNamed(q, "websites.client_id", pattern)
+		},
+		Sorts: map[string]string{
+			"cert": "websites.cert_expires_at",
+			"name": "lower(websites.name)", "client": lists.ClientName("websites.client_id"),
+			"status":  "case websites.status when 'down' then 0 when 'unknown' then 1 when 'up' then 2 else 3 end",
+			"checked": "websites.last_checked_at",
+		},
+		Sort: "name", Tiebreak: "websites.id",
+		Filters: []lists.Filter[Website]{status, client},
+	})
+	if err != nil {
+		return web.Fail(err)
 	}
 	rows, err := summaries(r, shown)
 	if err != nil {
@@ -144,7 +149,7 @@ func index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return inertia.Render("Websites/Index", inertia.Props{"websites": rows, "status": status, "counts": counts, "can_manage": canManage})
+	return inertia.Render("Websites/Index", inertia.Props{"websites": rows, "list": list, "can_manage": canManage})
 }
 
 func formProps(r *web.Request) (inertia.Props, error) {
@@ -330,7 +335,7 @@ func storeCheck(r *web.Request) *web.Response {
 	}
 	inertia.Flash(r, "toast", "Checked. "+message)
 
-	return web.Redirect(websitePath(website))
+	return web.Back()
 }
 
 func clientTab(r *web.Request) *web.Response {

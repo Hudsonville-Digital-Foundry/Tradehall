@@ -1,19 +1,24 @@
 import { Link } from '@inertiajs/react';
+import { Building2, Eye, Printer } from 'lucide-react';
 
-import { CustomFieldFilters, type CustomFieldList, listColumns } from '@/components/CustomFields';
-import { ButtonLink, Cell, PageHeader, Panel, Table } from '@/components/ui';
+import type { CustomFieldList } from '@/components/CustomFields';
+import { type Column, DataTable } from '@/components/DataTable';
+import { ButtonLink, PageHeader } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDate, formatMoney } from '@/lib/format';
+import type { ListState } from '@/types';
 
 import StatusBadge from './StatusBadge';
-import { type Invoice, isOverdue } from './types';
+import type { Invoice } from './types';
 
 interface Props {
     custom_fields: CustomFieldList;
     invoices: Invoice[];
+    list: ListState;
     monthly_revenue: string;
     /** What open invoices still owe after partial payments, matching the dashboard. */
     outstanding: string;
+    overdue: number;
     can_create: boolean;
 }
 
@@ -26,10 +31,66 @@ function Stat({ label, value }: { label: string; value: string }) {
     );
 }
 
-export default function InvoicesIndex({ custom_fields, invoices, monthly_revenue, outstanding, can_create }: Props) {
-    const columns = listColumns(custom_fields);
-    const open = invoices.filter((invoice) => invoice.status === 'open');
-    const overdue = open.filter(isOverdue);
+export default function InvoicesIndex({
+    custom_fields,
+    invoices,
+    list,
+    monthly_revenue,
+    outstanding,
+    overdue,
+    can_create,
+}: Props) {
+    const columns: Column<Invoice>[] = [
+        {
+            key: 'number',
+            header: 'Number',
+            sort: 'number',
+            sortFirst: 'desc',
+            cell: (invoice) => (
+                <Link
+                    href={`/invoices/${invoice.id}`}
+                    className="font-medium whitespace-nowrap text-foreground hover:text-primary hover:underline"
+                >
+                    {invoice.number}
+                </Link>
+            ),
+        },
+        {
+            key: 'client',
+            header: 'Client',
+            sort: 'client',
+            cell: (invoice) =>
+                invoice.client && (
+                    <Link href={`/clients/${invoice.client.id}`} className="hover:underline">
+                        {invoice.client.name}
+                    </Link>
+                ),
+        },
+        {
+            key: 'issued',
+            header: 'Issued',
+            sort: 'issued',
+            sortFirst: 'desc',
+            hideOnPhones: true,
+            cell: (invoice) => <span className="whitespace-nowrap">{formatDate(invoice.issued_on)}</span>,
+        },
+        {
+            key: 'due',
+            header: 'Due',
+            sort: 'due',
+            hideOnPhones: true,
+            cell: (invoice) => <span className="whitespace-nowrap">{formatDate(invoice.due_on)}</span>,
+        },
+        { key: 'status', header: 'Status', cell: (invoice) => <StatusBadge invoice={invoice} /> },
+        {
+            key: 'total',
+            header: 'Total',
+            sort: 'total',
+            sortFirst: 'desc',
+            align: 'right',
+            cell: (invoice) => formatMoney(invoice.total),
+        },
+    ];
 
     return (
         <AppLayout title="Invoices">
@@ -40,37 +101,26 @@ export default function InvoicesIndex({ custom_fields, invoices, monthly_revenue
             <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
                 <Stat label="Recurring per month" value={formatMoney(monthly_revenue)} />
                 <Stat label="Outstanding" value={formatMoney(outstanding)} />
-                <Stat label="Overdue" value={`${overdue.length} invoice${overdue.length === 1 ? '' : 's'}`} />
+                <Stat label="Overdue" value={`${overdue} invoice${overdue === 1 ? '' : 's'}`} />
             </div>
-            <CustomFieldFilters list={custom_fields} />
-            <Panel>
-                <Table
-                    headers={['Number', 'Client', 'Issued', 'Due', 'Status', 'Total', ...columns.headers]}
-                    hideOnPhones={[3, 4]}
-                    empty="No invoices yet."
-                >
-                    {invoices.map((invoice) => (
-                        <tr key={invoice.id}>
-                            <Cell>
-                                <Link
-                                    href={`/invoices/${invoice.id}`}
-                                    className="font-medium whitespace-nowrap text-primary hover:underline"
-                                >
-                                    {invoice.number}
-                                </Link>
-                            </Cell>
-                            <Cell>{invoice.client?.name}</Cell>
-                            <Cell>{formatDate(invoice.issued_on)}</Cell>
-                            <Cell>{formatDate(invoice.due_on)}</Cell>
-                            <Cell>
-                                <StatusBadge invoice={invoice} />
-                            </Cell>
-                            <Cell className="text-right">{formatMoney(invoice.total)}</Cell>
-                            {columns.cells(invoice.id)}
-                        </tr>
-                    ))}
-                </Table>
-            </Panel>
+            <DataTable
+                list={list}
+                rows={invoices}
+                columns={columns}
+                rowKey={(invoice) => invoice.id}
+                customFields={custom_fields}
+                empty="No invoices yet."
+                rowActions={(invoice) => [
+                    { label: 'Open', icon: Eye, href: `/invoices/${invoice.id}` },
+                    {
+                        label: 'Print or save as PDF',
+                        icon: Printer,
+                        href: `/invoices/${invoice.id}/print`,
+                        newTab: true,
+                    },
+                    invoice.client && { label: 'Go to client', icon: Building2, href: `/clients/${invoice.client.id}` },
+                ]}
+            />
         </AppLayout>
     );
 }

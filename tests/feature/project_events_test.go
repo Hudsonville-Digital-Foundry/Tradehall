@@ -55,7 +55,7 @@ func TestProjectWorkFiresAutomationEvents(t *testing.T) {
 	c.ActingAs(manager).Post(fmt.Sprintf("/milestones/%d/completion", milestone.ID), nil).AssertRedirectContains("/projects/")
 	events.AssertDispatched(func(e catalog.Event) bool { return e.Key == "projects.milestone_completed" })
 
-	c.ActingAs(manager).PatchJSON(fmt.Sprintf("/projects/%d", project.ID), map[string]any{"status": "completed"}).AssertRedirectContains("/projects/")
+	c.ActingAs(manager).From(fmt.Sprintf("/projects/%d", project.ID)).PatchJSON(fmt.Sprintf("/projects/%d", project.ID), map[string]any{"status": "completed"}).AssertRedirectContains("/projects/")
 	events.AssertDispatched(func(e catalog.Event) bool { return e.Key == "projects.project_completed" })
 }
 
