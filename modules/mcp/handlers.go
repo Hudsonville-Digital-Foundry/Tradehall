@@ -23,6 +23,7 @@ import (
 	"go.laravel.com/web"
 
 	"tradehall/core/access"
+	"tradehall/core/audit"
 	"tradehall/core/models"
 )
 
@@ -79,6 +80,9 @@ func endpoint(r *web.Request) *web.Response {
 		return web.JSON(rpcError(nil, parseError, "The body isn't valid JSON.")).WithStatus(http.StatusBadRequest)
 	}
 
+	// The caller's address goes on any audit log entry a tool call writes.
+	ctx, _ := audit.Tracked(r, user, r.IP())
+
 	if body.Kind() == '[' {
 		var batch []jsontext.Value
 		if err := json.Unmarshal(body, &batch); err != nil {
@@ -87,7 +91,7 @@ func endpoint(r *web.Request) *web.Response {
 
 		responses := []any{}
 		for _, msg := range batch {
-			response, err := handle(r, user, msg)
+			response, err := handle(ctx, user, msg)
 			if err != nil {
 				return web.Fail(err)
 			}
@@ -102,7 +106,7 @@ func endpoint(r *web.Request) *web.Response {
 		return web.JSON(responses)
 	}
 
-	response, err := handle(r, user, body)
+	response, err := handle(ctx, user, body)
 	if err != nil {
 		return web.Fail(err)
 	}

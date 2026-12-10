@@ -15,6 +15,7 @@ import (
 	"go.laravel.com/web"
 
 	"tradehall/commands"
+	"tradehall/core"
 	"tradehall/core/branding"
 	"tradehall/core/files"
 	"tradehall/core/impersonation"
@@ -57,6 +58,7 @@ func Options() laravel.Options {
 			// After Inertia, so their refusals redirect the way Inertia forms expect.
 			m.Web.Append(impersonation.Guard{})
 			m.Web.Append(demo.Guard{})
+			m.Web.Append(core.AuditRequests{})
 		},
 		LogHandler: startErrorTracking,
 		Errors:     web.Errors{Report: reportError, Render: renderError},

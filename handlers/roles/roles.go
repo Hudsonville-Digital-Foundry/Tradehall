@@ -16,6 +16,7 @@ import (
 
 	"tradehall/core"
 	"tradehall/core/access"
+	"tradehall/core/audit"
 	"tradehall/core/models"
 )
 
@@ -116,8 +117,18 @@ func Store(r *web.Request) *web.Response {
 		if err := model.Create(ctx, &role); err != nil {
 			return err
 		}
+		if err := regrant(ctx, role.ID, permissions, scopes); err != nil {
+			return err
+		}
+		after, err := grantsOf(ctx, role.ID)
+		if err != nil {
+			return err
+		}
 
-		return regrant(ctx, role.ID, permissions, scopes)
+		return audit.Record(ctx, audit.Change{
+			Action: "role.created", Summary: "Created the " + role.Name + " role",
+			Subject: "role", SubjectID: role.ID, Details: map[string]any{"granted": after},
+		})
 	})
 	if err != nil {
 		return web.Fail(err)
@@ -186,10 +197,23 @@ func Update(r *web.Request) *web.Response {
 	}
 
 	err = db.Transaction(r, func(ctx context.Context) error {
+		oldName := role.Name
+		before, err := grantsOf(ctx, role.ID)
+		if err != nil {
+			return err
+		}
 		if err := model.Update(ctx, &role, db.Values{"name": form.Name}); err != nil {
 			return err
 		}
-		return regrant(ctx, role.ID, permissions, scopes)
+		if err := regrant(ctx, role.ID, permissions, scopes); err != nil {
+			return err
+		}
+		after, err := grantsOf(ctx, role.ID)
+		if err != nil {
+			return err
+		}
+
+		return auditRoleChange(ctx, role, oldName, before, after)
 	})
 	if err != nil {
 		return web.Fail(err)
@@ -218,6 +242,10 @@ func Destroy(r *web.Request) *web.Response {
 	}
 
 	if err := model.Delete(r, &role); err != nil {
+		return web.Fail(err)
+	}
+	err = audit.Record(r, audit.Change{Action: "role.deleted", Summary: "Deleted the " + role.Name + " role", Subject: "role", SubjectID: role.ID})
+	if err != nil {
 		return web.Fail(err)
 	}
 
@@ -368,4 +396,69 @@ func count(ids []int64, id int64) int {
 	}
 
 	return n
+}
+
+// grantsOf maps each permission the role allows to its scope: all, assigned, or custom.
+func grantsOf(ctx context.Context, roleID int64) (map[string]string, error) {
+	rows, err := model.Query[models.RolePermission]().WhereEq("role_id", roleID).WhereNe("effect", models.Deny).Get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	grants := map[string]string{}
+	for _, row := range rows {
+		if _, seen := grants[row.Permission]; seen {
+			grants[row.Permission] = access.Custom
+			continue
+		}
+		grants[row.Permission] = access.PresetOf(conditionsOf(row))
+	}
+
+	return grants, nil
+}
+
+// auditRoleChange records which permissions a save granted, took away, or narrowed, or nothing
+// when it changed nothing.
+func auditRoleChange(ctx context.Context, role models.Role, oldName string, before, after map[string]string) error {
+	granted, removed, rescoped := []string{}, []string{}, []string{}
+	for permission, scope := range after {
+		was, held := before[permission]
+		switch {
+		case !held:
+			granted = append(granted, permission)
+		case was != scope:
+			rescoped = append(rescoped, permission+": "+was+" to "+scope)
+		}
+	}
+	for permission := range before {
+		if _, held := after[permission]; !held {
+			removed = append(removed, permission)
+		}
+	}
+	slices.Sort(granted)
+	slices.Sort(removed)
+	slices.Sort(rescoped)
+
+	parts := []string{}
+	if oldName != role.Name {
+		parts = append(parts, "renamed it from "+oldName)
+	}
+	if len(granted) > 0 {
+		parts = append(parts, "granted "+strings.Join(granted, ", "))
+	}
+	if len(removed) > 0 {
+		parts = append(parts, "took away "+strings.Join(removed, ", "))
+	}
+	if len(rescoped) > 0 {
+		parts = append(parts, "changed the scope of "+strings.Join(rescoped, ", "))
+	}
+	if len(parts) == 0 {
+		audit.Unchanged(ctx)
+		return nil
+	}
+
+	return audit.Record(ctx, audit.Change{
+		Action: "role.updated", Summary: "Changed the " + role.Name + " role: " + strings.Join(parts, "; "),
+		Subject: "role", SubjectID: role.ID,
+		Details: map[string]any{"granted": granted, "removed": removed, "rescoped": rescoped, "previous_name": oldName},
+	})
 }

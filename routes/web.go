@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/web"
 
 	"tradehall/handlers/accesscheck"
+	"tradehall/handlers/auditlog"
 	"tradehall/handlers/autoupdates"
 	"tradehall/handlers/backups"
 	"tradehall/handlers/backupschedules"
@@ -159,6 +160,8 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Delete("/settings/roles/{role}", roles.Destroy)
 		route.Put("/settings/roles/{role}/two-factor", roletwofactors.Update)
 		route.Get("/settings/check-access", accesscheck.Index)
+		route.Get("/settings/audit-log", auditlog.Index)
+		route.Put("/settings/audit-log", auditlog.Update)
 		route.Get("/settings/portal-access", portalaccess.Index)
 		route.Put("/settings/portal-access", portalaccess.Update)
 

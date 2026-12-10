@@ -38,6 +38,8 @@ const (
 	// ImpersonateWrite also lets them switch to acting as the contact, short of paying, signing,
 	// accepting, or changing the contact's sign-in.
 	ImpersonateWrite = "users.impersonate.write"
+	// AuditLog reads the log of sensitive changes and sets how long it's kept.
+	AuditLog = "system.audit"
 )
 
 // Authorize fails with a 403 unless the user holds the permission.
