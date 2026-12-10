@@ -78,7 +78,7 @@ func callTools() []tools.Tool {
 		},
 		{
 			Name: "support_call_back", Module: "support", Title: "Call a client back",
-			Description: "Ring the staff phone set under Settings > Phone calls and, once answered, call the number from the " +
+			Description: "Ring the staff phone set under Settings > Integrations > Phone calls and, once answered, call the number from the " +
 				"support line. This places a real phone call, so confirm with the user first.",
 			Schema: object(map[string]any{
 				"phone":      map[string]any{"type": "string"},

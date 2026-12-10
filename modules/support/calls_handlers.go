@@ -243,7 +243,7 @@ func destroyBlock(r *web.Request) *web.Response {
 }
 
 // ErrNoCallback is why a callback can't be placed.
-var ErrNoCallback = errors.New("set the phone the attendant rings under Settings > Phone calls first")
+var ErrNoCallback = errors.New("set the phone the attendant rings under Settings > Integrations > Phone calls first")
 
 type twilioCallResource struct {
 	SID    string `json:"sid"`
@@ -395,7 +395,7 @@ func storeCallback(r *web.Request) *web.Response {
 	return web.Back()
 }
 
-// CallSettingsForm is Settings > Phone calls.
+// CallSettingsForm is Settings > Integrations > Phone calls.
 type CallSettingsForm struct {
 	Enabled      bool          `json:"enabled"`
 	Name         string        `json:"name"`

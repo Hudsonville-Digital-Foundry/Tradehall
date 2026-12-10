@@ -185,7 +185,7 @@ func testCalendars(ctx context.Context, _ string) (string, error) {
 	case read == 0:
 		return "", errors.New("no calendar is connected")
 	case failed > 0:
-		return "", fmt.Errorf("%d of %s couldn't be read; see Settings > Calendars", failed, plural(read, "calendar"))
+		return "", fmt.Errorf("%d of %s couldn't be read; see Settings > Booking > Calendars", failed, plural(read, "calendar"))
 	}
 
 	return fmt.Sprintf("Read %s.", plural(read, "calendar")), nil

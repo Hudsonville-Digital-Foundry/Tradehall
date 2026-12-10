@@ -253,7 +253,8 @@ func (*Support) Settings() []core.SettingsSection {
 		Label:       "Phone calls",
 		Href:        "/settings/calls",
 		Description: "The virtual attendant that answers the Twilio number: who it rings, when, and how it sounds.",
-		Group:       core.Services,
+		Group:       core.Connections,
+		Parent:      "/settings/integrations",
 		Permission:  manageTexting,
 		Keywords:    []string{"attendant", "voice", "forward", "spam", "twilio", "receptionist"},
 	}}
