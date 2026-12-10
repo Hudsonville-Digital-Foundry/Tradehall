@@ -87,7 +87,8 @@ func (f *Form) Rules() validation.Rules {
 			return errors.New("Too many values.")
 		}
 		for _, value := range values {
-			if value != nil && len(*value) > 2000 {
+			// A pasted key file, such as a Google service account's, runs to about 2.4 KB.
+			if value != nil && len(*value) > 8000 {
 				return errors.New("A value is too long.")
 			}
 		}

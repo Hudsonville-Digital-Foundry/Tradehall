@@ -31,7 +31,7 @@ func TestTheOwnersTourStopsAtEveryPageInSidebarOrder(t *testing.T) {
 
 	keys := tourKeys(c, owner)
 	want := []string{
-		"welcome", "clients", "support.tickets", "projects.projects", "forms.forms", "chat.chat", "websites.websites", "m365.tenants", "assets.assets", "reports.reports",
+		"welcome", "clients", "support.tickets", "projects.projects", "forms.forms", "chat.chat", "websites.websites", "m365.tenants", "workspace.customers", "assets.assets", "reports.reports",
 		"shopify.stores", "domains.domains",
 		"leads.leads", "leads.partners", "booking.appointments", "assessments.checkups", "proposals.proposals", "invoicing.quotes", "contracts.contracts", "agreements.agreements", "invoicing.invoices",
 		"agents.agents", "automations.automations", "backoffice.budget", "monitoring.monitoring", "search", "settings", "done",
