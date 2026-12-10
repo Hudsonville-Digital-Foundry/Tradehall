@@ -102,8 +102,8 @@ func signalExpiring(ctx context.Context, e DomainExpiring) error {
 		return nil
 	}
 	why := "auto-renew is off"
-	if e.Domain.Registrar != Cloudflare {
-		why = "it's registered outside Cloudflare, so Tradehall can't see whether it renews by itself"
+	if !e.Domain.Registrar.Synced() {
+		why = "it's registered with a registrar Tradehall doesn't sync, so Tradehall can't see whether it renews by itself"
 	}
 	summary := fmt.Sprintf("The domain %s expires in %s, on %s, and %s.", e.Domain.Name, days(e.DaysLeft), e.Domain.ExpiresOn.String(), why)
 

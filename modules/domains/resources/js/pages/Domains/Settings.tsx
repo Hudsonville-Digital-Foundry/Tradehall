@@ -24,6 +24,15 @@ interface SyncRun {
     finished_at: string | null;
 }
 
+interface NamecheapRun extends SyncRun {
+    error: string | null;
+    priced: number;
+}
+
+type Namecheap =
+    | { connected: false }
+    | { connected: true; username: string; sandbox: boolean; domains: number; latest_sync: NamecheapRun | null };
+
 interface Props {
     options: {
         reminder_days: number[];
@@ -34,6 +43,7 @@ interface Props {
     };
     connections: { connection: Connection; domains: number; latest_sync: SyncRun | null; missing: string[] }[];
     sections: string[];
+    namecheap: Namecheap;
 }
 
 function ConnectionCard({ connection, domains, latest_sync, missing }: Props['connections'][number]) {
@@ -94,7 +104,66 @@ function ConnectionCard({ connection, domains, latest_sync, missing }: Props['co
     );
 }
 
-export default function DomainSettings({ options, connections, sections }: Props) {
+function NamecheapCard({ namecheap }: { namecheap: Namecheap }) {
+    if (!namecheap.connected) {
+        return (
+            <p className="text-sm text-muted-foreground">
+                Not connected. Connect it on Settings › Integrations to sync domains registered at Namecheap.
+            </p>
+        );
+    }
+    const run = namecheap.latest_sync;
+
+    return (
+        <div className="space-y-3 rounded-lg border p-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                    <div className="font-medium text-foreground">
+                        {namecheap.username}
+                        {namecheap.sandbox && (
+                            <Badge variant="secondary" className="ml-2">
+                                Sandbox
+                            </Badge>
+                        )}
+                    </div>
+                    <div className="text-xs text-muted-foreground">
+                        {plural(namecheap.domains, 'domain')}
+                        {run?.finished_at && run.status === 'succeeded' && (
+                            <>
+                                {' '}
+                                · Synced {formatDateTime(run.finished_at)}, {plural(run.priced, 'renewal price')}
+                            </>
+                        )}
+                    </div>
+                </div>
+                <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => router.post('/settings/domains/namecheap/syncs', {}, { preserveScroll: true })}
+                >
+                    Sync now
+                </Button>
+            </div>
+            {run?.status === 'failed' && run.error && (
+                <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                    The last sync failed: {run.error}
+                </p>
+            )}
+            {run && ['queued', 'running'].includes(run.status) && (
+                <p className="text-sm text-muted-foreground">A sync is {run.status}.</p>
+            )}
+            {run && run.warnings.length > 0 && (
+                <ul className="space-y-1 rounded-md bg-warning/10 px-3 py-2 text-sm text-warning">
+                    {run.warnings.map((warning) => (
+                        <li key={warning}>{warning}</li>
+                    ))}
+                </ul>
+            )}
+        </div>
+    );
+}
+
+export default function DomainSettings({ options, connections, sections, namecheap }: Props) {
     const settings = useForm({
         reminder_days: options.reminder_days.join(', '),
         portal_fields: options.portal_fields,
@@ -128,6 +197,17 @@ export default function DomainSettings({ options, connections, sections }: Props
                             <ConnectionCard key={entry.connection.id} {...entry} />
                         ))}
                     </div>
+                </Panel>
+                <Panel
+                    title="Namecheap"
+                    description="For TLDs Cloudflare Registrar doesn't offer. Expiry dates, auto-renew, and renewal prices sync every six hours."
+                    actions={
+                        <ButtonLink variant="outline" href="/settings/integrations">
+                            {namecheap.connected ? 'Manage' : 'Connect'}
+                        </ButtonLink>
+                    }
+                >
+                    <NamecheapCard namecheap={namecheap} />
                 </Panel>
                 <Panel title="Reminders, portal and billing">
                     <form
@@ -194,8 +274,8 @@ export default function DomainSettings({ options, connections, sections }: Props
                                     <span className="block text-foreground">Bill clients when a domain renews</span>
                                     <span className="text-xs text-muted-foreground">
                                         When a sync sees the expiry date move forward, the renewal goes on the client's
-                                        next invoice. Cloudflare's API has no prices, so set them here or on each
-                                        domain.
+                                        next invoice. Namecheap domains get their cost from Namecheap's prices.
+                                        Cloudflare's API has no prices, so set those here or on each domain.
                                     </span>
                                 </span>
                             </label>
