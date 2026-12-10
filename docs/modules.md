@@ -145,7 +145,7 @@ A card for a service whose connections need a page of their own, like Cloudflare
 
 A module adds a section to every website's page by implementing `websites.PanelProvider`: `WebsitePanels()` returns `websites.Panel`s, each with a `Key`, `Title`, `Order` (Cloudflare traffic is 10), and a `Load` function that gets the signed-in user and the website and returns `*websites.PanelData` (a row of `Stat`s with a `Tone`, a list of `Row`s, a note, and a link) or nil to stay hidden. Set `Portal` to show it to clients too; `Load` then runs for contacts, so return only what a client may see when `user.ClientID` is set. Panels also come back from `websites_get`. A panel that fails is logged and left out. `modules/cloudflare/panels.go` is the example.
 
-A module adds a section to every client's monthly report by implementing `reports.SectionProvider`: `ReportSections()` returns `reports.Section`s, each with a `Key`, `Title`, `Order` (support 10, websites 20, Microsoft 365 30, equipment 40, hours 50), and a `Load` function that gets the client ID and the `reports.Period` and returns `*reports.SectionData` or nil to stay out. Everything it returns is sent to the client. See [Client reports](client-reports.md).
+A module adds a section to every client's monthly report by implementing `reports.SectionProvider`: `ReportSections()` returns `reports.Section`s, each with a `Key`, `Title`, `Order` (support 10, websites 20, Microsoft 365 30, Google Workspace 35, equipment 40, hours 50), and a `Load` function that gets the client ID and the `reports.Period` and returns `*reports.SectionData` or nil to stay out. Everything it returns is sent to the client. See [Client reports](client-reports.md).
 
 Encrypted values in core settings are re-encrypted by `secrets:reencrypt` after a key rotation without help. A module that keeps encrypted values in its own columns lists them in `EncryptedColumns()`.
 
@@ -193,7 +193,7 @@ func (*Timesheets) Tools() []tools.Tool {
 
 ## Dashboard widgets
 
-The staff dashboard is built from `Dashboard()`. Return one or more `dashboard.Source`s, each with an `Order` (core's unbilled-work stat is 25; support 10, booking 14, leads 15, invoicing 20, agreements 22, projects 30, forms 35, websites 36, domains 37, Microsoft 365 38, assets 39, timesheets 40, client reports 41, agents 50), the `Permission` a user needs to see it, and a `Load` function that gets the signed-in user and returns widgets:
+The staff dashboard is built from `Dashboard()`. Return one or more `dashboard.Source`s, each with an `Order` (core's unbilled-work stat is 25; support 10, booking 14, leads 15, invoicing 20, agreements 22, projects 30, forms 35, websites 36, domains 37, Microsoft 365 and Google Workspace 38, assets 39, timesheets 40, client reports 41, agents 50), the `Permission` a user needs to see it, and a `Load` function that gets the signed-in user and returns widgets:
 
 - `dashboard.Count`, `dashboard.MoneyStat`, or `dashboard.HoursStat` for a headline number, with `.WithDetail(..)` for one line under it, `.WithHref(..)` to link the card, and `.AttentionIf(..)` when someone should act on it.
 - `dashboard.NewList(title, emptyText, items)` for up to five records to act on, each a `dashboard.NewItem(title, detail, href)` with an optional `.WithBadge(..)`. Add `.WithHref(..)` for "View all".

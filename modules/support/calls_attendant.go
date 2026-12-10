@@ -172,6 +172,7 @@ func decide(ctx context.Context, call *PhoneCall, c callContext) (decision, erro
 	}
 
 	answer, err := assistant.Ask(ctx, core.Question{
+		Purpose: "Phone attendant",
 		System:  c.system(),
 		Turns:   turns,
 		Schema:  decisionSchema,
@@ -230,6 +231,7 @@ func screenText(ctx context.Context, text string) (bool, string, error) {
 		return false, "", err
 	}
 	answer, err := assistant.Ask(ctx, core.Question{
+		Purpose: "Text screening",
 		System: "You screen text messages sent to the support number of " + brand.Name + ", a small IT and web services " +
 			"business, from numbers that belong to no client. Mark a text as spam only when it is clearly a robotext, a " +
 			"sales pitch or vendor solicitation, a phishing link, or a scam (fake deliveries, prizes, debts, account " +

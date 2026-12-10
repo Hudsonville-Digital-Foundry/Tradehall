@@ -39,22 +39,3 @@ Give the moderator a key of its own with a monthly spend limit set in the Claude
 The server, worker, and scheduler must share the storage volume, because a reset marks itself there so pages can say it's running. The compose file runs all three in one container (`command: all`).
 
 Behind a proxy such as Cloudflare's, set `TRUSTED_PROXIES` to the proxy's addresses so each visitor is counted by their own IP address rather than the proxy's.
-
-## On a DigitalOcean MicroVM
-
-A demo sits idle most of the day, so it can run on a [DigitalOcean MicroVM](https://docs.digitalocean.com/products/microvms/), which pauses when nobody uses it and bills compute only while it runs. The smallest size (1 vCPU, 2 GB) costs about $0.04 an hour while awake and a few cents a month in storage while paused, so a demo with a few dozen hours of visits a month costs a dollar or two. A paused MicroVM keeps its memory and files and wakes on the next request.
-
-Three things differ from a server:
-
-- **A MicroVM's URL needs a DigitalOcean token on every request**, and it can't take a custom domain. `deploy/demo/microvm/` holds a Cloudflare Worker that serves the demo's domain, adds the token, and passes the visitor's address and host along. It also answers search engines, bots, and uptime checkers itself, and refuses chat's live stream, because any of them would keep the MicroVM from ever pausing. The chat page still refreshes every 30 seconds while it's showing, and stops while its tab is hidden.
-- **Its settings are fixed when it's created.** Changing the version or an environment variable means creating a new MicroVM and pointing the Worker at it, which starts the demo over, as a reset would anyway.
-- **The scheduler sleeps while the MicroVM is paused**, so the hourly reset runs only while it's awake. A visitor after a quiet spell can see what the last visitor left until the next reset on the hour.
-
-To set one up:
-
-1. Create the MicroVM from the image, with no command: set `TRADEHALL_ALL_IN_ONE=true` so the server, worker, and scheduler share one container. Use a version tag such as `0.7.0`, HTTP port 8000, and these environment variables: `APP_ENV=production`, `APP_URL=https://<your demo domain>`, `APP_KEY` (any random string longer than 32 characters), `DATABASE_URL=sqlite:///app/storage/database/tradehall.sqlite`, `TRADEHALL_DEMO=true`, `TRADEHALL_UPDATE_CHECK=false`, `MAIL_MAILER=log`, and `TRUSTED_PROXIES=*` (only DigitalOcean's authenticated front door can reach it). Add `TRADEHALL_DEMO_ANTHROPIC_KEY`, or `TRADEHALL_DEMO_MODERATION=off` with `TRADEHALL_DEMO_UPLOAD_FILES=0`.
-2. Create an access token for that MicroVM in the DigitalOcean control panel.
-3. In `deploy/demo/microvm/wrangler.toml`, set `MICROVM_URL` to the MicroVM's URL and `APP_HOST` to the demo's domain, then run `npx wrangler secret put MICROVM_TOKEN` and `npx wrangler deploy`. Try it at the Worker's `workers.dev` address first: the Worker keeps redirects on whichever address you're using.
-4. Remove any other DNS record for the demo's domain, uncomment the `routes` line, and deploy again.
-
-Don't point an uptime check at the demo: each check wakes it, and checks every few minutes keep it awake for good.
