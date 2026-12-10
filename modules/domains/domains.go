@@ -119,7 +119,7 @@ func (*Domains) Permissions() []core.Permission {
 }
 
 func (*Domains) Navigation() []core.NavItem {
-	return []core.NavItem{{Label: "Domains", Href: "/domains", Group: core.NavWork, Icon: "globe", Order: 50, Permission: ViewPermission}}
+	return []core.NavItem{{Label: "Domains", Href: "/domains", Group: core.NavServices, Icon: "globe", Order: 50, Permission: ViewPermission}}
 }
 
 func (*Domains) PortalNavigation() []core.NavItem {
@@ -131,7 +131,7 @@ func (*Domains) PortalPermissions() []core.Permission {
 }
 
 func (*Domains) ClientTabs() []core.ClientTab {
-	return []core.ClientTab{{Label: "Domains", Path: "/clients/{client}/domains", Order: 28, Permission: ViewPermission}}
+	return []core.ClientTab{{Label: "Domains", Path: "/clients/{client}/domains", Group: core.ClientServices, Order: 28, Permission: ViewPermission}}
 }
 
 func (*Domains) Settings() []core.SettingsSection {
