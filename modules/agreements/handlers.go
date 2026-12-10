@@ -14,8 +14,8 @@ import (
 	"go.laravel.com/web"
 
 	"tradehall/core/access"
-	"tradehall/core/markdown"
 	"tradehall/core/lists"
+	"tradehall/core/markdown"
 	"tradehall/core/models"
 )
 
