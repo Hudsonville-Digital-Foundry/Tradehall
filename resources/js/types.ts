@@ -46,6 +46,8 @@ export interface TourStep {
     try?: string;
     /** The page the step shows on; none for steps that fit any page. */
     href?: string;
+    /** A sidebar group's pages, on the staff tour's step for that group. */
+    pages?: { title: string; body: string; href: string }[];
 }
 
 /** How far someone got with the tour. An empty status means they never saw it. */

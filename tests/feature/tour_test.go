@@ -25,19 +25,19 @@ func tourKeys(c *laraveltest.Client, user *models.User) []string {
 	return keys
 }
 
-func TestTheOwnersTourStopsAtEveryPageInSidebarOrder(t *testing.T) {
+func TestTheOwnersTourStopsOnceForEachSidebarGroup(t *testing.T) {
 	c := tests.New(t)
 	owner := tests.Owner(c)
 
 	keys := tourKeys(c, owner)
-	want := []string{
-		"welcome", "clients", "support.tickets", "projects.projects", "forms.forms", "chat.chat", "reports.reports",
-		"websites.websites", "websites.changes", "m365.tenants", "workspace.customers", "onepassword.accounts", "assets.assets", "shopify.stores", "domains.domains",
-		"leads.leads", "leads.partners", "booking.appointments", "assessments.checkups", "proposals.proposals", "invoicing.quotes", "contracts.contracts", "agreements.agreements", "invoicing.invoices",
-		"agents.agents", "automations.automations", "backoffice.budget", "monitoring.monitoring", "search", "settings", "done",
-	}
-	if fmt.Sprint(keys) != fmt.Sprint(want) {
+	if want := "[welcome group.work group.services group.sales group.automation group.admin search settings done]"; fmt.Sprint(keys) != want {
 		t.Errorf("the owner's tour is\n%v\nwant\n%v", keys, want)
+	}
+	if pages := tourPages(c, owner, 1); fmt.Sprint(pages) != "[Clients Support tickets Projects Intake forms Chat Client reports]" {
+		t.Errorf("the Work stop lists %v", pages)
+	}
+	if pages := tourPages(c, owner, 2); fmt.Sprint(pages) != "[Websites Website changes Microsoft 365 Google Workspace 1Password Assets Shopify Domains]" {
+		t.Errorf("the Services stop lists %v", pages)
 	}
 
 	c.ActingAs(owner).Get("/tour").AssertJSONPathWhere[string]("steps.0.title", func(title string) bool {
@@ -49,10 +49,26 @@ func TestTheTourSkipsPagesTheRoleCantOpen(t *testing.T) {
 	c := tests.New(t)
 	technician := tests.StaffWith(c, "clients.view", "support.tickets.view")
 
-	keys := tourKeys(c, technician)
-	if fmt.Sprint(keys) != "[welcome clients support.tickets search settings done]" {
+	if keys := tourKeys(c, technician); fmt.Sprint(keys) != "[welcome group.work search settings done]" {
 		t.Errorf("a technician's tour is %v", keys)
 	}
+	if pages := tourPages(c, technician, 1); fmt.Sprint(pages) != "[Clients Support tickets]" {
+		t.Errorf("a technician's Work stop lists %v", pages)
+	}
+}
+
+// tourPages returns the page titles on one step of the user's tour.
+func tourPages(c *laraveltest.Client, user *models.User, step int) []string {
+	titles := []string{}
+	c.ActingAs(user).Get("/tour").AssertJSONPathWhere[[]any](fmt.Sprintf("steps.%d.pages", step), func(pages []any) bool {
+		for _, page := range pages {
+			titles = append(titles, fmt.Sprint(page.(map[string]any)["title"]))
+		}
+
+		return true
+	})
+
+	return titles
 }
 
 func TestClientContactsGetThePortalTour(t *testing.T) {
