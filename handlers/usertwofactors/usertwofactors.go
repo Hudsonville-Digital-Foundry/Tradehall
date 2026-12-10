@@ -27,6 +27,9 @@ func Destroy(r *web.Request) *web.Response {
 	if err := twofactor.Disable(r, &account); err != nil {
 		return web.Fail(err)
 	}
+	if err := users.Audit(r, "user.two_factor_reset", "Turned off two-factor for "+account.Name, account, nil); err != nil {
+		return web.Fail(err)
+	}
 
 	inertia.Flash(r, "toast", "Two-factor is off for "+account.Name+". They can sign in with their password alone.")
 

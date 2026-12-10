@@ -26,6 +26,9 @@ func Store(r *web.Request) *web.Response {
 	if err := actions.SendInvitation(r, &account, user); err != nil {
 		return web.Fail(err)
 	}
+	if err := users.Audit(r, "user.password_link_sent", "Emailed "+account.Name+" a link to choose a password", account, nil); err != nil {
+		return web.Fail(err)
+	}
 
 	inertia.Flash(r, "toast", "Sent "+account.Email+" a link to choose a password.")
 

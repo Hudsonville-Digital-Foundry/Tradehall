@@ -16,6 +16,7 @@ import (
 	"go.laravel.com/config"
 
 	"tradehall/core"
+	"tradehall/core/audit"
 	"tradehall/core/models"
 	"tradehall/core/tools"
 	"tradehall/updates"
@@ -165,7 +166,7 @@ func callTool(ctx context.Context, user *models.User, params map[string]jsontext
 		arguments = jsontext.Value("{}")
 	}
 
-	output, failure := core.RegistryFrom(ctx).Call(ctx, user, name, tools.Invocation{Arguments: arguments})
+	output, failure := core.RegistryFrom(ctx).Call(audit.Via(ctx, audit.ViaMCP), user, name, tools.Invocation{Arguments: arguments})
 	switch {
 	case tools.KindOf(failure) == tools.KindUnknownTool:
 		return nil, "Unknown tool: " + name, nil

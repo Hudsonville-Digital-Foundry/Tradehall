@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/web"
 
 	"tradehall/core/access"
+	"tradehall/core/audit"
 	"tradehall/core/models"
 )
 
@@ -37,6 +38,13 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	summary := "Made two-factor optional for the " + role.Name + " role"
+	if form.Required {
+		summary = "Required two-factor for the " + role.Name + " role"
+	}
+	if err := audit.Record(r, audit.Change{Action: "role.two_factor_changed", Summary: summary, Subject: "role", SubjectID: role.ID}); err != nil {
+		return web.Fail(err)
+	}
 	if form.Required {
 		inertia.Flash(r, "toast", fmt.Sprintf("Everyone with the %s role now sets up two-factor before anything else.", role.Name))
 	} else {

@@ -56,6 +56,21 @@ func (*Timesheets) ClientTabs() []core.ClientTab {
 - **Files.** Store uploads with `files.Uploads(ctx)` from `tradehall/core/files`, under a folder named for your module, and keep the path in your table. It writes to the storage volume or the bucket, whichever the owner chose, and finds files from before a switch. Serve them through a handler that checks access, with `disk.Download`. `modules/support/attachments.go` is the example.
 - **Config.** Read environment variables in `Register` with `app.Env().String`, `.Int`, or `.Bool`, and return an error there for a bad value so the app fails at start.
 
+## Audit log
+
+Record a sensitive change, such as money moving, a document sent for signature, or access changing, with `audit.Record` from `tradehall/core/audit`, from the domain function that makes it so the web, tools, and agents all write it:
+
+```go
+audit.Record(ctx, audit.Change{
+	Action: "contract.sent", Summary: "Sent contract C-00001 (Managed IT) to Acme",
+	ClientID: &contract.ClientID, Subject: "contract", SubjectID: contract.ID,
+})
+```
+
+Name actions `<record>.<past tense verb>`, and add a new first part to `audit.Kinds` so the page can filter by it. `Record` takes who did it and how from the context: the signed-in person on the web, the person or agent behind a tool call, or Tradehall itself for scheduled work. Pass `Actor` only when the context can't say, such as the person approving an agent's action. Put anything else worth keeping in `Details`, which `audit.Redact` cleans of anything named like a secret; never put a secret in `Summary`.
+
+You don't need to record tool calls or settings pages yourself. Every write tool is logged unless the change it made recorded its own line, and a change saved under `/settings/` is logged by the page's name unless its handler recorded one. Call `audit.Unchanged(ctx)` from a settings handler that saved nothing new, so a form saved as it was adds no line. See [Audit log](audit-log.md).
+
 ## Grants and conditions
 
 A role holds grants, and a person can hold grants of their own on top of their role. Each grant names a permission, says `allow` or `deny`, and may carry conditions that narrow it. Existing roles hold plain allow grants, so nothing changes until an owner narrows one.
