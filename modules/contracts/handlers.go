@@ -16,6 +16,7 @@ import (
 	"tradehall/core/branding"
 	"tradehall/core/fields"
 	"tradehall/core/lists"
+	"tradehall/core/mailers"
 	"tradehall/core/markdown"
 	"tradehall/core/models"
 )
@@ -198,7 +199,13 @@ func show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	emails, err := mailers.ActivityFor(r, Tracked, contract.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
+
 	return inertia.Render("Contracts/Show", inertia.Props{
+		"emails":        emails,
 		"contract":      contract,
 		"body_html":     markdown.HTML(contract.Body),
 		"sent_by":       sender,

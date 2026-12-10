@@ -42,6 +42,7 @@ type claudeRequest struct {
 
 // claudeMessage is the part of a Messages API response a run reads.
 type claudeMessage struct {
+	Model      string           `json:"model"`
 	Content    []jsontext.Value `json:"content"`
 	StopReason string           `json:"stop_reason"`
 	Usage      struct {

@@ -3,10 +3,11 @@ import { useState } from 'react';
 
 import Markdown from '@/components/Markdown';
 import { type CustomFieldPanel, CustomFieldsPanel } from '@/components/CustomFields';
+import EmailActivityPanel from '@/components/EmailActivity';
 import { Button, PageHeader, Panel } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDate } from '@/lib/format';
-import type { Client } from '@/types';
+import type { Client, EmailActivity } from '@/types';
 
 import LinesTable from './LinesTable';
 import Payments from './Payments';
@@ -16,6 +17,7 @@ import { documentLink, type Invoice, type InvoiceLine, isPartlyPaid, type Paymen
 
 interface Props {
     custom_fields: CustomFieldPanel;
+    emails: EmailActivity;
     invoice: Invoice;
     /** The invoice's notes, rendered from Markdown. */
     notes_html: string;
@@ -36,6 +38,7 @@ function voidInvoice(invoice: Invoice) {
 
 export default function InvoicesShow({
     custom_fields,
+    emails,
     invoice,
     notes_html,
     client,
@@ -81,6 +84,7 @@ export default function InvoicesShow({
                 }
             />
             <CustomFieldsPanel panel={custom_fields} className="mb-6" />
+            <EmailActivityPanel activity={emails} className="mb-6" />
             <Panel title="Line items" actions={<StatusBadge invoice={invoice} />}>
                 <LinesTable
                     invoice={invoice}

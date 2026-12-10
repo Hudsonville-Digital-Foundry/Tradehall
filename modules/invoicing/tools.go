@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/numeric"
 
 	"tradehall/core/access"
+	"tradehall/core/mailers"
 	"tradehall/core/models"
 	"tradehall/core/tools"
 )
@@ -34,7 +35,7 @@ func allTools() []tools.Tool {
 		{
 			Name: "invoicing_get_invoice", Module: "invoicing", Title: "Get an invoice",
 			Description: "One invoice with its line items, the payments recorded against it, and the balance still " +
-				"due, by ID or by number such as INV-00012.",
+				"due, by ID or by number such as INV-00012. Its emails (the invoice and its reminders) list when each email about it went out, to whom, whether it arrived, and, with open and click tracking on, when it was first opened and clicked; opens counted in machine_opens were made by Apple Mail's privacy protection, not by a person reading.",
 			Schema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
@@ -117,7 +118,9 @@ func allTools() []tools.Tool {
 		{
 			Name: "invoicing_list_quotes", Module: "invoicing", Title: "List quotes",
 			Description: "List quotes, newest first, with their status: sent (waiting on the client), accepted, " +
-				"declined, or withdrawn. A sent quote past expires_on can no longer be accepted.",
+				"declined, or withdrawn. A sent quote past expires_on can no longer be accepted. Each quote's emails say " +
+				"when it was emailed, whether it arrived, and, with open and click tracking on, when the client first opened " +
+				"and clicked it (opens in machine_opens were Apple Mail's privacy protection, not a person reading).",
 			Schema: map[string]any{
 				"type":       "object",
 				"properties": map[string]any{"client_id": map[string]any{"type": "integer"}},
@@ -264,7 +267,12 @@ func getTool(ctx context.Context, call tools.Invocation) (any, error) {
 		return nil, err
 	}
 
-	return map[string]any{"invoice": invoice, "client": client, "lines": lines, "payments": payments, "balance": invoice.Balance().Round(2)}, nil
+	emails, err := mailers.ActivityFor(ctx, TrackedInvoice, invoice.ID)
+	if err != nil {
+		return nil, err
+	}
+
+	return map[string]any{"invoice": invoice, "client": client, "lines": lines, "payments": payments, "balance": invoice.Balance().Round(2), "emails": emails}, nil
 }
 
 func summaryTool(ctx context.Context, call tools.Invocation) (any, error) {
@@ -449,7 +457,28 @@ func listQuotesTool(ctx context.Context, call tools.Invocation) (any, error) {
 		return nil, err
 	}
 
-	return map[string]any{"quotes": quotes}, nil
+	ids := make([]int64, len(quotes))
+	for i, quote := range quotes {
+		ids[i] = quote.ID
+	}
+	emails, err := mailers.EmailsFor(ctx, TrackedQuote, ids...)
+	if err != nil {
+		return nil, err
+	}
+	listed := make([]quoteWithEmails, len(quotes))
+	for i, quote := range quotes {
+		listed[i] = quoteWithEmails{Quote: quote, Emails: emails[quote.ID]}
+		if listed[i].Emails == nil {
+			listed[i].Emails = []mailers.TrackedEmail{}
+		}
+	}
+
+	return map[string]any{"quotes": listed}, nil
+}
+
+type quoteWithEmails struct {
+	Quote
+	Emails []mailers.TrackedEmail `json:"emails"`
 }
 
 type toolQuote struct {

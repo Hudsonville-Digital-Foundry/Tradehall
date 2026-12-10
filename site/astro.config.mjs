@@ -61,6 +61,7 @@ export default defineConfig({
                         'docs/websites',
                         'docs/microsoft-365',
                         'docs/google-workspace',
+                        'docs/1password',
                         'docs/shopify',
                         'docs/assets',
                         'docs/back-office',

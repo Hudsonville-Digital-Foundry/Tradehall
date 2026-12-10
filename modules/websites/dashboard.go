@@ -68,3 +68,33 @@ func since(t *time.Time, now time.Time) string {
 
 	return "for " + duration(now.Sub(*t))
 }
+
+// changeBadges say what a change waiting on staff needs next.
+var changeBadges = map[ChangeStatus]string{
+	Requested: "New request", Approved: "Approved, ready to go live", QuoteDeclined: "Quote declined",
+}
+
+// loadChangesDashboard lists the change requests waiting on staff: new ones to pick up, approved
+// ones to put live, and ones whose quote the client declined. It shows nothing when none wait.
+func loadChangesDashboard(ctx context.Context, user *models.User) ([]dashboard.Widget, error) {
+	visible, err := visibleChanges(ctx, user, ChangesPermission)
+	if err != nil {
+		return nil, err
+	}
+	waiting, err := model.Query[ChangeRequest]().Scope(visible).With("client").With("website").
+		WhereIn("status", []any{string(Requested), string(Approved), string(QuoteDeclined)}).
+		OrderByRaw("case status when 'approved' then 0 when 'requested' then 1 else 2 end").OrderBy("updated_at").Limit(5).Get(ctx)
+	if err != nil || len(waiting) == 0 {
+		return nil, err
+	}
+	items := make([]dashboard.Item, len(waiting))
+	for i, change := range waiting {
+		detail := websiteName(change)
+		if change.Client != nil {
+			detail = change.Client.Name + " · " + detail
+		}
+		items[i] = dashboard.NewItem(change.Title, detail, changePath(change)).WithBadge(changeBadges[change.Status], dashboard.Attention)
+	}
+
+	return []dashboard.Widget{dashboard.NewList("Website changes waiting on you", "", items).WithHref("/website-changes")}, nil
+}

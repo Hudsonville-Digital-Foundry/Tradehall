@@ -407,7 +407,12 @@ func portalIndex(r *web.Request) *web.Response {
 		}
 	}
 
-	return inertia.Render("Websites/Portal", inertia.Props{"websites": rows})
+	_, canAsk, err := access.PortalClient(r, user, portalChanges)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	return inertia.Render("Websites/Portal", inertia.Props{"websites": rows, "can_ask_changes": canAsk})
 }
 
 // moveTo gives a website to another client.

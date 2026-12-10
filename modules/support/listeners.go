@@ -13,12 +13,16 @@ import (
 	"go.laravel.com/urls"
 
 	"tradehall/core/activity"
+	"tradehall/core/mailers"
 	"tradehall/core/markdown"
 	"tradehall/core/models"
 	"tradehall/core/signals"
 )
 
 // StaffUpdateMail tells staff a client opened a ticket or answered one.
+// TrackedReply is what emailed staff replies are filed under, for open and click tracking.
+const TrackedReply = "ticket_reply"
+
 type StaffUpdateMail struct {
 	TicketID int64
 	Subject  string
@@ -42,6 +46,7 @@ func (m StaffUpdateMail) replyVia(address string) mail.Mailable {
 // ClientReplyMail tells the client staff answered their ticket.
 type ClientReplyMail struct {
 	TicketID int64
+	ReplyID  int64
 	Subject  string
 	Author   string
 	Body     string
@@ -55,7 +60,12 @@ func (m ClientReplyMail) BodyHTML() template.HTML {
 }
 
 func (m ClientReplyMail) Build() mail.Message {
-	return m.message(fmt.Sprintf("Re: %s [#%d]", m.Subject, m.TicketID), "support::mail.client-reply", m)
+	message := m.message(fmt.Sprintf("Re: %s [#%d]", m.Subject, m.TicketID), "support::mail.client-reply", m)
+	if m.ReplyID == 0 {
+		return message
+	}
+
+	return mailers.Track(message, TrackedReply, m.ReplyID)
 }
 
 func (m ClientReplyMail) replyVia(address string) mail.Mailable {

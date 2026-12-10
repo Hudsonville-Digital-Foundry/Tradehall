@@ -69,6 +69,9 @@ var toolsFor = map[string][]string{
 	"POST /m365/{tenant}/syncs":                              {"m365_sync"},
 	"POST /m365/{tenant}/subscriptions":                      {"m365_add_subscription"},
 	"PUT /m365/{tenant}/subscriptions/{subscription}":        {"m365_update_subscription"},
+	"POST /1password":                                        {"onepassword_create"},
+	"PUT /1password/{account}":                               {"onepassword_update"},
+	"POST /1password/{account}/syncs":                        {"onepassword_sync"},
 	"POST /workspace":                                        {"workspace_create"},
 	"PUT /workspace/{customer}":                              {"workspace_update"},
 	"POST /workspace/{customer}/syncs":                       {"workspace_sync"},
@@ -82,6 +85,14 @@ var toolsFor = map[string][]string{
 	"POST /websites":                                         {"websites_create"},
 	"PUT /websites/{website}":                                {"websites_update"},
 	"POST /websites/{website}/checks":                        {"websites_check"},
+	"POST /website-changes":                                  {"websites_request_change"},
+	"POST /website-changes/{change}/hours":                   {"websites_plan_change"},
+	"POST /website-changes/{change}/quote":                   {"websites_quote_change"},
+	"POST /website-changes/{change}/time":                    {"websites_log_change_time"},
+	"POST /website-changes/{change}/preview":                 {"websites_share_preview"},
+	"POST /website-changes/{change}/live":                    {"websites_publish_change"},
+	"POST /website-changes/{change}/comments":                {"websites_comment_change"},
+	"POST /website-changes/{change}/cancel":                  {"websites_cancel_change"},
 	"PUT /websites/{website}/umami":                          {"umami_link"},
 	"POST /websites/{website}/umami":                         {"umami_create_site"},
 	"DELETE /websites/{website}/umami":                       {"umami_unlink"},
@@ -161,6 +172,7 @@ var withoutTools = map[string]string{
 	"DELETE /reports/{report}":                                  "Deleting stays with a person in the UI.",
 	"DELETE /m365/{tenant}":                                     "Deleting stays with a person in the UI.",
 	"DELETE /m365/{tenant}/subscriptions/{subscription}":        "Deleting stays with a person in the UI.",
+	"DELETE /1password/{account}":                               "Deleting stays with a person in the UI.",
 	"DELETE /workspace/{customer}":                              "Deleting stays with a person in the UI.",
 	"DELETE /workspace/{customer}/subscriptions/{subscription}": "Deleting stays with a person in the UI.",
 	"DELETE /shopify/{store}":                                   "Deleting stays with a person in the UI.",
@@ -171,6 +183,7 @@ var withoutTools = map[string]string{
 	"POST /agents":                                              "Agents are set up by a person, who decides what they may do.",
 	"PUT /agents/{agent}":                                       "Agents are set up by a person, who decides what they may do.",
 	"POST /agents/{agent}/runs":                                 "Agents run from their own triggers or a person's click.",
+	"PUT /agents/budget":                                        "A person sets the Claude budget; an agent mustn't raise its own spending limit.",
 	"POST /agents/actions/{action}/decision":                    "Approving an agent's action is the person's check on it.",
 	"POST /automations":                                         "Automations go live through a person; tools propose them as drafts.",
 	"PUT /automations/{automation}":                             "Automations go live through a person; tools propose them as drafts.",
@@ -259,7 +272,7 @@ func TestToolsFollowTheNamingRule(t *testing.T) {
 
 	snake := regexp.MustCompile(`^[a-z][a-z0-9]*(_[a-z0-9]+)+$`)
 	// Core's tools are named for the record they act on rather than for core.
-	coreAreas := []string{"clients", "custom_fields", "users", "integrations", "impersonations"}
+	coreAreas := []string{"clients", "custom_fields", "users", "integrations", "impersonations", "email"}
 	names := map[string]bool{}
 	for _, tool := range registry.Tools() {
 		if names[tool.Name] {

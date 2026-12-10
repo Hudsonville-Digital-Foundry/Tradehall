@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/numeric"
 
+	"tradehall/core/mailers"
 	"tradehall/core/models"
 	"tradehall/core/tools"
 	"tradehall/modules/contracts"
@@ -58,7 +59,9 @@ func allTools() []tools.Tool {
 		{
 			Name: "proposals_get", Module: "proposals", Title: "Get a proposal",
 			Description: "One proposal with its Markdown text, pricing lines, and, once accepted, who accepted it and " +
-				"the invoice it issued.",
+				"the invoice it issued. " +
+				"Its emails say when it was emailed, to whom, whether it arrived, and, with open and click tracking on, " +
+				"when it was first opened and clicked (opens in machine_opens were Apple Mail's privacy protection, not a person reading).",
 			Schema:     map[string]any{"type": "object", "properties": map[string]any{"proposal_id": id}, "required": []string{"proposal_id"}},
 			Permission: viewProposals, Effect: tools.Read, Run: getTool,
 		},
@@ -168,7 +171,12 @@ func getTool(ctx context.Context, call tools.Invocation) (any, error) {
 		return nil, err
 	}
 
-	return map[string]any{"proposal": proposal, "lines": lines}, nil
+	emails, err := mailers.ActivityFor(ctx, Tracked, proposal.ID)
+	if err != nil {
+		return nil, err
+	}
+
+	return map[string]any{"proposal": proposal, "lines": lines, "emails": emails}, nil
 }
 
 type toolLine struct {

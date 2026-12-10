@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/model"
 
 	"tradehall/core/branding"
+	"tradehall/core/mailers"
 	"tradehall/core/models"
 	"tradehall/core/tools"
 )
@@ -36,7 +37,9 @@ func allTools() []tools.Tool {
 		{
 			Name: "contracts_get", Module: "contracts", Title: "Get a contract",
 			Description: "One contract with its full Markdown text and, once signed, the signing record: the name the " +
-				"signer typed, when, their IP address, and the SHA-256 of the text they signed.",
+				"signer typed, when, their IP address, and the SHA-256 of the text they signed. " +
+				"Its emails say when it was emailed, to whom, whether it arrived, and, with open and click tracking on, " +
+				"when it was first opened and clicked (opens in machine_opens were Apple Mail's privacy protection, not a person reading).",
 			Schema:     object(map[string]any{"contract_id": id}, "contract_id"),
 			Permission: viewContracts, Effect: tools.Read, Run: getTool,
 		},
@@ -138,7 +141,12 @@ func getTool(ctx context.Context, call tools.Invocation) (any, error) {
 		return nil, err
 	}
 
-	return map[string]any{"contract": contract, "intact": contract.Intact()}, nil
+	emails, err := mailers.ActivityFor(ctx, Tracked, contract.ID)
+	if err != nil {
+		return nil, err
+	}
+
+	return map[string]any{"contract": contract, "intact": contract.Intact(), "emails": emails}, nil
 }
 
 func listTemplatesTool(ctx context.Context, _ tools.Invocation) (any, error) {

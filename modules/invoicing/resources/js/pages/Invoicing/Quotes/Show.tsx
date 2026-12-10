@@ -2,10 +2,11 @@ import { Link, router } from '@inertiajs/react';
 
 import Markdown from '@/components/Markdown';
 import { type CustomFieldPanel, CustomFieldsPanel } from '@/components/CustomFields';
+import EmailActivityPanel from '@/components/EmailActivity';
 import { Button, PageHeader, Panel } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDate } from '@/lib/format';
-import type { Client } from '@/types';
+import type { Client, EmailActivity } from '@/types';
 
 import LinesTable from '../LinesTable';
 import type { InvoiceLine } from '../types';
@@ -14,6 +15,7 @@ import type { Quote } from './types';
 
 interface Props {
     custom_fields: CustomFieldPanel;
+    emails: EmailActivity;
     quote: Quote;
     /** The quote's notes, rendered from Markdown. */
     notes_html: string;
@@ -26,7 +28,16 @@ interface Props {
 const linkClass =
     'rounded-md border border-input bg-card px-3 py-2 text-sm font-medium text-foreground hover:bg-accent';
 
-export default function QuotesShow({ custom_fields, quote, notes_html, client, lines, can_manage, today }: Props) {
+export default function QuotesShow({
+    custom_fields,
+    emails,
+    quote,
+    notes_html,
+    client,
+    lines,
+    can_manage,
+    today,
+}: Props) {
     return (
         <AppLayout title={quote.number}>
             <PageHeader
@@ -58,6 +69,7 @@ export default function QuotesShow({ custom_fields, quote, notes_html, client, l
                 }
             />
             <CustomFieldsPanel panel={custom_fields} className="mb-6" />
+            <EmailActivityPanel activity={emails} className="mb-6" />
             <Panel title="Line items" actions={<QuoteBadge quote={quote} today={today} />}>
                 <LinesTable invoice={quote} lines={lines} />
                 {notes_html && <Markdown html={notes_html} className="mt-4 text-muted-foreground" />}

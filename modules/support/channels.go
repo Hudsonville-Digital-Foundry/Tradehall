@@ -466,6 +466,7 @@ func replyToClient(ctx context.Context, e TicketReplied) error {
 
 	message := ClientReplyMail{
 		TicketID: e.Ticket.ID,
+		ReplyID:  e.Reply.ID,
 		Subject:  e.Ticket.Subject,
 		Author:   e.Author.Name,
 		Body:     e.Reply.Body,

@@ -1,10 +1,12 @@
 import { Link, router } from '@inertiajs/react';
 
 import { type CustomFieldPanel, CustomFieldsPanel } from '@/components/CustomFields';
+import EmailActivityPanel from '@/components/EmailActivity';
 import { Button, ButtonLink, PageHeader, Panel } from '@/components/ui';
 import Markdown from '@/components/Markdown';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDate, formatDateTime } from '@/lib/format';
+import type { EmailActivity } from '@/types';
 
 import ContractStatus from '../../../../../contracts/resources/js/pages/Contracts/StatusBadge';
 import type { Contract } from '../../../../../contracts/resources/js/pages/Contracts/types';
@@ -14,6 +16,7 @@ import type { Proposal, ProposalLine } from './types';
 
 interface Props {
     custom_fields: CustomFieldPanel;
+    emails: EmailActivity;
     proposal: Proposal;
     lines: ProposalLine[];
     body_html: string;
@@ -24,6 +27,7 @@ interface Props {
 
 export default function ProposalShow({
     custom_fields,
+    emails,
     proposal,
     lines,
     body_html,
@@ -79,6 +83,7 @@ export default function ProposalShow({
                 }
             />
             <CustomFieldsPanel panel={custom_fields} className="mb-6" />
+            <EmailActivityPanel activity={emails} className="mb-6" />
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_20rem]">
                 <div className="min-w-0 space-y-6">
                     <Panel>

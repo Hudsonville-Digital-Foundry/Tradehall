@@ -1,10 +1,12 @@
 import { Link, router } from '@inertiajs/react';
 
 import { type CustomFieldPanel, CustomFieldsPanel } from '@/components/CustomFields';
+import EmailActivityPanel from '@/components/EmailActivity';
 import { Button, ButtonLink, PageHeader, Panel } from '@/components/ui';
 import Markdown from '@/components/Markdown';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDateTime } from '@/lib/format';
+import type { EmailActivity } from '@/types';
 
 import SigningRecord from './SigningRecord';
 import StatusBadge from './StatusBadge';
@@ -12,6 +14,7 @@ import type { Contract } from './types';
 
 interface Props {
     custom_fields: CustomFieldPanel;
+    emails: EmailActivity;
     contract: Contract;
     body_html: string;
     sent_by: string;
@@ -19,7 +22,15 @@ interface Props {
     can_manage: boolean;
 }
 
-export default function ContractShow({ custom_fields, contract, body_html, sent_by, intact, can_manage }: Props) {
+export default function ContractShow({
+    custom_fields,
+    emails,
+    contract,
+    body_html,
+    sent_by,
+    intact,
+    can_manage,
+}: Props) {
     const remove = () => {
         if (confirm(`Delete draft ${contract.number}?`)) {
             router.delete(`/contracts/${contract.id}`);
@@ -74,6 +85,7 @@ export default function ContractShow({ custom_fields, contract, body_html, sent_
                 }
             />
             <CustomFieldsPanel panel={custom_fields} className="mb-6" />
+            <EmailActivityPanel activity={emails} className="mb-6" />
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_20rem]">
                 <Panel>
                     <Markdown html={body_html} />

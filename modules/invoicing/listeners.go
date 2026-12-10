@@ -10,23 +10,31 @@ import (
 
 	"tradehall/core"
 	"tradehall/core/activity"
+	"tradehall/core/mailers"
 	"tradehall/core/models"
 )
 
+// What emails about invoicing records are filed under, for open and click tracking.
+const (
+	TrackedInvoice = "invoice"
+	TrackedQuote   = "quote"
+)
+
 type IssuedMail struct {
-	Business string
-	Number   string
-	Total    string
-	DueOn    string
-	URL      string
+	InvoiceID int64
+	Business  string
+	Number    string
+	Total     string
+	DueOn     string
+	URL       string
 }
 
 func (m IssuedMail) Build() mail.Message {
-	return mail.Message{
+	return mailers.Track(mail.Message{
 		Subject: fmt.Sprintf("Invoice %s from %s", m.Number, m.Business),
 		View:    "invoicing::mail.issued",
 		Data:    m,
-	}
+	}, TrackedInvoice, m.InvoiceID)
 }
 
 type ReceiptMail struct {
@@ -84,11 +92,12 @@ func emailIssued(ctx context.Context, e InvoiceIssued) error {
 	}
 
 	return mail.To(recipients...).Queue(ctx, IssuedMail{
-		Business: config.From(ctx).App.Name,
-		Number:   e.Invoice.Number,
-		Total:    e.Invoice.Total.Round(2).String(),
-		DueOn:    e.Invoice.DueOn.String(),
-		URL:      portalURL(ctx, e.Invoice),
+		InvoiceID: e.Invoice.ID,
+		Business:  config.From(ctx).App.Name,
+		Number:    e.Invoice.Number,
+		Total:     e.Invoice.Total.Round(2).String(),
+		DueOn:     e.Invoice.DueOn.String(),
+		URL:       portalURL(ctx, e.Invoice),
 	})
 }
 

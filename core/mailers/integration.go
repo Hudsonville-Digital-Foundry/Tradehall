@@ -122,13 +122,14 @@ type sendGridWebhook struct {
 	Enabled bool   `json:"enabled"`
 }
 
-// eventWebhookSettings turns on the events Tradehall records, and leaves opens and clicks off.
+// eventWebhookSettings turns on the events Tradehall records. Opens and clicks only come for emails
+// that asked SendGrid to track them, which Tradehall does only with tracking on.
 func eventWebhookSettings(target string) map[string]any {
 	return map[string]any{
 		"enabled": true, "url": target, "friendly_name": "Tradehall",
 		"delivered": true, "deferred": true, "bounce": true, "dropped": true, "spam_report": true,
 		"unsubscribe": true, "group_unsubscribe": true, "group_resubscribe": true,
-		"processed": false, "open": false, "click": false,
+		"processed": false, "open": true, "click": true,
 	}
 }
 
