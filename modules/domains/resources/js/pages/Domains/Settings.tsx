@@ -5,6 +5,7 @@ import SettingsLayout from '@/layouts/SettingsLayout';
 import { formatDateTime } from '@/lib/format';
 
 import { plural, sectionLabels } from './shared';
+import { useCanIntegrations } from '@/components/IntegrationsLink';
 
 interface Connection {
     id: number;
@@ -164,6 +165,7 @@ function NamecheapCard({ namecheap }: { namecheap: Namecheap }) {
 }
 
 export default function DomainSettings({ options, connections, sections, namecheap }: Props) {
+    const canIntegrations = useCanIntegrations();
     const settings = useForm({
         reminder_days: options.reminder_days.join(', '),
         portal_fields: options.portal_fields,
@@ -202,9 +204,11 @@ export default function DomainSettings({ options, connections, sections, nameche
                     title="Namecheap"
                     description="For TLDs Cloudflare Registrar doesn't offer. Expiry dates, auto-renew, and renewal prices sync every six hours."
                     actions={
-                        <ButtonLink variant="outline" href="/settings/integrations">
-                            {namecheap.connected ? 'Manage' : 'Connect'}
-                        </ButtonLink>
+                        canIntegrations && (
+                            <ButtonLink variant="outline" href="/settings/integrations">
+                                {namecheap.connected ? 'Manage' : 'Connect'}
+                            </ButtonLink>
+                        )
                     }
                 >
                     <NamecheapCard namecheap={namecheap} />

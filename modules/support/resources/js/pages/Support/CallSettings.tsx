@@ -2,6 +2,7 @@ import { useForm } from '@inertiajs/react';
 
 import { Button, ButtonLink, Checkbox, Field, Input, Panel, Select, Textarea } from '@/components/ui';
 import SettingsLayout from '@/layouts/SettingsLayout';
+import { useCanIntegrations } from '@/components/IntegrationsLink';
 
 interface Window {
     start: string;
@@ -43,6 +44,7 @@ function voiceLabel(voice: string) {
 }
 
 export default function CallSettings({ settings, twilio, number, webhook, voices, models, timezones, claude }: Props) {
+    const canIntegrations = useCanIntegrations();
     const form = useForm({ ...settings });
     const setHours = (day: number, window: Window) =>
         form.setData(
@@ -68,9 +70,11 @@ export default function CallSettings({ settings, twilio, number, webhook, voices
                             {!twilio && <li>Connect Twilio with a phone number under Settings, Integrations.</li>}
                             {!claude && <li>Connect Claude under Settings, Integrations. The attendant runs on it.</li>}
                         </ul>
-                        <ButtonLink href="/settings/integrations" variant="outline" className="mt-3">
-                            Integrations
-                        </ButtonLink>
+                        {canIntegrations && (
+                            <ButtonLink href="/settings/integrations" variant="outline" className="mt-3">
+                                Integrations
+                            </ButtonLink>
+                        )}
                     </Panel>
                 )}
                 <Panel title="Attendant">

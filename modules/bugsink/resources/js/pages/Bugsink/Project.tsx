@@ -3,6 +3,7 @@ import { useState } from 'react';
 
 import { Button, Field, PageHeader, Panel, Select } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
+import IntegrationsLink from '@/components/IntegrationsLink';
 
 interface Props {
     website: { id: number; name: string; url: string; client?: { id: number; name: string } | null };
@@ -79,11 +80,7 @@ export default function BugsinkProject({ website, connected, can_manage, project
                 {!connected && (
                     <Panel>
                         <p className="text-sm text-muted-foreground">
-                            Bugsink isn't connected. Connect it under{' '}
-                            <Link href="/settings/integrations" className="text-primary hover:underline">
-                                Settings &gt; Integrations
-                            </Link>
-                            .
+                            Bugsink isn't connected. Connect it under <IntegrationsLink />.
                         </p>
                     </Panel>
                 )}

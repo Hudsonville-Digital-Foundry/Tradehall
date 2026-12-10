@@ -62,3 +62,16 @@ func TestTheCommandPaletteFindsSettingsPages(t *testing.T) {
 	technician := tests.StaffWith(c, "support.tickets.view")
 	c.ActingAs(technician).Get("/search?q=stripe").AssertJSONPath("results", []any{})
 }
+
+func TestIntegrationsLinksFollowPermission(t *testing.T) {
+	c := tests.New(t)
+
+	owner := c.ActingAs(tests.Owner(c)).Get("/").Prop[map[string]any]("auth.user")
+	if owner["can_integrations"] != true {
+		t.Fatalf("owner can_integrations = %v, want true", owner["can_integrations"])
+	}
+	staff := c.ActingAs(tests.StaffWith(c, "clients.view")).Get("/").Prop[map[string]any]("auth.user")
+	if staff["can_integrations"] != false {
+		t.Fatalf("staff can_integrations = %v, want false", staff["can_integrations"])
+	}
+}

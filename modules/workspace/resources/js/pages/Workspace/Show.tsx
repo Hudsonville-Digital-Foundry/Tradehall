@@ -29,6 +29,7 @@ import {
     type SubscriptionRow,
     SyncCell,
 } from './shared';
+import IntegrationsLink from '@/components/IntegrationsLink';
 
 interface AgreementOption {
     id: number;
@@ -126,11 +127,7 @@ function GooglePanel({ customer, google, can_manage }: { customer: CustomerRow; 
             )}
             {!google.account_connected && (
                 <p className="text-sm text-muted-foreground">
-                    Connect the Google Workspace service account on{' '}
-                    <Link href="/settings/integrations" className="text-primary hover:underline">
-                        Settings › Integrations
-                    </Link>{' '}
-                    first.
+                    Connect the Google Workspace service account on <IntegrationsLink /> first.
                 </p>
             )}
             {google.account_connected && !connected && (
