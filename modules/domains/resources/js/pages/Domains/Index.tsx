@@ -34,7 +34,7 @@ export default function DomainsIndex({ domains, list, connected, can_manage }: P
                     </div>
                     {domain.missing_since && (
                         <Badge variant="destructive" className="mt-1">
-                            Not in Cloudflare
+                            Not in its account
                         </Badge>
                     )}
                     {domain.excluded_at && (
@@ -87,7 +87,7 @@ export default function DomainsIndex({ domains, list, connected, can_manage }: P
             sort: 'account',
             hideOnPhones: true,
             className: 'text-muted-foreground',
-            cell: (domain) => domain.account_name,
+            cell: (domain) => domain.account_name ?? (domain.registrar === 'namecheap' ? 'Namecheap' : null),
         },
     ];
 
@@ -95,7 +95,7 @@ export default function DomainsIndex({ domains, list, connected, can_manage }: P
         <AppLayout title="Domains">
             <PageHeader
                 title="Domains"
-                description="Registrations and DNS from your connected Cloudflare accounts."
+                description="Registrations and DNS from your connected Cloudflare accounts and Namecheap."
                 actions={
                     can_manage &&
                     (connected ? (
@@ -106,7 +106,7 @@ export default function DomainsIndex({ domains, list, connected, can_manage }: P
                             Sync now
                         </Button>
                     ) : (
-                        <ButtonLink href="/settings/domains">Connect Cloudflare</ButtonLink>
+                        <ButtonLink href="/settings/domains">Connect a registrar</ButtonLink>
                     ))
                 }
             />
@@ -120,7 +120,7 @@ export default function DomainsIndex({ domains, list, connected, can_manage }: P
                         'No domains yet. They appear after the first sync.'
                     ) : (
                         <>
-                            No Cloudflare account is connected yet.{' '}
+                            No Cloudflare or Namecheap account is connected yet.{' '}
                             {can_manage && (
                                 <Link href="/settings/domains" className="text-primary hover:underline">
                                     Connect one in Settings

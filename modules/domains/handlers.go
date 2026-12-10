@@ -103,6 +103,7 @@ func index(r *web.Request) *web.Response {
 			},
 			lists.Is[Domain]("registrar", "Registrar", "domains.registrar",
 				lists.Option{Value: string(Cloudflare), Label: "Cloudflare"},
+				lists.Option{Value: string(Namecheap), Label: "Namecheap"},
 				lists.Option{Value: string(Elsewhere), Label: "Another registrar"},
 			),
 			{
@@ -140,6 +141,7 @@ func index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	connected = connected || NamecheapConnected(r)
 	canManage, err := user.Can(r, ManagePermission)
 	if err != nil {
 		return web.Fail(err)
@@ -220,7 +222,7 @@ type DomainChanges struct {
 	PortalFields  []string `json:"portal_fields"`
 	Registrant    string   `json:"registrant"`
 	Notes         string   `json:"notes"`
-	// ExpiresOn is the renewal date for a domain registered outside Cloudflare, which no sync reads.
+	// ExpiresOn is the renewal date for a domain whose registrar no sync reads.
 	ExpiresOn    string `json:"expires_on"`
 	RenewalCost  string `json:"renewal_cost"`
 	RenewalPrice string `json:"renewal_price"`
@@ -279,7 +281,7 @@ func update(r *web.Request) *web.Response {
 		"bill_renewals": form.BillRenewals, "updated_at": time.Now(),
 	}
 	before := domain.ExpiresOn
-	if domain.Registrar != Cloudflare {
+	if !domain.Registrar.Synced() {
 		values["expires_on"] = nil
 		if text := strings.TrimSpace(form.ExpiresOn); text != "" {
 			expires, err := date.Parse(text)
@@ -298,7 +300,7 @@ func update(r *web.Request) *web.Response {
 	}
 	toast := "Domain saved."
 	// A domain registered elsewhere renews when staff move its date forward.
-	if saved.Registrar != Cloudflare {
+	if !saved.Registrar.Synced() {
 		renewal, err := Renewed(r, saved, before)
 		if err != nil {
 			return web.Fail(err)
@@ -374,14 +376,14 @@ func syncAll(r *web.Request) *web.Response {
 	if err := access.Authorize(r, user, ManagePermission); err != nil {
 		return web.Fail(err)
 	}
-	queued, err := QueueAll(r, "manual", &user.ID)
+	queued, err := queueEverything(r, "manual", &user.ID)
 	if err != nil {
 		return web.Fail(err)
 	}
-	if len(queued) == 0 {
+	if queued == 0 {
 		return web.Abort(http.StatusUnprocessableEntity)
 	}
-	inertia.Flash(r, "toast", "Syncing with Cloudflare. Refresh in a minute to see changes.")
+	inertia.Flash(r, "toast", "Syncing your registrars. Refresh in a minute to see changes.")
 
 	return web.Back()
 }

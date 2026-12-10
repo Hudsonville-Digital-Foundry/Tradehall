@@ -20,7 +20,7 @@ func portalView(domain Domain, today date.Date) map[string]any {
 	view := map[string]any{"id": domain.ID, "name": domain.Name, "sections": domain.PortalFields.V}
 	if domain.Shows(ShowRegistration) {
 		view["registration"] = map[string]any{
-			"managed_here": domain.Registrar == Cloudflare, "status": domain.Status,
+			"managed_here": domain.Registrar.Synced(), "status": domain.Status,
 			"registered_on": domain.RegisteredOn, "expires_on": domain.ExpiresOn, "auto_renew": domain.AutoRenew,
 			"registrant": domain.Registrant,
 		}

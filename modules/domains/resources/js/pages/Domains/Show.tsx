@@ -24,7 +24,7 @@ interface Domain {
     name: string;
     client_id: number | null;
     client?: { id: number; name: string };
-    registrar: 'cloudflare' | 'other';
+    registrar: 'cloudflare' | 'namecheap' | 'other';
     account_name: string | null;
     status: string | null;
     registered_on: string | null;
@@ -166,7 +166,7 @@ export default function DomainShow({
             {domain.missing_since && (
                 <div className="mb-4 rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
                     The last sync on {formatDateTime(domain.missing_since)} didn't find this domain in{' '}
-                    {domain.account_name ?? 'its Cloudflare account'}. It may have been transferred away or deleted.
+                    {domain.account_name ?? 'its registrar account'}. It may have been transferred away or deleted.
                 </div>
             )}
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_22rem]">
@@ -176,7 +176,9 @@ export default function DomainShow({
                         description={
                             domain.registrar === 'cloudflare'
                                 ? 'From Cloudflare Registrar.'
-                                : `Registered outside Cloudflare${domain.original_registrar ? ` (${domain.original_registrar})` : ''}, so the renewal date is entered by hand.`
+                                : domain.registrar === 'namecheap'
+                                  ? 'From Namecheap.'
+                                  : `Registered outside Cloudflare${domain.original_registrar ? ` (${domain.original_registrar})` : ''}, so the renewal date is entered by hand.`
                         }
                     >
                         <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3">
@@ -323,7 +325,7 @@ export default function DomainShow({
                                 <Field
                                     label="Registrant"
                                     error={form.errors.registrant}
-                                    hint="Who legally owns it. Cloudflare's API doesn't share contacts."
+                                    hint="Who legally owns it. Registrar syncs don't read contacts."
                                 >
                                     <Input
                                         value={form.data.registrant}
@@ -373,7 +375,11 @@ export default function DomainShow({
                                         <Field
                                             label="Cost a year"
                                             error={form.errors.renewal_cost}
-                                            hint={`Plus ${Number(billing.markup)}% markup`}
+                                            hint={
+                                                domain.registrar === 'namecheap'
+                                                    ? `From Namecheap's price on each sync. Plus ${Number(billing.markup)}% markup`
+                                                    : `Plus ${Number(billing.markup)}% markup`
+                                            }
                                         >
                                             <Input
                                                 inputMode="decimal"
