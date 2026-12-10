@@ -131,7 +131,7 @@ func (*Domains) PortalPermissions() []core.Permission {
 }
 
 func (*Domains) ClientTabs() []core.ClientTab {
-	return []core.ClientTab{{Label: "Domains", Path: "/clients/{client}/domains", Group: core.ClientServices, Order: 28, Permission: ViewPermission}}
+	return []core.ClientTab{{Label: "Domains", Path: "/clients/{client}/domains", Group: core.ClientServices, Order: 28, Permission: ViewPermission, Summary: domainSummary, Optional: true}}
 }
 
 func (*Domains) Settings() []core.SettingsSection {

@@ -4,6 +4,7 @@ import { useState } from 'react';
 
 import Markdown from '@/components/Markdown';
 import ActivityFeed from '@/components/ActivityFeed';
+import AtAGlance from '@/components/clients/AtAGlance';
 import AssignedStaff, { type ClientStaff } from '@/components/clients/AssignedStaff';
 import ContactDialog from '@/components/clients/ContactDialog';
 import ContactList from '@/components/clients/ContactList';
@@ -85,6 +86,7 @@ export default function ClientsShow({
                 )
             }
         >
+            <AtAGlance />
             <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
                 <Panel
                     title="Contacts"

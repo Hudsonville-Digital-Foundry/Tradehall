@@ -99,7 +99,7 @@ func (*Workspace) PortalNavigation() []core.NavItem {
 }
 
 func (*Workspace) ClientTabs() []core.ClientTab {
-	return []core.ClientTab{{Label: "Google Workspace", Path: "/clients/{client}/workspace", Group: core.ClientServices, Order: 28, Permission: ViewPermission}}
+	return []core.ClientTab{{Label: "Google Workspace", Path: "/clients/{client}/workspace", Group: core.ClientServices, Order: 28, Permission: ViewPermission, Summary: customerSummary, Optional: true}}
 }
 
 func (*Workspace) QuickActions() []core.QuickAction {

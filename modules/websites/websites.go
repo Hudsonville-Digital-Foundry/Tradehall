@@ -184,7 +184,7 @@ func (*Websites) PortalNavigation() []core.NavItem {
 }
 
 func (*Websites) ClientTabs() []core.ClientTab {
-	return []core.ClientTab{{Label: "Websites", Path: "/clients/{client}/websites", Group: core.ClientServices, Order: 27, Permission: ViewPermission}}
+	return []core.ClientTab{{Label: "Websites", Path: "/clients/{client}/websites", Group: core.ClientServices, Order: 27, Permission: ViewPermission, Summary: websiteSummary, Optional: true}}
 }
 
 func (*Websites) QuickActions() []core.QuickAction {

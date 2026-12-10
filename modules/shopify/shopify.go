@@ -60,6 +60,7 @@ func (*Shopify) Register(app *laravel.Registrar) error {
 	app.Web(func(route *routing.Router, _ *config.Config) {
 		route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
 			route.Get("/shopify", index)
+			route.Get("/clients/{client}/shopify", clientTab)
 			route.Get("/shopify/create", create)
 			route.Post("/shopify", store)
 			route.Get("/shopify/{store}", show)
@@ -99,6 +100,13 @@ func (*Shopify) EncryptedColumns() []core.EncryptedColumn {
 		{Table: "shopify_stores", Column: "access_token"},
 		{Table: "shopify_stores", Column: "refresh_token"},
 	}
+}
+
+func (*Shopify) ClientTabs() []core.ClientTab {
+	return []core.ClientTab{{
+		Label: "Shopify", Path: "/clients/{client}/shopify", Group: core.ClientServices, Order: 30,
+		Permission: ViewPermission, Summary: storeSummary, Optional: true,
+	}}
 }
 
 func (*Shopify) Navigation() []core.NavItem {

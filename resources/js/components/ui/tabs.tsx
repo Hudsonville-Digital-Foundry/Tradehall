@@ -1,9 +1,17 @@
 import { Link } from '@inertiajs/react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { cn } from '@/lib/utils';
 
-export type PageTab = { label: string; href: string; title?: string };
+export type PageTab = {
+    label: string;
+    href: string;
+    title?: string;
+    /** A count beside the label, such as open tickets. */
+    badge?: number;
+    /** Something there needs acting on: the badge turns to the primary color, or a dot shows. */
+    attention?: boolean;
+};
 
 /**
  * A page's row of tabs: links under the page header. A row wider than the screen scrolls
@@ -14,11 +22,14 @@ export function PageTabs({
     current,
     label,
     className,
+    after,
 }: {
     tabs: PageTab[];
     current?: string;
     label: string;
     className?: string;
+    /** Shown at the end of the row, such as a Show all button. */
+    after?: ReactNode;
 }) {
     const nav = useRef<HTMLElement>(null);
     const [more, setMore] = useState({ start: false, end: false });
@@ -67,8 +78,10 @@ export function PageTabs({
                         )}
                     >
                         {tab.label}
+                        <TabBadge tab={tab} />
                     </Link>
                 ))}
+                {after}
             </nav>
             <Fade side="start" show={more.start} />
             <Fade side="end" show={more.end} />
@@ -77,7 +90,17 @@ export function PageTabs({
 }
 
 /** The smaller row under PageTabs, for the pages within the current tab. */
-export function SubTabs({ tabs, current, label }: { tabs: PageTab[]; current?: string; label: string }) {
+export function SubTabs({
+    tabs,
+    current,
+    label,
+    after,
+}: {
+    tabs: PageTab[];
+    current?: string;
+    label: string;
+    after?: ReactNode;
+}) {
     return (
         <nav aria-label={label} className="-mt-3 mb-6 flex flex-wrap gap-1">
             {tabs.map((tab) => (
@@ -93,10 +116,37 @@ export function SubTabs({ tabs, current, label }: { tabs: PageTab[]; current?: s
                     )}
                 >
                     {tab.label}
+                    <TabBadge tab={tab} />
                 </Link>
             ))}
+            {after}
         </nav>
     );
+}
+
+function TabBadge({ tab }: { tab: PageTab }) {
+    if (tab.badge) {
+        return (
+            <span
+                className={cn(
+                    'ml-1.5 rounded-full px-1.5 text-xs tabular-nums',
+                    tab.attention ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground',
+                )}
+            >
+                {tab.badge}
+            </span>
+        );
+    }
+    if (tab.attention) {
+        return (
+            <span
+                className="ml-1 inline-block size-1.5 -translate-y-1.5 rounded-full bg-primary"
+                aria-label="needs a look"
+            />
+        );
+    }
+
+    return null;
 }
 
 function Fade({ side, show }: { side: 'start' | 'end'; show: boolean }) {

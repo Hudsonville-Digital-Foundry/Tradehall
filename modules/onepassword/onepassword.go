@@ -83,7 +83,7 @@ func (*OnePassword) Navigation() []core.NavItem {
 }
 
 func (*OnePassword) ClientTabs() []core.ClientTab {
-	return []core.ClientTab{{Label: "1Password", Path: "/clients/{client}/1password", Group: core.ClientServices, Order: 29, Permission: ViewPermission}}
+	return []core.ClientTab{{Label: "1Password", Path: "/clients/{client}/1password", Group: core.ClientServices, Order: 29, Permission: ViewPermission, Summary: accountSummary, Optional: true}}
 }
 
 func (*OnePassword) QuickActions() []core.QuickAction {

@@ -231,7 +231,7 @@ func (*Support) PortalNavigation() []core.NavItem {
 
 func (*Support) ClientTabs() []core.ClientTab {
 	return []core.ClientTab{
-		{Label: "Tickets", Path: "/clients/{client}/tickets", Group: core.ClientSupport, Order: 10, Permission: viewTickets},
+		{Label: "Tickets", Path: "/clients/{client}/tickets", Group: core.ClientSupport, Order: 10, Permission: viewTickets, Summary: ticketSummary},
 		{Label: "Texts", Path: "/clients/{client}/texts", Group: core.ClientSupport, Order: 11, Permission: manageTickets},
 	}
 }

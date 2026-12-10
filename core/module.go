@@ -218,6 +218,24 @@ type ClientTab struct {
 	// Order sorts the tabs within their group, lower first.
 	Order      int    `json:"-"`
 	Permission string `json:"-"`
+	// Summary, when set, sums up the tab's records for one client, as the person may see them: its
+	// count goes on the tab and its line on the client's Overview. Keep it to a quick query or two.
+	Summary func(ctx context.Context, user *models.User, clientID int64) (TabSummary, error) `json:"-"`
+	// Optional tabs with a Summary hide while the client has nothing there, behind Show all, such
+	// as Google Workspace for a client on Microsoft 365.
+	Optional bool `json:"-"`
+}
+
+// TabSummary is what a client tab holds for one client.
+type TabSummary struct {
+	// Count is every record, so an empty optional tab can hide.
+	Count int `json:"count"`
+	// Badge is the number worth a look, such as open tickets, shown beside the tab's name.
+	Badge int `json:"badge,omitempty"`
+	// Detail is one short line for the client's Overview, such as "2 open, 1 waiting on the client".
+	Detail string `json:"detail,omitempty"`
+	// Attention marks something to act on, such as an overdue invoice or a site that's down.
+	Attention bool `json:"attention,omitempty"`
 }
 
 // ClientTabGroup is a heading on a client's page. A group with more than one tab shows its tabs
@@ -252,6 +270,9 @@ type Link struct {
 	Href  string `json:"href"`
 	// Group is a client tab's heading.
 	Group string `json:"group,omitempty"`
+	// Summary and Optional come from a client tab's Summary.
+	Summary  *TabSummary `json:"summary,omitempty"`
+	Optional bool        `json:"optional,omitempty"`
 }
 
 type InvoiceAction struct {
@@ -385,3 +406,11 @@ type QuestionTurn struct {
 
 // ErrNoAssistant is why an Assistant didn't answer: no module offers one, or Claude isn't connected.
 var ErrNoAssistant = errors.New("Claude isn't connected")
+
+// Quantity reads a count with its noun, such as "1 domain" or "3 domains".
+func Quantity(n int, one, many string) string {
+	if n == 1 {
+		return "1 " + one
+	}
+	return fmt.Sprintf("%d %s", n, many)
+}

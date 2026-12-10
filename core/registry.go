@@ -535,11 +535,20 @@ func (r *Registry) ClientTabsFor(ctx context.Context, user *models.User, clientI
 
 	links := []Link{}
 	for _, tab := range tabs {
-		links = append(links, Link{
+		link := Link{
 			Label: tab.Label,
 			Href:  strings.ReplaceAll(tab.Path, "{client}", strconv.FormatInt(clientID, 10)),
 			Group: string(tab.Group),
-		})
+		}
+		if tab.Summary != nil {
+			summary, err := tab.Summary(ctx, user, clientID)
+			if err != nil {
+				return nil, err
+			}
+			link.Summary = &summary
+			link.Optional = tab.Optional
+		}
+		links = append(links, link)
 	}
 
 	return links, nil
