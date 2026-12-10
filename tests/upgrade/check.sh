@@ -191,8 +191,10 @@ step "Check no rows went missing"
 docker stop -t 30 "$name-new" >/dev/null
 row_counts "$name-new" >"$work/after"
 lost=0
+# Tables a migration renamed on purpose: old name, then new name.
+declare -A renamed=([domain_connections]=cloudflare_connections)
 while read -r table before; do
-    after=$(awk -v t="$table" '$1 == t { print $2 }' "$work/after")
+    after=$(awk -v t="${renamed[$table]:-$table}" '$1 == t { print $2 }' "$work/after")
     if [ -z "$after" ]; then
         echo "  table $table is gone ($before rows before)"
         lost=1

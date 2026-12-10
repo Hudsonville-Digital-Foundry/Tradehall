@@ -2,6 +2,41 @@
 
 What changed in each release, for the people running Tradehall. Each section opens that release's notes on GitHub and under Settings > About and updates.
 
+## 0.8.0
+
+Tradehall now covers the agency and MSP side of the work: client websites with uptime checks, traffic, and errors; Microsoft 365 tenants that sync from Microsoft and bill their seats; client sites and equipment; and a monthly report for each client built from all of it. The support number gets a phone attendant, booking skips the times you're busy, and the business's own costs have a home in Back office.
+
+### New
+
+- **Websites.** Each client's sites, checked every five minutes, with outage and certificate emails, 30-day uptime, and a portal page. See [Websites](websites.md).
+- **Cloudflare is its own module.** Tokens move from Domains to Settings > Cloudflare (existing tokens move over by themselves), and each website shows its Cloudflare traffic and speed. Traffic needs two more token permissions; the page says which. See [Cloudflare](cloudflare.md).
+- **Umami and Bugsink.** Connect them under Settings > Integrations, then link or create a site and project for each website. Website pages show visitors, top pages, and open errors, and clients see visitor totals. See [Analytics and errors](analytics-and-errors.md).
+- **Microsoft 365.** Tenants and license subscriptions per client, with renewal and GDAP reminders. A subscription's seats can set an agreement's user count or add-on, from the next bill. With an Entra app under Settings > Integrations, a daily read-only sync fills in licenses, users, and MFA. See [Microsoft 365](microsoft-365.md).
+- **Assets.** Client sites and equipment on a new Assets tab, with CSV import, warranty reminders, and an Equipment page in the portal. See [Assets](assets.md).
+- **Monthly client reports.** On the 1st Tradehall drafts last month's report for each client from support, websites, Microsoft 365, equipment, and hours. You review it, add a note, and send it; clients read sent reports in the portal. See [Client reports](client-reports.md).
+- **Ticket attachment previews.** Pictures show as thumbnails and open in a lightbox, PDFs open in place, on both the staff and portal ticket pages. `support_get_attachment` lets Claude and agents look at screenshots, PDFs, and logs. See [Attachments](support-tickets.md#attachments).
+- **Booking skips busy times.** Connect your Google, Outlook, or iCloud calendars by their secret iCal address under Settings > Calendars, and block whole days (US holidays in one click) under Settings > Booking. See [Your own calendars](booking.md#your-own-calendars).
+- **Phone attendant.** Off by default. Under Settings > Phone calls, Claude can answer the support number, forward calls to you inside your hours, turn the rest into tickets, and screen spam. Staff can call clients back from the support number, the Texts page is now one conversation per number, and each client has a Texts tab for texting outside tickets. Staff set a phone passcode under Settings > Profile. See [Phone calls](phone-calls.md).
+- **Simpler agent setup.** The new agent page is three steps, with triggers, tools, and advanced options folded away. Agents now have a personality: tone, length, sign-off, and notes. See [Agents](ai-and-mcp.md#agents).
+- **Back office.** The business's own accounts and costs, a budget page with run rate, recurring revenue, a revenue goal, and a 24-month forecast, plus reminders before yearly charges. Owners only by default. See [Back office](back-office.md).
+- **Shopify revenue share.** Connect a client's store through a custom app, read its sales and gross profit, and bill a monthly share after you approve it. See [Shopify](shopify.md).
+- **Settings is easier to get around.** Pages sit in six groups, related pages share one entry with tabs, and a search box (and Ctrl+K) finds any setting.
+- **New AI tools** for every module above, following assigned clients like the rest. Tools that email or bill a client ask the model to confirm first.
+
+### After you update
+
+1. **Check roles.** Owners have everything. Give other roles the new permissions they need under Settings > Roles: websites, Cloudflare connections, Microsoft 365, assets, reports, Shopify, and back office. Roles that could manage Domains' Cloudflare tokens can manage them under Settings > Cloudflare.
+2. **Cloudflare traffic** (optional). Add **Zone > Analytics > Read** and **Account > Account Analytics > Read** to your tokens. Settings > Cloudflare lists what each token is missing.
+3. **Websites.** Add your clients' sites, then link them to Umami and Bugsink if you use them.
+4. **Microsoft 365** (optional). Register one multi-tenant Entra app, fill in the card under Settings > Integrations, then connect each client's tenant from its page. See [Microsoft 365](microsoft-365.md).
+5. **Calendars** (optional). Connect your calendars under Settings > Calendars and add blocked dates under Settings > Booking.
+6. **Phone calls** (optional). Set a passcode under Settings > Profile, then turn on the attendant under Settings > Phone calls. Saving points the Twilio number's voice address at Tradehall; turning it off puts the old one back. Twilio charges per minute, and a callback bills two legs.
+7. **Existing agents.** Add `support_get_attachment` on an agent's form if you want it to look at attachments. New agents from the presets have it already.
+
+### Before you update
+
+- Fifteen migrations run on start: websites, Cloudflare connections and traffic, Umami sites, Bugsink projects, Microsoft 365 (tenants, then Graph columns), assets, booking calendars, client reports, agent personality, phone calls, the staff phone passcode, back office, and Shopify. One of them renames Domains' `domain_connections` table to `cloudflare_connections`, so **rolling back to 0.7.0 breaks Domains** (it can't find its tokens) until you roll forward again. The rest only add tables and columns.
+
 ## 0.7.0
 
 Every module now follows a role's assigned clients, the portal can be narrowed to billing or primary contacts and rolled up across sub-brands, agents can be kept to their own clients, and Settings > Check access explains why someone can or can't do something. Booking invites sent through SendGrid go out again.
