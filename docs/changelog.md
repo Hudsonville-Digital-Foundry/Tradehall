@@ -2,6 +2,40 @@
 
 What changed in each release, for the people running Tradehall. Each section opens that release's notes on GitHub and under Settings > About and updates.
 
+## 0.9.0
+
+Every staff list gets filters, sorting, and row actions, and clients can be archived. Google Workspace and 1Password accounts join Microsoft 365 with seats that bill agreements. Clients can ask for website changes from the portal. Emails about invoices, quotes, proposals, contracts, and ticket replies show when they were opened. Claude's spend is tracked and capped, agents can run every day, and Shopify revenue shares are billed only under a signed contract.
+
+### New
+
+- **Lists you can filter.** Clients, tickets, invoices, quotes, projects, agreements, and about twenty other staff lists share one table: search, filter menus, tabs with counts, sortable columns, paging, and a "..." menu of row actions such as close a ticket, withdraw a quote, sync an account, or call back. Filters stay in the address, so a filtered view can be bookmarked.
+- **Archiving clients.** Archive a client from its row or page. Archived clients and their sub-brands leave pickers and the dashboard count and sit under an Archived tab, where Restore brings them back. `clients_archive` and `clients_restore` do the same for Claude and agents. See [Archiving a client](clients-and-contacts.md#archiving-a-client).
+- **Client email and phone live on contacts.** The new client form takes a main contact, and a client's email and phone are now its contacts'. Emails go to the primary contact, or the first contact with an email. Invoices, quotes, and contracts print the billing or primary contact. `clients_create` takes `contact`, and `clients_update` no longer takes `email` or `phone`.
+- **Google Workspace.** Client Workspace accounts and license subscriptions, with annual renewal reminders. A subscription's seats can set an agreement's user count or add-on, from the next bill. With a Google Cloud service account under Settings > Integrations and domain-wide delegation in each client's Admin console, a daily read-only sync fills in licenses in use, users, and 2-Step Verification. See [Google Workspace](google-workspace.md).
+- **1Password.** Client 1Password accounts with seats paid for and cost per seat. An account's seats can set an agreement's user count or add-on, from the next bill, and the page compares what the seats cost with what the client is billed. With an OAuth application in a Business or Enterprise account, a daily read-only sync reads active and suspended users, and can keep seats at the active count. See [1Password](1password.md).
+- **Website change requests.** Clients ask for a change under Website changes in the portal. Small changes run on plan hours, so the agreement's included hours cover them first; bigger ones get a quote, and accepting it starts the work. Staff share a preview, the client approves it or asks for revisions, and only an approved change can go live. Ten new tools cover every step but the client's approval. See [Change requests](websites.md#change-requests).
+- **Email opens and clicks.** Invoices and their reminders, quotes, proposals, contracts, and emailed ticket replies list each email they sent, whether SendGrid delivered it, and, with tracking on, when it was first opened and clicked. Opens by Apple Mail's privacy protection are shown apart, since they may not mean anyone read it. Sign-in emails are never tracked. Off by default. See [Open and click tracking](sending-email.md#open-and-click-tracking).
+- **Claude spend and budgets.** Every Claude call, including the phone attendant and text screening, is priced and shown on the Agents page by agent and feature. Set a monthly budget there: people who manage agents get an email at 80%, and at 100% AI pauses until the 1st (calls are forwarded or take a message, and texts wait unscreened). Each agent can have its own budget under Advanced. Text screening now runs on Claude Haiku 5.5. See [Claude spend and budgets](ai-and-mcp.md#claude-spend-and-budgets).
+- **Daily agent runs.** An agent can run every day at a set time with its own task, and its summary is emailed to people who manage agents. Good for a morning digest. See [Daily runs](ai-and-mcp.md#daily-runs).
+- **Shopify shares need a signed contract.** Link a store to a contract for the same client; Approve stays off until that contract is signed, while drafts are still worked out each month. When Shopify refuses to read sales for lack of protected customer data access, the store now says how to request it. See [Revenue share](shopify.md#revenue-share).
+- **Bank link in Back office** (shipped in 0.8.3, left out of its notes). Link a bank or card account through Stripe Financial Connections under Back office > Bank. Charges sync hourly, file themselves against running costs or by your rules, and the budget page compares budgeted with spent for six months. Live mode needs Financial Connections turned on in Stripe and a publishable key under Settings > Back office. See [Linking a bank](back-office.md#linking-a-bank).
+
+### After you update
+
+1. **Check roles.** Owners have everything. Give other roles the new permissions they need under Settings > Roles: Google Workspace, 1Password, and website changes (quoting a change also needs invoices, and plan-hours time needs logging time). Portal access has a new Website changes part.
+2. **Set a Claude budget.** On the Agents page, set the monthly budget (for example $25 for all of Tradehall's Claude use). Until you do, spend is tracked but not capped.
+3. **Ops desk agent** (optional). Create an agent on `claude-haiku-5-5` at low effort, started when a client opens a ticket or replies, and every day at 7:00 with a morning digest task. Give it the read tools, `support_update_ticket`, and `support_reply` waiting for your approval, and its own budget under Advanced.
+4. **Phone attendant on Haiku** (optional). If the attendant is on, pick Claude Haiku 5.5 under Settings > Phone calls. It answers sooner and costs a fraction of Opus per call.
+5. **Email tracking** (optional). Tick opens, clicks, or both under Settings > Email > Open and click tracking. Tradehall adds Opened and Clicked to the SendGrid webhook it created; if you made the webhook yourself, tick them in SendGrid. Tracking needs SendGrid, by API or `smtp.sendgrid.net`.
+6. **Google Workspace** (optional). Make a Google Cloud service account, paste its JSON key under Settings > Integrations > Google Workspace, then in each client's Admin console allow its client ID with the scopes the account page shows. See [Syncing from Google](google-workspace.md#syncing-from-google).
+7. **1Password** (optional). For each Business or Enterprise client, add an OAuth application with only the View users scope and enter its account ID, client ID, and secret on the account. Teams accounts work with seats entered by hand. See [Connecting an account](1password.md#connecting-an-account).
+8. **Shopify stores.** In each store's app, request protected customer data access (Settings > Access requests > Protected customer data access > Manage, then name, email, phone, and address), then choose Read sales now. Link each store to its signed revenue share contract before approving shares. See [Setting up a store](shopify.md#setting-up-a-store).
+9. **Check client contacts.** Clients that had their own email or phone now have a "Main line" contact holding it. Rename it, or move the details to the right person, where that reads better.
+
+### Before you update
+
+- Eight migrations run on start: client archiving, moving client email and phone to contacts, email tracking, agent budgets and daily runs, Google Workspace, 1Password, website change requests, and the Shopify store's contract. Moving email and phone empties the clients' old columns, so **after a rollback to 0.8.3 clients show no email or phone of their own** until you roll forward again; contacts keep theirs. The rest only add tables and columns.
+
 ## 0.8.3
 
 Domains registered at Namecheap now sync too.
