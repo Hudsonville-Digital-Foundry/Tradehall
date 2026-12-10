@@ -59,6 +59,7 @@ export default defineConfig({
                         'docs/domains',
                         'docs/websites',
                         'docs/microsoft-365',
+                        'docs/assets',
                         'docs/analytics-and-errors',
                         'docs/automations',
                         'docs/ai-and-mcp',
