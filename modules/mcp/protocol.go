@@ -7,9 +7,11 @@ package mcp
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"slices"
+	"strings"
 
 	"go.laravel.com/config"
 
@@ -179,9 +181,28 @@ func callTool(ctx context.Context, user *models.User, params map[string]jsontext
 		return nil, "", err
 	}
 
+	content := []map[string]any{{"type": "text", "text": string(text)}}
+	for _, file := range tools.FilesOf(output) {
+		content = append(content, fileContent(file))
+	}
+
 	return map[string]any{
-		"content":           []map[string]any{{"type": "text", "text": string(text)}},
+		"content":           content,
 		"structuredContent": jsontext.Value(text),
 		"isError":           false,
 	}, "", nil
+}
+
+// fileContent is a file as MCP content: a picture as an image, anything else as an embedded
+// resource.
+func fileContent(file tools.File) map[string]any {
+	data := base64.StdEncoding.EncodeToString(file.Data)
+	if strings.HasPrefix(file.ContentType, "image/") {
+		return map[string]any{"type": "image", "data": data, "mimeType": file.ContentType}
+	}
+
+	return map[string]any{
+		"type":     "resource",
+		"resource": map[string]any{"uri": file.URI, "mimeType": file.ContentType, "blob": data},
+	}
 }

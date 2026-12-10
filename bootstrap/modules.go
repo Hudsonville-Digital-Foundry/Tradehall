@@ -8,6 +8,7 @@ import (
 	"tradehall/modules/agents"
 	"tradehall/modules/agreements"
 	"tradehall/modules/assessments"
+	"tradehall/modules/assets"
 	"tradehall/modules/automations"
 	"tradehall/modules/booking"
 	"tradehall/modules/bugsink"
@@ -18,10 +19,12 @@ import (
 	"tradehall/modules/forms"
 	"tradehall/modules/invoicing"
 	"tradehall/modules/leads"
+	"tradehall/modules/m365"
 	"tradehall/modules/mcp"
 	"tradehall/modules/monitoring"
 	"tradehall/modules/projects"
 	"tradehall/modules/proposals"
+	"tradehall/modules/reports"
 	"tradehall/modules/stripe"
 	"tradehall/modules/support"
 	"tradehall/modules/timesheets"
@@ -47,6 +50,9 @@ func modules() []laravel.Package {
 		domains.New(),
 		invoicing.New(),
 		leads.New(),
+		m365.New(),
+		assets.New(),
+		reports.New(),
 		mcp.New(),
 		monitoring.New(),
 		projects.New(),

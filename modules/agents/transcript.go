@@ -2,7 +2,9 @@ package agents
 
 import (
 	"encoding/json/jsontext"
+	"fmt"
 	"html/template"
+	"strings"
 
 	"tradehall/core/markdown"
 )
@@ -60,7 +62,7 @@ func (run *AgentRun) Steps() []Step {
 			case "tool_use":
 				steps = append(steps, Step{Type: "tool_use", Name: block.Name, Input: block.Input})
 			case "tool_result":
-				steps = append(steps, Step{Type: "tool_result", Content: block.Content, IsError: block.IsError})
+				steps = append(steps, Step{Type: "tool_result", Content: resultContent(block.Content), IsError: block.IsError})
 			}
 		}
 	}
@@ -83,4 +85,34 @@ func (run *AgentRun) OutputHTML() *template.HTML {
 	html := markdown.HTML(*run.Output)
 
 	return &html
+}
+
+// resultContent is a tool's answer as the run page shows it. An answer that handed the model
+// pictures or PDFs shows its text and a count of them, rather than their bytes.
+func resultContent(content jsontext.Value) jsontext.Value {
+	var blocks []struct {
+		Type string `json:"type"`
+		Text string `json:"text"`
+	}
+	if jsonUnmarshal(content, &blocks) != nil {
+		return content
+	}
+
+	var text []string
+	files := 0
+	for _, block := range blocks {
+		if block.Type == "text" {
+			text = append(text, block.Text)
+		} else {
+			files++
+		}
+	}
+	switch {
+	case files == 1:
+		text = append(text, "(1 file shown to the agent)")
+	case files > 1:
+		text = append(text, fmt.Sprintf("(%d files shown to the agent)", files))
+	}
+
+	return mustJSON(strings.Join(text, "\n\n"))
 }
