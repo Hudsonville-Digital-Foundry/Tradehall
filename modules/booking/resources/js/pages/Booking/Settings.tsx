@@ -20,6 +20,7 @@ interface Props {
         notice_hours: number;
         window_days: number;
         notify_email: string;
+        blocked_dates: BlockedDate[] | null;
     };
     services: Service[];
     public_url: string;
@@ -27,7 +28,146 @@ interface Props {
     timezones: string[];
 }
 
+interface BlockedDate {
+    date: string;
+    label: string;
+}
+
 const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+function iso(year: number, month: number, day: number) {
+    return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+// nthWeekday finds, for example, the fourth Thursday of November (n = 4) or the last Monday of May (n = -1).
+function nthWeekday(year: number, month: number, weekday: number, n: number) {
+    if (n > 0) {
+        const first = new Date(year, month - 1, 1).getDay();
+        return 1 + ((weekday - first + 7) % 7) + (n - 1) * 7;
+    }
+    const lastDay = new Date(year, month, 0).getDate();
+    const last = new Date(year, month - 1, lastDay).getDay();
+    return lastDay - ((last - weekday + 7) % 7);
+}
+
+// usHolidays lists common US business holidays in the next twelve months.
+function usHolidays(today: Date): BlockedDate[] {
+    const from = iso(today.getFullYear(), today.getMonth() + 1, today.getDate());
+    const until = iso(today.getFullYear() + 1, today.getMonth() + 1, today.getDate());
+    const list: BlockedDate[] = [];
+    for (const year of [today.getFullYear(), today.getFullYear() + 1]) {
+        const thanksgiving = nthWeekday(year, 11, 4, 4);
+        list.push(
+            { date: iso(year, 1, 1), label: "New Year's Day" },
+            { date: iso(year, 5, nthWeekday(year, 5, 1, -1)), label: 'Memorial Day' },
+            { date: iso(year, 7, 4), label: 'Independence Day' },
+            { date: iso(year, 9, nthWeekday(year, 9, 1, 1)), label: 'Labor Day' },
+            { date: iso(year, 11, thanksgiving), label: 'Thanksgiving' },
+            { date: iso(year, 11, thanksgiving + 1), label: 'Day after Thanksgiving' },
+            { date: iso(year, 12, 24), label: 'Christmas Eve' },
+            { date: iso(year, 12, 25), label: 'Christmas' },
+            { date: iso(year, 12, 31), label: "New Year's Eve" },
+        );
+    }
+    return list.filter((holiday) => holiday.date >= from && holiday.date < until);
+}
+
+function BlockedDates({
+    value,
+    error,
+    onChange,
+}: {
+    value: BlockedDate[];
+    error?: string;
+    onChange: (dates: BlockedDate[]) => void;
+}) {
+    const [draft, setDraft] = useState<BlockedDate>({ date: '', label: '' });
+    const today = iso(new Date().getFullYear(), new Date().getMonth() + 1, new Date().getDate());
+    const add = (dates: BlockedDate[]) => {
+        const merged = [...value.filter((d) => !dates.some((n) => n.date === d.date)), ...dates];
+        onChange(merged.sort((a, b) => a.date.localeCompare(b.date)));
+    };
+    const shown = value.filter((d) => d.date >= today);
+    const past = value.length - shown.length;
+
+    return (
+        <div className="space-y-3">
+            {shown.length === 0 && <p className="text-sm text-muted-foreground">No days are blocked.</p>}
+            {shown.length > 0 && (
+                <ul className="divide-y rounded-lg border">
+                    {shown.map((blocked) => (
+                        <li key={blocked.date} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+                            <span>
+                                <span className="text-foreground">
+                                    {new Date(`${blocked.date}T12:00:00`).toLocaleDateString(undefined, {
+                                        weekday: 'short',
+                                        month: 'short',
+                                        day: 'numeric',
+                                        year: 'numeric',
+                                    })}
+                                </span>
+                                {blocked.label && <span className="ml-2 text-muted-foreground">{blocked.label}</span>}
+                            </span>
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => onChange(value.filter((d) => d.date !== blocked.date))}
+                            >
+                                Remove
+                            </Button>
+                        </li>
+                    ))}
+                </ul>
+            )}
+            {past > 0 && (
+                <p className="text-xs text-muted-foreground">
+                    {past} past {past === 1 ? 'date is' : 'dates are'} kept but hidden.{' '}
+                    <button
+                        type="button"
+                        className="text-primary hover:underline"
+                        onClick={() => onChange(value.filter((d) => d.date >= today))}
+                    >
+                        Clear them
+                    </button>
+                </p>
+            )}
+            <div className="flex flex-wrap items-end gap-3">
+                <Field label="Day">
+                    <Input
+                        type="date"
+                        className="w-44"
+                        value={draft.date}
+                        onChange={(event) => setDraft({ ...draft, date: event.target.value })}
+                    />
+                </Field>
+                <Field label="Note (optional)">
+                    <Input
+                        className="w-56"
+                        placeholder="Vacation"
+                        value={draft.label}
+                        onChange={(event) => setDraft({ ...draft, label: event.target.value })}
+                    />
+                </Field>
+                <Button
+                    type="button"
+                    variant="outline"
+                    disabled={draft.date === ''}
+                    onClick={() => {
+                        add([draft]);
+                        setDraft({ date: '', label: '' });
+                    }}
+                >
+                    Block day
+                </Button>
+                <Button type="button" variant="ghost" onClick={() => add(usHolidays(new Date()))}>
+                    Add US holidays
+                </Button>
+            </div>
+            {error && <p className="text-sm text-destructive">{error}</p>}
+        </div>
+    );
+}
 
 function ServiceForm({ service, onDone }: { service?: Service; onDone: () => void }) {
     const form = useForm({
@@ -91,7 +231,7 @@ function ServiceForm({ service, onDone }: { service?: Service; onDone: () => voi
 
 export default function BookingSettings({ options, services, public_url, feed_url, timezones }: Props) {
     const [editing, setEditing] = useState<number | 'new' | null>(null);
-    const form = useForm({ ...options, new_feed_token: false });
+    const form = useForm({ ...options, blocked_dates: options.blocked_dates ?? [], new_feed_token: false });
     const setHours = (day: number, window: Window) =>
         form.setData(
             'hours',
@@ -252,6 +392,16 @@ export default function BookingSettings({ options, services, public_url, feed_ur
                                 />
                             </Field>
                         </div>
+                    </Panel>
+                    <Panel
+                        title="Blocked dates"
+                        description="Whole days nobody can book, such as holidays and vacation. Save to apply. Busy times from your own calendars are under Settings › Calendars."
+                    >
+                        <BlockedDates
+                            value={form.data.blocked_dates}
+                            error={form.errors.blocked_dates}
+                            onChange={(dates) => form.setData('blocked_dates', dates)}
+                        />
                     </Panel>
                     <Panel
                         title="Calendar feed"

@@ -1,6 +1,7 @@
 // Package booking lets people book time, such as a Tech Checkup, from a public page. Each booking
 // files under a lead, gets a confirmation with a calendar invite and a reminder the day before,
-// and shows on a calendar feed staff subscribe to.
+// and shows on a calendar feed staff subscribe to. Busy times on staff's own calendars, read from
+// their secret iCal addresses, and blocked dates stay off the page.
 package booking
 
 import (
@@ -21,6 +22,7 @@ import (
 	"tradehall/core"
 	"tradehall/core/catalog"
 	"tradehall/core/dashboard"
+	"tradehall/core/integrations"
 	"tradehall/core/signals"
 	"tradehall/core/tools"
 )
@@ -51,6 +53,7 @@ func (*Booking) Register(app *laravel.Registrar) error {
 	app.Migrations(
 		db.Migration{Name: "2026_12_08_200000_create_booking_tables", Run: createBookingTables},
 		db.Migration{Name: "2026_12_08_200100_add_the_tech_checkup_service", Run: seedTechCheckup},
+		db.Migration{Name: "2026_12_09_210000_create_booking_calendar_tables", Run: createCalendarTables},
 	)
 	app.Listeners(
 		laravel.Listen(emailBooked),
@@ -59,9 +62,10 @@ func (*Booking) Register(app *laravel.Registrar) error {
 		laravel.Listen(publishCancelled),
 		laravel.Listen(signalBooked),
 	)
-	app.Commands(&remindCommand{})
+	app.Commands(&remindCommand{}, &syncCommand{})
 	app.Schedule(func(_ context.Context, s *schedule.Schedule) {
 		s.Command("booking:remind").Cron("10 * * * *").WithoutOverlapping()
+		s.Command("booking:sync-calendars").Cron("*/15 * * * *").WithoutOverlapping()
 	})
 
 	app.Bare(func(route *routing.Router, _ *config.Config) {
@@ -83,6 +87,12 @@ func (*Booking) Register(app *laravel.Registrar) error {
 			route.Put("/settings/booking", updateSettings)
 			route.Post("/settings/booking/services", storeService)
 			route.Put("/settings/booking/services/{service}", updateService)
+
+			route.Get("/settings/calendars", calendarsIndex)
+			route.Post("/settings/calendars", calendarsStore)
+			route.Put("/settings/calendars/{calendar}", calendarsUpdate)
+			route.Delete("/settings/calendars/{calendar}", calendarsDestroy)
+			route.Post("/settings/calendars/syncs", calendarSyncsStore)
 		})
 	})
 
@@ -116,7 +126,37 @@ func (*Booking) Settings() []core.SettingsSection {
 		Description: "The public booking page: what can be booked, your hours, and the calendar feed.",
 		Group:       core.Services,
 		Permission:  manageBooking,
-		Keywords:    []string{"appointments", "hours", "calendar", "ics"},
+		Keywords:    []string{"appointments", "hours", "calendar", "ics", "holidays", "blocked dates", "days off"},
+	}, {
+		Label:       "Calendars",
+		Href:        "/settings/calendars",
+		Description: "Your own calendars, such as Google or Outlook, whose busy times the booking page keeps free.",
+		Group:       core.Connections,
+		Permission:  manageBooking,
+		Keywords:    []string{"google calendar", "outlook", "ical", "busy", "availability", "free busy", "booking"},
+	}}
+}
+
+func (*Booking) EncryptedColumns() []core.EncryptedColumn {
+	return []core.EncryptedColumn{{Table: "booking_calendars", Column: "url"}}
+}
+
+func (*Booking) Integrations() []integrations.Integration {
+	return []integrations.Integration{{
+		Key:         "calendars",
+		Name:        "Calendars",
+		Summary:     "Keep the booking page off times you're busy on Google Calendar, Outlook, or any calendar with an iCal address.",
+		Icon:        "calendar",
+		Permission:  manageBooking,
+		ManageHref:  "/settings/calendars",
+		ManageLabel: "Manage calendars",
+		Guide: []string{
+			"In Google Calendar, open the calendar's Settings and copy Secret address in iCal format. In Outlook, publish the calendar under Settings › Calendar › Shared calendars and copy the ICS link.",
+			"Add it on Settings > Calendars. Add one for each calendar, such as personal and work.",
+		},
+		DocsURL: "https://hudsonville-digital-foundry.github.io/tradehall/docs/booking/",
+		Status:  calendarStatus,
+		Test:    testCalendars,
 	}}
 }
 
@@ -144,6 +184,23 @@ func (*Booking) Tour() []core.TourStep {
 		Try:   "Open Settings > Booking to set your hours and copy the calendar feed into Google Calendar.",
 		Href:  "/appointments",
 	}}
+}
+
+type syncCommand struct{}
+
+func (*syncCommand) Name() string { return "booking:sync-calendars" }
+func (*syncCommand) Description() string {
+	return "Read each connected calendar's busy times, so the booking page keeps them free"
+}
+
+func (*syncCommand) Run(ctx context.Context, out *console.Console) error {
+	read, failed, err := SyncCalendars(ctx)
+	if err != nil {
+		return err
+	}
+	out.Info(fmt.Sprintf("Read %d calendars; %d failed.", read, failed))
+
+	return nil
 }
 
 type remindCommand struct{}
