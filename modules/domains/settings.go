@@ -1,6 +1,8 @@
 package domains
 
 import (
+	"context"
+	"net/http"
 	"slices"
 	"strings"
 
@@ -44,8 +46,13 @@ func editSettings(r *web.Request) *web.Response {
 		list[i] = map[string]any{"connection": connection, "domains": count, "latest_sync": latest, "missing": cloudflare.Missing(connection)}
 	}
 
+	namecheap, err := namecheapSummary(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
 	return inertia.Render("Domains/Settings", inertia.Props{
-		"options": options, "connections": list, "sections": portalSections,
+		"options": options, "connections": list, "sections": portalSections, "namecheap": namecheap,
 	})
 }
 
@@ -129,6 +136,43 @@ func syncConnection(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	inertia.Flash(r, "toast", "Syncing "+connection.Name+".")
+
+	return web.Redirect("/settings/domains")
+}
+
+// namecheapSummary is what Settings > Domains shows about the Namecheap account.
+func namecheapSummary(ctx context.Context) (map[string]any, error) {
+	c := currentNamecheap(ctx)
+	if !c.ready() {
+		return map[string]any{"connected": false}, nil
+	}
+	count, err := model.Query[Domain]().WhereEq("registrar", string(Namecheap)).Count(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var latest any
+	last, err := model.Query[NamecheapSync]().OrderByDesc("id").First(ctx)
+	if err == nil {
+		latest = last
+	} else if !db.IsNotFound(err) {
+		return nil, err
+	}
+
+	return map[string]any{"connected": true, "username": c.Username, "sandbox": c.Sandbox, "domains": count, "latest_sync": latest}, nil
+}
+
+func syncNamecheap(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+	if err := access.Authorize(r, user, ManagePermission); err != nil {
+		return web.Fail(err)
+	}
+	if !NamecheapConnected(r) {
+		return web.Abort(http.StatusUnprocessableEntity)
+	}
+	if _, err := QueueNamecheap(r, "manual", &user.ID); err != nil {
+		return web.Fail(err)
+	}
+	inertia.Flash(r, "toast", "Syncing Namecheap.")
 
 	return web.Redirect("/settings/domains")
 }

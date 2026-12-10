@@ -37,7 +37,7 @@ export default function DomainsIndex({ domains, view, q, counts, connected, can_
         <AppLayout title="Domains">
             <PageHeader
                 title="Domains"
-                description="Registrations and DNS from your connected Cloudflare accounts."
+                description="Registrations and DNS from your connected Cloudflare accounts and Namecheap."
                 actions={
                     can_manage &&
                     (connected ? (
@@ -48,7 +48,7 @@ export default function DomainsIndex({ domains, view, q, counts, connected, can_
                             Sync now
                         </Button>
                     ) : (
-                        <ButtonLink href="/settings/domains">Connect Cloudflare</ButtonLink>
+                        <ButtonLink href="/settings/domains">Connect a registrar</ButtonLink>
                     ))
                 }
             />
@@ -94,7 +94,7 @@ export default function DomainsIndex({ domains, view, q, counts, connected, can_
             <Panel>
                 {!connected && domains.length === 0 ? (
                     <p className="py-6 text-center text-sm text-muted-foreground">
-                        No Cloudflare account is connected yet.{' '}
+                        No Cloudflare or Namecheap account is connected yet.{' '}
                         {can_manage && (
                             <Link href="/settings/domains" className="text-primary hover:underline">
                                 Connect one in Settings
@@ -123,7 +123,7 @@ export default function DomainsIndex({ domains, view, q, counts, connected, can_
                                     </div>
                                     {domain.missing_since && (
                                         <Badge variant="destructive" className="mt-1">
-                                            Not in Cloudflare
+                                            Not in its account
                                         </Badge>
                                     )}
                                 </Cell>
@@ -148,7 +148,9 @@ export default function DomainsIndex({ domains, view, q, counts, connected, can_
                                 <Cell>
                                     <RenewBadge auto_renew={domain.auto_renew} registrar={domain.registrar} />
                                 </Cell>
-                                <Cell className="text-muted-foreground">{domain.account_name}</Cell>
+                                <Cell className="text-muted-foreground">
+                                    {domain.account_name ?? (domain.registrar === 'namecheap' ? 'Namecheap' : null)}
+                                </Cell>
                             </tr>
                         ))}
                     </Table>

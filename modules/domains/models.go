@@ -23,10 +23,18 @@ type Registrar string
 const (
 	// Cloudflare is a domain registered with Cloudflare Registrar, whose dates sync.
 	Cloudflare Registrar = "cloudflare"
+	// Namecheap is a domain registered at Namecheap, whose dates and renewal price sync from the
+	// connected Namecheap account.
+	Namecheap Registrar = "namecheap"
 	// Elsewhere is a domain whose DNS is on Cloudflare but whose registration is with another
 	// registrar. Staff enter its renewal date by hand.
 	Elsewhere Registrar = "other"
 )
+
+// Synced says whether a sync reads the registration's dates, rather than staff entering them.
+func (r Registrar) Synced() bool {
+	return r == Cloudflare || r == Namecheap
+}
 
 // Portal sections staff can show a client for each domain.
 const (
