@@ -23,6 +23,7 @@ type Details struct {
 	SharePercent  *numeric.Decimal
 	ShareStartsOn *date.Date
 	ExcludePOS    bool
+	ContractID    *int64
 }
 
 // Invalid is a detail that can't be saved, named by its field.
@@ -61,6 +62,15 @@ func check(ctx context.Context, details *Details, storeID int64) error {
 	if taken {
 		return &Invalid{"shop", "That store is already set up."}
 	}
+	if details.ContractID != nil {
+		ok, err := db.Table("contracts").WhereEq("id", *details.ContractID).WhereEq("client_id", details.ClientID).Exists(ctx)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return &Invalid{"contract_id", "Pick one of the client's contracts, or none."}
+		}
+	}
 	if details.WebsiteID != nil {
 		ok, err := db.Table("websites").WhereEq("id", *details.WebsiteID).WhereEq("client_id", details.ClientID).Exists(ctx)
 		if err != nil {
@@ -86,7 +96,7 @@ func Add(ctx context.Context, details Details) (Store, error) {
 	store := Store{
 		ClientID: details.ClientID, WebsiteID: details.WebsiteID, Name: details.Name, Shop: details.Shop,
 		AppClientID: details.AppClientID, AppSecret: secret, SharePercent: percentOrNil(details.SharePercent),
-		ShareStartsOn: details.ShareStartsOn, ExcludePOS: details.ExcludePOS,
+		ShareStartsOn: details.ShareStartsOn, ExcludePOS: details.ExcludePOS, ContractID: details.ContractID,
 	}
 	if err := model.Create(ctx, &store); err != nil {
 		return store, err
@@ -104,7 +114,7 @@ func Change(ctx context.Context, store Store, details Details) (Store, error) {
 	values := db.Values{
 		"client_id": details.ClientID, "website_id": details.WebsiteID, "name": details.Name, "shop": details.Shop,
 		"app_client_id": details.AppClientID, "share_percent": percentOrNil(details.SharePercent),
-		"share_starts_on": details.ShareStartsOn, "exclude_pos": details.ExcludePOS, "updated_at": date.Now(ctx),
+		"share_starts_on": details.ShareStartsOn, "exclude_pos": details.ExcludePOS, "contract_id": details.ContractID, "updated_at": date.Now(ctx),
 	}
 	if secret := strings.TrimSpace(details.AppSecret); secret != "" {
 		encrypted, err := crypt.EncryptString(ctx, secret)
@@ -157,7 +167,7 @@ func percentOrNil(percent *numeric.Decimal) *numeric.Decimal {
 func detailsOf(store Store) Details {
 	return Details{
 		ClientID: store.ClientID, WebsiteID: store.WebsiteID, Name: store.Name, Shop: store.Shop, AppClientID: store.AppClientID,
-		SharePercent: store.SharePercent, ShareStartsOn: store.ShareStartsOn, ExcludePOS: store.ExcludePOS,
+		SharePercent: store.SharePercent, ShareStartsOn: store.ShareStartsOn, ExcludePOS: store.ExcludePOS, ContractID: store.ContractID,
 	}
 }
 

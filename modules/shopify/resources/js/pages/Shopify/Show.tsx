@@ -89,6 +89,13 @@ export default function ShopifyShow({ store, months, shares, can_manage, can_app
                         cost in Shopify to count them.
                     </p>
                 )}
+                {store.share_percent && store.contract?.status !== 'signed' && (
+                    <p className="rounded-md bg-warning/10 px-3 py-2 text-sm text-warning">
+                        {store.contract
+                            ? `Shares can't be approved until ${store.contract.number} is signed.`
+                            : "Shares can't be approved until a signed contract is linked. Draft one in Contracts, then pick it by editing the store."}
+                    </p>
+                )}
                 {!store.connected ? (
                     <Panel
                         title="Connect the store"
@@ -119,7 +126,7 @@ export default function ShopifyShow({ store, months, shares, can_manage, can_app
                     title="Revenue share"
                     description={
                         store.share_percent
-                            ? `${percent(store.share_percent)} of gross profit${store.share_starts_on ? `, from ${formatDate(store.share_starts_on)}` : ''}${store.exclude_pos ? ', without POS sales' : ''}. Last month's is worked out on the 2nd for review.`
+                            ? `${percent(store.share_percent)} of gross profit${store.share_starts_on ? `, from ${formatDate(store.share_starts_on)}` : ''}${store.exclude_pos ? ', without POS sales' : ''}. Last month's is worked out on the 2nd for review.${store.contract ? ` Contract ${store.contract.number}, ${store.contract.status}.` : ''}`
                             : 'This store pays no revenue share. Set one by editing the store.'
                     }
                     actions={
@@ -171,7 +178,9 @@ export default function ShopifyShow({ store, months, shares, can_manage, can_app
                                     <StatusBadge status={share.status} />
                                 </Cell>
                                 <Cell>
-                                    {can_approve && share.status === 'draft' && <DecideButtons share={share} />}
+                                    {can_approve && share.status === 'draft' && (
+                                        <DecideButtons share={share} unsigned={store.contract?.status !== 'signed'} />
+                                    )}
                                 </Cell>
                             </tr>
                         ))}
