@@ -20,6 +20,10 @@ Every staff list gets filters, sorting, and row actions, and clients can be arch
 - **Shopify shares need a signed contract.** Link a store to a contract for the same client; Approve stays off until that contract is signed, while drafts are still worked out each month. When Shopify refuses to read sales for lack of protected customer data access, the store now says how to request it. See [Revenue share](shopify.md#revenue-share).
 - **Bank link in Back office** (shipped in 0.8.3, left out of its notes). Link a bank or card account through Stripe Financial Connections under Back office > Bank. Charges sync hourly, file themselves against running costs or by your rules, and the budget page compares budgeted with spent for six months. Live mode needs Financial Connections turned on in Stripe and a publishable key under Settings > Back office. See [Linking a bank](back-office.md#linking-a-bank).
 
+### Fixed
+
+- **Settings > Integrations links.** Hints such as "connect Twilio on Settings > Integrations" on client texts, Microsoft 365, Google Workspace, and other pages now link only for people who can open that page, instead of leading others to a "Forbidden" page.
+
 ### After you update
 
 1. **Check roles.** Owners have everything. Give other roles the new permissions they need under Settings > Roles: Google Workspace, 1Password, and website changes (quoting a change also needs invoices, and plan-hours time needs logging time). Portal access has a new Website changes part.
