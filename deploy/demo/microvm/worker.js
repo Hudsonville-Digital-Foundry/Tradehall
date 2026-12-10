@@ -55,13 +55,29 @@ export default {
         }
 
         // When testing at another address (such as workers.dev), keep redirects on that address.
-        const location = response.headers.get('Location');
-        if (location && url.host !== env.APP_HOST) {
-            const moved = new URL(location, `https://${env.APP_HOST}`);
-            if (moved.host === env.APP_HOST) {
-                moved.host = url.host;
-                response = new Response(response.body, response);
-                response.headers.set('Location', moved.toString());
+        if (url.host !== env.APP_HOST) {
+            const moved = {};
+            for (const name of ['Location', 'X-Inertia-Location']) {
+                const value = response.headers.get(name);
+                const target = value && new URL(value, `https://${env.APP_HOST}`);
+                if (target?.host === env.APP_HOST) {
+                    target.host = url.host;
+                    moved[name] = target.toString();
+                }
+            }
+            if (Object.keys(moved).length > 0) {
+                // Copied one by one: signing in sets two cookies, and both must survive the copy.
+                const headers = new Headers();
+                for (const [name, value] of response.headers) {
+                    if (name !== 'set-cookie') headers.append(name, value);
+                }
+                for (const cookie of response.headers.getSetCookie()) headers.append('Set-Cookie', cookie);
+                for (const [name, value] of Object.entries(moved)) headers.set(name, value);
+                response = new Response(response.body, {
+                    status: response.status,
+                    statusText: response.statusText,
+                    headers,
+                });
             }
         }
 
