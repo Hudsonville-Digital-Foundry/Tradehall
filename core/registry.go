@@ -67,6 +67,17 @@ func RegistryFrom(ctx context.Context) *Registry {
 	return laravel.ServicesOf[*Registry](ctx)
 }
 
+// Assistant is the first installed module that can ask Claude, or nil.
+func (r *Registry) Assistant() Assistant {
+	for _, module := range r.modules {
+		if assistant, ok := module.(Assistant); ok {
+			return assistant
+		}
+	}
+
+	return nil
+}
+
 // Texter is the first installed module that can send texts, or nil.
 func (r *Registry) Texter() Texter {
 	for _, module := range r.modules {

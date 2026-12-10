@@ -32,6 +32,7 @@ var migrations = []db.Migration{
 	{Name: "2026_12_09_300000_create_client_staff_table", Run: createClientStaffTable},
 	{Name: "2026_12_09_600000_create_portal_permissions_table", Run: createPortalPermissionsTable},
 	{Name: "2026_12_09_700000_add_assigned_clients_only_to_users", Run: addAssignedClientsOnlyToUsers},
+	{Name: "2026_12_10_200000_add_call_passcode_to_users", Run: addCallPasscodeToUsers},
 }
 
 func createCoreTables(ctx context.Context) error {
@@ -338,5 +339,11 @@ func createPortalPermissionsTable(ctx context.Context) error {
 func addAssignedClientsOnlyToUsers(ctx context.Context) error {
 	return schema.Alter(ctx, "users", func(table *schema.Blueprint) {
 		table.Boolean("assigned_clients_only").Default(false)
+	})
+}
+
+func addCallPasscodeToUsers(ctx context.Context) error {
+	return schema.Alter(ctx, "users", func(table *schema.Blueprint) {
+		table.String("call_passcode").Nullable()
 	})
 }

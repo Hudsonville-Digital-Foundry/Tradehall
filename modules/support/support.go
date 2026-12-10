@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io/fs"
 	"net/mail"
+	"slices"
 	"strings"
 
 	laravel "go.laravel.com"
@@ -112,8 +113,9 @@ func (s *Support) Register(app *laravel.Registrar) error {
 		db.Migration{Name: "2026_12_08_600000_create_text_messages_tables", Run: createTextTables},
 		db.Migration{Name: "2026_12_08_800001_copy_text_opt_outs_to_delivery_statuses", Run: copyOptOuts},
 		db.Migration{Name: "2026_12_09_000001_add_channel_to_tickets", Run: addTicketChannels},
+		db.Migration{Name: "2026_12_10_100000_create_phone_calls_tables", Run: createCallTables},
 	)
-	app.Jobs(SendText{})
+	app.Jobs(SendText{}, ScreenText{})
 
 	app.Commands(&fetchMailCommand{})
 	if s.inbound.IMAP.enabled() {
@@ -125,6 +127,13 @@ func (s *Support) Register(app *laravel.Registrar) error {
 		route.Post("/support/inbound-email", storeInbound)
 		route.Post(textWebhookPath, storeText)
 		route.Post(textStatusPath, storeTextStatus)
+		route.Post(callWebhookPath, storeCall)
+		route.Post(callStatusPath, storeCallStatus)
+		route.Post(callTurnPath, storeCallTurn)
+		route.Post(callWhisperPath, storeCallWhisper)
+		route.Post(callAcceptPath, storeCallAccept)
+		route.Post(callDialedPath, storeCallDialed)
+		route.Post(callBridgePath, storeCallBridge)
 	})
 	app.Listeners(
 		laravel.Listen(recordOpened),
@@ -156,9 +165,22 @@ func (s *Support) Register(app *laravel.Registrar) error {
 			route.Get("/clients/{client}/tickets", clientIndex)
 			route.Get("/support/inbound-email", inboundIndex)
 			route.Get("/support/texts", textsIndex)
+			route.Post("/support/texts", storeInboxText)
 			route.Post("/support/texts/{text}/assignment", assignText)
 			route.Post("/support/texts/{text}/dismissal", dismissText)
 			route.Get("/settings/texts", editTextSettings)
+			route.Get("/clients/{client}/texts", clientTextsIndex)
+			route.Post("/clients/{client}/texts", storeClientText)
+			route.Post("/clients/{client}/texts/{text}/ticket", storeTicketFromText)
+
+			route.Get("/support/calls", callsIndex)
+			route.Post("/support/calls", storeCallback)
+			route.Post("/support/calls/{call}/assignment", assignCall)
+			route.Post("/support/calls/{call}/dismissal", dismissCall)
+			route.Post("/support/blocked-numbers", storeBlock)
+			route.Delete("/support/blocked-numbers/{block}", destroyBlock)
+			route.Get("/settings/calls", editCallSettings)
+			route.Put("/settings/calls", updateCallSettings)
 
 			route.Get("/portal/tickets", portalIndex)
 			route.Get("/portal/tickets/create", portalCreate)
@@ -183,7 +205,7 @@ func (*Support) Permissions() []core.Permission {
 	return []core.Permission{
 		{Key: viewTickets, Label: "View tickets", Resource: ticketResource.Type},
 		{Key: manageTickets, Label: "Open, reply to, and update tickets", Resource: ticketResource.Type},
-		{Key: manageTexting, Label: "Set up text messages (Twilio)"},
+		{Key: manageTexting, Label: "Set up text messages and the phone attendant (Twilio)"},
 	}
 }
 
@@ -199,6 +221,7 @@ func (*Support) Navigation() []core.NavItem {
 	return []core.NavItem{
 		{Label: "Tickets", Href: "/tickets", Group: core.NavWork, Icon: "life-buoy", Order: 20, Permission: viewTickets},
 		{Label: "Texts", Href: "/support/texts", Group: core.NavWork, Icon: "message-square", Order: 25, Permission: manageTickets, Check: textsBadge},
+		{Label: "Calls", Href: "/support/calls", Group: core.NavWork, Icon: "phone", Order: 26, Permission: manageTickets, Check: callsBadge},
 	}
 }
 
@@ -207,7 +230,10 @@ func (*Support) PortalNavigation() []core.NavItem {
 }
 
 func (*Support) ClientTabs() []core.ClientTab {
-	return []core.ClientTab{{Label: "Tickets", Path: "/clients/{client}/tickets", Order: 10, Permission: viewTickets}}
+	return []core.ClientTab{
+		{Label: "Tickets", Path: "/clients/{client}/tickets", Order: 10, Permission: viewTickets},
+		{Label: "Texts", Path: "/clients/{client}/texts", Order: 11, Permission: manageTickets},
+	}
 }
 
 func (*Support) CustomFields() []fields.Entity {
@@ -219,7 +245,18 @@ func (*Support) CustomFields() []fields.Entity {
 }
 
 func (*Support) Tools() []tools.Tool {
-	return append(allTools(), textTools()...)
+	return slices.Concat(allTools(), textTools(), callTools())
+}
+
+func (*Support) Settings() []core.SettingsSection {
+	return []core.SettingsSection{{
+		Label:       "Phone calls",
+		Href:        "/settings/calls",
+		Description: "The virtual attendant that answers the Twilio number: who it rings, when, and how it sounds.",
+		Group:       core.Services,
+		Permission:  manageTexting,
+		Keywords:    []string{"attendant", "voice", "forward", "spam", "twilio", "receptionist"},
+	}}
 }
 
 func (*Support) Dashboard() []dashboard.Source {

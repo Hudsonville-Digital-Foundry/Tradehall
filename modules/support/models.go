@@ -2,6 +2,7 @@ package support
 
 import (
 	"html/template"
+	"slices"
 	"time"
 
 	"tradehall/core/markdown"
@@ -39,6 +40,9 @@ func (p Priority) rank() int {
 		return 1
 	}
 }
+
+// Valid says whether p is one of the priorities.
+func (p Priority) Valid() bool { return slices.Contains(priorities, p) }
 
 var (
 	statuses   = []Status{StatusOpen, StatusWaiting, StatusClosed}

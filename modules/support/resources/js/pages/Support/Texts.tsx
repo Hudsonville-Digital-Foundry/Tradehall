@@ -1,164 +1,224 @@
 import { Link, router, useForm } from '@inertiajs/react';
-import type { FormEvent } from 'react';
+import { useEffect, useRef, type FormEvent } from 'react';
 
-import { Badge, Button, ButtonLink, Cell, Field, Input, PageHeader, Panel, Select, Table } from '@/components/ui';
+import { Badge, Button, ButtonLink, Field, PageHeader, Panel, Textarea } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDateTime } from '@/lib/format';
 
-type Outcome = '' | 'opened' | 'replied' | 'ignored' | 'rejected' | 'triage';
-type Status = 'received' | 'queued' | 'sent' | 'delivered' | 'failed' | 'undelivered';
-
-interface Text {
-    id: number;
-    direction: 'in' | 'out';
-    phone: string;
-    formatted_phone: string;
-    body: string;
-    media_count: number;
-    status: Status;
-    outcome: Outcome;
-    detail: string;
-    ticket_id: number | null;
-    created_at: string;
-    contact?: { id: number; name: string } | null;
-    user?: { id: number; name: string } | null;
-}
+import AssignToContact, { type AssignClient } from './AssignToContact';
+import { CallBackButton } from './Calls';
+import TextBubble, { type ThreadText } from './TextBubble';
 
 interface Contact {
     id: number;
     name: string;
-    phone: string | null;
+    client_id: number;
 }
 
-interface Client {
-    id: number;
-    name: string;
-    contacts: Contact[];
+interface Thread {
+    phone: string;
+    formatted_phone: string;
+    contact: Contact | null;
+    last: ThreadText;
+    unread: boolean;
+    waiting: boolean;
+}
+
+interface OpenThread extends Thread {
+    client: { id: number; name: string } | null;
+    texts: ThreadText[];
+    waiting_id: number | null;
+    opted_out: boolean;
+    textable: boolean;
 }
 
 interface Props {
-    waiting: Text[];
-    texts: Text[];
-    clients: Client[];
+    threads: Thread[];
+    thread: OpenThread | null;
+    clients: AssignClient[];
     ready: boolean;
     number: string;
     can_set_up: boolean;
+    can_call: boolean;
 }
 
-const outcomes: Record<
-    Exclude<Outcome, ''>,
-    { label: string; variant: 'success' | 'secondary' | 'destructive' | 'warning' }
-> = {
-    opened: { label: 'New ticket', variant: 'success' },
-    replied: { label: 'Reply', variant: 'success' },
-    ignored: { label: 'Ignored', variant: 'secondary' },
-    rejected: { label: 'Turned away', variant: 'destructive' },
-    triage: { label: 'Needs a client', variant: 'warning' },
-};
+export function BlockButton({ phone }: { phone: string }) {
+    return (
+        <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="text-destructive"
+            onClick={() => {
+                if (window.confirm('Block this number? Its calls are refused and its texts set aside.')) {
+                    router.post('/support/blocked-numbers', { phone }, { preserveScroll: true });
+                }
+            }}
+        >
+            Block number
+        </Button>
+    );
+}
 
-const statuses: Record<Status, { label: string; variant: 'success' | 'secondary' | 'destructive' }> = {
-    received: { label: 'Received', variant: 'secondary' },
-    queued: { label: 'Sending', variant: 'secondary' },
-    sent: { label: 'Sent', variant: 'secondary' },
-    delivered: { label: 'Delivered', variant: 'success' },
-    failed: { label: 'Not sent', variant: 'destructive' },
-    undelivered: { label: 'Not delivered', variant: 'destructive' },
-};
+function threadHref(phone: string) {
+    return `/support/texts?number=${encodeURIComponent(phone)}`;
+}
 
-function Assign({ text, clients }: { text: Text; clients: Client[] }) {
-    const form = useForm({ client_id: '', contact_id: '', name: '' });
-    const { data, setData, errors, processing } = form;
-    const client = clients.find((c) => String(c.id) === data.client_id);
-
-    function submit(event: FormEvent) {
-        event.preventDefault();
-        form.transform((d) =>
-            d.contact_id === 'new' || d.contact_id === ''
-                ? { client_id: d.client_id ? Number(d.client_id) : null, name: d.name }
-                : { contact_id: Number(d.contact_id) },
-        );
-        form.post(`/support/texts/${text.id}/assignment`, { preserveScroll: true });
+function ThreadList({ threads, open }: { threads: Thread[]; open: string | null }) {
+    if (threads.length === 0) {
+        return <p className="text-sm text-muted-foreground">No texts yet.</p>;
     }
 
     return (
-        <form onSubmit={submit} className="grid gap-3 sm:grid-cols-3 sm:items-start">
-            <Field label="Client" error={errors.client_id}>
-                <Select
-                    value={data.client_id}
-                    onChange={(e) => {
-                        setData((d) => ({ ...d, client_id: e.target.value, contact_id: '' }));
-                    }}
-                >
-                    <option value="">Choose a client</option>
-                    {clients.map((c) => (
-                        <option key={c.id} value={c.id}>
-                            {c.name}
-                        </option>
-                    ))}
-                </Select>
+        <ul className="-mx-2 max-h-[70vh] space-y-1 overflow-y-auto">
+            {threads.map((thread) => (
+                <li key={thread.phone}>
+                    <Link
+                        href={threadHref(thread.phone)}
+                        preserveScroll
+                        className={`block rounded-md px-2 py-2 hover:bg-muted ${thread.phone === open ? 'bg-muted' : ''}`}
+                    >
+                        <span className="flex items-baseline justify-between gap-2">
+                            <span
+                                className={`truncate text-sm text-foreground ${thread.unread || thread.waiting ? 'font-semibold' : ''}`}
+                            >
+                                {thread.contact?.name ?? thread.formatted_phone}
+                            </span>
+                            <span className="shrink-0 text-xs text-muted-foreground">
+                                {formatDateTime(thread.last.created_at)}
+                            </span>
+                        </span>
+                        <span className="mt-0.5 flex items-center gap-2">
+                            <span className="truncate text-xs text-muted-foreground">
+                                {thread.last.direction === 'out' ? 'You: ' : ''}
+                                {thread.last.body || '(photo)'}
+                            </span>
+                            {thread.waiting && <Badge variant="warning">Needs a client</Badge>}
+                            {thread.unread && <Badge variant="secondary">New</Badge>}
+                        </span>
+                    </Link>
+                </li>
+            ))}
+        </ul>
+    );
+}
+
+function Reply({ thread, ready }: { thread: OpenThread; ready: boolean }) {
+    const form = useForm({ body: '' });
+    const contact = thread.contact;
+
+    if (!contact) {
+        return null;
+    }
+    if (!ready) {
+        return <p className="text-sm text-muted-foreground">Texting is off until Twilio is connected.</p>;
+    }
+    if (thread.opted_out) {
+        return (
+            <p className="text-sm text-muted-foreground">
+                {contact.name} replied STOP, so they can't be texted until they send START.
+            </p>
+        );
+    }
+    if (!thread.textable) {
+        return <p className="text-sm text-muted-foreground">{contact.name} has no mobile number on file.</p>;
+    }
+
+    function submit(event: FormEvent) {
+        event.preventDefault();
+        form.transform((d) => ({ contact_id: contact!.id, body: d.body }));
+        form.post('/support/texts', { preserveScroll: true, onSuccess: () => form.setData('body', '') });
+    }
+
+    return (
+        <form onSubmit={submit} className="space-y-3">
+            <Field
+                label={`Text ${contact.name}`}
+                error={form.errors.body}
+                hint="Their reply comes back here. Replies on a ticket text from the ticket instead."
+            >
+                <Textarea
+                    rows={3}
+                    maxLength={1400}
+                    value={form.data.body}
+                    onChange={(e) => form.setData('body', e.target.value)}
+                />
             </Field>
-            <Field label="Who sent it" error={errors.contact_id}>
-                <Select
-                    value={data.contact_id}
-                    disabled={!client}
-                    onChange={(e) => setData('contact_id', e.target.value)}
-                >
-                    <option value="">A new contact</option>
-                    {client?.contacts.map((c) => (
-                        <option key={c.id} value={c.id}>
-                            {c.name}
-                            {c.phone ? ` (has ${c.phone})` : ''}
-                        </option>
-                    ))}
-                </Select>
-            </Field>
-            {data.contact_id === '' ? (
-                <Field label="Their name" error={errors.name}>
-                    <Input
-                        value={data.name}
-                        onChange={(e) => setData('name', e.target.value)}
-                        placeholder="Jake Smith"
-                    />
-                </Field>
-            ) : (
-                <p className="text-xs text-muted-foreground sm:field-offset">
-                    The number is saved on the contact unless they already have one.
-                </p>
-            )}
-            <div className="flex gap-2 sm:col-span-3 sm:justify-end">
-                <Button
-                    type="button"
-                    variant="ghost"
-                    disabled={processing}
-                    onClick={() => router.post(`/support/texts/${text.id}/dismissal`, {}, { preserveScroll: true })}
-                >
-                    Dismiss
-                </Button>
-                <Button type="submit" disabled={processing || !data.client_id}>
-                    Open ticket
+            <div className="flex justify-end">
+                <Button type="submit" disabled={form.processing || !form.data.body.trim()}>
+                    Send text
                 </Button>
             </div>
         </form>
     );
 }
 
-function who(text: Text) {
-    if (text.direction === 'out') {
-        return text.user
-            ? `${text.user.name} to ${text.formatted_phone}`
-            : `Automatic reply to ${text.formatted_phone}`;
-    }
-    return text.contact ? `${text.contact.name}, ${text.formatted_phone}` : text.formatted_phone;
+function Conversation({
+    thread,
+    clients,
+    ready,
+    canCall,
+}: {
+    thread: OpenThread;
+    clients: AssignClient[];
+    ready: boolean;
+    canCall: boolean;
+}) {
+    const end = useRef<HTMLLIElement>(null);
+    useEffect(() => end.current?.scrollIntoView({ block: 'nearest' }), [thread.phone, thread.texts.length]);
+
+    return (
+        <Panel
+            title={thread.contact?.name ?? thread.formatted_phone}
+            description={
+                thread.contact
+                    ? `${thread.formatted_phone}${thread.client ? `, ${thread.client.name}` : ''}`
+                    : 'No contact has this number.'
+            }
+            actions={
+                <div className="flex flex-wrap items-center gap-2">
+                    {thread.client && (
+                        <ButtonLink href={`/clients/${thread.client.id}`} variant="outline">
+                            Client
+                        </ButtonLink>
+                    )}
+                    {canCall && <CallBackButton phone={thread.phone} contactId={thread.contact?.id} />}
+                    {!thread.contact && <BlockButton phone={thread.phone} />}
+                </div>
+            }
+        >
+            <div className="space-y-6">
+                <ul className="max-h-[55vh] space-y-3 overflow-y-auto">
+                    {thread.texts.map((text) => (
+                        <TextBubble key={text.id} text={text} />
+                    ))}
+                    <li ref={end} aria-hidden />
+                </ul>
+                {thread.waiting_id ? (
+                    <div className="space-y-3 border-t border-border pt-4">
+                        <p className="text-sm text-muted-foreground">
+                            Say who sent this and it becomes a ticket, along with any later texts from the number.
+                        </p>
+                        <AssignToContact action={`/support/texts/${thread.waiting_id}`} clients={clients} />
+                    </div>
+                ) : (
+                    <div className="border-t border-border pt-4">
+                        <Reply key={thread.phone} thread={thread} ready={ready} />
+                    </div>
+                )}
+            </div>
+        </Panel>
+    );
 }
 
-export default function Texts({ waiting, texts, clients, ready, number, can_set_up }: Props) {
+export default function Texts({ threads, thread, clients, ready, number, can_set_up, can_call }: Props) {
     return (
         <AppLayout title="Texts">
             <PageHeader
                 title="Texts"
                 description={
                     ready
-                        ? `Texts to and from ${number || 'your Twilio number'}. Texts from known contacts go straight to tickets.`
+                        ? `Conversations with ${number || 'your Twilio number'}. Texts from known contacts also go on their tickets.`
                         : 'Text messaging is off until a Twilio account is set up.'
                 }
                 actions={
@@ -169,76 +229,11 @@ export default function Texts({ waiting, texts, clients, ready, number, can_set_
                     )
                 }
             />
-            <div className="space-y-6">
-                {waiting.length > 0 && (
-                    <Panel
-                        title="Needs a client"
-                        description="These came from numbers no contact has. Say who sent each one and it becomes a ticket, along with any later texts from the same number."
-                    >
-                        <ul className="divide-y divide-border">
-                            {waiting.map((text) => (
-                                <li key={text.id} className="space-y-3 py-4 first:pt-0 last:pb-0">
-                                    <div className="flex flex-wrap items-baseline justify-between gap-2">
-                                        <span className="font-medium text-foreground">{text.formatted_phone}</span>
-                                        <span className="text-xs text-muted-foreground">
-                                            {formatDateTime(text.created_at)}
-                                        </span>
-                                    </div>
-                                    <p className="text-sm whitespace-pre-wrap text-foreground">
-                                        {text.body || '(no text)'}
-                                        {text.media_count > 0 && (
-                                            <span className="ml-1 text-muted-foreground">
-                                                + {text.media_count} photo{text.media_count === 1 ? '' : 's'}
-                                            </span>
-                                        )}
-                                    </p>
-                                    {text.detail && <p className="text-xs text-muted-foreground">{text.detail}</p>}
-                                    <Assign text={text} clients={clients} />
-                                </li>
-                            ))}
-                        </ul>
-                    </Panel>
-                )}
-                <Panel title="Recent texts">
-                    <Table headers={['Who', 'Text', 'Result', 'When']} hideOnPhones={[3, 4]} empty="No texts yet.">
-                        {texts.map((text) => (
-                            <tr key={text.id}>
-                                <Cell>
-                                    <span className="block text-xs text-muted-foreground">
-                                        {text.direction === 'in' ? 'From' : 'To'}
-                                    </span>
-                                    <span className="text-foreground">{who(text)}</span>
-                                </Cell>
-                                <Cell>
-                                    <span className="line-clamp-3 whitespace-pre-wrap">{text.body || '(photo)'}</span>
-                                </Cell>
-                                <Cell>
-                                    {text.direction === 'in' && text.outcome ? (
-                                        <Badge variant={outcomes[text.outcome].variant}>
-                                            {outcomes[text.outcome].label}
-                                        </Badge>
-                                    ) : (
-                                        <Badge variant={statuses[text.status].variant}>
-                                            {statuses[text.status].label}
-                                        </Badge>
-                                    )}
-                                    {text.ticket_id && (
-                                        <Link
-                                            href={`/tickets/${text.ticket_id}`}
-                                            className="ml-2 text-sm text-muted-foreground underline"
-                                        >
-                                            #{text.ticket_id}
-                                        </Link>
-                                    )}
-                                    {text.detail && (
-                                        <span className="mt-1 block text-xs text-muted-foreground">{text.detail}</span>
-                                    )}
-                                </Cell>
-                                <Cell className="whitespace-nowrap">{formatDateTime(text.created_at)}</Cell>
-                            </tr>
-                        ))}
-                    </Table>
+            <div className="grid gap-6 lg:grid-cols-[20rem_1fr]">
+                <Panel title="Conversations">
+                    <ThreadList threads={threads} open={thread?.phone ?? null} />
                 </Panel>
+                {thread && <Conversation thread={thread} clients={clients} ready={ready} canCall={can_call} />}
             </div>
         </AppLayout>
     );
