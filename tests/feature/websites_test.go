@@ -384,3 +384,17 @@ func TestCheckAllChecksEveryMonitoredWebsite(t *testing.T) {
 	}
 	c.AssertDatabaseHas("websites", db.Values{"url": "http://paused.example", "status": "paused", "last_checked_at": nil})
 }
+
+func TestChecksStayOnThePublicInternet(t *testing.T) {
+	c := tests.New(t)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte("ok"))
+	}))
+	t.Cleanup(server.Close)
+	website := addWebsite(t, c, tests.Owner(c), tests.Client(c), map[string]any{"url": server.URL})
+
+	checked := checkWebsite(t, c, website)
+	if checked.LastError == nil || *checked.LastError != "Tradehall only checks websites on the public internet." {
+		t.Fatalf("last error = %v", checked.LastError)
+	}
+}

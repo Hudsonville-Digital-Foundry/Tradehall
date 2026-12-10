@@ -15,6 +15,8 @@ import (
 	"go.laravel.com/httpclient"
 	"go.laravel.com/model"
 	"go.laravel.com/schema"
+
+	"tradehall/core/netguard"
 )
 
 // Calendar is someone's own calendar, read from its secret iCal address, whose busy times the
@@ -210,7 +212,7 @@ func (e *unreadable) Error() string { return e.message }
 const maxCalendarBytes = 10 << 20
 
 func readCalendar(ctx context.Context, address string) ([]span, error) {
-	response, err := httpclient.Accept("text/calendar").Timeout(30*time.Second).Get(ctx, address)
+	response, err := httpclient.Accept("text/calendar").Timeout(30*time.Second).Transport(netguard.Shared()).Get(ctx, address)
 	if err != nil {
 		return nil, &unreadable{message: "Couldn't reach the calendar. Check the address and try again."}
 	}
