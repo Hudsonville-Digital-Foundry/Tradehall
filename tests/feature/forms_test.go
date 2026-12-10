@@ -221,7 +221,7 @@ func TestClientsFillInFormsSentForAProject(t *testing.T) {
 		"answers": map[string]any{"what_are_we_building": "Changed my mind"},
 	}).AssertInvalid("form")
 
-	c.ActingAs(sender).Post(fmt.Sprintf("/form-requests/%d/reopening", request.ID), nil).AssertRedirect(fmt.Sprintf("/form-requests/%d", request.ID))
+	c.ActingAs(sender).From(fmt.Sprintf("/form-requests/%d", request.ID)).Post(fmt.Sprintf("/form-requests/%d/reopening", request.ID), nil).AssertRedirect(fmt.Sprintf("/form-requests/%d", request.ID))
 	c.ActingAs(contact).PostJSON(fmt.Sprintf("/portal/forms/%d/submission", request.ID), map[string]any{
 		"answers": map[string]any{"what_are_we_building": "Wi-Fi and cameras."},
 	}).AssertRedirect(fmt.Sprintf("/portal/forms/%d", request.ID))

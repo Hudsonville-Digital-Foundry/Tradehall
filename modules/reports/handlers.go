@@ -13,14 +13,10 @@ import (
 	"go.laravel.com/web"
 
 	"tradehall/core/access"
+	"tradehall/core/lists"
 	"tradehall/core/markdown"
 	"tradehall/core/models"
 )
-
-type IndexQuery struct {
-	Month  string `json:"month"`
-	Status string `json:"status"`
-}
 
 type GenerateForm struct {
 	ClientID *int64 `json:"client_id"`
@@ -90,22 +86,44 @@ func index(r *web.Request) *web.Response {
 	if err := access.Authorize(r, user, ViewPermission); err != nil {
 		return web.Fail(err)
 	}
-	filter, err := r.Query[IndexQuery]()
-	if err != nil {
-		return web.Fail(err)
-	}
 	visible, err := visibleReports(r, user, ViewPermission)
 	if err != nil {
 		return web.Fail(err)
 	}
-	query := model.Query[Report]().Scope(visible).With("client").OrderByDesc("month").OrderBy("id")
-	if filter.Month != "" {
-		query = query.WhereEq("month", filter.Month)
+	months, err := model.Query[Report]().Scope(visible).Distinct().OrderByDesc("month").Pluck[string](r, "month")
+	if err != nil {
+		return web.Fail(err)
 	}
-	if filter.Status != "" {
-		query = query.WhereEq("status", filter.Status)
+	monthOptions := make([]lists.Option, 0, len(months))
+	for _, month := range months {
+		if period, err := PeriodOf(month); err == nil {
+			monthOptions = append(monthOptions, lists.Option{Value: month, Label: period.Label()})
+		}
 	}
-	found, err := query.Limit(500).Get(r)
+	clients, err := access.ScopeClients(r, user, ViewPermission)
+	if err != nil {
+		return web.Fail(err)
+	}
+	client, err := lists.ClientFilter[Report](r, clients, "client_reports.client_id")
+	if err != nil {
+		return web.Fail(err)
+	}
+	found, list, err := lists.Get(r, model.Query[Report]().Scope(visible).With("client"), lists.Spec[Report]{
+		SearchPlaceholder: "Find a client's report",
+		Search: func(q *model.Builder[Report], pattern string) *model.Builder[Report] {
+			return lists.OrClientNamed(q.WhereRaw("1 = 0"), "client_reports.client_id", pattern)
+		},
+		Sorts: map[string]string{"client": lists.ClientName("client_reports.client_id"), "month": "client_reports.month"},
+		Sort:  "month", Direction: "desc", Tiebreak: "client_reports.id",
+		Filters: []lists.Filter[Report]{
+			lists.Tabs(lists.Is[Report]("status", "Status", "client_reports.status",
+				lists.Option{Value: "", Label: "All"}, lists.Option{Value: string(Draft), Label: "Drafts"},
+				lists.Option{Value: string(Sent), Label: "Sent"},
+			)),
+			lists.Is[Report]("month", "Month", "client_reports.month", monthOptions...),
+			client,
+		},
+	})
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -114,7 +132,7 @@ func index(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	props := inertia.Props{
-		"reports": rows(found), "can_manage": canManage, "month": filter.Month, "status": filter.Status,
+		"reports": rows(found), "list": list, "can_manage": canManage,
 		"last_month": LastMonth(r).Month, "clients": []map[string]any{}, "options": Options{Skip: []string{}},
 		"section_choices": SectionChoices(r),
 	}
