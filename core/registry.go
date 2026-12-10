@@ -23,6 +23,7 @@ import (
 	"tradehall/core/runs"
 	"tradehall/core/search"
 	"tradehall/core/signals"
+	"tradehall/core/sso"
 	"tradehall/core/tools"
 )
 
@@ -565,7 +566,7 @@ func permitted[T any](ctx context.Context, user *models.User, items []T, permiss
 
 // Integrations are every card for Settings > Integrations: core's, then each module's.
 func (r *Registry) Integrations() []integrations.Integration {
-	all := []integrations.Integration{mailers.Integration()}
+	all := []integrations.Integration{mailers.Integration(), sso.Integration()}
 	for _, module := range r.modules {
 		all = append(all, module.Integrations()...)
 	}

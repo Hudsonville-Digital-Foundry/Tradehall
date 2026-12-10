@@ -72,6 +72,7 @@ export default defineConfig({
                         'docs/ai-and-mcp',
                         'docs/chat',
                         'docs/two-factor',
+                        'docs/single-sign-on',
                         'docs/portal-views',
                         'docs/audit-log',
                         'docs/monitoring',
