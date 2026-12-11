@@ -144,15 +144,20 @@ func add(ctx context.Context, threadID int64, userID *int64, kind Kind, body str
 
 	_, err := model.Query[Thread]().WhereEq("id", threadID).
 		Update(ctx, db.Values{"last_message_id": message.ID, "last_message_at": message.CreatedAt})
+	if err != nil {
+		return message, err
+	}
 
-	return message, err
+	return message, changed(ctx, threadID)
 }
 
 // touch tells open copies of the thread that something changed, such as an agent starting work.
 func touch(ctx context.Context, threadID int64) error {
-	_, err := model.Query[Thread]().WhereEq("id", threadID).Update(ctx, db.Values{"updated_at": date.Now(ctx)})
+	if _, err := model.Query[Thread]().WhereEq("id", threadID).Update(ctx, db.Values{"updated_at": date.Now(ctx)}); err != nil {
+		return err
+	}
 
-	return err
+	return changed(ctx, threadID)
 }
 
 func markRead(ctx context.Context, threadID, userID, messageID int64) error {

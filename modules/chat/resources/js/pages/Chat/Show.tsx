@@ -7,16 +7,7 @@ import AppLayout from '@/layouts/AppLayout';
 import { cn } from '@/lib/utils';
 import type { SharedProps } from '@/types';
 
-import {
-    type Approval,
-    type Message,
-    type Person,
-    PeoplePicker,
-    type ThreadSummary,
-    ThreadList,
-    useThreadUpdates,
-    when,
-} from './parts';
+import { type Approval, type Message, type Person, PeoplePicker, type ThreadSummary, ThreadList, when } from './parts';
 
 interface Props {
     thread: { id: number; title: string; agent_user_id: number | null; created_by: number | null };
@@ -31,8 +22,6 @@ export default function ChatShow({ thread, members, messages, working, threads, 
     const { auth } = usePage<SharedProps>().props;
     const [showPeople, setShowPeople] = useState(false);
     const others = members.filter((member) => member.id !== auth.user?.id);
-
-    useThreadUpdates(thread.id);
 
     // Keep the newest message in view when the thread opens and whenever one arrives.
     const last = messages.at(-1)?.id;

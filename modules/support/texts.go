@@ -11,6 +11,7 @@ import (
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/event"
 	"go.laravel.com/hash"
 	"go.laravel.com/model"
 	"go.laravel.com/schema"
@@ -616,6 +617,9 @@ func DismissText(ctx context.Context, text TextMessage, by *models.User) error {
 	_, err := db.Table("text_messages").WhereEq("id", text.ID).Update(ctx, db.Values{
 		"outcome": Ignored, "detail": "Dismissed by " + by.Name + ".", "resolved_at": now, "media": "", "updated_at": now,
 	})
+	if err != nil {
+		return err
+	}
 
-	return err
+	return event.Dispatch(ctx, TextsChanged{})
 }

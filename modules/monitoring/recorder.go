@@ -59,13 +59,13 @@ func upsertJob(ctx context.Context, job queue.JobInfo, values db.Values) error {
 
 	_, err := db.Table("monitoring_runs").Upsert(ctx, []db.Values{row}, []string{"job_id", "attempt"}, update)
 
-	return err
+	return workChanged(ctx, err)
 }
 
 func recordTaskStart(ctx context.Context, e schedule.TaskStarting) error {
 	now := date.Now(ctx)
 
-	return model.Create(ctx, &Run{Kind: Task, Name: e.Task.Name, Status: "running", StartedAt: &now})
+	return workChanged(ctx, model.Create(ctx, &Run{Kind: Task, Name: e.Task.Name, Status: "running", StartedAt: &now}))
 }
 
 // recordTaskFinish completes the task's latest running row, or adds one when the start wasn't
@@ -90,20 +90,20 @@ func recordTaskFinish(ctx context.Context, e schedule.TaskFinished) error {
 		WhereEq("status", "running").OrderByDesc("id").First(ctx)
 	if db.IsNotFound(err) {
 		started := now.Add(-e.Result.Duration)
-		return model.Create(ctx, &Run{
+		return workChanged(ctx, model.Create(ctx, &Run{
 			Kind: Task, Name: e.Result.Task.Name, Status: status, Error: message,
 			DurationMS: int(e.Result.Duration / time.Millisecond), StartedAt: &started, FinishedAt: &now,
-		})
+		}))
 	}
 	if err != nil {
 		return err
 	}
 
-	return model.Update(ctx, &running, values)
+	return workChanged(ctx, model.Update(ctx, &running, values))
 }
 
 func recordTaskSkip(ctx context.Context, e schedule.TaskSkipped) error {
 	now := date.Now(ctx)
 
-	return model.Create(ctx, &Run{Kind: Task, Name: e.Task.Name, Status: "skipped", StartedAt: &now, FinishedAt: &now})
+	return workChanged(ctx, model.Create(ctx, &Run{Kind: Task, Name: e.Task.Name, Status: "skipped", StartedAt: &now, FinishedAt: &now}))
 }

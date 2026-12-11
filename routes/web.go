@@ -38,6 +38,7 @@ import (
 	"tradehall/handlers/integrations"
 	"tradehall/handlers/integrationtests"
 	"tradehall/handlers/invitations"
+	"tradehall/handlers/liveupdates"
 	"tradehall/handlers/passwords"
 	"tradehall/handlers/pins"
 	"tradehall/handlers/portal"
@@ -109,6 +110,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Delete("/impersonation", impersonations.Destroy)
 		route.Get("/portal", portal.Show)
 		route.Get("/search", search.Index)
+		route.Get("/live", liveupdates.Show)
 		route.Post("/pins", pins.Store)
 		route.Delete("/pins/{pin}", pins.Destroy)
 		route.Get("/tour", tour.Show)

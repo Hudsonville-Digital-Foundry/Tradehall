@@ -9,6 +9,7 @@ import (
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/event"
 	"go.laravel.com/model"
 	"go.laravel.com/schema"
 
@@ -162,8 +163,11 @@ func BlockNumber(ctx context.Context, raw, reason string, by *models.User) (Bloc
 		}
 		_, err = db.Table("text_messages").WhereEq("phone", phone).WhereEq("outcome", Triage).WhereNull("resolved_at").
 			Update(ctx, db.Values{"outcome": Ignored, "detail": detail, "resolved_at": now, "media": "", "updated_at": now})
+		if err != nil {
+			return err
+		}
 
-		return err
+		return errors.Join(event.Dispatch(ctx, CallsChanged{}), event.Dispatch(ctx, TextsChanged{}))
 	})
 
 	return block, err
