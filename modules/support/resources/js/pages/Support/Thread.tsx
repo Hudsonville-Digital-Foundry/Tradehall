@@ -6,6 +6,7 @@ import { EmailStatus } from '@/components/EmailActivity';
 import Markdown from '@/components/Markdown';
 import { Field, inputClass } from '@/components/ui';
 import { formatDateTime } from '@/lib/format';
+import { useScrollLock } from '@/lib/scroll-lock';
 import type { EmailTracking, TrackedEmail } from '@/types';
 
 import type { Attachment, Reply } from './types';
@@ -185,6 +186,7 @@ function Lightbox({
     const file = files[index];
     const url = `${attachmentsUrl}${file.id}`;
     const closeButton = useRef<HTMLButtonElement>(null);
+    useScrollLock(true);
     const step = useCallback(
         (by: number) => {
             if (files.length > 1) onChange((index + by + files.length) % files.length);
@@ -211,13 +213,8 @@ function Lightbox({
     useEffect(() => {
         const previous = document.activeElement as HTMLElement | null;
         closeButton.current?.focus();
-        const overflow = document.body.style.overflow;
-        document.body.style.overflow = 'hidden';
 
-        return () => {
-            document.body.style.overflow = overflow;
-            previous?.focus?.();
-        };
+        return () => previous?.focus?.();
     }, []);
 
     const control =

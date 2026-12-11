@@ -2,6 +2,14 @@
 
 What changed in each release, for the people running Tradehall. Each section opens that release's notes on GitHub and under Settings > About and updates.
 
+## 0.10.1
+
+The phone menu holds still.
+
+### Fixed
+
+- **Scrolling with the phone menu open.** Scrolling the menu past its end, or swiping on its header or the dimmed page, scrolled the page behind it. On iPhones that also slid Safari's toolbar, which could leave the bottom tab bar halfway up the screen. The page behind the menu, dialogs, and the attachment viewer now stays put while they're open.
+
 ## 0.10.0
 
 The hardening release on the way to 1.0. Tradehall keeps an audit log of sensitive changes, staff can sign in with Pocket ID or another OpenID Connect provider, and the public endpoints that had no rate limit now do. Outbound requests stay on the public internet, and the code is checked for known vulnerabilities on every change. The client page, sidebar, dashboard, and portal home are easier to find your way around, and every staff list fits on a phone.
