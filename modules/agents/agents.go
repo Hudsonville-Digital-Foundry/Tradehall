@@ -117,7 +117,10 @@ func (a *Agents) Register(app *laravel.Registrar) error {
 		db.Migration{Name: "2026_12_10_100000_add_personality_to_agents", Run: addPersonality},
 		db.Migration{Name: "2026_12_10_900000_add_agent_budgets_and_schedules", Run: addBudgetsAndSchedules},
 	)
-	app.Listeners(laravel.Listen(startAgents), laravel.Listen(emailDailySummary))
+	app.Listeners(
+		laravel.Listen(startAgents), laravel.Listen(emailDailySummary),
+		laravel.Listen(runCreated), laravel.Listen(runUpdated), laravel.Listen(actionCreated), laravel.Listen(actionUpdated),
+	)
 	app.Jobs(RunAgent{})
 	app.Commands(&pruneCommand{}, &dailyCommand{})
 	app.Schedule(func(_ context.Context, s *schedule.Schedule) {

@@ -20,6 +20,8 @@ import (
 
 	"tradehall/core"
 	"tradehall/core/dashboard"
+	"tradehall/core/integrations"
+	"tradehall/core/tools"
 )
 
 const (
@@ -39,6 +41,8 @@ type Monitoring struct {
 	// token guards /health and /metrics. Empty turns them off.
 	token    string
 	schedule *schedule.Schedule
+	// pager is Pushover from PUSHOVER_APP_TOKEN and PUSHOVER_USER_KEY, which win over the card.
+	pager pager
 }
 
 func New() *Monitoring {
@@ -51,6 +55,7 @@ func module(ctx context.Context) *Monitoring {
 
 func (m *Monitoring) Register(app *laravel.Registrar) error {
 	m.token = app.Env().String("TRADEHALL_METRICS_TOKEN", "")
+	m.pager = pager{AppToken: app.Env().String("PUSHOVER_APP_TOKEN", ""), UserKey: app.Env().String("PUSHOVER_USER_KEY", "")}
 	app.Services(m)
 
 	files, err := fs.Sub(views, "resources/views")
@@ -129,10 +134,18 @@ func (*Monitoring) Settings() []core.SettingsSection {
 		Description: "Failure alerts, how long job history is kept, and the health and metrics endpoints.",
 		Group:       core.System,
 		Permission:  ManagePermission,
-		Keywords:    []string{"alerts", "jobs", "health", "metrics", "prometheus"},
+		Keywords:    []string{"alerts", "jobs", "health", "metrics", "prometheus", "pushover", "watchdog", "check-in"},
 	}}
 }
 
 func (*Monitoring) Dashboard() []dashboard.Source {
 	return []dashboard.Source{{Order: 5, Permission: ViewPermission, Load: loadDashboard}}
+}
+
+func (*Monitoring) Integrations() []integrations.Integration {
+	return []integrations.Integration{pushoverIntegration()}
+}
+
+func (*Monitoring) Tools() []tools.Tool {
+	return allTools()
 }

@@ -9,6 +9,7 @@ import (
 	"go.laravel.com/console"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/event"
 	"go.laravel.com/model"
 
 	"tradehall/core/models"
@@ -173,16 +174,19 @@ func cancelRun(ctx context.Context, id int64, by *models.User) error {
 		return runs.ErrNotAllowed
 	}
 
-	return nil
+	return event.Dispatch(ctx, RunChanged{RunID: id})
 }
 
 // failRun records an error that stopped a run partway, so it doesn't show as running forever.
 func failRun(ctx context.Context, id int64, failure error) error {
 	message := failure.Error()
-	_, err := model.Query[AgentRun]().WhereEq("id", id).WhereIn("status", []RunStatus{Queued, Running}).
+	failed, err := model.Query[AgentRun]().WhereEq("id", id).WhereIn("status", []RunStatus{Queued, Running}).
 		Update(ctx, db.Values{"status": RunFailed, "error": message, "finished_at": date.Now(ctx)})
+	if err != nil || failed == 0 {
+		return err
+	}
 
-	return err
+	return event.Dispatch(ctx, RunChanged{RunID: id})
 }
 
 // pruneCommand deletes finished runs older than AGENTS_KEEP_DAYS, with their decided actions.

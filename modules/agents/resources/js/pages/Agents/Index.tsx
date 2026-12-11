@@ -2,6 +2,7 @@ import { Link, useForm } from '@inertiajs/react';
 import { Eye, Pencil } from 'lucide-react';
 
 import { type Column, DataTable } from '@/components/DataTable';
+import { useLiveHighlight } from '@/lib/live-highlight';
 import { statusLabel } from '@/lib/format';
 import type { ListState } from '@/types';
 
@@ -49,6 +50,8 @@ const columns: Column<Agent>[] = [
 ];
 
 export default function AgentsIndex({ agents, list, pending, runs, configured, usage }: Props) {
+    const highlight = useLiveHighlight(runs, (run) => run.id);
+
     return (
         <AppLayout title="Agents">
             <PageHeader
@@ -86,7 +89,7 @@ export default function AgentsIndex({ agents, list, pending, runs, configured, u
                 <Panel title="Recent runs">
                     <Table headers={['Run', 'Agent', 'Started by', 'Status']} hideOnPhones={[3]} empty="No runs yet.">
                         {runs.map((run) => (
-                            <tr key={run.id}>
+                            <tr key={run.id} className={highlight(run)}>
                                 <Cell>
                                     <Link className="text-primary hover:underline" href={`/agent-runs/${run.id}`}>
                                         #{run.id}

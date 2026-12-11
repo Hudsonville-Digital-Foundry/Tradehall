@@ -120,8 +120,8 @@ func (*Proposals) PortalNavigation() []core.NavItem {
 
 func (*Proposals) Signals() []signals.Kind {
 	return []signals.Kind{
-		{Key: "proposals.proposal_accepted", Label: "A client accepts a proposal"},
-		{Key: "proposals.proposal_declined", Label: "A client declines a proposal"},
+		{Key: "proposals.proposal_accepted", Label: "A client accepts a proposal", Path: "/proposals/{proposal_id}", Permission: viewProposals},
+		{Key: "proposals.proposal_declined", Label: "A client declines a proposal", Path: "/proposals/{proposal_id}", Permission: viewProposals},
 	}
 }
 

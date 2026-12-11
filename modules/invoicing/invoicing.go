@@ -172,10 +172,10 @@ func (*Invoicing) Settings() []core.SettingsSection {
 
 func (*Invoicing) Signals() []signals.Kind {
 	return []signals.Kind{
-		{Key: "invoicing.invoice_paid", Label: "An invoice is paid in full"},
-		{Key: "invoicing.invoice_overdue", Label: "An invoice reaches an overdue reminder"},
-		{Key: "invoicing.quote_accepted", Label: "A client accepts a quote"},
-		{Key: "invoicing.quote_declined", Label: "A client declines a quote"},
+		{Key: "invoicing.invoice_paid", Label: "An invoice is paid in full", Path: "/invoices/{invoice_id}", Permission: viewInvoices},
+		{Key: "invoicing.invoice_overdue", Label: "An invoice reaches an overdue reminder", Path: "/invoices/{invoice_id}", Permission: viewInvoices, Quiet: true},
+		{Key: "invoicing.quote_accepted", Label: "A client accepts a quote", Path: "/quotes/{quote_id}", Permission: viewInvoices},
+		{Key: "invoicing.quote_declined", Label: "A client declines a quote", Path: "/quotes/{quote_id}", Permission: viewInvoices},
 	}
 }
 

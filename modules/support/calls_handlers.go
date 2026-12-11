@@ -12,6 +12,7 @@ import (
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/event"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
@@ -21,6 +22,7 @@ import (
 	"tradehall/core"
 	"tradehall/core/access"
 	"tradehall/core/lists"
+	"tradehall/core/live"
 	"tradehall/core/models"
 )
 
@@ -125,11 +127,11 @@ func callsIndex(r *web.Request) *web.Response {
 	}
 
 	return inertia.Render("Support/Calls", inertia.Props{
-		"waiting":      withFormattedCalls(waiting),
-		"calls":        withFormattedCalls(recent),
-		"list":         list,
-		"blocked":      blocks,
-		"clients":      clients,
+		"waiting":      live.Prop(withFormattedCalls(waiting), callsChannel, CallsChanged{}),
+		"calls":        live.Prop(withFormattedCalls(recent), callsChannel, CallsChanged{}),
+		"list":         live.Prop(list, callsChannel, CallsChanged{}),
+		"blocked":      live.Prop(blocks, callsChannel, CallsChanged{}),
+		"clients":      live.Prop(clients, callsChannel, CallsChanged{}),
 		"on":           on,
 		"can_call":     s.ForwardTo != "",
 		"forward_to":   models.FormatPhone(s.ForwardTo),
@@ -296,7 +298,7 @@ func CallBack(ctx context.Context, raw string, contactID *int64, by *models.User
 	if err != nil {
 		now := date.Now(ctx)
 		_, _ = db.Table("phone_calls").WhereEq("id", call.ID).Update(ctx, db.Values{"status": "failed", "detail": err.Error(), "resolved_at": now, "updated_at": now})
-		return call, err
+		return call, errors.Join(err, event.Dispatch(ctx, CallsChanged{}))
 	}
 	call.CallSID, call.Status = &placed.SID, placed.Status
 	now := date.Now(ctx)

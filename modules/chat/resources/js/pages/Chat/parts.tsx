@@ -1,7 +1,7 @@
-import { Link, router } from '@inertiajs/react';
-import { useEffect, useRef } from 'react';
+import { Link } from '@inertiajs/react';
 
 import { Badge, Checkbox } from '@/components/ui';
+import { useLiveHighlight } from '@/lib/live-highlight';
 import { cn } from '@/lib/utils';
 
 export interface Person {
@@ -53,6 +53,8 @@ export function when(value: string | null): string {
 }
 
 export function ThreadList({ threads, current }: { threads: ThreadSummary[]; current?: number }) {
+    const highlight = useLiveHighlight(threads, (thread) => thread.id);
+
     if (threads.length === 0) {
         return <p className="px-4 py-6 text-center text-sm text-muted-foreground">No chats yet.</p>;
     }
@@ -60,7 +62,7 @@ export function ThreadList({ threads, current }: { threads: ThreadSummary[]; cur
     return (
         <ul className="divide-y divide-border">
             {threads.map((thread) => (
-                <li key={thread.id}>
+                <li key={thread.id} className={highlight(thread)}>
                     <Link
                         href={`/chat/${thread.id}`}
                         aria-current={thread.id === current ? 'page' : undefined}
@@ -131,64 +133,4 @@ export function PeoplePicker({
             ))}
         </ul>
     );
-}
-
-const live = ['thread', 'members', 'messages', 'working', 'threads', 'invite'];
-
-/**
- * Reloads the thread when the server says it changed. The server streams events while the page is
- * open and ends each stream after a few minutes, so a new one opens. A slow poll covers browsers or
- * proxies that drop the stream. Both stop while the tab is hidden, so a forgotten tab doesn't keep a
- * server that sleeps when idle (such as a demo) awake, and catch up when it's shown again.
- */
-export function useThreadUpdates(threadId: number) {
-    const source = useRef<EventSource | null>(null);
-
-    useEffect(() => {
-        let closed = false;
-        let retry: ReturnType<typeof setTimeout> | undefined;
-        let poll: ReturnType<typeof setInterval> | undefined;
-
-        const reload = () => router.reload({ only: live });
-        const open = () => {
-            if (closed || document.hidden || typeof EventSource === 'undefined') return;
-            const stream = new EventSource(`/chat/${threadId}/updates`);
-            source.current = stream;
-            stream.addEventListener('update', (event) => {
-                if ((event as MessageEvent).data === '</stream>') {
-                    stream.close();
-                    retry = setTimeout(open, 1000);
-
-                    return;
-                }
-                reload();
-            });
-        };
-        const stop = () => {
-            clearTimeout(retry);
-            clearInterval(poll);
-            source.current?.close();
-            source.current = null;
-        };
-        const start = () => {
-            open();
-            poll = setInterval(reload, 30000);
-        };
-        const visibility = () => {
-            stop();
-            if (!document.hidden) {
-                reload();
-                start();
-            }
-        };
-
-        if (!document.hidden) start();
-        document.addEventListener('visibilitychange', visibility);
-
-        return () => {
-            closed = true;
-            document.removeEventListener('visibilitychange', visibility);
-            stop();
-        };
-    }, [threadId]);
 }

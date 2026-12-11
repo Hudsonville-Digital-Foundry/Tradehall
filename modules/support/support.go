@@ -147,6 +147,13 @@ func (s *Support) Register(app *laravel.Registrar) error {
 		laravel.Listen(signalClientReply),
 		laravel.Listen(publishOpened),
 		laravel.Listen(publishReplied),
+		laravel.Listen(ticketCreated),
+		laravel.Listen(ticketUpdated),
+		laravel.Listen(replyCreated),
+		laravel.Listen(textCreated),
+		laravel.Listen(textUpdated),
+		laravel.Listen(callCreated),
+		laravel.Listen(callUpdated),
 	)
 
 	app.Web(func(route *routing.Router, _ *config.Config) {
@@ -266,8 +273,8 @@ func (*Support) Dashboard() []dashboard.Source {
 
 func (*Support) Signals() []signals.Kind {
 	return []signals.Kind{
-		{Key: "support.ticket_opened", Label: "A client opens a ticket"},
-		{Key: "support.client_replied", Label: "A client replies to a ticket"},
+		{Key: "support.ticket_opened", Label: "A client opens a ticket", Path: "/tickets/{ticket_id}", Permission: viewTickets},
+		{Key: "support.client_replied", Label: "A client replies to a ticket", Path: "/tickets/{ticket_id}", Permission: viewTickets},
 	}
 }
 

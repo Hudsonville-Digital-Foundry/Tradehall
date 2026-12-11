@@ -10,6 +10,7 @@ import (
 
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/event"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/queue"
@@ -19,6 +20,7 @@ import (
 
 	"tradehall/core/access"
 	"tradehall/core/branding"
+	"tradehall/core/live"
 	"tradehall/core/models"
 )
 
@@ -131,10 +133,13 @@ func markConversationRead(ctx context.Context, contactIDs []int64) error {
 		return nil
 	}
 	now := date.Now(ctx)
-	_, err := db.Table("text_messages").WhereEq("outcome", Conversed).WhereNull("resolved_at").WhereIn("contact_id", contactIDs).
+	read, err := db.Table("text_messages").WhereEq("outcome", Conversed).WhereNull("resolved_at").WhereIn("contact_id", contactIDs).
 		Update(ctx, db.Values{"resolved_at": now, "updated_at": now})
+	if err != nil || read == 0 {
+		return err
+	}
 
-	return err
+	return event.Dispatch(ctx, TextsChanged{})
 }
 
 // clientTexts are the texts to and from a client's contacts, newest last, as a conversation.
@@ -206,8 +211,8 @@ func clientTextsIndex(r *web.Request) *web.Response {
 
 	return inertia.Render("Support/ClientTexts", inertia.Props{
 		"client":   client,
-		"texts":    texts,
-		"contacts": textable,
+		"texts":    live.Prop(texts, textsChannel, TextsChanged{}),
+		"contacts": live.Prop(textable, textsChannel, TextsChanged{}),
 		"ready":    ready,
 		"can_call": calls.ForwardTo != "",
 	})

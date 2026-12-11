@@ -26,10 +26,12 @@ import { ShortcutHelp, ShortcutPending, useKeyboardShortcuts } from '@/component
 import Toaster from '@/components/Toaster';
 import WelcomeTour from '@/components/WelcomeTour';
 import { navIcon } from '@/lib/icons';
+import { useLivePulse } from '@/lib/live-highlight';
 import { rememberRecent } from '@/lib/recent';
 import { bindingLabel, isMacPlatform } from '@/lib/shortcuts';
 import { openTour, startTourFor, tourIsPaused, useTour } from '@/lib/tour';
 import { saveLayout } from '@/lib/save-layout';
+import { useScrollLock } from '@/lib/scroll-lock';
 import { cn } from '@/lib/utils';
 import type { NavItem, Pin as PinRecord, SharedProps, SidebarLayout } from '@/types';
 
@@ -51,6 +53,7 @@ export default function AppLayout({ title, children }: { title: string; children
     const [menuOpen, setMenuOpen] = useState(false);
     const [paletteOpen, setPaletteOpen] = useState(false);
     const [helpOpen, setHelpOpen] = useState(false);
+    useScrollLock(menuOpen);
     const [isMac, setIsMac] = useState(false);
 
     useEffect(() => setIsMac(isMacPlatform()), []);
@@ -234,7 +237,7 @@ export default function AppLayout({ title, children }: { title: string; children
                     </button>
                 </div>
             )}
-            <nav className="flex-1 space-y-4 overflow-y-auto px-3 pb-4" aria-label="Main">
+            <nav className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-3 pb-4" aria-label="Main">
                 {arranging && (
                     <div className="rounded-md border border-sidebar-border bg-sidebar-accent/40 px-3 py-2 text-xs">
                         <p className="opacity-80">
@@ -377,7 +380,12 @@ export default function AppLayout({ title, children }: { title: string; children
                 </header>
 
                 {menuOpen && (
-                    <div className="fixed inset-0 z-40 md:hidden" role="dialog" aria-modal="true" aria-label="Menu">
+                    <div
+                        className="fixed inset-0 z-40 overscroll-contain md:hidden"
+                        role="dialog"
+                        aria-modal="true"
+                        aria-label="Menu"
+                    >
                         <button
                             type="button"
                             className="absolute inset-0 animate-fade-in bg-black/50"
@@ -506,6 +514,8 @@ function NavSection({
     /** The group's badges added up, shown while it's collapsed. */
     badge?: number;
 }) {
+    const pulse = useLivePulse(badge);
+
     return (
         <div>
             {label &&
@@ -522,7 +532,10 @@ function NavSection({
                             aria-hidden
                         />
                         {collapsed && badge > 0 && (
-                            <span className="ml-auto rounded-full bg-primary px-1.5 text-[10px] text-primary-foreground tabular-nums">
+                            <span
+                                key={pulse}
+                                className="ml-auto animate-pop-in rounded-full bg-primary px-1.5 text-[10px] text-primary-foreground tabular-nums"
+                            >
                                 {badge}
                             </span>
                         )}
@@ -577,6 +590,7 @@ function NavLink({
     highlight?: boolean;
 }) {
     const Icon = navIcon(item.icon);
+    const pulse = useLivePulse(item.badge ?? 0);
     const row = useRef<HTMLDivElement>(null);
     // Bring the page the tour is showing into view in a long sidebar.
     useEffect(() => {
@@ -623,7 +637,10 @@ function NavLink({
                 <Icon className="size-4 shrink-0 opacity-80 transition-opacity group-hover:opacity-100" aria-hidden />
                 <span className="truncate">{item.label}</span>
                 {item.badge ? (
-                    <span className="ml-auto min-w-5 animate-pop-in rounded-full bg-primary px-1.5 text-center text-xs leading-5 font-medium text-primary-foreground">
+                    <span
+                        key={pulse}
+                        className="ml-auto min-w-5 animate-pop-in rounded-full bg-primary px-1.5 text-center text-xs leading-5 font-medium text-primary-foreground"
+                    >
                         {item.badge}
                         <span className="sr-only"> unread</span>
                     </span>
@@ -650,11 +667,12 @@ function NavLink({
 }
 
 function UnreadDot() {
-    return <span className="absolute -top-0.5 -right-1 size-2 rounded-full bg-primary" aria-hidden />;
+    return <span className="absolute -top-0.5 -right-1 size-2 animate-pop-in rounded-full bg-primary" aria-hidden />;
 }
 
 function TabLink({ item, active, highlight = false }: { item: NavItem; active: boolean; highlight?: boolean }) {
     const Icon = navIcon(item.icon);
+    const pulse = useLivePulse(item.badge ?? 0);
 
     return (
         <Link
@@ -668,7 +686,7 @@ function TabLink({ item, active, highlight = false }: { item: NavItem; active: b
         >
             <span className="relative">
                 <Icon className="size-5" aria-hidden />
-                {item.badge ? <UnreadDot /> : null}
+                {item.badge ? <UnreadDot key={pulse} /> : null}
             </span>
             <span className="max-w-full truncate">
                 {item.label}

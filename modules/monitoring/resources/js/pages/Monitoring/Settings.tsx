@@ -1,15 +1,22 @@
-import { useForm } from '@inertiajs/react';
+import { Link, useForm } from '@inertiajs/react';
 
 import { Button, Checkbox, Field, Input, Panel } from '@/components/ui';
 import SettingsLayout from '@/layouts/SettingsLayout';
 
 interface Props {
-    settings: { alerts: boolean; backlog_minutes: number; keep_days: number; failed_keep_days: number };
+    settings: {
+        alerts: boolean;
+        backlog_minutes: number;
+        keep_days: number;
+        failed_keep_days: number;
+        check_in_url: string;
+    };
+    paging: { connected: boolean; checked_in_at: string | null };
     endpoints: { enabled: boolean; health: string; metrics: string };
 }
 
-export default function MonitoringSettings({ settings, endpoints }: Props) {
-    const form = useForm(settings);
+export default function MonitoringSettings({ settings, paging, endpoints }: Props) {
+    const form = useForm({ ...settings, check_in_url: settings.check_in_url ?? '' });
 
     return (
         <SettingsLayout
@@ -76,6 +83,45 @@ export default function MonitoringSettings({ settings, endpoints }: Props) {
                         <p className="text-xs text-muted-foreground">
                             Automation runs follow AUTOMATIONS_KEEP_DAYS and agent runs follow AGENTS_KEEP_DAYS.
                         </p>
+                        <div className="space-y-3 border-t border-border pt-4">
+                            <div className="text-sm">
+                                <p className="font-medium text-foreground">Urgent alerts</p>
+                                <p className="text-muted-foreground">
+                                    A failed backup or a backed-up queue also pages your phone through Pushover, with an
+                                    alarm that rings through Do Not Disturb until you acknowledge it.{' '}
+                                    {paging.connected ? (
+                                        <>Pushover is connected.</>
+                                    ) : (
+                                        <>
+                                            Connect Pushover under{' '}
+                                            <Link href="/settings/integrations" className="underline">
+                                                Settings, Integrations
+                                            </Link>{' '}
+                                            to turn this on.
+                                        </>
+                                    )}
+                                </p>
+                            </div>
+                            <Field
+                                label="Watchdog check-in address"
+                                error={form.errors.check_in_url}
+                                hint={
+                                    'Optional. Tradehall requests this address after every check, every five minutes. ' +
+                                    'Point it at a watchdog such as Healthchecks.io, which alerts you when the check-ins ' +
+                                    'stop because the server, database or scheduler is down. ' +
+                                    (paging.checked_in_at
+                                        ? 'Last check-in ' + new Date(paging.checked_in_at).toLocaleString() + '.'
+                                        : '')
+                                }
+                            >
+                                <Input
+                                    type="url"
+                                    placeholder="https://hc-ping.com/…"
+                                    value={form.data.check_in_url}
+                                    onChange={(event) => form.setData('check_in_url', event.target.value)}
+                                />
+                            </Field>
+                        </div>
                         <Button type="submit" disabled={form.processing}>
                             Save
                         </Button>
