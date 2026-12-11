@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"go.laravel.com/date"
@@ -344,9 +345,17 @@ func editSettings(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	checkedIn, _, err := settings.Get[time.Time](r, checkedInKey)
+	if err != nil {
+		return web.Fail(err)
+	}
 
 	return inertia.Render("Monitoring/Settings", inertia.Props{
 		"settings": options,
+		"paging": map[string]any{
+			"connected":     currentPager(r).ready(),
+			"checked_in_at": nonZero(checkedIn),
+		},
 		"endpoints": map[string]any{
 			"enabled": module(r).token != "",
 			"health":  urls.To(r, "/health"),
@@ -356,10 +365,11 @@ func editSettings(r *web.Request) *web.Response {
 }
 
 type SettingsForm struct {
-	Alerts         bool `json:"alerts"`
-	BacklogMinutes int  `json:"backlog_minutes"`
-	KeepDays       int  `json:"keep_days"`
-	FailedKeepDays int  `json:"failed_keep_days"`
+	Alerts         bool   `json:"alerts"`
+	BacklogMinutes int    `json:"backlog_minutes"`
+	KeepDays       int    `json:"keep_days"`
+	FailedKeepDays int    `json:"failed_keep_days"`
+	CheckInURL     string `json:"check_in_url"`
 }
 
 func (f *SettingsForm) Rules() validation.Rules {
@@ -367,6 +377,7 @@ func (f *SettingsForm) Rules() validation.Rules {
 		rule.Field(&f.BacklogMinutes, rule.Required, rule.Between(1, 1440)),
 		rule.Field(&f.KeepDays, rule.Required, rule.Between(1, 365)),
 		rule.Field(&f.FailedKeepDays, rule.Required, rule.Between(1, 365)),
+		rule.Field(&f.CheckInURL, rule.Max(500), rule.When(f.CheckInURL != "", rule.URL)),
 	)
 }
 
@@ -381,6 +392,7 @@ func updateSettings(r *web.Request) *web.Response {
 	}
 	err = settings.Put(r, settingsKey, Options{
 		Alerts: form.Alerts, BacklogMinutes: form.BacklogMinutes, KeepDays: form.KeepDays, FailedKeepDays: form.FailedKeepDays,
+		CheckInURL: strings.TrimSpace(form.CheckInURL),
 	})
 	if err != nil {
 		return web.Fail(err)
@@ -388,4 +400,12 @@ func updateSettings(r *web.Request) *web.Response {
 	inertia.Flash(r, "toast", "Monitoring settings saved.")
 
 	return web.Back()
+}
+
+func nonZero(at time.Time) *time.Time {
+	if at.IsZero() {
+		return nil
+	}
+
+	return &at
 }
