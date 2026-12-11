@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react';
 
 import { Badge, Checkbox } from '@/components/ui';
+import { useLiveHighlight } from '@/lib/live-highlight';
 import { cn } from '@/lib/utils';
 
 export interface Person {
@@ -52,6 +53,8 @@ export function when(value: string | null): string {
 }
 
 export function ThreadList({ threads, current }: { threads: ThreadSummary[]; current?: number }) {
+    const highlight = useLiveHighlight(threads, (thread) => thread.id);
+
     if (threads.length === 0) {
         return <p className="px-4 py-6 text-center text-sm text-muted-foreground">No chats yet.</p>;
     }
@@ -59,7 +62,7 @@ export function ThreadList({ threads, current }: { threads: ThreadSummary[]; cur
     return (
         <ul className="divide-y divide-border">
             {threads.map((thread) => (
-                <li key={thread.id}>
+                <li key={thread.id} className={highlight(thread)}>
                     <Link
                         href={`/chat/${thread.id}`}
                         aria-current={thread.id === current ? 'page' : undefined}

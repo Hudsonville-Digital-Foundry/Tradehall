@@ -26,6 +26,7 @@ import { ShortcutHelp, ShortcutPending, useKeyboardShortcuts } from '@/component
 import Toaster from '@/components/Toaster';
 import WelcomeTour from '@/components/WelcomeTour';
 import { navIcon } from '@/lib/icons';
+import { useLivePulse } from '@/lib/live-highlight';
 import { rememberRecent } from '@/lib/recent';
 import { bindingLabel, isMacPlatform } from '@/lib/shortcuts';
 import { openTour, startTourFor, tourIsPaused, useTour } from '@/lib/tour';
@@ -513,6 +514,8 @@ function NavSection({
     /** The group's badges added up, shown while it's collapsed. */
     badge?: number;
 }) {
+    const pulse = useLivePulse(badge);
+
     return (
         <div>
             {label &&
@@ -529,7 +532,10 @@ function NavSection({
                             aria-hidden
                         />
                         {collapsed && badge > 0 && (
-                            <span className="ml-auto rounded-full bg-primary px-1.5 text-[10px] text-primary-foreground tabular-nums">
+                            <span
+                                key={pulse}
+                                className="ml-auto animate-pop-in rounded-full bg-primary px-1.5 text-[10px] text-primary-foreground tabular-nums"
+                            >
                                 {badge}
                             </span>
                         )}
@@ -584,6 +590,7 @@ function NavLink({
     highlight?: boolean;
 }) {
     const Icon = navIcon(item.icon);
+    const pulse = useLivePulse(item.badge ?? 0);
     const row = useRef<HTMLDivElement>(null);
     // Bring the page the tour is showing into view in a long sidebar.
     useEffect(() => {
@@ -630,7 +637,10 @@ function NavLink({
                 <Icon className="size-4 shrink-0 opacity-80 transition-opacity group-hover:opacity-100" aria-hidden />
                 <span className="truncate">{item.label}</span>
                 {item.badge ? (
-                    <span className="ml-auto min-w-5 animate-pop-in rounded-full bg-primary px-1.5 text-center text-xs leading-5 font-medium text-primary-foreground">
+                    <span
+                        key={pulse}
+                        className="ml-auto min-w-5 animate-pop-in rounded-full bg-primary px-1.5 text-center text-xs leading-5 font-medium text-primary-foreground"
+                    >
                         {item.badge}
                         <span className="sr-only"> unread</span>
                     </span>
@@ -657,11 +667,12 @@ function NavLink({
 }
 
 function UnreadDot() {
-    return <span className="absolute -top-0.5 -right-1 size-2 rounded-full bg-primary" aria-hidden />;
+    return <span className="absolute -top-0.5 -right-1 size-2 animate-pop-in rounded-full bg-primary" aria-hidden />;
 }
 
 function TabLink({ item, active, highlight = false }: { item: NavItem; active: boolean; highlight?: boolean }) {
     const Icon = navIcon(item.icon);
+    const pulse = useLivePulse(item.badge ?? 0);
 
     return (
         <Link
@@ -675,7 +686,7 @@ function TabLink({ item, active, highlight = false }: { item: NavItem; active: b
         >
             <span className="relative">
                 <Icon className="size-5" aria-hidden />
-                {item.badge ? <UnreadDot /> : null}
+                {item.badge ? <UnreadDot key={pulse} /> : null}
             </span>
             <span className="max-w-full truncate">
                 {item.label}

@@ -16,6 +16,8 @@ Pages that change while someone has them open update on their own: a client's re
 | Monitoring overview, queue, schedule, history | A job or scheduled task starts, finishes, or fails, at most every 5 seconds |
 | Sidebar badges | Texts, calls, or chat messages change |
 
+Anything that arrives this way is briefly highlighted, so someone looking at the page notices it: new or changed table rows, replies, texts, calls, agent runs and approvals, chat messages, and monitoring runs. Sidebar and tab bar badges pop when their count goes up. Changing a filter or page doesn't make the list flash.
+
 A page only follows what the person signed in may see: a contact's portal never hears about internal notes or other clients, and staff without a permission don't follow its channels.
 
 ## How it works
@@ -49,5 +51,6 @@ Streams close after five minutes and the page opens a new one from the last broa
 3. Say who may follow each channel with a `LiveChannels() []live.Channel` method on the module. `{name}` in a pattern matches one dot-separated part and reaches `Allow` in its params. Refuse contacts on staff channels and check the same permission as the page.
 4. Make the page's props follow it: `"invoices": live.Prop(invoices, broadcast.Private("invoicing.invoices"), InvoiceChanged{})`, or `.LiveOn(channel, InvoiceChanged{})` on a lazy prop. Add `.Throttle(..)` for anything that changes often.
 5. For a sidebar badge, return the channel and event from `LiveNavigation(user)`.
+6. To highlight what arrived, call `useLiveHighlight(items, keyOf)` from `@/lib/live-highlight` in the list's component and add the class it returns to each item. `DataTable` already does this for its rows.
 
 Keep uncontrolled form fields current by keying the form on the saved values, as the ticket details form does, so a change someone else makes doesn't leave a stale value to be saved back.

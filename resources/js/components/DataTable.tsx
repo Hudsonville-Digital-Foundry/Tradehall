@@ -5,6 +5,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { type CustomFieldList, CustomValueView } from '@/components/CustomFields';
 import { Button, Input, Select, TableHead, TableHeader, TableRoot } from '@/components/ui';
 import { ActionsMenu, type MenuItem } from '@/components/ui/menu';
+import { useLiveHighlight } from '@/lib/live-highlight';
 import { cn } from '@/lib/utils';
 import type { ListFilter as Filter, ListState } from '@/types';
 
@@ -58,6 +59,7 @@ export function DataTable<T>({
 }) {
     const [busy, setBusy] = useState(false);
     const [showFilters, setShowFilters] = useState(false);
+    const highlight = useLiveHighlight(rows, rowKey);
 
     const customColumns: Column<T>[] = (customFields?.fields ?? [])
         .filter((field) => field.show_in_list)
@@ -285,6 +287,7 @@ export function DataTable<T>({
                             {rows.map((row) => (
                                 <StackedRow
                                     key={rowKey(row)}
+                                    className={highlight(row)}
                                     row={row}
                                     columns={allColumns}
                                     actions={hasActions ? <ActionsMenu items={rowActions(row)} /> : null}
@@ -337,7 +340,7 @@ export function DataTable<T>({
                                 </TableHeader>
                                 <tbody className="[&>tr]:border-b [&>tr]:transition-colors [&>tr:hover]:bg-muted/40 [&>tr:last-child]:border-0">
                                     {rows.map((row) => (
-                                        <tr key={rowKey(row)}>
+                                        <tr key={rowKey(row)} className={highlight(row)}>
                                             {allColumns.map((column) => (
                                                 <td
                                                     key={column.key}
@@ -412,11 +415,21 @@ export function DataTable<T>({
  * column has to be dropped. Lines a page added for phones only (sm:hidden) would repeat a column
  * here, so they stay hidden.
  */
-function StackedRow<T>({ row, columns, actions }: { row: T; columns: Column<T>[]; actions: ReactNode }) {
+function StackedRow<T>({
+    row,
+    columns,
+    actions,
+    className,
+}: {
+    row: T;
+    columns: Column<T>[];
+    actions: ReactNode;
+    className?: string;
+}) {
     const [first, ...rest] = columns;
 
     return (
-        <li className="px-4 py-3 [&_.sm\:hidden]:hidden">
+        <li className={cn(String.raw`px-4 py-3 [&_.sm\:hidden]:hidden`, className)}>
             <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0 flex-1">{first && first.cell(row)}</div>
                 {actions && <div className="-mt-1 -mr-2 shrink-0">{actions}</div>}

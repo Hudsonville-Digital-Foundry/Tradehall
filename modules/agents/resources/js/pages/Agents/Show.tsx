@@ -1,5 +1,6 @@
 import { Form, Link } from '@inertiajs/react';
 import Markdown from '@/components/Markdown';
+import { useLiveHighlight } from '@/lib/live-highlight';
 import { statusLabel } from '@/lib/format';
 
 import { Badge, Button, ButtonLink, Cell, Field, PageHeader, Panel, Table, inputClass } from '@/components/ui';
@@ -39,6 +40,8 @@ export default function AgentShow({
     intake_url,
     configured,
 }: Props) {
+    const highlight = useLiveHighlight(runs, (run) => run.id);
+
     return (
         <AppLayout title={agent.name}>
             <PageHeader
@@ -78,7 +81,7 @@ export default function AgentShow({
                             empty="No runs yet."
                         >
                             {runs.map((run) => (
-                                <tr key={run.id}>
+                                <tr key={run.id} className={highlight(run)}>
                                     <Cell>
                                         <Link className="text-primary hover:underline" href={`/agent-runs/${run.id}`}>
                                             #{run.id}
