@@ -1,14 +1,24 @@
 # Tradehall
 
-Tradehall is a management portal for service businesses: clients, invoicing, and support in one place, with a module system so other developers (or their AI agents) can add the rest of what a service business needs.
+Tradehall is a self-hosted portal for service businesses: clients, invoicing, support, and projects in one place, with a client portal, AI agents, and a module system so other developers (or their AI agents) can add the rest of what a service business needs.
 
-Website and docs: https://tradehall.hudsonvilledigital.com
+![The Tradehall staff dashboard: tickets waiting, money outstanding and collected, proposals out, unbilled work, and recent activity](site/src/assets/shots/dashboard.webp)
 
-Try it in your browser: https://demo.tradehall.hudsonvilledigital.com (shared, starts over every hour; see [docs/try-the-demo.md](docs/try-the-demo.md))
+- **Website and docs:** https://tradehall.hudsonvilledigital.com
+- **Try it in your browser:** https://demo.tradehall.hudsonvilledigital.com (shared, starts over every hour; see [docs/try-the-demo.md](docs/try-the-demo.md))
+- **Install it:** one line on a Linux server, or a hosting template (see [Deploying it](#deploying-it))
 
-This branch is a proof of concept built on [Laravel for Go](https://laravel.com/go) 0.2 (`go.laravel.com`), which is in beta, ported from the Laravel for Rust version on `main` to compare the two. Expect the framework's API to change before 1.0.
+Hudsonville Digital Foundry runs its own IT and web business on Tradehall. It's built on [Laravel for Go](https://laravel.com/go) (`go.laravel.com`), which is in beta, so expect some churn before both reach 1.0. Open source under the AGPL-3.0.
 
-## What's in it
+## At a glance
+
+- **Run the business:** clients and contacts, invoices, quotes, recurring billing, proposals with e-signed contracts, projects with milestones, timesheets, and card or bank payments through Stripe.
+- **Support clients:** tickets by portal, email, or text message, a phone attendant, attachments, and a client portal with their invoices, projects, sites, and reports.
+- **Look after what you manage:** websites with uptime checks, domains, Microsoft 365, Google Workspace, 1Password seats, and equipment, with renewal reminders and monthly client reports.
+- **Let AI help:** an MCP server so Claude can work in Tradehall with your permissions, agents that triage tickets and intake forms, and JavaScript automations an agent can draft for you to approve.
+- **Run it yourself:** Docker, Postgres or SQLite, backups to any S3-compatible bucket, one-click updates, two-factor sign-in and single sign-on, monitoring, and an audit log.
+
+## What's in it, module by module
 
 - **Core** (`core/`): users, clients, roles and permissions, billing intake, the client activity timeline, the staff dashboard that modules add stats and lists to, and the module contract.
 - **Invoicing** (`modules/invoicing`): invoices with line items, recorded payments, voiding, recurring invoices, quotes clients accept in the portal (accepting issues the invoice), a printable invoice and quote page, email to clients when an invoice is issued or paid, and invoicing other modules' unbilled work.
@@ -51,7 +61,7 @@ Or deploy it to a hosting platform:
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Hudsonville-Digital-Foundry/Tradehall)
 [![Deploy to DigitalOcean](https://www.deploytodo.com/do-btn-blue.svg)](https://cloud.digitalocean.com/apps/new?repo=https://github.com/Hudsonville-Digital-Foundry/Tradehall/tree/main)
 
-[docs/deploying.md](docs/deploying.md) covers those, Fly.io, Railway, Coolify, Dokploy, and Compose by hand. The buttons and the script need the repository and its image to be public first.
+[docs/deploying.md](docs/deploying.md) covers those, Fly.io, Railway, Coolify, Dokploy, and Compose by hand.
 
 ## Running it locally
 
@@ -117,8 +127,16 @@ gofmt -l .                                         # lists files that need forma
 npm run types:check && npm run check
 ```
 
+## How it's built
+
+Tradehall is written with a lot of help from AI coding agents, mostly [Claude Code](https://claude.com/claude-code). A person decides what gets built, tries each change, and merges every pull request. CI runs the feature tests on PostgreSQL and SQLite, `go vet`, `gofmt`, `govulncheck`, and the frontend checks on each one, and `tests/feature/tool_coverage_test.go` keeps the AI tools in step with the UI. If something in the code looks odd, please open an issue.
+
+## Contributing and security
+
+Issues and pull requests are welcome; [CONTRIBUTING.md](CONTRIBUTING.md) explains how, and [docs/modules.md](docs/modules.md) covers writing a module. Report a vulnerability privately as [SECURITY.md](SECURITY.md) describes, never in a public issue.
+
 ## License
 
-Tradehall is open source under the [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0). Copyright 2026 Hudsonville Digital Foundry.
+Tradehall is open source under the [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0). Copyright 2026 [Hudsonville Digital Foundry](https://hudsonvilledigital.com).
 
 In short, you can use, copy, change, and host Tradehall, for your own business or for anyone else. If you change it and let people use your changed copy over a network, such as your clients in the portal, you must offer them its source code under the same license. [LICENSE](LICENSE) is the text that applies.
