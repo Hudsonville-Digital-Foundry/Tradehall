@@ -20,6 +20,7 @@ import (
 	"tradehall/core/integrations"
 	"tradehall/core/mailers"
 	"tradehall/core/models"
+	"tradehall/core/notify"
 	"tradehall/core/runs"
 	"tradehall/core/search"
 	"tradehall/core/signals"
@@ -441,6 +442,30 @@ func (r *Registry) Signals() []signals.Kind {
 }
 
 // Events are the catalog events core and every module publish.
+// Notifications are every kind of phone notification: each signal, then the modules' own kinds.
+func (r *Registry) Notifications() []notify.Kind {
+	kinds := []notify.Kind{}
+	for _, signal := range r.Signals() {
+		kinds = append(kinds, notify.Kind{Key: signal.Key, Label: signal.Label, Permission: signal.Permission, Quiet: signal.Quiet})
+	}
+	for _, module := range r.modules {
+		kinds = append(kinds, module.Notifications()...)
+	}
+
+	return kinds
+}
+
+// Signal finds a signal's kind by its key.
+func (r *Registry) Signal(key string) (signals.Kind, bool) {
+	for _, kind := range r.Signals() {
+		if kind.Key == key {
+			return kind, true
+		}
+	}
+
+	return signals.Kind{}, false
+}
+
 func (r *Registry) Events() []catalog.Kind {
 	kinds := coreEvents()
 	for _, module := range r.modules {

@@ -115,7 +115,7 @@ func (*Workspace) Events() []catalog.Kind {
 }
 
 func (*Workspace) Signals() []signals.Kind {
-	return []signals.Kind{{Key: "workspace.renewal_due", Label: "A Google Workspace annual plan nears renewal"}}
+	return []signals.Kind{{Key: "workspace.renewal_due", Label: "A Google Workspace annual plan nears renewal", Path: "/workspace/{customer_id}", Permission: ViewPermission, Quiet: true}}
 }
 
 func (*Workspace) Tools() []tools.Tool {

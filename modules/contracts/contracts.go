@@ -129,8 +129,8 @@ func (*Contracts) PortalNavigation() []core.NavItem {
 
 func (*Contracts) Signals() []signals.Kind {
 	return []signals.Kind{
-		{Key: "contracts.contract_signed", Label: "A client signs a contract"},
-		{Key: "contracts.contract_declined", Label: "A client declines a contract"},
+		{Key: "contracts.contract_signed", Label: "A client signs a contract", Path: "/contracts/{contract_id}", Permission: viewContracts},
+		{Key: "contracts.contract_declined", Label: "A client declines a contract", Path: "/contracts/{contract_id}", Permission: viewContracts},
 	}
 }
 
