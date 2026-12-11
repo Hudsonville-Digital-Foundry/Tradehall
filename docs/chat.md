@@ -28,4 +28,4 @@ Agent replies need Claude connected under Settings > Integrations (or `ANTHROPIC
 
 ## Live updates
 
-An open thread keeps a server-sent events connection to `/chat/{thread}/updates` and reloads when something changes. It needs no WebSocket server. Each connection closes after five minutes and the page opens a new one, so proxy timeouts don't matter, and the page also checks every 30 seconds in case a proxy buffers the stream. If you put Tradehall behind nginx, turn off response buffering for that path (`proxy_buffering off`) so updates arrive at once.
+An open thread updates as messages arrive, agents work, and requests are decided, and the Chat badge counts up, through Tradehall's [live updates](live-updates.md). It needs no WebSocket server.

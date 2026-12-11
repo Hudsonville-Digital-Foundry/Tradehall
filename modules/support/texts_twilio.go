@@ -20,6 +20,7 @@ import (
 	"go.laravel.com/crypt"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
+	"go.laravel.com/event"
 	"go.laravel.com/httpclient"
 	"go.laravel.com/model"
 	"go.laravel.com/queue"
@@ -303,8 +304,10 @@ func (j SendText) Handle(ctx context.Context) error {
 	}
 
 	fail := func(detail string) error {
-		_, err := db.Table("text_messages").WhereEq("id", message.ID).Update(ctx, db.Values{"status": TextFailed, "detail": detail, "updated_at": date.Now(ctx)})
-		return err
+		if _, err := db.Table("text_messages").WhereEq("id", message.ID).Update(ctx, db.Values{"status": TextFailed, "detail": detail, "updated_at": date.Now(ctx)}); err != nil {
+			return err
+		}
+		return event.Dispatch(ctx, TextsChanged{})
 	}
 	if out, err := optedOut(ctx, message.Phone); err != nil {
 		return err
@@ -341,9 +344,11 @@ func (j SendText) Handle(ctx context.Context) error {
 	if status == "" || status == "accepted" || status == "scheduled" || status == "sending" {
 		status = TextSent
 	}
-	_, err = db.Table("text_messages").WhereEq("id", message.ID).Update(ctx, db.Values{"twilio_sid": sent.SID, "status": status, "updated_at": date.Now(ctx)})
+	if _, err = db.Table("text_messages").WhereEq("id", message.ID).Update(ctx, db.Values{"twilio_sid": sent.SID, "status": status, "updated_at": date.Now(ctx)}); err != nil {
+		return err
+	}
 
-	return err
+	return event.Dispatch(ctx, TextsChanged{})
 }
 
 // Twilio takes up to 1,600 characters; a long reply is cut a little short of that so the

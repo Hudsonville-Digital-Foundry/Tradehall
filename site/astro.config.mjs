@@ -81,7 +81,7 @@ export default defineConfig({
                 },
                 {
                     label: 'Developers',
-                    items: ['docs/modules', 'docs/releasing', 'docs/changelog'],
+                    items: ['docs/modules', 'docs/live-updates', 'docs/releasing', 'docs/changelog'],
                 },
             ],
         }),

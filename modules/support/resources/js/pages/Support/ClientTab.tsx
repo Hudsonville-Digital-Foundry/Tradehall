@@ -1,5 +1,6 @@
 import { Link } from '@inertiajs/react';
 
+import { useLiveHighlight } from '@/lib/live-highlight';
 import { ButtonLink, Cell, Panel, Table } from '@/components/ui';
 import ClientLayout from '@/layouts/ClientLayout';
 import { formatDateTime } from '@/lib/format';
@@ -17,6 +18,7 @@ export default function ClientTickets({
     tickets: Ticket[];
     can_create: boolean;
 }) {
+    const highlight = useLiveHighlight(tickets, (ticket) => ticket.id);
     return (
         <ClientLayout client={client}>
             <Panel
@@ -31,7 +33,7 @@ export default function ClientTickets({
             >
                 <Table headers={['Subject', 'Status', 'Priority', 'Opened']} hideOnPhones={[4]} empty="No tickets yet.">
                     {tickets.map((ticket) => (
-                        <tr key={ticket.id}>
+                        <tr key={ticket.id} className={highlight(ticket)}>
                             <Cell>
                                 <Link
                                     href={`/tickets/${ticket.id}`}

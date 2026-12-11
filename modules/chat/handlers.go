@@ -20,6 +20,7 @@ import (
 	"go.laravel.com/web"
 
 	"tradehall/core/access"
+	"tradehall/core/live"
 	"tradehall/core/markdown"
 	"tradehall/core/models"
 	"tradehall/core/settings"
@@ -107,7 +108,7 @@ func index(r *web.Request) *web.Response {
 	}
 
 	return inertia.Render("Chat/Index", inertia.Props{
-		"threads": threads,
+		"threads": live.Prop(threads, userChannel(user.ID), ThreadChanged{}),
 		"staff":   staffList,
 		"agents":  agentList,
 	})
@@ -391,23 +392,26 @@ func show(r *web.Request) *web.Response {
 		names[member.UserID] = member.User.Name
 	}
 
+	changes := threadChannel(thread.ID)
+
 	return inertia.Render("Chat/Show", inertia.Props{
-		"thread": map[string]any{
+		"thread": live.Prop(map[string]any{
 			"id":            thread.ID,
 			"title":         titleOf(thread, names, user.ID),
 			"agent_user_id": thread.AgentUserID,
 			"created_by":    thread.CreatedBy,
-		},
-		"members": people,
+		}, changes, ThreadChanged{}),
+		"members": live.Prop(people, changes, ThreadChanged{}),
 		"messages": inertia.Lazy(func(context.Context) ([]messageView, error) {
 			return history(r, user, thread, agentAccounts)
-		}),
-		"working": inertia.Lazy(func(context.Context) ([]string, error) { return working(r, thread) }),
-		"threads": inertia.Lazy(func(context.Context) ([]threadSummary, error) { return summaries(r, user) }),
+		}).LiveOn(changes, ThreadChanged{}),
+		"working": inertia.Lazy(func(context.Context) ([]string, error) { return working(r, thread) }).LiveOn(changes, ThreadChanged{}),
+		"threads": inertia.Lazy(func(context.Context) ([]threadSummary, error) { return summaries(r, user) }).
+			LiveOn(userChannel(user.ID), ThreadChanged{}),
 		"invite": inertia.Lazy(func(context.Context) (map[string][]person, error) {
 			staffList, agentList, err := choices(r, user, memberIDs)
 			return map[string][]person{"staff": staffList, "agents": agentList}, err
-		}),
+		}).LiveOn(changes, ThreadChanged{}),
 	})
 }
 

@@ -20,6 +20,7 @@ import (
 	"go.laravel.com/web"
 
 	"tradehall/core/access"
+	"tradehall/core/live"
 	"tradehall/core/models"
 )
 
@@ -201,9 +202,9 @@ func textsIndex(r *web.Request) *web.Response {
 	}
 
 	return inertia.Render("Support/Texts", inertia.Props{
-		"threads":    threads,
-		"thread":     open,
-		"clients":    clients,
+		"threads":    live.Prop(threads, textsChannel, TextsChanged{}),
+		"thread":     live.Prop(open, textsChannel, TextsChanged{}),
+		"clients":    live.Prop(clients, textsChannel, TextsChanged{}),
 		"ready":      s.Ready(),
 		"number":     models.FormatPhone(s.From),
 		"can_set_up": canSetUp,

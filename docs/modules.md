@@ -217,6 +217,10 @@ The staff dashboard is built from `Dashboard()`. Return one or more `dashboard.S
 
 Keep loads quick: they run on every dashboard visit. Show only what a person can act on from the dashboard or one click away. A source that fails is logged and left out, so it can't take the dashboard down. `modules/support/dashboard.go` is a short example.
 
+## Live updates
+
+A page that shows something that changes on its own, such as a reply arriving or a job finishing, should update without a reload. Dispatch a `broadcast.Event` when it changes, say who may follow its channels in `LiveChannels()`, and make the page's props follow it with `live.Prop`. See [Live updates](live-updates.md).
+
 ## Catalog events for automations
 
 The event catalog (`tradehall/core/catalog`) is how anything outside a module learns that something happened: automations today, and outgoing webhooks and the REST API later. Unlike signals, catalog events cover every change, including ones staff, agents, and automations make.

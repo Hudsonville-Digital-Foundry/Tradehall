@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"go.laravel.com/db"
+	"go.laravel.com/event"
 	"go.laravel.com/mail"
 	"go.laravel.com/model"
 	"go.laravel.com/schema"
@@ -378,9 +379,11 @@ func noticeChannelAsk(ctx context.Context, ticket Ticket, author models.User, bo
 		}
 	}
 
-	_, err := db.Table("tickets").WhereEq("id", ticket.ID).Update(ctx, db.Values{"channel_request": want})
+	if _, err := db.Table("tickets").WhereEq("id", ticket.ID).Update(ctx, db.Values{"channel_request": want}); err != nil {
+		return err
+	}
 
-	return err
+	return event.Dispatch(ctx, TicketChanged{TicketID: ticket.ID, ClientID: ticket.ClientID, Internal: true})
 }
 
 func noticeAskOnOpen(ctx context.Context, e TicketOpened) error {

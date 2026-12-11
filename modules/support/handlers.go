@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	laravel "go.laravel.com"
+	"go.laravel.com/broadcast"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
@@ -16,6 +17,7 @@ import (
 	"tradehall/core/access"
 	"tradehall/core/fields"
 	"tradehall/core/lists"
+	"tradehall/core/live"
 	"tradehall/core/mailers"
 	"tradehall/core/models"
 )
@@ -139,9 +141,9 @@ func index(r *web.Request) *web.Response {
 	return inertia.Render("Support/Index", inertia.Props{
 		"can_create":    canCreate,
 		"can_manage":    canCreate,
-		"tickets":       tickets,
-		"list":          list,
-		"custom_fields": customFields,
+		"tickets":       live.Prop(tickets, ticketsChannel, TicketChanged{}),
+		"list":          live.Prop(list, ticketsChannel, TicketChanged{}),
+		"custom_fields": live.Prop(customFields, ticketsChannel, TicketChanged{}),
 		"user_id":       user.ID,
 		"inbound_email": laravel.ServicesOf[*Support](r).inbound.enabled(),
 	})
@@ -283,17 +285,19 @@ func show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	changes := broadcast.Private(fmt.Sprintf("support.tickets.%d", ticket.ID))
+
 	return inertia.Render("Support/Show", inertia.Props{
 		"email_tracking": tracking,
-		"reply_emails":   replyEmails,
+		"reply_emails":   live.Prop(replyEmails, changes, TicketChanged{}),
 		"call_back":      callBack,
-		"reach":          reach,
-		"ticket":         ticket,
+		"reach":          live.Prop(reach, changes, TicketChanged{}),
+		"ticket":         live.Prop(ticket, changes, TicketChanged{}),
 		"client":         client,
-		"replies":        rendered(replies),
+		"replies":        live.Prop(rendered(replies), changes, TicketChanged{}),
 		"staff":          staff,
 		"can_manage":     canManage,
-		"custom_fields":  customFields,
+		"custom_fields":  live.Prop(customFields, changes, TicketChanged{}),
 	})
 }
 
@@ -419,12 +423,15 @@ func clientIndex(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return inertia.Render("Support/ClientTab", inertia.Props{"client": client, "tickets": tickets, "can_create": canCreate})
+	return inertia.Render("Support/ClientTab", inertia.Props{
+		"client": client, "tickets": live.Prop(tickets, ticketsChannel, TicketChanged{}), "can_create": canCreate,
+	})
 }
 
 func portalIndex(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
-	if _, ok, err := access.PortalClient(r, user, portalTickets); err != nil {
+	clientID, ok, err := access.PortalClient(r, user, portalTickets)
+	if err != nil {
 		return web.Fail(err)
 	} else if !ok {
 		return web.Abort(http.StatusNotFound)
@@ -439,7 +446,9 @@ func portalIndex(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	return inertia.Render("Support/Portal/Index", inertia.Props{"tickets": tickets})
+	changes := broadcast.Private(fmt.Sprintf("support.portal.clients.%d", clientID))
+
+	return inertia.Render("Support/Portal/Index", inertia.Props{"tickets": live.Prop(tickets, changes, TicketChanged{})})
 }
 
 func portalCreate(r *web.Request) *web.Response {
@@ -538,9 +547,14 @@ func portalShow(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	changes := broadcast.Private(fmt.Sprintf("support.portal.tickets.%d", ticket.ID))
+
 	return inertia.Render("Support/Portal/Show", inertia.Props{
-		"ticket": ticket, "replies": rendered(replies), "custom_fields": customFields,
-		"reach": portalReach(reach), "can_text": canText,
+		"ticket":        live.Prop(ticket, changes, TicketChanged{}),
+		"replies":       live.Prop(rendered(replies), changes, TicketChanged{}),
+		"custom_fields": customFields,
+		"reach":         live.Prop(portalReach(reach), changes, TicketChanged{}),
+		"can_text":      canText,
 	})
 }
 

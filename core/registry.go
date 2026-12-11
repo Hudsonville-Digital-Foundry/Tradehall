@@ -18,6 +18,7 @@ import (
 	"tradehall/core/dashboard"
 	"tradehall/core/fields"
 	"tradehall/core/integrations"
+	"tradehall/core/live"
 	"tradehall/core/mailers"
 	"tradehall/core/models"
 	"tradehall/core/notify"
@@ -55,10 +56,11 @@ func (r *Registry) Register(app *laravel.Registrar) error {
 	app.Services(r)
 	app.Services(fields.NewRegistry(entities))
 	app.Migrations(migrations...)
-	app.Listeners(laravel.Listen(publishFieldChanges))
-	app.Commands(&reencryptCommand{}, &audit.PruneCommand{})
+	app.Listeners(laravel.Listen(publishFieldChanges), laravel.Listen(live.Store))
+	app.Commands(&reencryptCommand{}, &audit.PruneCommand{}, &live.PruneCommand{})
 	app.Schedule(func(ctx context.Context, s *schedule.Schedule) {
 		s.Command("audit:prune").DailyAt("04:40").WithoutOverlapping()
+		s.Command("live:prune").Hourly().WithoutOverlapping()
 	})
 
 	return nil

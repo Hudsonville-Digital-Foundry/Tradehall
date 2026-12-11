@@ -101,6 +101,8 @@ func overview(r *web.Request) *web.Response {
 	props["recent"] = recent
 	props["scheduler_last_ran"] = lastRan
 
+	livePage(props)
+
 	return inertia.Render("Monitoring/Overview", props)
 }
 
@@ -128,6 +130,8 @@ func queuePage(r *web.Request) *web.Response {
 	props["failed_jobs"] = failed
 	props["failed_count"] = failedCount
 
+	livePage(props)
+
 	return inertia.Render("Monitoring/Queue", props)
 }
 
@@ -148,6 +152,8 @@ func schedulePage(r *web.Request) *web.Response {
 
 	props["tasks"] = tasks
 	props["scheduler_last_ran"] = lastRan
+
+	livePage(props)
 
 	return inertia.Render("Monitoring/Schedule", props)
 }
@@ -176,6 +182,8 @@ func history(r *web.Request) *web.Response {
 	props["runs"] = list
 	props["filters"] = map[string]string{"source": key, "status": string(status)}
 	props["statuses"] = filterStatuses
+
+	livePage(props)
 
 	return inertia.Render("Monitoring/History", props)
 }

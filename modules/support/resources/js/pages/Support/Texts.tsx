@@ -1,6 +1,7 @@
 import { Link, router, useForm } from '@inertiajs/react';
 import { useEffect, useRef, type FormEvent } from 'react';
 
+import { useLiveHighlight } from '@/lib/live-highlight';
 import { Badge, Button, ButtonLink, Field, PageHeader, Panel, Textarea } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
 import { formatDateTime } from '@/lib/format';
@@ -66,6 +67,7 @@ function threadHref(phone: string) {
 }
 
 function ThreadList({ threads, open }: { threads: Thread[]; open: string | null }) {
+    const highlight = useLiveHighlight(threads, (thread) => thread.phone);
     if (threads.length === 0) {
         return <p className="text-sm text-muted-foreground">No texts yet.</p>;
     }
@@ -73,7 +75,7 @@ function ThreadList({ threads, open }: { threads: Thread[]; open: string | null 
     return (
         <ul className="-mx-2 max-h-[70vh] space-y-1 overflow-y-auto">
             {threads.map((thread) => (
-                <li key={thread.phone}>
+                <li key={thread.phone} className={`rounded-md ${highlight(thread)}`}>
                     <Link
                         href={threadHref(thread.phone)}
                         preserveScroll
@@ -166,6 +168,7 @@ function Conversation({
     canCall: boolean;
 }) {
     const end = useRef<HTMLLIElement>(null);
+    const highlight = useLiveHighlight(thread.texts, (text) => text.id);
     useEffect(() => end.current?.scrollIntoView({ block: 'nearest' }), [thread.phone, thread.texts.length]);
 
     return (
@@ -191,7 +194,7 @@ function Conversation({
             <div className="space-y-6">
                 <ul className="max-h-[55vh] space-y-3 overflow-y-auto">
                     {thread.texts.map((text) => (
-                        <TextBubble key={text.id} text={text} />
+                        <TextBubble key={text.id} text={text} className={highlight(text)} />
                     ))}
                     <li ref={end} aria-hidden />
                 </ul>

@@ -4,6 +4,7 @@ import (
 	"context"
 	"strconv"
 	"strings"
+	"time"
 
 	"go.laravel.com/date"
 	"go.laravel.com/inertia"
@@ -74,9 +75,14 @@ func share(r *web.Request) (inertia.Props, error) {
 	}
 
 	// Lazy, so the menu's badges count after the handler runs, such as a chat it just marked read.
-	props["navigation"] = inertia.Lazy(func(ctx context.Context) ([]core.NavItem, error) {
+	navigation := inertia.Lazy(func(ctx context.Context) ([]core.NavItem, error) {
 		return registry.NavigationFor(ctx, user)
 	})
+	// And live, so a badge such as unread texts counts up while the page stays open.
+	for _, follow := range registry.NavigationFollows(user) {
+		navigation.LiveOn(follow.Channel, follow.Event).Throttle(2 * time.Second)
+	}
+	props["navigation"] = navigation
 	if props["pins"], err = pins.For(r, user); err != nil {
 		return nil, err
 	}
