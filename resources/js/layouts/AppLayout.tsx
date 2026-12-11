@@ -30,6 +30,7 @@ import { rememberRecent } from '@/lib/recent';
 import { bindingLabel, isMacPlatform } from '@/lib/shortcuts';
 import { openTour, startTourFor, tourIsPaused, useTour } from '@/lib/tour';
 import { saveLayout } from '@/lib/save-layout';
+import { useScrollLock } from '@/lib/scroll-lock';
 import { cn } from '@/lib/utils';
 import type { NavItem, Pin as PinRecord, SharedProps, SidebarLayout } from '@/types';
 
@@ -51,6 +52,7 @@ export default function AppLayout({ title, children }: { title: string; children
     const [menuOpen, setMenuOpen] = useState(false);
     const [paletteOpen, setPaletteOpen] = useState(false);
     const [helpOpen, setHelpOpen] = useState(false);
+    useScrollLock(menuOpen);
     const [isMac, setIsMac] = useState(false);
 
     useEffect(() => setIsMac(isMacPlatform()), []);
@@ -234,7 +236,7 @@ export default function AppLayout({ title, children }: { title: string; children
                     </button>
                 </div>
             )}
-            <nav className="flex-1 space-y-4 overflow-y-auto px-3 pb-4" aria-label="Main">
+            <nav className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-3 pb-4" aria-label="Main">
                 {arranging && (
                     <div className="rounded-md border border-sidebar-border bg-sidebar-accent/40 px-3 py-2 text-xs">
                         <p className="opacity-80">
@@ -377,7 +379,12 @@ export default function AppLayout({ title, children }: { title: string; children
                 </header>
 
                 {menuOpen && (
-                    <div className="fixed inset-0 z-40 md:hidden" role="dialog" aria-modal="true" aria-label="Menu">
+                    <div
+                        className="fixed inset-0 z-40 overscroll-contain md:hidden"
+                        role="dialog"
+                        aria-modal="true"
+                        aria-label="Menu"
+                    >
                         <button
                             type="button"
                             className="absolute inset-0 animate-fade-in bg-black/50"

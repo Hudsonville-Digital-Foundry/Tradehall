@@ -2,6 +2,7 @@ import { X } from 'lucide-react';
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
+import { useScrollLock } from '@/lib/scroll-lock';
 import { cn } from '@/lib/utils';
 
 /**
@@ -27,6 +28,7 @@ export function Dialog({
 }) {
     const panel = useRef<HTMLDivElement>(null);
     const titleId = useId();
+    useScrollLock(open);
 
     useEffect(() => {
         if (!open) return;
@@ -45,12 +47,9 @@ export function Dialog({
             }
         };
         window.addEventListener('keydown', onKey, true);
-        const overflow = document.body.style.overflow;
-        document.body.style.overflow = 'hidden';
 
         return () => {
             window.removeEventListener('keydown', onKey, true);
-            document.body.style.overflow = overflow;
             previous?.focus?.();
         };
     }, [open, onClose]);
@@ -94,7 +93,7 @@ export function Dialog({
                         <X className="size-4" aria-hidden />
                     </button>
                 </header>
-                <div className="overflow-y-auto px-5 py-4">{children}</div>
+                <div className="overflow-y-auto overscroll-contain px-5 py-4">{children}</div>
                 {footer && (
                     <footer className="flex flex-wrap items-center justify-end gap-2 border-t px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
                         {footer}
