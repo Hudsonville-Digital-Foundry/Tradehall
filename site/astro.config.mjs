@@ -76,6 +76,7 @@ export default defineConfig({
                         'docs/portal-views',
                         'docs/audit-log',
                         'docs/monitoring',
+                        'docs/notifications',
                     ],
                 },
                 {

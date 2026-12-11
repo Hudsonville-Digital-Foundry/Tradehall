@@ -329,6 +329,9 @@ func useTools(ctx context.Context, agent Agent, account *models.User, usable []t
 			if err := model.Create(ctx, &action); err != nil {
 				return nil, false, err
 			}
+			if err := notifyApproval(ctx, agent, usable[i], run); err != nil {
+				return nil, false, err
+			}
 			if run.Trigger == Chat {
 				result.ActionID = &action.ID
 				waiting = true

@@ -92,7 +92,7 @@ func (*Projects) Events() []catalog.Kind {
 }
 
 func (*Projects) Signals() []signals.Kind {
-	return []signals.Kind{{Key: "projects.client_commented", Label: "A client posts on a project"}}
+	return []signals.Kind{{Key: "projects.client_commented", Label: "A client posts on a project", Path: "/projects/{project_id}", Permission: viewProjects}}
 }
 
 func recordComment(ctx context.Context, e CommentPosted) error {
