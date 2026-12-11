@@ -262,6 +262,12 @@ A request from the forms module can be attached to a module's record, fill the r
 
 A signal is a moment agents can act on, such as `support.ticket_opened`. List the ones a module sends in `Signals()` so the agent form offers them, and send them with `signals.Send(ctx, key, clientID, summary, data)`, usually from a listener of the module's own event. The summary becomes the agent's task, so write it in plain language with the client's own words, and put record IDs in `data`. Don't signal for actions staff or agents took, or an agent can trigger itself.
 
+Every signal also notifies staff phones (see [Phone notifications](notifications.md)). Give each `signals.Kind` a `Path`, the staff page it's about with `{key}` filled from `data` (such as `/tickets/{ticket_id}`), and the `Permission` that page needs, so only people who can open it hear about it. Set `Quiet` on reminders that email already covers, such as a renewal coming up, so they start off.
+
+## Notifications
+
+For a moment that should reach staff phones but isn't something agents act on, such as an agent waiting for approval, list a `notify.Kind` in `Notifications()` and send it with `notify.Send(ctx, notify.Note{Kind, Title, Body, Path, ClientID})` from `tradehall/core/notify`. Set `UserIDs` to reach only certain people. Keep the title to a few words, such as the client's name, and the body to a sentence or two. `modules/agents/notify.go` is the example.
+
 ## Events
 
 Modules talk to each other through events, never through each other's tables. A module exports its event types and dispatches them with `event.Dispatch` from its domain functions, not its handlers, so every path that changes the data fires them:

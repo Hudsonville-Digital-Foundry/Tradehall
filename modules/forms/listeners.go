@@ -79,7 +79,7 @@ func (*Forms) Events() []catalog.Kind {
 }
 
 func (*Forms) Signals() []signals.Kind {
-	return []signals.Kind{{Key: "forms.form_submitted", Label: "A client submits a form"}}
+	return []signals.Kind{{Key: "forms.form_submitted", Label: "A client submits a form", Path: "/form-requests/{request_id}", Permission: viewRequests}}
 }
 
 func emailSent(ctx context.Context, e RequestSent) error {

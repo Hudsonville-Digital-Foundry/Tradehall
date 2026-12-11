@@ -132,7 +132,7 @@ func (*Backoffice) Events() []catalog.Kind {
 }
 
 func (*Backoffice) Signals() []signals.Kind {
-	return []signals.Kind{{Key: "backoffice.charge_coming", Label: "One of the business's own renewals or charges is coming"}}
+	return []signals.Kind{{Key: "backoffice.charge_coming", Label: "One of the business's own renewals or charges is coming", Path: "/backoffice/costs", Permission: ViewPermission, Quiet: true}}
 }
 
 func (*Backoffice) Tools() []tools.Tool {

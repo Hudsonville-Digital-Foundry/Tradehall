@@ -76,6 +76,7 @@ import (
 	"tradehall/handlers/users"
 	"tradehall/handlers/userssolinks"
 	"tradehall/handlers/usertwofactors"
+	"tradehall/handlers/webmanifest"
 )
 
 func Web(route *routing.Router, cfg *config.Config) {
@@ -100,6 +101,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 	route.Get("/branding/logo", brandinglogos.Show)
 	route.Get("/branding/logo-dark", brandingdarklogos.Show)
 	route.Get("/branding/favicon", brandingfavicons.Show)
+	route.Get("/manifest.webmanifest", webmanifest.Show)
 
 	route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
 		route.Get("/", dashboard.Show).Name("home")

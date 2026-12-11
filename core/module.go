@@ -22,6 +22,7 @@ import (
 	"tradehall/core/fields"
 	"tradehall/core/integrations"
 	"tradehall/core/models"
+	"tradehall/core/notify"
 	"tradehall/core/runs"
 	"tradehall/core/search"
 	"tradehall/core/signals"
@@ -60,6 +61,9 @@ type Module interface {
 	Tools() []tools.Tool
 	// Signals are moments the module announces, which agents can be set to act on.
 	Signals() []signals.Kind
+	// Notifications are the phone and browser notifications the module sends with notify.Send,
+	// beyond its signals, which notify on their own.
+	Notifications() []notify.Kind
 	// Events are the catalog events the module publishes, which automations can run on.
 	Events() []catalog.Kind
 	// Dashboard is the module's stats and lists for the staff dashboard.
@@ -105,6 +109,7 @@ func (Defaults) ClientTabs() []ClientTab         { return nil }
 func (Defaults) InvoiceActions() []InvoiceAction { return nil }
 func (Defaults) Tools() []tools.Tool             { return nil }
 func (Defaults) Signals() []signals.Kind         { return nil }
+func (Defaults) Notifications() []notify.Kind    { return nil }
 func (Defaults) Events() []catalog.Kind          { return nil }
 func (Defaults) Dashboard() []dashboard.Source   { return nil }
 func (Defaults) Settings() []SettingsSection     { return nil }
