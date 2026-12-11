@@ -116,7 +116,7 @@ func (*Assets) Events() []catalog.Kind {
 }
 
 func (*Assets) Signals() []signals.Kind {
-	return []signals.Kind{{Key: "assets.warranty_ending", Label: "A client asset's warranty nears its end"}}
+	return []signals.Kind{{Key: "assets.warranty_ending", Label: "A client asset's warranty nears its end", Path: "/assets/{asset_id}", Permission: ViewPermission, Quiet: true}}
 }
 
 func (*Assets) Tools() []tools.Tool {

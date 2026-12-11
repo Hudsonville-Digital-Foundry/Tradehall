@@ -162,7 +162,7 @@ func (*Booking) Integrations() []integrations.Integration {
 }
 
 func (*Booking) Signals() []signals.Kind {
-	return []signals.Kind{{Key: "booking.appointment_booked", Label: "Someone books time on the booking page"}}
+	return []signals.Kind{{Key: "booking.appointment_booked", Label: "Someone books time on the booking page", Path: "/appointments", Permission: viewAppointments}}
 }
 
 func (*Booking) Events() []catalog.Kind {

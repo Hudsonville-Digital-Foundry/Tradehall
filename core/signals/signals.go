@@ -13,6 +13,14 @@ import (
 type Kind struct {
 	Key   string `json:"key"`
 	Label string `json:"label"`
+	// Path is the staff page the moment is about, for a phone notification to open, with {key}
+	// filled from the signal's Data, such as "/tickets/{ticket_id}".
+	Path string `json:"-"`
+	// Permission is what a staff member needs to be notified of it. Empty notifies any staff member.
+	Permission string `json:"-"`
+	// Quiet leaves it out of phone notifications until a person turns it on, for reminders that
+	// email already covers, such as a renewal coming up.
+	Quiet bool `json:"-"`
 }
 
 type Signal struct {

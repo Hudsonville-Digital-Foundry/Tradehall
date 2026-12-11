@@ -4,19 +4,11 @@ import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type R
 import Markdown from '@/components/Markdown';
 import { Badge, Button, Card, Textarea } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
+import { useLiveHighlight } from '@/lib/live-highlight';
 import { cn } from '@/lib/utils';
 import type { SharedProps } from '@/types';
 
-import {
-    type Approval,
-    type Message,
-    type Person,
-    PeoplePicker,
-    type ThreadSummary,
-    ThreadList,
-    useThreadUpdates,
-    when,
-} from './parts';
+import { type Approval, type Message, type Person, PeoplePicker, type ThreadSummary, ThreadList, when } from './parts';
 
 interface Props {
     thread: { id: number; title: string; agent_user_id: number | null; created_by: number | null };
@@ -29,10 +21,9 @@ interface Props {
 
 export default function ChatShow({ thread, members, messages, working, threads, invite }: Props) {
     const { auth } = usePage<SharedProps>().props;
+    const highlight = useLiveHighlight(messages, (message) => message.id);
     const [showPeople, setShowPeople] = useState(false);
     const others = members.filter((member) => member.id !== auth.user?.id);
-
-    useThreadUpdates(thread.id);
 
     // Keep the newest message in view when the thread opens and whenever one arrives.
     const last = messages.at(-1)?.id;
@@ -97,6 +88,7 @@ export default function ChatShow({ thread, members, messages, working, threads, 
                                     members={members}
                                     threadId={thread.id}
                                     grouped={sameAuthor(messages, index)}
+                                    className={message.mine ? '' : highlight(message)}
                                 />
                             </Fragment>
                         ))}
@@ -151,11 +143,14 @@ function MessageItem({
     members,
     threadId,
     grouped,
+    className,
 }: {
     message: Message;
     members: Person[];
     threadId: number;
     grouped: boolean;
+    /** Highlights a message that just arrived. */
+    className?: string;
 }) {
     if (message.kind === 'notice') {
         return <li className="py-1 text-center text-xs text-muted-foreground">{message.body}</li>;
@@ -163,7 +158,7 @@ function MessageItem({
 
     if (message.kind === 'approval' && message.approval) {
         return (
-            <li className="max-w-xl">
+            <li className={cn('max-w-xl rounded-lg', className)}>
                 <ApprovalCard
                     approval={message.approval}
                     title={message.body}
@@ -175,7 +170,14 @@ function MessageItem({
     }
 
     return (
-        <li className={cn('flex flex-col', message.mine ? 'items-end' : 'items-start', grouped && '-mt-2')}>
+        <li
+            className={cn(
+                'flex flex-col rounded-2xl',
+                message.mine ? 'items-end' : 'items-start',
+                grouped && '-mt-2',
+                className,
+            )}
+        >
             {!grouped && (
                 <div className="mb-1 flex items-center gap-2 px-1 text-xs text-muted-foreground">
                     {!message.mine && <span className="font-medium text-foreground">{message.author?.name}</span>}

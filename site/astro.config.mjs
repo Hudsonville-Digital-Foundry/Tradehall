@@ -76,11 +76,12 @@ export default defineConfig({
                         'docs/portal-views',
                         'docs/audit-log',
                         'docs/monitoring',
+                        'docs/notifications',
                     ],
                 },
                 {
                     label: 'Developers',
-                    items: ['docs/modules', 'docs/releasing', 'docs/changelog'],
+                    items: ['docs/modules', 'docs/live-updates', 'docs/releasing', 'docs/changelog'],
                 },
             ],
         }),

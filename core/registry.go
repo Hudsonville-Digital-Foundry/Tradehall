@@ -18,8 +18,10 @@ import (
 	"tradehall/core/dashboard"
 	"tradehall/core/fields"
 	"tradehall/core/integrations"
+	"tradehall/core/live"
 	"tradehall/core/mailers"
 	"tradehall/core/models"
+	"tradehall/core/notify"
 	"tradehall/core/runs"
 	"tradehall/core/search"
 	"tradehall/core/signals"
@@ -54,10 +56,11 @@ func (r *Registry) Register(app *laravel.Registrar) error {
 	app.Services(r)
 	app.Services(fields.NewRegistry(entities))
 	app.Migrations(migrations...)
-	app.Listeners(laravel.Listen(publishFieldChanges))
-	app.Commands(&reencryptCommand{}, &audit.PruneCommand{})
+	app.Listeners(laravel.Listen(publishFieldChanges), laravel.Listen(live.Store))
+	app.Commands(&reencryptCommand{}, &audit.PruneCommand{}, &live.PruneCommand{})
 	app.Schedule(func(ctx context.Context, s *schedule.Schedule) {
 		s.Command("audit:prune").DailyAt("04:40").WithoutOverlapping()
+		s.Command("live:prune").Hourly().WithoutOverlapping()
 	})
 
 	return nil
@@ -441,6 +444,30 @@ func (r *Registry) Signals() []signals.Kind {
 }
 
 // Events are the catalog events core and every module publish.
+// Notifications are every kind of phone notification: each signal, then the modules' own kinds.
+func (r *Registry) Notifications() []notify.Kind {
+	kinds := []notify.Kind{}
+	for _, signal := range r.Signals() {
+		kinds = append(kinds, notify.Kind{Key: signal.Key, Label: signal.Label, Permission: signal.Permission, Quiet: signal.Quiet})
+	}
+	for _, module := range r.modules {
+		kinds = append(kinds, module.Notifications()...)
+	}
+
+	return kinds
+}
+
+// Signal finds a signal's kind by its key.
+func (r *Registry) Signal(key string) (signals.Kind, bool) {
+	for _, kind := range r.Signals() {
+		if kind.Key == key {
+			return kind, true
+		}
+	}
+
+	return signals.Kind{}, false
+}
+
 func (r *Registry) Events() []catalog.Kind {
 	kinds := coreEvents()
 	for _, module := range r.modules {

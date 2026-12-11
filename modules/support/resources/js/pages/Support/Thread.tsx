@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight, Download, ExternalLink, FileText, Paperclip,
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
+import { useLiveHighlight } from '@/lib/live-highlight';
 import { EmailStatus } from '@/components/EmailActivity';
 import Markdown from '@/components/Markdown';
 import { Field, inputClass } from '@/components/ui';
@@ -37,6 +38,7 @@ export default function Thread({
         [replies],
     );
     const [open, setOpen] = useState<number | null>(null);
+    const highlight = useLiveHighlight(replies, (reply) => reply.id);
     const show = (file: Attachment) => setOpen(previewable.findIndex((f) => f.id === file.id));
 
     return (
@@ -50,7 +52,7 @@ export default function Thread({
                     return (
                         <li
                             key={reply.id}
-                            className={`rounded-lg border p-4 ${reply.internal ? 'border-warning/30 bg-warning/10' : reply.user.client_id ? 'border-border bg-card' : 'border-info/20 bg-info/10'}`}
+                            className={`rounded-lg border p-4 ${highlight(reply)} ${reply.internal ? 'border-warning/30 bg-warning/10' : reply.user.client_id ? 'border-border bg-card' : 'border-info/20 bg-info/10'}`}
                         >
                             <div className="mb-2 flex items-baseline justify-between text-sm">
                                 <span className="font-medium">

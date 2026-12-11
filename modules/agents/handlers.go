@@ -22,6 +22,7 @@ import (
 	"tradehall/core"
 	"tradehall/core/access"
 	"tradehall/core/lists"
+	"tradehall/core/live"
 	"tradehall/core/markdown"
 	"tradehall/core/models"
 	"tradehall/core/signals"
@@ -66,11 +67,11 @@ func index(r *web.Request) *web.Response {
 	}
 
 	return inertia.Render("Agents/Index", inertia.Props{
-		"usage":      usage,
+		"usage":      live.Prop(usage, runsChannel, RunChanged{}),
 		"agents":     agents,
 		"list":       list,
-		"pending":    pending,
-		"runs":       runs,
+		"pending":    live.Prop(pending, runsChannel, RunChanged{}),
+		"runs":       live.Prop(runs, runsChannel, RunChanged{}),
 		"configured": configured(r),
 	})
 }
@@ -476,7 +477,7 @@ func show(r *web.Request) *web.Response {
 		"role":              role,
 		"clients":           clients,
 		"tools":             settings,
-		"runs":              runs,
+		"runs":              live.Prop(runs, runsChannel, RunChanged{}),
 		"configured":        configured(r),
 	})
 }
@@ -534,11 +535,13 @@ func showRun(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	changes := runChannel(run.ID)
+
 	return inertia.Render("Agents/Run", inertia.Props{
-		"run":         run,
-		"output_html": run.OutputHTML(),
-		"steps":       run.Steps(),
-		"actions":     actions,
+		"run":         live.Prop(run, changes, RunChanged{}),
+		"output_html": live.Prop(run.OutputHTML(), changes, RunChanged{}),
+		"steps":       live.Prop(run.Steps(), changes, RunChanged{}),
+		"actions":     live.Prop(actions, changes, RunChanged{}),
 	})
 }
 

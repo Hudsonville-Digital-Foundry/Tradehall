@@ -3,6 +3,7 @@ import { type FormEvent, useState } from 'react';
 
 import { Ban, Building2, PhoneOutgoing, Ticket } from 'lucide-react';
 
+import { useLiveHighlight } from '@/lib/live-highlight';
 import { type Column, DataTable } from '@/components/DataTable';
 import { Badge, Button, ButtonLink, Field, Input, PageHeader, Panel } from '@/components/ui';
 import AppLayout from '@/layouts/AppLayout';
@@ -185,6 +186,7 @@ export default function Calls({
     forward_to,
     forward_note,
 }: Props) {
+    const highlight = useLiveHighlight(waiting, (call) => call.id);
     let description = 'The attendant is off, so calls to the Twilio number go wherever Twilio sends them.';
     if (on) {
         description = can_forward
@@ -274,7 +276,7 @@ export default function Calls({
                     >
                         <ul className="divide-y divide-border">
                             {waiting.map((call) => (
-                                <li key={call.id} className="space-y-3 py-4 first:pt-0 last:pb-0">
+                                <li key={call.id} className={`space-y-3 py-4 first:pt-0 last:pb-0 ${highlight(call)}`}>
                                     <div className="flex flex-wrap items-baseline justify-between gap-2">
                                         <span className="font-medium text-foreground">{caller(call)}</span>
                                         <span className="text-xs text-muted-foreground">

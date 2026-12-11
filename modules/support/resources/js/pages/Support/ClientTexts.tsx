@@ -1,6 +1,7 @@
 import { useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 
+import { useLiveHighlight } from '@/lib/live-highlight';
 import { Button, ButtonLink, Field, Panel, Select, Textarea } from '@/components/ui';
 import ClientLayout from '@/layouts/ClientLayout';
 import type { Client } from '@/types';
@@ -26,6 +27,7 @@ interface Props {
 
 export default function ClientTexts({ client, texts, contacts, ready, can_call }: Props) {
     const canIntegrations = useCanIntegrations();
+    const highlight = useLiveHighlight(texts, (text) => text.id);
     const reachable = contacts.filter((c) => !c.opted_out);
     const form = useForm({
         contact_id: reachable[0] ? String(reachable[0].id) : '',
@@ -54,7 +56,12 @@ export default function ClientTexts({ client, texts, contacts, ready, can_call }
                     ) : (
                         <ul className="space-y-3">
                             {texts.map((text) => (
-                                <TextBubble key={text.id} text={text} clientId={client.id} />
+                                <TextBubble
+                                    key={text.id}
+                                    text={text}
+                                    clientId={client.id}
+                                    className={highlight(text)}
+                                />
                             ))}
                         </ul>
                     )}

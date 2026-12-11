@@ -38,6 +38,7 @@ import (
 	"tradehall/handlers/integrations"
 	"tradehall/handlers/integrationtests"
 	"tradehall/handlers/invitations"
+	"tradehall/handlers/liveupdates"
 	"tradehall/handlers/passwords"
 	"tradehall/handlers/pins"
 	"tradehall/handlers/portal"
@@ -75,6 +76,7 @@ import (
 	"tradehall/handlers/users"
 	"tradehall/handlers/userssolinks"
 	"tradehall/handlers/usertwofactors"
+	"tradehall/handlers/webmanifest"
 )
 
 func Web(route *routing.Router, cfg *config.Config) {
@@ -99,6 +101,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 	route.Get("/branding/logo", brandinglogos.Show)
 	route.Get("/branding/logo-dark", brandingdarklogos.Show)
 	route.Get("/branding/favicon", brandingfavicons.Show)
+	route.Get("/manifest.webmanifest", webmanifest.Show)
 
 	route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
 		route.Get("/", dashboard.Show).Name("home")
@@ -109,6 +112,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Delete("/impersonation", impersonations.Destroy)
 		route.Get("/portal", portal.Show)
 		route.Get("/search", search.Index)
+		route.Get("/live", liveupdates.Show)
 		route.Post("/pins", pins.Store)
 		route.Delete("/pins/{pin}", pins.Destroy)
 		route.Get("/tour", tour.Show)

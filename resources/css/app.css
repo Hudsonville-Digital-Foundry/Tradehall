@@ -181,6 +181,7 @@
     --animate-page-in: page-in 200ms var(--ease-out-soft) backwards;
     --animate-shimmer: shimmer 1.4s ease-in-out infinite;
     --animate-flash: flash 1.2s var(--ease-out-soft) both;
+    --animate-live: flash 2.5s var(--ease-out-soft) both;
 
     @keyframes fade-in {
         from {
