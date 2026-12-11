@@ -131,7 +131,7 @@ func (*Domains) PortalPermissions() []core.Permission {
 }
 
 func (*Domains) ClientTabs() []core.ClientTab {
-	return []core.ClientTab{{Label: "Domains", Path: "/clients/{client}/domains", Group: core.ClientServices, Order: 28, Permission: ViewPermission}}
+	return []core.ClientTab{{Label: "Domains", Path: "/clients/{client}/domains", Group: core.ClientServices, Order: 28, Permission: ViewPermission, Summary: domainSummary, Optional: true}}
 }
 
 func (*Domains) Settings() []core.SettingsSection {
@@ -159,8 +159,8 @@ func (*Domains) Events() []catalog.Kind {
 
 func (*Domains) Signals() []signals.Kind {
 	return []signals.Kind{
-		{Key: "domains.domain_expiring", Label: "A domain that won't auto-renew nears its expiry date"},
-		{Key: "domains.domain_expired", Label: "A domain expires"},
+		{Key: "domains.domain_expiring", Label: "A domain that won't auto-renew nears its expiry date", Path: "/domains/{domain_id}", Permission: ViewPermission, Quiet: true},
+		{Key: "domains.domain_expired", Label: "A domain expires", Path: "/domains/{domain_id}", Permission: ViewPermission},
 	}
 }
 

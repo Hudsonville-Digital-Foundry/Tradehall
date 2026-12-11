@@ -9,7 +9,7 @@ There's nothing extra to buy in Twilio. A US local number pays about $0.0085 a m
 ## Set it up
 
 1. Connect Twilio with a phone number, and Claude, under **Settings > Integrations** (see [Text messages](text-messages.md) and [AI and MCP](ai-and-mcp.md)).
-2. Open **Settings > Phone calls** (permission `support.texts.manage`).
+2. Open **Settings > Integrations > Phone calls** (permission `support.texts.manage`).
 3. Give the attendant a name, a voice, and a tone, and tell it in plain words when to ring you and anything callers should hear. The greeting is optional: left empty, it greets clients by first name and asks everyone else who they are.
 4. Enter **Your phone**: a cell or another line, such as a UniFi Talk number. Tick the days and hours it may ring you. Outside them, or with no phone, every request becomes a ticket.
 5. Tick **Answer calls with the attendant** and save. Tradehall points the number's calls at `https://your-portal/support/twilio/voice` and asks Twilio for call status updates at `/support/twilio/voice/status`. Turning it off puts back whatever answered calls before.
@@ -28,7 +28,7 @@ Like texts, the webhooks need a public HTTPS `APP_URL` and are checked against T
 
 The attendant says it's a virtual assistant when asked, never asks for passwords, card numbers, or codes, and doesn't promise times or prices.
 
-Each turn waits on Claude, so there's a short pause after the caller speaks. Claude Haiku 5.5, picked under Settings > Phone calls, keeps it shortest.
+Each turn waits on Claude, so there's a short pause after the caller speaks. Claude Haiku 5.5, picked under Settings > Integrations > Phone calls, keeps it shortest.
 
 ## Phone passcodes
 
@@ -36,7 +36,7 @@ Each staff member sets their own phone passcode, 4 to 8 digits, under Settings >
 
 ## Calling clients back
 
-**Call back** on a call, a ticket, or a client's Texts tab rings your phone first, then calls the client from the support number once you answer, so clients only ever see one number. It uses the phone set under Settings > Phone calls. If you have a phone passcode, you enter it before the client is rung.
+**Call back** on a call, a ticket, or a client's Texts tab rings your phone first, then calls the client from the support number once you answer, so clients only ever see one number. It uses the phone set under Settings > Integrations > Phone calls. If you have a phone passcode, you enter it before the client is rung.
 
 ## Texts outside tickets
 

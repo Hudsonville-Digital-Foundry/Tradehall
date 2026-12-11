@@ -131,7 +131,13 @@ export default function TicketsShow({
                 <div className="space-y-6">
                     {can_manage && (
                         <Panel title="Details">
-                            <Form action={`/tickets/${ticket.id}`} method="patch" className="space-y-3">
+                            {/* Keyed on the saved values, so a change someone else makes while the page is open shows here too. */}
+                            <Form
+                                key={`${ticket.status}:${ticket.priority}:${ticket.assignee_id}`}
+                                action={`/tickets/${ticket.id}`}
+                                method="patch"
+                                className="space-y-3"
+                            >
                                 {({ errors, processing }) => (
                                     <>
                                         <Field label="Status" error={errors.status}>
@@ -186,6 +192,7 @@ export default function TicketsShow({
                     {can_manage && (
                         <Panel title="Replies go by">
                             <Form
+                                key={ticket.channel}
                                 action={`/tickets/${ticket.id}/channel`}
                                 method="put"
                                 options={{ preserveScroll: true }}

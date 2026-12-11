@@ -79,8 +79,14 @@ func Show(r *web.Request) *web.Response {
 		}
 	}
 
+	layout, err := layoutFor(r, user)
+	if err != nil {
+		return web.Fail(err)
+	}
+
 	return inertia.Render("Dashboard", inertia.Props{
 		"widgets":        widgets,
+		"layout":         layout,
 		"clients":        clients,
 		"activity":       activity,
 		"update":         update,

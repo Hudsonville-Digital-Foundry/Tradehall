@@ -46,6 +46,8 @@ export interface TourStep {
     try?: string;
     /** The page the step shows on; none for steps that fit any page. */
     href?: string;
+    /** A sidebar group's pages, on the staff tour's step for that group. */
+    pages?: { title: string; body: string; href: string }[];
 }
 
 /** How far someone got with the tour. An empty status means they never saw it. */
@@ -92,6 +94,12 @@ export interface Role {
     name: string;
 }
 
+export interface SidebarLayout {
+    groups: string[];
+    order: string[];
+    hidden: string[];
+}
+
 export interface SharedProps {
     name: string;
     brand: Brand;
@@ -100,6 +108,8 @@ export interface SharedProps {
     navigation: NavItem[];
     /** The pages the user pinned, oldest first. */
     pins: Pin[];
+    /** How the user arranged their sidebar; empty lists keep the server's order. */
+    sidebar_layout?: SidebarLayout;
     /** What staff can start from the palette or a shortcut, such as a new invoice. */
     quick_actions: QuickAction[];
     /** The user's changes to the default keyboard shortcuts, null when signed out. */

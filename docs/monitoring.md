@@ -13,7 +13,27 @@ Backups and domain syncs report here too.
 
 ## Alerts
 
-Every 5 minutes `monitoring:check` looks for failed jobs and tasks, a queue backed up longer than the backlog limit (which usually means no worker is running), and a scheduler that has stopped. When something is wrong it emails staff who hold `monitoring.manage` one digest. Turn alerts off, or change the backlog limit and how long history is kept, under Settings, Monitoring. History is pruned every night.
+Every 5 minutes `monitoring:check` looks for failed jobs, tasks and runs, and for a queue backed up longer than the backlog limit (which usually means no worker is running). When something is wrong it emails staff who hold `monitoring.manage` one digest. Turn alerts off, or change the backlog limit and how long history is kept, under Settings, Monitoring. History is pruned every night.
+
+A stopped scheduler can't report itself, because the check runs on the scheduler. `/health` shows it, and so does the watchdog below.
+
+## Urgent alerts
+
+Most failures can wait for the email. A few can't: a failed backup, and a backed-up queue, which usually means the worker is down and nothing else (email included) is going out. For those, Tradehall can page your phone through [Pushover](https://pushover.net). It sends them at emergency priority, which rings even on silent and in Do Not Disturb, and repeats every minute for up to an hour until someone acknowledges it.
+
+1. Install Pushover on your phone ($4.99 once per platform after a 30-day trial). On an iPhone, allow Critical Alerts for it when asked, or later under Settings, Notifications, Pushover.
+2. At pushover.net, create an application named Tradehall and copy its API token. Copy your user key, or a group key to page several people.
+3. Paste both into the Pushover card under Settings, Integrations, then press Test. A test page repeats for two minutes unless you acknowledge it.
+
+Or set `PUSHOVER_APP_TOKEN` and `PUSHOVER_USER_KEY`, which win over the card. Pages go straight to Pushover from the scheduler, not through the queue, so a stopped worker can't hold them up.
+
+Claude and agents can check on things with `monitoring_status` and send a test page with `monitoring_test_page`.
+
+### Watchdog
+
+Tradehall can't page you when Tradehall itself is down. For that, give it a check-in address under Settings, Monitoring. After every check, every 5 minutes, it requests that address. A watchdog such as [Healthchecks.io](https://healthchecks.io) (free for up to 20 checks) alerts you when the check-ins stop, which covers the server, database, and scheduler being down. Set the check's period to 5 minutes and its grace to 10, and connect the watchdog to Pushover so it pages you the same way.
+
+Tradehall skips the check-in when an alert couldn't go out, such as Pushover refusing the key, so the watchdog tells you alerting is broken too.
 
 ## Health checks and metrics
 

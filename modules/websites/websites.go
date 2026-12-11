@@ -184,7 +184,7 @@ func (*Websites) PortalNavigation() []core.NavItem {
 }
 
 func (*Websites) ClientTabs() []core.ClientTab {
-	return []core.ClientTab{{Label: "Websites", Path: "/clients/{client}/websites", Group: core.ClientServices, Order: 27, Permission: ViewPermission}}
+	return []core.ClientTab{{Label: "Websites", Path: "/clients/{client}/websites", Group: core.ClientServices, Order: 27, Permission: ViewPermission, Summary: websiteSummary, Optional: true}}
 }
 
 func (*Websites) QuickActions() []core.QuickAction {
@@ -207,11 +207,11 @@ func (*Websites) Events() []catalog.Kind {
 
 func (*Websites) Signals() []signals.Kind {
 	return []signals.Kind{
-		{Key: "websites.website_down", Label: "A client website stops answering"},
-		{Key: "websites.certificate_expiring", Label: "A website's TLS certificate nears expiry"},
-		{Key: "websites.change_requested", Label: "A client asks for a website change"},
-		{Key: "websites.change_approved", Label: "A client approves a website change's preview"},
-		{Key: "websites.revisions_requested", Label: "A client asks for revisions to a website change's preview"},
+		{Key: "websites.website_down", Label: "A client website stops answering", Path: "/websites/{website_id}", Permission: ViewPermission},
+		{Key: "websites.certificate_expiring", Label: "A website's TLS certificate nears expiry", Path: "/websites/{website_id}", Permission: ViewPermission, Quiet: true},
+		{Key: "websites.change_requested", Label: "A client asks for a website change", Path: "/website-changes/{change_id}", Permission: ChangesPermission},
+		{Key: "websites.change_approved", Label: "A client approves a website change's preview", Path: "/website-changes/{change_id}", Permission: ChangesPermission},
+		{Key: "websites.revisions_requested", Label: "A client asks for revisions to a website change's preview", Path: "/website-changes/{change_id}", Permission: ChangesPermission},
 	}
 }
 

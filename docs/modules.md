@@ -217,6 +217,10 @@ The staff dashboard is built from `Dashboard()`. Return one or more `dashboard.S
 
 Keep loads quick: they run on every dashboard visit. Show only what a person can act on from the dashboard or one click away. A source that fails is logged and left out, so it can't take the dashboard down. `modules/support/dashboard.go` is a short example.
 
+## Live updates
+
+A page that shows something that changes on its own, such as a reply arriving or a job finishing, should update without a reload. Dispatch a `broadcast.Event` when it changes, say who may follow its channels in `LiveChannels()`, and make the page's props follow it with `live.Prop`. See [Live updates](live-updates.md).
+
 ## Catalog events for automations
 
 The event catalog (`tradehall/core/catalog`) is how anything outside a module learns that something happened: automations today, and outgoing webhooks and the REST API later. Unlike signals, catalog events cover every change, including ones staff, agents, and automations make.
@@ -257,6 +261,12 @@ A request from the forms module can be attached to a module's record, fill the r
 ## Signals for agents
 
 A signal is a moment agents can act on, such as `support.ticket_opened`. List the ones a module sends in `Signals()` so the agent form offers them, and send them with `signals.Send(ctx, key, clientID, summary, data)`, usually from a listener of the module's own event. The summary becomes the agent's task, so write it in plain language with the client's own words, and put record IDs in `data`. Don't signal for actions staff or agents took, or an agent can trigger itself.
+
+Every signal also notifies staff phones (see [Phone notifications](notifications.md)). Give each `signals.Kind` a `Path`, the staff page it's about with `{key}` filled from `data` (such as `/tickets/{ticket_id}`), and the `Permission` that page needs, so only people who can open it hear about it. Set `Quiet` on reminders that email already covers, such as a renewal coming up, so they start off.
+
+## Notifications
+
+For a moment that should reach staff phones but isn't something agents act on, such as an agent waiting for approval, list a `notify.Kind` in `Notifications()` and send it with `notify.Send(ctx, notify.Note{Kind, Title, Body, Path, ClientID})` from `tradehall/core/notify`. Set `UserIDs` to reach only certain people. Keep the title to a few words, such as the client's name, and the body to a sentence or two. `modules/agents/notify.go` is the example.
 
 ## Events
 

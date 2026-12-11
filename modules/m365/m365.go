@@ -103,7 +103,7 @@ func (*M365) PortalNavigation() []core.NavItem {
 }
 
 func (*M365) ClientTabs() []core.ClientTab {
-	return []core.ClientTab{{Label: "Microsoft 365", Path: "/clients/{client}/m365", Group: core.ClientServices, Order: 28, Permission: ViewPermission}}
+	return []core.ClientTab{{Label: "Microsoft 365", Path: "/clients/{client}/m365", Group: core.ClientServices, Order: 28, Permission: ViewPermission, Summary: tenantSummary, Optional: true}}
 }
 
 func (*M365) QuickActions() []core.QuickAction {
@@ -120,8 +120,8 @@ func (*M365) Events() []catalog.Kind {
 
 func (*M365) Signals() []signals.Kind {
 	return []signals.Kind{
-		{Key: "m365.renewal_due", Label: "A Microsoft 365 annual subscription nears renewal"},
-		{Key: "m365.gdap_expiring", Label: "A GDAP relationship with a client tenant nears its end"},
+		{Key: "m365.renewal_due", Label: "A Microsoft 365 annual subscription nears renewal", Path: "/m365/{tenant_id}", Permission: ViewPermission, Quiet: true},
+		{Key: "m365.gdap_expiring", Label: "A GDAP relationship with a client tenant nears its end", Path: "/m365/{tenant_id}", Permission: ViewPermission, Quiet: true},
 	}
 }
 

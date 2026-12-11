@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 
 import { Badge, Button, Card, PageTabs } from '@/components/ui';
 import { formatDateTime, statusLabel } from '@/lib/format';
+import { useLiveHighlight } from '@/lib/live-highlight';
 import { cn } from '@/lib/utils';
 
 export type Status = 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled' | 'skipped';
@@ -182,6 +183,8 @@ export function RunList({
     canManage: boolean;
     empty: string;
 }) {
+    const highlight = useLiveHighlight(runs, (run) => `${run.source}-${run.id}`);
+
     if (runs.length === 0) {
         return <p className="py-6 text-center text-sm text-muted-foreground">{empty}</p>;
     }
@@ -189,7 +192,10 @@ export function RunList({
     return (
         <ul className="-mx-4 divide-y">
             {runs.map((run) => (
-                <li key={`${run.source}-${run.id}`} className="flex flex-wrap items-start gap-x-3 gap-y-2 px-4 py-3">
+                <li
+                    key={`${run.source}-${run.id}`}
+                    className={cn('flex flex-wrap items-start gap-x-3 gap-y-2 px-4 py-3', highlight(run))}
+                >
                     <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
                             <StatusBadge status={run.status} />
@@ -249,6 +255,8 @@ export function RunActions({ run }: { run: Run }) {
 }
 
 export function FailedJobList({ jobs, canManage }: { jobs: FailedJob[]; canManage: boolean }) {
+    const highlight = useLiveHighlight(jobs, (job) => job.id);
+
     if (jobs.length === 0) {
         return <p className="py-6 text-center text-sm text-muted-foreground">No failed jobs.</p>;
     }
@@ -256,7 +264,7 @@ export function FailedJobList({ jobs, canManage }: { jobs: FailedJob[]; canManag
     return (
         <ul className="-mx-4 divide-y">
             {jobs.map((job) => (
-                <li key={job.id} className="flex flex-wrap items-start gap-x-3 gap-y-2 px-4 py-3">
+                <li key={job.id} className={cn('flex flex-wrap items-start gap-x-3 gap-y-2 px-4 py-3', highlight(job))}>
                     <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
                             <StatusBadge status="failed" />

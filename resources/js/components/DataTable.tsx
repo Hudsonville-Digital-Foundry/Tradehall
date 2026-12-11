@@ -5,6 +5,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { type CustomFieldList, CustomValueView } from '@/components/CustomFields';
 import { Button, Input, Select, TableHead, TableHeader, TableRoot } from '@/components/ui';
 import { ActionsMenu, type MenuItem } from '@/components/ui/menu';
+import { useLiveHighlight } from '@/lib/live-highlight';
 import { cn } from '@/lib/utils';
 import type { ListFilter as Filter, ListState } from '@/types';
 
@@ -58,6 +59,7 @@ export function DataTable<T>({
 }) {
     const [busy, setBusy] = useState(false);
     const [showFilters, setShowFilters] = useState(false);
+    const highlight = useLiveHighlight(rows, rowKey);
 
     const customColumns: Column<T>[] = (customFields?.fields ?? [])
         .filter((field) => field.show_in_list)
@@ -107,6 +109,9 @@ export function DataTable<T>({
     }
 
     const tabs = list.filter_options.filter((filter) => filter.tabs);
+    const sortable = allColumns.filter(
+        (column) => column.sort && (list.sorts.includes(column.sort) || column.sort.startsWith('field.')),
+    );
     const dropdowns = list.filter_options.filter((filter) => !filter.tabs);
     const customFilters = (customFields?.fields ?? []).filter((field) => field.filterable);
     const activeFilters =
@@ -227,6 +232,31 @@ export function DataTable<T>({
                 </div>
             )}
 
+            {sortable.length > 1 && rows.length > 1 && (
+                <label className="flex items-center gap-2 text-sm text-muted-foreground sm:hidden">
+                    Sort by
+                    <select
+                        className="h-9 rounded-md border bg-background px-2 text-foreground"
+                        value={`${list.sort}:${list.direction}`}
+                        onChange={(event) => {
+                            const [sort, direction] = event.target.value.split(':');
+                            visit({ sort, direction });
+                        }}
+                    >
+                        {sortable.flatMap((column) => {
+                            const label = typeof column.header === 'string' ? column.header : column.key;
+                            return [
+                                <option key={`${column.sort}:asc`} value={`${column.sort}:asc`}>
+                                    {label}, ascending
+                                </option>,
+                                <option key={`${column.sort}:desc`} value={`${column.sort}:desc`}>
+                                    {label}, descending
+                                </option>,
+                            ];
+                        })}
+                    </select>
+                </label>
+            )}
             <div
                 className={cn(
                     'overflow-hidden rounded-lg border bg-card transition-opacity',
@@ -252,76 +282,90 @@ export function DataTable<T>({
                         )}
                     </div>
                 ) : (
-                    <div className="overflow-x-auto">
-                        <TableRoot>
-                            <TableHeader className="bg-muted/40">
-                                <tr className="border-b">
-                                    {allColumns.map((column) => (
-                                        <TableHead
-                                            key={column.key}
-                                            className={cn(
-                                                'first:pl-4',
-                                                column.hideOnPhones && 'max-sm:hidden',
-                                                column.align === 'right' && 'text-right',
-                                                !hasActions && 'last:pr-4',
-                                            )}
-                                            aria-sort={
-                                                column.sort && list.sort === column.sort
-                                                    ? list.direction === 'asc'
-                                                        ? 'ascending'
-                                                        : 'descending'
-                                                    : undefined
-                                            }
-                                        >
-                                            {column.sort &&
-                                            (list.sorts.includes(column.sort) || column.sort.startsWith('field.')) ? (
-                                                <SortButton
-                                                    active={list.sort === column.sort}
-                                                    direction={list.direction}
-                                                    align={column.align}
-                                                    onClick={() => sortBy(column)}
-                                                >
-                                                    {column.header}
-                                                </SortButton>
-                                            ) : (
-                                                column.header
-                                            )}
-                                        </TableHead>
-                                    ))}
-                                    {hasActions && (
-                                        <TableHead className="w-12 pr-2">
-                                            <span className="sr-only">Actions</span>
-                                        </TableHead>
-                                    )}
-                                </tr>
-                            </TableHeader>
-                            <tbody className="[&>tr]:border-b [&>tr]:transition-colors [&>tr:hover]:bg-muted/40 [&>tr:last-child]:border-0">
-                                {rows.map((row) => (
-                                    <tr key={rowKey(row)}>
+                    <>
+                        <ul className="divide-y divide-border sm:hidden">
+                            {rows.map((row) => (
+                                <StackedRow
+                                    key={rowKey(row)}
+                                    className={highlight(row)}
+                                    row={row}
+                                    columns={allColumns}
+                                    actions={hasActions ? <ActionsMenu items={rowActions(row)} /> : null}
+                                />
+                            ))}
+                        </ul>
+                        <div className="overflow-x-auto max-sm:hidden">
+                            <TableRoot>
+                                <TableHeader className="bg-muted/40">
+                                    <tr className="border-b">
                                         {allColumns.map((column) => (
-                                            <td
+                                            <TableHead
                                                 key={column.key}
                                                 className={cn(
-                                                    'px-2 py-2.5 align-middle first:pl-4',
+                                                    'first:pl-4',
                                                     column.hideOnPhones && 'max-sm:hidden',
-                                                    column.align === 'right' && 'text-right tabular-nums',
+                                                    column.align === 'right' && 'text-right',
                                                     !hasActions && 'last:pr-4',
-                                                    column.className,
                                                 )}
+                                                aria-sort={
+                                                    column.sort && list.sort === column.sort
+                                                        ? list.direction === 'asc'
+                                                            ? 'ascending'
+                                                            : 'descending'
+                                                        : undefined
+                                                }
                                             >
-                                                {column.cell(row)}
-                                            </td>
+                                                {column.sort &&
+                                                (list.sorts.includes(column.sort) ||
+                                                    column.sort.startsWith('field.')) ? (
+                                                    <SortButton
+                                                        active={list.sort === column.sort}
+                                                        direction={list.direction}
+                                                        align={column.align}
+                                                        onClick={() => sortBy(column)}
+                                                    >
+                                                        {column.header}
+                                                    </SortButton>
+                                                ) : (
+                                                    column.header
+                                                )}
+                                            </TableHead>
                                         ))}
                                         {hasActions && (
-                                            <td className="w-12 py-1 pr-2 text-right align-middle">
-                                                <ActionsMenu items={rowActions(row)} />
-                                            </td>
+                                            <TableHead className="w-12 pr-2">
+                                                <span className="sr-only">Actions</span>
+                                            </TableHead>
                                         )}
                                     </tr>
-                                ))}
-                            </tbody>
-                        </TableRoot>
-                    </div>
+                                </TableHeader>
+                                <tbody className="[&>tr]:border-b [&>tr]:transition-colors [&>tr:hover]:bg-muted/40 [&>tr:last-child]:border-0">
+                                    {rows.map((row) => (
+                                        <tr key={rowKey(row)} className={highlight(row)}>
+                                            {allColumns.map((column) => (
+                                                <td
+                                                    key={column.key}
+                                                    className={cn(
+                                                        'px-2 py-2.5 align-middle first:pl-4',
+                                                        column.hideOnPhones && 'max-sm:hidden',
+                                                        column.align === 'right' && 'text-right tabular-nums',
+                                                        !hasActions && 'last:pr-4',
+                                                        column.className,
+                                                    )}
+                                                >
+                                                    {column.cell(row)}
+                                                </td>
+                                            ))}
+                                            {hasActions && (
+                                                <td className="w-12 py-1 pr-2 text-right align-middle">
+                                                    <ActionsMenu items={rowActions(row)} />
+                                                </td>
+                                            )}
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </TableRoot>
+                        </div>
+                    </>
                 )}
             </div>
 
@@ -366,9 +410,51 @@ export function DataTable<T>({
     );
 }
 
+/**
+ * A row as a card on phones: the first column as its heading, the rest as labelled lines, so no
+ * column has to be dropped. Lines a page added for phones only (sm:hidden) would repeat a column
+ * here, so they stay hidden.
+ */
+function StackedRow<T>({
+    row,
+    columns,
+    actions,
+    className,
+}: {
+    row: T;
+    columns: Column<T>[];
+    actions: ReactNode;
+    className?: string;
+}) {
+    const [first, ...rest] = columns;
+
+    return (
+        <li className={cn(String.raw`px-4 py-3 [&_.sm\:hidden]:hidden`, className)}>
+            <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0 flex-1">{first && first.cell(row)}</div>
+                {actions && <div className="-mt-1 -mr-2 shrink-0">{actions}</div>}
+            </div>
+            {rest.length > 0 && (
+                <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+                    {rest.map((column) => (
+                        <div key={column.key} className="contents">
+                            <dt className="text-xs text-muted-foreground">{column.header}</dt>
+                            <dd className="min-w-0 break-words">{column.cell(row)}</dd>
+                        </div>
+                    ))}
+                </dl>
+            )}
+        </li>
+    );
+}
+
 function Tabs({ filter, value, onChange }: { filter: Filter; value: string; onChange: (value: string) => void }) {
     return (
-        <div role="tablist" aria-label={filter.label} className="flex flex-wrap gap-1 rounded-lg bg-muted p-1">
+        <div
+            role="tablist"
+            aria-label={filter.label}
+            className="flex gap-1 overflow-x-auto rounded-lg bg-muted p-1 [scrollbar-width:none] max-sm:w-full sm:flex-wrap [&::-webkit-scrollbar]:hidden"
+        >
             {filter.options.map((option) => (
                 <button
                     key={option.value}
@@ -377,7 +463,7 @@ function Tabs({ filter, value, onChange }: { filter: Filter; value: string; onCh
                     aria-selected={value === option.value}
                     onClick={() => onChange(option.value)}
                     className={cn(
-                        'rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground',
+                        'shrink-0 rounded-md px-3 py-1.5 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground',
                         value === option.value && 'bg-background text-foreground shadow-sm',
                     )}
                 >

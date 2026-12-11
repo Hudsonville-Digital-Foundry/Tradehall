@@ -103,6 +103,16 @@ func AcceptInvitation(ctx context.Context, user *models.User, token, hashedPassw
 	})
 }
 
+// ForgetInvitation retires the user's waiting invitation link, once they signed in another way.
+func ForgetInvitation(ctx context.Context, user *models.User) error {
+	token, found, err := cache.Pull[string](ctx, latestInvitationKey(user.ID))
+	if err != nil || !found {
+		return err
+	}
+
+	return cache.Forget(ctx, invitationKey(token))
+}
+
 func invitationKey(token string) string {
 	return "invitation:" + token
 }

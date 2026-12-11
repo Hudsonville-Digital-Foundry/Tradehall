@@ -147,6 +147,13 @@ func (s *Support) Register(app *laravel.Registrar) error {
 		laravel.Listen(signalClientReply),
 		laravel.Listen(publishOpened),
 		laravel.Listen(publishReplied),
+		laravel.Listen(ticketCreated),
+		laravel.Listen(ticketUpdated),
+		laravel.Listen(replyCreated),
+		laravel.Listen(textCreated),
+		laravel.Listen(textUpdated),
+		laravel.Listen(callCreated),
+		laravel.Listen(callUpdated),
 	)
 
 	app.Web(func(route *routing.Router, _ *config.Config) {
@@ -231,7 +238,7 @@ func (*Support) PortalNavigation() []core.NavItem {
 
 func (*Support) ClientTabs() []core.ClientTab {
 	return []core.ClientTab{
-		{Label: "Tickets", Path: "/clients/{client}/tickets", Group: core.ClientSupport, Order: 10, Permission: viewTickets},
+		{Label: "Tickets", Path: "/clients/{client}/tickets", Group: core.ClientSupport, Order: 10, Permission: viewTickets, Summary: ticketSummary},
 		{Label: "Texts", Path: "/clients/{client}/texts", Group: core.ClientSupport, Order: 11, Permission: manageTickets},
 	}
 }
@@ -253,7 +260,8 @@ func (*Support) Settings() []core.SettingsSection {
 		Label:       "Phone calls",
 		Href:        "/settings/calls",
 		Description: "The virtual attendant that answers the Twilio number: who it rings, when, and how it sounds.",
-		Group:       core.Services,
+		Group:       core.Connections,
+		Parent:      "/settings/integrations",
 		Permission:  manageTexting,
 		Keywords:    []string{"attendant", "voice", "forward", "spam", "twilio", "receptionist"},
 	}}
@@ -265,8 +273,8 @@ func (*Support) Dashboard() []dashboard.Source {
 
 func (*Support) Signals() []signals.Kind {
 	return []signals.Kind{
-		{Key: "support.ticket_opened", Label: "A client opens a ticket"},
-		{Key: "support.client_replied", Label: "A client replies to a ticket"},
+		{Key: "support.ticket_opened", Label: "A client opens a ticket", Path: "/tickets/{ticket_id}", Permission: viewTickets},
+		{Key: "support.client_replied", Label: "A client replies to a ticket", Path: "/tickets/{ticket_id}", Permission: viewTickets},
 	}
 }
 

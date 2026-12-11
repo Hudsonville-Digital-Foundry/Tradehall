@@ -20,13 +20,21 @@ export interface ThreadText {
 const failed = ['failed', 'undelivered'];
 
 /** One text in a conversation. Make a ticket shows on replies that are not on one yet. */
-export default function TextBubble({ text, clientId }: { text: ThreadText; clientId?: number }) {
+export default function TextBubble({
+    text,
+    clientId,
+    className = '',
+}: {
+    text: ThreadText;
+    clientId?: number;
+    className?: string;
+}) {
     const ticketClient = clientId ?? text.contact?.client_id;
     const out = text.direction === 'out';
     const author = out ? (text.user?.name ?? 'Automatic') : (text.contact?.name ?? text.formatted_phone);
 
     return (
-        <li className={`flex ${out ? 'justify-end' : 'justify-start'}`}>
+        <li className={`flex rounded-lg ${out ? 'justify-end' : 'justify-start'} ${className}`}>
             <div className="max-w-[85%] space-y-1 sm:max-w-[70%]">
                 <div
                     className={`rounded-lg px-3 py-2 text-sm whitespace-pre-wrap ${

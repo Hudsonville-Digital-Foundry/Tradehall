@@ -38,6 +38,7 @@ import (
 	"tradehall/handlers/integrations"
 	"tradehall/handlers/integrationtests"
 	"tradehall/handlers/invitations"
+	"tradehall/handlers/liveupdates"
 	"tradehall/handlers/passwords"
 	"tradehall/handlers/pins"
 	"tradehall/handlers/portal"
@@ -53,6 +54,8 @@ import (
 	"tradehall/handlers/settings"
 	"tradehall/handlers/setup"
 	"tradehall/handlers/shortcuts"
+	"tradehall/handlers/sidebar"
+	"tradehall/handlers/ssosignins"
 	"tradehall/handlers/storage"
 	"tradehall/handlers/storagecopies"
 	"tradehall/handlers/storagetests"
@@ -71,13 +74,17 @@ import (
 	"tradehall/handlers/userimpersonations"
 	"tradehall/handlers/userinvitations"
 	"tradehall/handlers/users"
+	"tradehall/handlers/userssolinks"
 	"tradehall/handlers/usertwofactors"
+	"tradehall/handlers/webmanifest"
 )
 
 func Web(route *routing.Router, cfg *config.Config) {
 	route.Middleware(auth.RedirectIfAuthenticated{}).Group(func(route *routing.Router) {
 		route.Get("/login", sessions.Create).Name("login")
 		route.Post("/login", sessions.Store)
+		route.Get("/login/sso", ssosignins.Create)
+		route.Get("/login/sso/callback", ssosignins.Show)
 		route.Get("/setup", setup.Create).Name("setup")
 		route.Post("/setup", setup.Store)
 		route.Get("/forgot-password", forgotpasswords.Create).Name("password.request")
@@ -94,14 +101,18 @@ func Web(route *routing.Router, cfg *config.Config) {
 	route.Get("/branding/logo", brandinglogos.Show)
 	route.Get("/branding/logo-dark", brandingdarklogos.Show)
 	route.Get("/branding/favicon", brandingfavicons.Show)
+	route.Get("/manifest.webmanifest", webmanifest.Show)
 
 	route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
 		route.Get("/", dashboard.Show).Name("home")
+		route.Put("/dashboard/layout", dashboard.UpdateLayout)
+		route.Put("/sidebar/layout", sidebar.Update)
 		route.Post("/logout", sessions.Destroy)
 		route.Put("/impersonation", impersonations.Update)
 		route.Delete("/impersonation", impersonations.Destroy)
 		route.Get("/portal", portal.Show)
 		route.Get("/search", search.Index)
+		route.Get("/live", liveupdates.Show)
 		route.Post("/pins", pins.Store)
 		route.Delete("/pins/{pin}", pins.Destroy)
 		route.Get("/tour", tour.Show)
@@ -149,6 +160,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Delete("/settings/users/{user}/deactivation", userdeactivations.Destroy)
 		route.Post("/settings/users/{user}/invitation", userinvitations.Store)
 		route.Delete("/settings/users/{user}/two-factor", usertwofactors.Destroy)
+		route.Delete("/settings/users/{user}/sso", userssolinks.Destroy)
 		route.Post("/settings/users/{user}/impersonation", userimpersonations.Store)
 		route.Get("/settings/impersonations", impersonations.Index)
 

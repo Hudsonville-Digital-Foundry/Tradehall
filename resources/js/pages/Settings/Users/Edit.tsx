@@ -15,6 +15,7 @@ interface Account {
     active: boolean;
     is_you: boolean;
     two_factor: boolean;
+    sso_linked: boolean;
 }
 
 export default function UsersEdit({ account, roles, clients }: { account: Account; roles: Role[]; clients: Client[] }) {
@@ -117,6 +118,23 @@ export default function UsersEdit({ account, roles, clients }: { account: Accoun
                                             }}
                                         >
                                             Turn off
+                                        </Button>
+                                    </Action>
+                                )}
+                                {account.sso_linked && (
+                                    <Action
+                                        title="Unlink single sign-on"
+                                        detail="For someone whose provider account was recreated or linked by mistake. Their next single sign-on matches them by email again."
+                                    >
+                                        <Button
+                                            variant="outline"
+                                            onClick={() => {
+                                                if (window.confirm(`Unlink single sign-on for ${account.name}?`)) {
+                                                    router.delete(`${base}/sso`);
+                                                }
+                                            }}
+                                        >
+                                            Unlink
                                         </Button>
                                     </Action>
                                 )}

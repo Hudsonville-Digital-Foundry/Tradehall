@@ -1,5 +1,19 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { ChevronDown, ChevronLeft, Compass, Ellipsis, Pin, PinOff, Search, X } from 'lucide-react';
+import {
+    ArrowDown,
+    ArrowUp,
+    ChevronDown,
+    ChevronLeft,
+    Compass,
+    Ellipsis,
+    Eye,
+    EyeOff,
+    Pin,
+    PinOff,
+    Search,
+    SlidersHorizontal,
+    X,
+} from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import AppearanceToggle from '@/components/AppearanceToggle';
@@ -12,11 +26,14 @@ import { ShortcutHelp, ShortcutPending, useKeyboardShortcuts } from '@/component
 import Toaster from '@/components/Toaster';
 import WelcomeTour from '@/components/WelcomeTour';
 import { navIcon } from '@/lib/icons';
+import { useLivePulse } from '@/lib/live-highlight';
 import { rememberRecent } from '@/lib/recent';
 import { bindingLabel, isMacPlatform } from '@/lib/shortcuts';
 import { openTour, startTourFor, tourIsPaused, useTour } from '@/lib/tour';
+import { saveLayout } from '@/lib/save-layout';
+import { useScrollLock } from '@/lib/scroll-lock';
 import { cn } from '@/lib/utils';
-import type { NavItem, Pin as PinRecord, SharedProps } from '@/types';
+import type { NavItem, Pin as PinRecord, SharedProps, SidebarLayout } from '@/types';
 
 /** How many entries the phone tab bar shows before "More". */
 const TAB_BAR_SLOTS = 4;
@@ -36,6 +53,7 @@ export default function AppLayout({ title, children }: { title: string; children
     const [menuOpen, setMenuOpen] = useState(false);
     const [paletteOpen, setPaletteOpen] = useState(false);
     const [helpOpen, setHelpOpen] = useState(false);
+    useScrollLock(menuOpen);
     const [isMac, setIsMac] = useState(false);
 
     useEffect(() => setIsMac(isMacPlatform()), []);
@@ -106,6 +124,7 @@ export default function AppLayout({ title, children }: { title: string; children
         }))
         .filter((entry): entry is { pin: PinRecord; item: NavItem } => entry.item !== undefined);
     const pinFor = (href: string) => pins.find((pin) => pin.href === href);
+    const [layout, setLayout] = useState<SidebarLayout>(page.props.sidebar_layout ?? emptyLayout);
 
     // The tab bar leads with home, then the user's pins, then the first other pages, and ends with More.
     const home = navigation[0];
@@ -114,7 +133,11 @@ export default function AppLayout({ title, children }: { title: string; children
               home,
               ...pinned.map((entry) => entry.item).filter((item) => item.href !== home.href),
               ...navigation.filter(
-                  (item) => item.href !== home.href && item.href !== '/settings' && !pinFor(item.href),
+                  (item) =>
+                      item.href !== home.href &&
+                      item.href !== '/settings' &&
+                      !pinFor(item.href) &&
+                      !layout.hidden.includes(item.href),
               ),
           ].slice(0, TAB_BAR_SLOTS)
         : [];
@@ -149,8 +172,51 @@ export default function AppLayout({ title, children }: { title: string; children
         />
     );
 
-    const groups = groupNavigation(navigation);
     const [collapsed, toggleGroup] = useCollapsedGroups();
+    const [arranging, setArranging] = useState(false);
+    const arrangedGroups = arrangeNavigation(groupNavigation(navigation), layout);
+    // An entry the person hid still shows while they're on it, so the page never loses its place.
+    const groups = arranging
+        ? arrangedGroups
+        : arrangedGroups
+              .map((group) => ({
+                  ...group,
+                  items: group.items.filter(
+                      (item) =>
+                          !layout.hidden.includes(item.href) || item.href === activeHref || item.href === tourHref,
+                  ),
+              }))
+              .filter((group) => group.items.length > 0);
+    const changeLayout = (next: SidebarLayout) => {
+        setLayout(next);
+        saveLayout('/sidebar/layout', next);
+    };
+    const moveGroup = (label: string, by: number) => {
+        const labels = arrangedGroups.map((group) => group.label);
+        const from = labels.indexOf(label);
+        const to = from + by;
+        if (to < 0 || to >= labels.length) return;
+        [labels[from], labels[to]] = [labels[to], labels[from]];
+        changeLayout({ ...layout, groups: labels.filter((label) => label !== '') });
+    };
+    const moveItem = (item: NavItem, by: number) => {
+        const group = arrangedGroups.find((candidate) => candidate.items.includes(item));
+        if (!group) return;
+        const hrefs = group.items.map((entry) => entry.href);
+        const from = hrefs.indexOf(item.href);
+        const to = from + by;
+        if (to < 0 || to >= hrefs.length) return;
+        [hrefs[from], hrefs[to]] = [hrefs[to], hrefs[from]];
+        changeLayout({ ...layout, order: [...layout.order.filter((href) => !hrefs.includes(href)), ...hrefs] });
+    };
+    const toggleHidden = (item: NavItem) =>
+        changeLayout({
+            ...layout,
+            hidden: layout.hidden.includes(item.href)
+                ? layout.hidden.filter((href) => href !== item.href)
+                : [...layout.hidden, item.href],
+        });
+    const customized = layout.groups.length > 0 || layout.order.length > 0 || layout.hidden.length > 0;
 
     const sidebar = (
         <>
@@ -171,24 +237,80 @@ export default function AppLayout({ title, children }: { title: string; children
                     </button>
                 </div>
             )}
-            <nav className="flex-1 space-y-4 overflow-y-auto px-3 pb-4" aria-label="Main">
-                {pinned.length > 0 && (
+            <nav className="flex-1 space-y-4 overflow-y-auto overscroll-contain px-3 pb-4" aria-label="Main">
+                {arranging && (
+                    <div className="rounded-md border border-sidebar-border bg-sidebar-accent/40 px-3 py-2 text-xs">
+                        <p className="opacity-80">
+                            Move headings and pages, or hide pages you don&apos;t use. Search still finds hidden pages.
+                        </p>
+                        <div className="mt-2 flex gap-2">
+                            <button
+                                type="button"
+                                onClick={() => setArranging(false)}
+                                className="rounded bg-sidebar-primary px-2 py-1 font-medium text-sidebar-primary-foreground"
+                            >
+                                Done
+                            </button>
+                            {customized && (
+                                <button
+                                    type="button"
+                                    onClick={() => changeLayout(emptyLayout)}
+                                    className="rounded px-2 py-1 opacity-80 hover:bg-sidebar-accent hover:opacity-100"
+                                >
+                                    Reset
+                                </button>
+                            )}
+                        </div>
+                    </div>
+                )}
+                {pinned.length > 0 && !arranging && (
                     <NavSection label="Pinned">{pinned.map(({ item }) => navLink(item, 'pinned'))}</NavSection>
                 )}
-                {groups.map((group) => (
-                    <NavSection
-                        key={group.label || 'top'}
-                        label={group.label}
-                        collapsed={
-                            collapsed.includes(group.label) &&
-                            !group.items.some((item) => item.href === activeHref || item.href === tourHref)
-                        }
-                        onToggle={() => toggleGroup(group.label)}
-                        badge={group.items.reduce((sum, item) => sum + (item.badge ?? 0), 0)}
-                    >
-                        {group.items.map((item) => navLink(item, group.label))}
-                    </NavSection>
-                ))}
+                {arranging &&
+                    groups.map((group, at) => (
+                        <div key={group.label || 'top'}>
+                            {group.label && (
+                                <div className="flex items-center px-3 pb-1 text-[11px] font-medium tracking-wide uppercase">
+                                    <span className="flex-1 opacity-55">{group.label}</span>
+                                    <ArrangeButtons
+                                        label={group.label}
+                                        first={at === 0}
+                                        last={at === groups.length - 1}
+                                        onMove={(by) => moveGroup(group.label, by)}
+                                    />
+                                </div>
+                            )}
+                            <div className="space-y-0.5">
+                                {group.items.map((item, index) => (
+                                    <ArrangeRow
+                                        key={item.href}
+                                        item={item}
+                                        hidden={layout.hidden.includes(item.href)}
+                                        hideable={item.href !== home?.href && item.href !== '/settings'}
+                                        first={index === 0}
+                                        last={index === group.items.length - 1}
+                                        onMove={(by) => moveItem(item, by)}
+                                        onToggle={() => toggleHidden(item)}
+                                    />
+                                ))}
+                            </div>
+                        </div>
+                    ))}
+                {!arranging &&
+                    groups.map((group) => (
+                        <NavSection
+                            key={group.label || 'top'}
+                            label={group.label}
+                            collapsed={
+                                collapsed.includes(group.label) &&
+                                !group.items.some((item) => item.href === activeHref || item.href === tourHref)
+                            }
+                            onToggle={() => toggleGroup(group.label)}
+                            badge={group.items.reduce((sum, item) => sum + (item.badge ?? 0), 0)}
+                        >
+                            {group.items.map((item) => navLink(item, group.label))}
+                        </NavSection>
+                    ))}
             </nav>
             {auth.user && (
                 <div className="border-t border-sidebar-border px-5 py-4 text-sm">
@@ -205,6 +327,18 @@ export default function AppLayout({ title, children }: { title: string; children
                         <Compass className="size-3.5" aria-hidden />
                         {tourIsPaused() ? 'Resume the tour' : 'Take the tour'}
                     </button>
+                    {!arranging && (
+                        <button
+                            type="button"
+                            onClick={() => setArranging(true)}
+                            className="-ml-1 flex items-center gap-2 rounded px-1 py-1 text-xs opacity-70 hover:opacity-100"
+                        >
+                            <SlidersHorizontal className="size-3.5" aria-hidden />
+                            {layout.hidden.length > 0
+                                ? `Arrange the sidebar (${layout.hidden.length} hidden)`
+                                : 'Arrange the sidebar'}
+                        </button>
+                    )}
                     <div className="mt-3 flex items-center justify-between gap-2">
                         <button
                             className="py-1 text-xs opacity-70 hover:opacity-100"
@@ -246,7 +380,12 @@ export default function AppLayout({ title, children }: { title: string; children
                 </header>
 
                 {menuOpen && (
-                    <div className="fixed inset-0 z-40 md:hidden" role="dialog" aria-modal="true" aria-label="Menu">
+                    <div
+                        className="fixed inset-0 z-40 overscroll-contain md:hidden"
+                        role="dialog"
+                        aria-modal="true"
+                        aria-label="Menu"
+                    >
                         <button
                             type="button"
                             className="absolute inset-0 animate-fade-in bg-black/50"
@@ -375,6 +514,8 @@ function NavSection({
     /** The group's badges added up, shown while it's collapsed. */
     badge?: number;
 }) {
+    const pulse = useLivePulse(badge);
+
     return (
         <div>
             {label &&
@@ -391,7 +532,10 @@ function NavSection({
                             aria-hidden
                         />
                         {collapsed && badge > 0 && (
-                            <span className="ml-auto rounded-full bg-primary px-1.5 text-[10px] text-primary-foreground tabular-nums">
+                            <span
+                                key={pulse}
+                                className="ml-auto animate-pop-in rounded-full bg-primary px-1.5 text-[10px] text-primary-foreground tabular-nums"
+                            >
                                 {badge}
                             </span>
                         )}
@@ -446,6 +590,7 @@ function NavLink({
     highlight?: boolean;
 }) {
     const Icon = navIcon(item.icon);
+    const pulse = useLivePulse(item.badge ?? 0);
     const row = useRef<HTMLDivElement>(null);
     // Bring the page the tour is showing into view in a long sidebar.
     useEffect(() => {
@@ -492,7 +637,10 @@ function NavLink({
                 <Icon className="size-4 shrink-0 opacity-80 transition-opacity group-hover:opacity-100" aria-hidden />
                 <span className="truncate">{item.label}</span>
                 {item.badge ? (
-                    <span className="ml-auto min-w-5 animate-pop-in rounded-full bg-primary px-1.5 text-center text-xs leading-5 font-medium text-primary-foreground">
+                    <span
+                        key={pulse}
+                        className="ml-auto min-w-5 animate-pop-in rounded-full bg-primary px-1.5 text-center text-xs leading-5 font-medium text-primary-foreground"
+                    >
                         {item.badge}
                         <span className="sr-only"> unread</span>
                     </span>
@@ -519,11 +667,12 @@ function NavLink({
 }
 
 function UnreadDot() {
-    return <span className="absolute -top-0.5 -right-1 size-2 rounded-full bg-primary" aria-hidden />;
+    return <span className="absolute -top-0.5 -right-1 size-2 animate-pop-in rounded-full bg-primary" aria-hidden />;
 }
 
 function TabLink({ item, active, highlight = false }: { item: NavItem; active: boolean; highlight?: boolean }) {
     const Icon = navIcon(item.icon);
+    const pulse = useLivePulse(item.badge ?? 0);
 
     return (
         <Link
@@ -537,13 +686,119 @@ function TabLink({ item, active, highlight = false }: { item: NavItem; active: b
         >
             <span className="relative">
                 <Icon className="size-5" aria-hidden />
-                {item.badge ? <UnreadDot /> : null}
+                {item.badge ? <UnreadDot key={pulse} /> : null}
             </span>
             <span className="max-w-full truncate">
                 {item.label}
                 {item.badge ? <span className="sr-only">, {item.badge} unread</span> : null}
             </span>
         </Link>
+    );
+}
+
+const emptyLayout: SidebarLayout = { groups: [], order: [], hidden: [] };
+
+/** Puts headings and their pages in the person's order; anything they never moved follows in the server's order. */
+function arrangeNavigation(
+    groups: { label: string; items: NavItem[] }[],
+    layout: SidebarLayout,
+): { label: string; items: NavItem[] }[] {
+    const rank = (list: string[], key: string, fallback: number) => {
+        const at = list.indexOf(key);
+        return at === -1 ? list.length + fallback : at;
+    };
+    // The untitled top group (home and the like) always leads.
+    const [top, rest] = groups[0]?.label === '' ? [groups.slice(0, 1), groups.slice(1)] : [[], groups];
+
+    return [
+        ...top,
+        ...rest
+            .map((group, at) => ({ group, at: rank(layout.groups, group.label, at) }))
+            .sort((a, b) => a.at - b.at)
+            .map(({ group }) => group),
+    ].map((group) => ({
+        ...group,
+        items: group.items
+            .map((item, at) => ({ item, at: rank(layout.order, item.href, at) }))
+            .sort((a, b) => a.at - b.at)
+            .map(({ item }) => item),
+    }));
+}
+
+function ArrangeButtons({
+    label,
+    first,
+    last,
+    onMove,
+}: {
+    label: string;
+    first: boolean;
+    last: boolean;
+    onMove: (by: number) => void;
+}) {
+    const style = 'rounded p-1.5 opacity-60 hover:bg-sidebar-accent hover:opacity-100 disabled:opacity-20 md:p-1';
+
+    return (
+        <>
+            <button
+                type="button"
+                className={style}
+                disabled={first}
+                onClick={() => onMove(-1)}
+                aria-label={`Move ${label} up`}
+            >
+                <ArrowUp className="size-3.5" aria-hidden />
+            </button>
+            <button
+                type="button"
+                className={style}
+                disabled={last}
+                onClick={() => onMove(1)}
+                aria-label={`Move ${label} down`}
+            >
+                <ArrowDown className="size-3.5" aria-hidden />
+            </button>
+        </>
+    );
+}
+
+function ArrangeRow({
+    item,
+    hidden,
+    hideable,
+    first,
+    last,
+    onMove,
+    onToggle,
+}: {
+    item: NavItem;
+    hidden: boolean;
+    hideable: boolean;
+    first: boolean;
+    last: boolean;
+    onMove: (by: number) => void;
+    onToggle: () => void;
+}) {
+    const Icon = navIcon(item.icon);
+
+    return (
+        <div className="flex items-center rounded-md pl-3 text-sm">
+            <Icon className={cn('size-4 shrink-0', hidden ? 'opacity-30' : 'opacity-80')} aria-hidden />
+            <span className={cn('ml-3 flex-1 truncate py-1.5', hidden && 'line-through opacity-45')}>{item.label}</span>
+            <ArrangeButtons label={item.label} first={first} last={last} onMove={onMove} />
+            {hideable && (
+                <button
+                    type="button"
+                    onClick={onToggle}
+                    aria-pressed={hidden}
+                    aria-label={hidden ? `Show ${item.label}` : `Hide ${item.label}`}
+                    title={hidden ? `Show ${item.label}` : `Hide ${item.label}`}
+                    className="mr-1 rounded p-1.5 opacity-60 hover:bg-sidebar-accent hover:opacity-100 md:p-1"
+                >
+                    {hidden ? <EyeOff className="size-3.5" aria-hidden /> : <Eye className="size-3.5" aria-hidden />}
+                </button>
+            )}
+        </div>
     );
 }
 

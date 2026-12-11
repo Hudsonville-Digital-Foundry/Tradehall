@@ -42,11 +42,16 @@ func Show(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
+	tasks, err := core.RegistryFrom(r).PortalTasksFor(r, user)
+	if err != nil {
+		return web.Fail(err)
+	}
 
 	return inertia.Render("Portal/Home", inertia.Props{
 		"client":        client,
 		"welcome_html":  markdown.NoteOf(brand.PortalWelcome),
 		"activities":    activities,
 		"custom_fields": customFields,
+		"tasks":         tasks,
 	})
 }

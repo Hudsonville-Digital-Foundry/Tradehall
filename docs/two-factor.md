@@ -17,6 +17,10 @@ Texted codes are less secure than an app, since a phone number can be moved to a
 
 Under Settings, Roles and permissions, "Require two-factor" makes everyone with that role set it up before they can do anything else. It works on the owner's role too.
 
+## With single sign-on
+
+Staff who sign in through a [single sign-on](single-sign-on.md) provider are still asked for their code, unless the owner marked the provider's sign-in as counting for two-factor.
+
 ## Lost phone
 
 Someone with the `users.manage` permission can turn two-factor off for a person who lost their phone and their recovery codes.

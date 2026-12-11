@@ -23,6 +23,7 @@ import (
 	"tradehall/modules/m365"
 	"tradehall/modules/mcp"
 	"tradehall/modules/monitoring"
+	"tradehall/modules/notifications"
 	"tradehall/modules/onepassword"
 	"tradehall/modules/projects"
 	"tradehall/modules/proposals"
@@ -62,6 +63,7 @@ func modules() []laravel.Package {
 		reports.New(),
 		mcp.New(),
 		monitoring.New(),
+		notifications.New(),
 		projects.New(),
 		proposals.New(),
 		shopify.New(),

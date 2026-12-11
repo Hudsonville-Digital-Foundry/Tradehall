@@ -12,6 +12,7 @@ import (
 const (
 	challengeKey = "two_factor.challenge"
 	deliveryKey  = "two_factor.delivery"
+	providerKey  = "two_factor.by_provider"
 	// challengeLifetime is how long someone has to enter a code after their password.
 	challengeLifetime = 5 * time.Minute
 )
@@ -59,4 +60,17 @@ func RememberDelivery(r *web.Request, delivery Delivery) {
 // ChallengeDelivery is where the waiting sign-in's code went, if one was sent.
 func ChallengeDelivery(r *web.Request) (Delivery, bool) {
 	return r.Session().Value[Delivery](deliveryKey)
+}
+
+// MarkProviderVerified notes that this session signed in through a single sign-on provider trusted
+// to ask for a second factor itself, so Enforce doesn't send the user to set up Tradehall's.
+func MarkProviderVerified(r *web.Request) {
+	r.Session().Put(providerKey, true)
+}
+
+// ProviderVerified says the session's sign-in passed a trusted provider's second factor.
+func ProviderVerified(r *web.Request) bool {
+	verified, _ := r.Session().Value[bool](providerKey)
+
+	return verified
 }

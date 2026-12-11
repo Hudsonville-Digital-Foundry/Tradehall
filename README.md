@@ -1,14 +1,24 @@
 # Tradehall
 
-Tradehall is a management portal for service businesses: clients, invoicing, and support in one place, with a module system so other developers (or their AI agents) can add the rest of what a service business needs.
+Tradehall is a self-hosted portal for service businesses: clients, invoicing, support, and projects in one place, with a client portal, AI agents, and a module system so other developers (or their AI agents) can add the rest of what a service business needs.
 
-Website and docs: https://tradehall.hudsonvilledigital.com
+![The Tradehall staff dashboard: tickets waiting, money outstanding and collected, proposals out, unbilled work, and recent activity](site/src/assets/shots/dashboard.webp)
 
-Try it in your browser: https://demo.tradehall.hudsonvilledigital.com (shared, starts over every hour; see [docs/try-the-demo.md](docs/try-the-demo.md))
+- **Website and docs:** https://tradehall.hudsonvilledigital.com
+- **Try it in your browser:** https://demo.tradehall.hudsonvilledigital.com (shared, starts over every hour; see [docs/try-the-demo.md](docs/try-the-demo.md))
+- **Install it:** one line on a Linux server, or a hosting template (see [Deploying it](#deploying-it))
 
-This branch is a proof of concept built on [Laravel for Go](https://laravel.com/go) 0.2 (`go.laravel.com`), which is in beta, ported from the Laravel for Rust version on `main` to compare the two. Expect the framework's API to change before 1.0.
+Hudsonville Digital Foundry runs its own IT and web business on Tradehall. It's built on [Laravel for Go](https://laravel.com/go) (`go.laravel.com`), which is in beta, so expect some churn before both reach 1.0. Open source under the AGPL-3.0.
 
-## What's in it
+## At a glance
+
+- **Run the business:** clients and contacts, invoices, quotes, recurring billing, proposals with e-signed contracts, projects with milestones, timesheets, and card or bank payments through Stripe.
+- **Support clients:** tickets by portal, email, or text message, a phone attendant, attachments, and a client portal with their invoices, projects, sites, and reports.
+- **Look after what you manage:** websites with uptime checks, domains, Microsoft 365, Google Workspace, 1Password seats, and equipment, with renewal reminders and monthly client reports.
+- **Let AI help:** an MCP server so Claude can work in Tradehall with your permissions, agents that triage tickets and intake forms, and JavaScript automations an agent can draft for you to approve.
+- **Run it yourself:** Docker, Postgres or SQLite, backups to any S3-compatible bucket, one-click updates, two-factor sign-in and single sign-on, monitoring, and an audit log.
+
+## What's in it, module by module
 
 - **Core** (`core/`): users, clients, roles and permissions, billing intake, the client activity timeline, the staff dashboard that modules add stats and lists to, and the module contract.
 - **Invoicing** (`modules/invoicing`): invoices with line items, recorded payments, voiding, recurring invoices, quotes clients accept in the portal (accepting issues the invoice), a printable invoice and quote page, email to clients when an invoice is issued or paid, and invoicing other modules' unbilled work.
@@ -31,7 +41,7 @@ This branch is a proof of concept built on [Laravel for Go](https://laravel.com/
 - **MCP** (`modules/mcp`): an MCP server at `/mcp`, so Claude or any other MCP client can work in Tradehall as a staff member, with that person's permissions. Clients that support OAuth (such as a Claude custom connector) connect with just the address; others use a personal token from AI connections.
 - **Agents** (`modules/agents`): AI agents that run on the Claude API with the same tools. Each has instructions, a set of tools, and triggers: by hand, a signal such as a client opening a ticket, or a public intake address for a website form. An agent works as its own staff account, so its role caps what it can do, and tools that change things can wait for a person to approve them. Presets cover support triage, website intake, and a back-office assistant.
 - **Automations** (`modules/automations`): business rules written in JavaScript that run when an event in the catalog fires, such as a client being added or an invoice being paid. A script runs sandboxed on the queue worker as the automation's own staff account, and can call Tradehall's tools, send email, and call HTTPS APIs on the domains it allows, using named secrets it never sees. Versions roll back in one click, every run is logged, and an automation that keeps failing pauses itself and emails the owner. Owners who don't write code describe the rule instead: an agent drafts it, Tradehall replays it on recent events with nothing sent, and a person approves it. Tune with `AUTOMATIONS_TIMEOUT_SECONDS` (10), `AUTOMATIONS_MEMORY_MB` (64), `AUTOMATIONS_RUNS_PER_MINUTE` (30), `AUTOMATIONS_PAUSE_AFTER` (5), and `AUTOMATIONS_KEEP_DAYS` (90); set `GOMEMLIMIT` on the worker as the hard memory cap.
-- **Monitoring** (`modules/monitoring`): one page for the queue, scheduled tasks, and automation and agent runs: what's waiting and running, every job attempt and task run with its duration and error, retry and cancel where it's safe, and a digest email to people with `monitoring.manage` when something fails or the queue backs up. Settings > Monitoring sets alerts and how long history is kept. Set `TRADEHALL_METRICS_TOKEN` to turn on `/health` (JSON, 503 when the database, worker, or scheduler is down) and Prometheus `/metrics`, sent as a bearer token or `?token=`. A module shows its own runs there by returning `runs.Source`s from `Runs()`. Agent runs are kept `AGENTS_KEEP_DAYS` (180).
+- **Monitoring** (`modules/monitoring`): one page for the queue, scheduled tasks, and automation and agent runs: what's waiting and running, every job attempt and task run with its duration and error, retry and cancel where it's safe, a digest email to people with `monitoring.manage` when something fails or the queue backs up, a Pushover page that rings through Do Not Disturb for a failed backup or a stopped worker, and a check-in to an outside watchdog such as Healthchecks.io every five minutes. Settings > Monitoring sets alerts and how long history is kept. Set `TRADEHALL_METRICS_TOKEN` to turn on `/health` (JSON, 503 when the database, worker, or scheduler is down) and Prometheus `/metrics`, sent as a bearer token or `?token=`. A module shows its own runs there by returning `runs.Source`s from `Runs()`. Agent runs are kept `AGENTS_KEEP_DAYS` (180).
 - **Settings**: everyone manages their own profile and password (with forgot-password emails). Admins invite staff and client contacts by email, deactivate accounts, edit roles and their permissions, and set the business name, logo, accent colour, and support contacts the portal shows. Modules add their own settings pages.
 - **Backups and file storage**: scheduled backups (`pg_dump`, or a copy of the file on SQLite) with a number to keep, to the storage volume or any S3-compatible bucket (S3, R2, B2, MinIO, RustFS), a restore command that rolls back on failure, and uploads in the same bucket. See [docs/backups-and-storage.md](docs/backups-and-storage.md).
 - **Client portal**: client contacts log in to see recent activity, their invoices and projects, and to open or reply to tickets.
@@ -51,7 +61,7 @@ Or deploy it to a hosting platform:
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Hudsonville-Digital-Foundry/Tradehall)
 [![Deploy to DigitalOcean](https://www.deploytodo.com/do-btn-blue.svg)](https://cloud.digitalocean.com/apps/new?repo=https://github.com/Hudsonville-Digital-Foundry/Tradehall/tree/main)
 
-[docs/deploying.md](docs/deploying.md) covers those, Fly.io, Railway, Coolify, Dokploy, and Compose by hand. The buttons and the script need the repository and its image to be public first.
+[docs/deploying.md](docs/deploying.md) covers those, Fly.io, Railway, Coolify, Dokploy, and Compose by hand.
 
 ## Running it locally
 
@@ -117,8 +127,16 @@ gofmt -l .                                         # lists files that need forma
 npm run types:check && npm run check
 ```
 
+## How it's built
+
+Tradehall is written with a lot of help from AI coding agents, mostly [Claude Code](https://claude.com/claude-code). A person decides what gets built, tries each change, and merges every pull request. CI runs the feature tests on PostgreSQL and SQLite, `go vet`, `gofmt`, `govulncheck`, and the frontend checks on each one, and `tests/feature/tool_coverage_test.go` keeps the AI tools in step with the UI. If something in the code looks odd, please open an issue.
+
+## Contributing and security
+
+Issues and pull requests are welcome; [CONTRIBUTING.md](CONTRIBUTING.md) explains how, and [docs/modules.md](docs/modules.md) covers writing a module. Report a vulnerability privately as [SECURITY.md](SECURITY.md) describes, never in a public issue.
+
 ## License
 
-Tradehall is open source under the [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0). Copyright 2026 Hudsonville Digital Foundry.
+Tradehall is open source under the [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0). Copyright 2026 [Hudsonville Digital Foundry](https://hudsonvilledigital.com).
 
 In short, you can use, copy, change, and host Tradehall, for your own business or for anyone else. If you change it and let people use your changed copy over a network, such as your clients in the portal, you must offer them its source code under the same license. [LICENSE](LICENSE) is the text that applies.

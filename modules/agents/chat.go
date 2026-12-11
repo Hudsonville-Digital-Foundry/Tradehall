@@ -192,6 +192,9 @@ func resume(ctx context.Context, runID int64) error {
 	if err != nil || resumed == 0 {
 		return err
 	}
+	if err := event.Dispatch(ctx, RunChanged{RunID: run.ID}); err != nil {
+		return err
+	}
 
 	_, err = queue.Dispatch(ctx, RunAgent{RunID: run.ID})
 

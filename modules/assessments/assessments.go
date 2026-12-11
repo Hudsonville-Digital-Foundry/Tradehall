@@ -122,7 +122,7 @@ func (*Assessments) PortalPermissions() []core.Permission {
 }
 
 func (*Assessments) ClientTabs() []core.ClientTab {
-	return []core.ClientTab{{Label: "Checkups", Path: "/clients/{client}/checkups", Group: core.ClientWork, Order: 47, Permission: viewAssessments}}
+	return []core.ClientTab{{Label: "Checkups", Path: "/clients/{client}/checkups", Group: core.ClientWork, Order: 47, Permission: viewAssessments, Summary: checkupSummary, Optional: true}}
 }
 
 func (*Assessments) Settings() []core.SettingsSection {

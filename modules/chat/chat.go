@@ -69,7 +69,6 @@ func (c *Chat) Register(app *laravel.Registrar) error {
 			route.Get("/chat", index)
 			route.Post("/chat", store)
 			route.Get("/chat/{thread}", show)
-			route.Get("/chat/{thread}/updates", updates)
 			route.Post("/chat/{thread}/messages", storeMessage)
 			route.Post("/chat/{thread}/members", storeMembers)
 			route.Delete("/chat/{thread}/members/{user}", destroyMember)

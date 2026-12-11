@@ -12,6 +12,7 @@ import (
 	"tradehall/core/deliveries"
 	"tradehall/core/impersonation"
 	"tradehall/core/integrations"
+	"tradehall/core/live"
 	"tradehall/core/mailers"
 )
 
@@ -40,6 +41,8 @@ var migrations = []db.Migration{
 	{Name: "2026_12_10_700000_move_client_email_and_phone_to_contacts", Run: moveClientEmailAndPhoneToContacts},
 	{Name: "2026_12_10_800000_create_email_tracking_table", Run: mailers.MigrateTracking},
 	{Name: "2026_12_10_950000_create_audit_log_table", Run: audit.Migrate},
+	{Name: "2026_12_10_960000_add_sso_subject_to_users", Run: addSSOSubjectToUsers},
+	{Name: "2026_12_11_600000_create_live_events_table", Run: live.Migrate},
 }
 
 func createCoreTables(ctx context.Context) error {
@@ -424,5 +427,14 @@ func addAssignedClientsOnlyToUsers(ctx context.Context) error {
 func addCallPasscodeToUsers(ctx context.Context) error {
 	return schema.Alter(ctx, "users", func(table *schema.Blueprint) {
 		table.String("call_passcode").Nullable()
+	})
+}
+
+// addSSOSubjectToUsers links a staff account to the single sign-on provider's ID for the person,
+// so later sign-ins find them by it rather than by an email either side could change.
+func addSSOSubjectToUsers(ctx context.Context) error {
+	return schema.Alter(ctx, "users", func(table *schema.Blueprint) {
+		table.String("sso_subject").Nullable()
+		table.Unique("sso_subject")
 	})
 }

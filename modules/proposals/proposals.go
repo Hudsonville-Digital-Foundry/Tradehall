@@ -103,7 +103,7 @@ func (*Proposals) QuickActions() []core.QuickAction {
 }
 
 func (*Proposals) ClientTabs() []core.ClientTab {
-	return []core.ClientTab{{Label: "Proposals", Path: "/clients/{client}/proposals", Group: core.ClientBilling, Order: 30, Permission: viewProposals}}
+	return []core.ClientTab{{Label: "Proposals", Path: "/clients/{client}/proposals", Group: core.ClientBilling, Order: 30, Permission: viewProposals, Summary: proposalSummary, Optional: true}}
 }
 
 func (*Proposals) Navigation() []core.NavItem {
@@ -120,8 +120,8 @@ func (*Proposals) PortalNavigation() []core.NavItem {
 
 func (*Proposals) Signals() []signals.Kind {
 	return []signals.Kind{
-		{Key: "proposals.proposal_accepted", Label: "A client accepts a proposal"},
-		{Key: "proposals.proposal_declined", Label: "A client declines a proposal"},
+		{Key: "proposals.proposal_accepted", Label: "A client accepts a proposal", Path: "/proposals/{proposal_id}", Permission: viewProposals},
+		{Key: "proposals.proposal_declined", Label: "A client declines a proposal", Path: "/proposals/{proposal_id}", Permission: viewProposals},
 	}
 }
 

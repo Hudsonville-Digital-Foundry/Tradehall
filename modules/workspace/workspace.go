@@ -99,7 +99,7 @@ func (*Workspace) PortalNavigation() []core.NavItem {
 }
 
 func (*Workspace) ClientTabs() []core.ClientTab {
-	return []core.ClientTab{{Label: "Google Workspace", Path: "/clients/{client}/workspace", Group: core.ClientServices, Order: 28, Permission: ViewPermission}}
+	return []core.ClientTab{{Label: "Google Workspace", Path: "/clients/{client}/workspace", Group: core.ClientServices, Order: 28, Permission: ViewPermission, Summary: customerSummary, Optional: true}}
 }
 
 func (*Workspace) QuickActions() []core.QuickAction {
@@ -115,7 +115,7 @@ func (*Workspace) Events() []catalog.Kind {
 }
 
 func (*Workspace) Signals() []signals.Kind {
-	return []signals.Kind{{Key: "workspace.renewal_due", Label: "A Google Workspace annual plan nears renewal"}}
+	return []signals.Kind{{Key: "workspace.renewal_due", Label: "A Google Workspace annual plan nears renewal", Path: "/workspace/{customer_id}", Permission: ViewPermission, Quiet: true}}
 }
 
 func (*Workspace) Tools() []tools.Tool {
