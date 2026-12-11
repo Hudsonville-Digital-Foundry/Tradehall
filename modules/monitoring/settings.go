@@ -19,6 +19,9 @@ type Options struct {
 	KeepDays int `json:"keep_days"`
 	// FailedKeepDays is how long failed jobs wait to be retried before they're deleted.
 	FailedKeepDays int `json:"failed_keep_days"`
+	// CheckInURL is pinged after every monitoring:check, for a watchdog such as Healthchecks.io
+	// that alerts when the pings stop. Empty sends nothing.
+	CheckInURL string `json:"check_in_url"`
 }
 
 func defaults() Options {

@@ -2,6 +2,7 @@ package monitoring
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -33,11 +34,18 @@ const (
 type Problem struct {
 	Title  string `json:"title"`
 	Detail string `json:"detail"`
+	// Urgent problems also page a phone through Pushover: a failed backup and a backed-up queue,
+	// which usually means no worker is running.
+	Urgent bool `json:"urgent"`
 }
 
+// urgentSources are the run sources whose failures page a phone.
+var urgentSources = map[string]bool{"backups": true}
+
 // Check finds background work that failed since the last check, and a queue that has backed up,
-// and emails a digest to the people who manage monitoring. monitoring:check runs it every five
-// minutes.
+// emails a digest to the people who manage monitoring, pages a phone through Pushover for urgent
+// problems, and then checks in with the outside watchdog, if one is set. monitoring:check runs it
+// every five minutes.
 func Check(ctx context.Context) ([]Problem, error) {
 	now := date.Now(ctx)
 	since, ok, err := settings.Get[time.Time](ctx, checkedKey)
@@ -65,19 +73,25 @@ func Check(ctx context.Context) ([]Problem, error) {
 	if err := settings.Put(ctx, checkedKey, now); err != nil {
 		return nil, err
 	}
-	if !options.Alerts || len(problems) == 0 {
-		return problems, nil
+	link := urls.To(ctx, "/monitoring")
+
+	var mailed error
+	if options.Alerts && len(problems) > 0 {
+		recipients, err := managers(ctx)
+		if err == nil && len(recipients) > 0 {
+			err = lmail.To(recipients...).Queue(ctx, AlertMail{Problems: problems, URL: link})
+		}
+		mailed = err
+	}
+	// The page goes straight to Pushover, not through the queue, because a stopped queue worker
+	// is one of the things it reports.
+	paged := pageUrgent(ctx, problems, link)
+	if mailed != nil || paged != nil {
+		// No check-in either, so the watchdog notices that alerts aren't getting out.
+		return problems, errors.Join(mailed, paged)
 	}
 
-	recipients, err := managers(ctx)
-	if err != nil || len(recipients) == 0 {
-		return problems, err
-	}
-
-	return problems, lmail.To(recipients...).Queue(ctx, AlertMail{
-		Problems: problems,
-		URL:      urls.To(ctx, "/monitoring"),
-	})
+	return problems, checkIn(ctx, options.CheckInURL)
 }
 
 func failuresAfter(ctx context.Context, since time.Time) ([]Problem, error) {
@@ -118,6 +132,7 @@ func failuresAfter(ctx context.Context, since time.Time) ([]Problem, error) {
 					problems = append(problems, Problem{
 						Title:  fmt.Sprintf("%s run failed: %s", strings.TrimSuffix(source.Label, "s"), run.Name),
 						Detail: firstLine(deref(run.Error)),
+						Urgent: urgentSources[source.Key],
 					})
 				}
 			}
@@ -151,6 +166,7 @@ func backedUp(ctx context.Context, now time.Time, options Options) ([]Problem, e
 		Title: "The queue is backed up",
 		Detail: fmt.Sprintf("%d jobs are waiting, the oldest for %s. Check that the queue worker is running.",
 			queued.Pending, now.Sub(*queued.Oldest).Round(time.Minute)),
+		Urgent: true,
 	}}, nil
 }
 
