@@ -34,6 +34,7 @@ export default defineConfig({
                         'docs/restore-drill',
                         'docs/demo',
                         'docs/license',
+                        'docs/brand',
                     ],
                 },
                 {

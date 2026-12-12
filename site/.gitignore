@@ -4,3 +4,5 @@ dist/
 # Copied from the repository's docs/ by scripts/sync-docs.mjs
 src/content/docs/docs/*.md
 !src/content/docs/docs/license.md
+# Copied from brand/ by scripts/sync-docs.mjs
+public/brand/

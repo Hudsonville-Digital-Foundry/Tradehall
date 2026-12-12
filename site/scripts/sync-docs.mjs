@@ -1,7 +1,7 @@
 // Copies the repository's docs/*.md into Starlight's content folder, so docs/ stays the one
 // place the docs are written. Each file's first "# Heading" becomes its title, links to other
 // docs become site links, and links to other repository files point at GitHub.
-import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -11,6 +11,16 @@ const target = path.resolve(here, '../src/content/docs/docs');
 const repo = 'https://github.com/Hudsonville-Digital-Foundry/Tradehall/blob/main/';
 
 const generated = '<!-- generated from docs/ -->';
+
+// The logo files in brand/ are served by the site too, so the brand guidelines page can show
+// them and link to them for download.
+const brandSource = path.resolve(here, '../../brand');
+const brandTarget = path.resolve(here, '../public/brand');
+const base = (process.env.BASE_PATH || '/').replace(/\/?$/, '/');
+await rm(brandTarget, { recursive: true, force: true });
+for (const part of ['svg', 'png', 'preview.png']) {
+    await cp(path.join(brandSource, part), path.join(brandTarget, part), { recursive: true });
+}
 
 // Runs fn on the text between fenced blocks and inline code, leaving code as written.
 function outsideCode(text, fn) {
@@ -44,6 +54,7 @@ for (const file of files) {
 
     text = outsideCode(text, (prose) => prose.replace(/\]\(([^)\s]+)\)/g, (match, href) => {
         if (/^(https?:|mailto:|#)/.test(href)) return match;
+        if (/^\.\.\/brand\/[^/]+/.test(href)) return `](${base}${href.slice(3)})`;
         const [file, hash = ''] = href.split('#');
         const name = path.posix.basename(file).replace(/\.md$/, '');
         if (file.endsWith('.md') && slugs.has(name) && !file.includes('..')) {

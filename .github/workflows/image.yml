@@ -12,6 +12,7 @@ on:
             - '.env.example'
             - '.dockerignore'
             - '!docs/**'
+            - '!brand/**'
             - '!site/**'
             - '!**/*.md'
             - '!LICENSE'
