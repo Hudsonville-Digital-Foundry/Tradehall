@@ -129,11 +129,11 @@ npm run types:check && npm run check
 
 ## How it's built
 
-Tradehall is written with a lot of help from AI coding agents, mostly [Claude Code](https://claude.com/claude-code). A person decides what gets built, tries each change, and merges every pull request. CI runs the feature tests on PostgreSQL and SQLite, `go vet`, `gofmt`, `govulncheck`, and the frontend checks on each one, and `tests/feature/tool_coverage_test.go` keeps the AI tools in step with the UI. If something in the code looks odd, please open an issue.
+Tradehall is written with a lot of help from AI coding agents, mostly [Claude Code](https://claude.com/claude-code). A person decides what gets built, tries each change, and merges every pull request. CI runs the feature tests on PostgreSQL and SQLite, `go vet`, `gofmt`, `govulncheck`, and the frontend checks on each one, and `tests/feature/tool_coverage_test.go` keeps the AI tools in step with the UI. If something in the code looks odd, a pull request that fixes it is welcome.
 
 ## Contributing and security
 
-Issues and pull requests are welcome; [CONTRIBUTING.md](CONTRIBUTING.md) explains how, and [docs/modules.md](docs/modules.md) covers writing a module. Report a vulnerability privately as [SECURITY.md](SECURITY.md) describes, never in a public issue.
+Issues are turned off, so send a pull request instead, written by you or your agent. [CONTRIBUTING.md](CONTRIBUTING.md) explains how, and [docs/modules.md](docs/modules.md) covers writing a module. Report a vulnerability privately as [SECURITY.md](SECURITY.md) describes, never in a public pull request.
 
 ## License
 

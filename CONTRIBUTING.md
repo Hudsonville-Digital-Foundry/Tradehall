@@ -2,6 +2,15 @@
 
 Thanks for helping. Tradehall is a Laravel for Go app with an Inertia, React, and TypeScript frontend. `AGENTS.md` describes the layout, and [docs/running-locally.md](docs/running-locally.md) gets it running.
 
+## Bugs and ideas
+
+Issues are turned off. Send a pull request instead, written by you or your agent:
+
+- **A bug:** a failing test that shows it is the best report, with the fix if you have one. Say what you did, what you expected, and what happened, plus your version and how you run it.
+- **An idea:** a small change, or a draft pull request that says what you were trying to get done.
+
+For anything large, open a draft pull request early with a short description, so we can talk before you build all of it.
+
 ## Before you open a pull request
 
 - Read [docs/modules.md](docs/modules.md) before adding or changing a module.
@@ -25,9 +34,9 @@ Owners run their business from Claude over MCP and from Tradehall's own agents, 
 
 Most of Tradehall is written with AI coding agents, and contributions made that way are welcome. You're responsible for what you send: read the diff, run the checks, and say in the pull request if an agent wrote most of it. AGENTS.md is written for agents too, so point yours at it.
 
-## Security issues
+## Security problems
 
-Don't open a public issue for a vulnerability. [SECURITY.md](SECURITY.md) explains how to report one privately. CI runs `govulncheck` and `npm audit` on every pull request as part of "CI ok", so a dependency bump that pulls in a known vulnerability fails there.
+Don't open a public pull request or discussion about a vulnerability. [SECURITY.md](SECURITY.md) explains how to report one privately. CI runs `govulncheck` and `npm audit` on every pull request as part of "CI ok", so a dependency bump that pulls in a known vulnerability fails there.
 
 ## License
 
