@@ -133,7 +133,7 @@ Tradehall is written with a lot of help from AI coding agents, mostly [Claude Co
 
 ## Contributing and security
 
-Issues are turned off, so send a pull request instead, written by you or your agent. [CONTRIBUTING.md](CONTRIBUTING.md) explains how, and [docs/modules.md](docs/modules.md) covers writing a module. Report a vulnerability privately as [SECURITY.md](SECURITY.md) describes, never in a public pull request.
+Issues are turned off. Send a pull request for bugs and small changes, written by you or your agent, and start a [discussion](https://github.com/Hudsonville-Digital-Foundry/tradehall/discussions) for anything big enough to talk over first. [CONTRIBUTING.md](CONTRIBUTING.md) explains how, and [docs/modules.md](docs/modules.md) covers writing a module. Report a vulnerability privately as [SECURITY.md](SECURITY.md) describes, never in a public pull request.
 
 ## License
 
