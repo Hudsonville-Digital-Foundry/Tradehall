@@ -7,9 +7,8 @@ Thanks for helping. Tradehall is a Laravel for Go app with an Inertia, React, an
 Issues are turned off. Send a pull request instead, written by you or your agent:
 
 - **A bug:** a failing test that shows it is the best report, with the fix if you have one. Say what you did, what you expected, and what happened, plus your version and how you run it.
-- **An idea:** a small change, or a draft pull request that says what you were trying to get done.
-
-For anything large, open a draft pull request early with a short description, so we can talk before you build all of it.
+- **A small idea:** a pull request that makes the change and says what you were trying to get done.
+- **A large idea:** start a [discussion](https://github.com/Hudsonville-Digital-Foundry/tradehall/discussions) first, so we can talk it through before anyone writes it.
 
 ## Before you open a pull request
 
