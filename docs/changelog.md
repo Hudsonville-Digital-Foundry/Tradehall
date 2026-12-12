@@ -2,6 +2,22 @@
 
 What changed in each release, for the people running Tradehall. Each section opens that release's notes on GitHub and under Settings > About and updates.
 
+## 0.11.0
+
+Tradehall reaches you on your phone. It installs as a Home Screen app and sends notifications when a client needs you, open pages update on their own, and urgent problems can page a phone that rings through Do Not Disturb.
+
+### New
+
+- **Phone notifications.** Each staff member turns them on under Settings > Notifications on every phone, tablet, or browser they want them on, and picks what they hear about: new tickets and client replies, payments, signed contracts, accepted quotes and proposals, forms, bookings, website changes, a site going down, an agent asking for approval, and more. Reminders that email already covers start off. Tapping one opens its page. Tradehall sends them with Web Push and its own key, so there's no outside account. On an iPhone, add Tradehall to the Home Screen from Safari first, and if it was already there, remove the old icon and add it again. Five tools let Claude and agents change your choices, send a test, or send staff a note. See [Phone notifications](notifications.md).
+- **Install as an app.** Tradehall has a web app manifest and icons, so phones and computers can install it and open it full screen.
+- **Live updates.** Tickets, texts, calls, agents and their runs, chat, monitoring, and sidebar badges update while the page is open, without a reload, and anything new flashes briefly. See [Live updates](live-updates.md).
+- **Page a phone for urgent problems.** Connect Pushover under Settings > Integrations and a failed backup or a backed-up queue pages your phone with an emergency alert that repeats until acknowledged. Settings > Monitoring can also ping an outside watchdog, such as Healthchecks.io, after each check, so you hear when Tradehall itself stops. `monitoring_status` and `monitoring_test_page` do the same for Claude. See [Monitoring](monitoring.md).
+
+### Changed
+
+- **README.** Leads with a screenshot and a summary of what Tradehall does and how it's built.
+- **Dependencies.** Current frontend types and Pages actions.
+
 ## 0.10.1
 
 The phone menu holds still.
